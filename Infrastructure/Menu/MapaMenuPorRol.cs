@@ -178,6 +178,8 @@ namespace Nesto.Infrastructure.Menu
             (Clave("Informes", "Contabilidad", "PyG Pymes"), new DestinoMenu(INFORMES, "Informes", 30)),
             (Clave("Informes", "Vendedores Teléfono", "Rapport"), new DestinoMenu(INFORMES, "Informes", 40, "Informe de rapports")),
             (Clave("Informes", "Informes de Control", "Pedidos"), new DestinoMenu(INFORMES, "Informes", 50, "Control de pedidos")),
+            // Calidad (NestoAPI#914): el tablero de KPI con nota semanal; de momento solo con Calidad.VerTableroKpi = 1 (Carlos 30/11/26)
+            (Clave("Informes", "Calidad", "Tablero de KPI"), new DestinoMenu(INFORMES, "Calidad", 60, "Tablero de KPI de calidad")),
             // No son botones: el estado que usan los informes de arriba (el panel los pinta en «Opciones de los informes»)
             (Clave("Informes", "Contabilidad", "Incluir Global"), new DestinoMenu(INFORMES, "Opciones", 90)),
             (Clave("Informes", "Fechas", "[StackPanel]"), new DestinoMenu(INFORMES, "Opciones", 91, "Fechas de los informes"))

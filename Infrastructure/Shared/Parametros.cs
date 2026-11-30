@@ -21,6 +21,10 @@
             // (se queda con su sondeo de seguridad). Cualquier otro valor, o sin fila, = conectada.
             public const string AvisosTiempoReal = "AvisosTiempoReal";
             public const string CajaDefecto = "CajaDefecto";
+            // NestoAPI#914 (Carlos 30/11/26: «el tablero de dirección lo ponemos solo para mí»): "1" (o "true", Parametros.EsSi) = se ve
+            // Informes › Calidad › «Tablero de KPI» (y su entrada del menú lateral). Cualquier otro valor, sin fila o si no se puede leer = no se ve.
+            // Fila «(defecto)» = '0' (script aparte, en NestoAPI).
+            public const string CalidadVerTableroKpi = "Calidad.VerTableroKpi";
             public const string CuentaBancoTarjeta = "CuentaBancoTarjeta";
             public const string ConciliacionBancariaUltimoBanco = "ConciliacionBancariaUltimoBanco";
             public const string ConciliacionBancariaFechaDesde = "ConciliacionBancariaFechaDesde";

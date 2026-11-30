@@ -37,5 +37,15 @@
                 <RibbonButton Label="Proyectos" LargeImageSource="Images/Proyectos.png"  Command="{Binding AbrirProyectosCommand}" />
             </RibbonGroup>
         </RibbonTab>
+        <!-- Calidad: tablero de KPI (NestoAPI#914). Se fusiona con la pestaña «Informes» de la cinta principal. Carlos 30/11/26: de momento
+             solo para quien tiene el parámetro Calidad.VerTableroKpi = 1 (sin él, el grupo no se ve ni sale en el menú lateral). -->
+        <RibbonTab x:Name="tabInformesCalidad"
+                        Header="Informes">
+            <RibbonGroup x:Name="grpCalidad"
+                            Header="Calidad" Visibility="{Binding TableroKpiVisible}">
+                <RibbonButton Label="Tablero de KPI" LargeImageSource="Images/TableroKpi.png"  Command="{Binding AbrirTableroKpiCommand}"
+                              ToolTip="Los indicadores de calidad de cada semana, con su nota, y la evolución de cada uno (solo lectura)" />
+            </RibbonGroup>
+        </RibbonTab>
     </Ribbon>
 </UserControl>

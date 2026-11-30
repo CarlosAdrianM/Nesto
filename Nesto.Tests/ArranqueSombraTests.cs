@@ -658,6 +658,8 @@ namespace Nesto.Tests
             "    RibbonCheckBox «Incluir Global» [MenuBarViewModel]",
             "  RibbonGroup «Fechas» [MenuBarViewModel]",
             "    StackPanel «» [MenuBarViewModel]",
+            "  RibbonGroup «Calidad» [CajasMenuBarViewModel]", // NestoAPI#914, después de la referencia de Prism
+            "    RibbonButton «Tablero de KPI» [CajasMenuBarViewModel]", // NestoAPI#914, después de la referencia de Prism
             "RibbonTab «Productos» [InventarioViewModel]",
             "  RibbonGroup «Inventarios» [InventarioViewModel]",
             "    RibbonButton «Tienda» [InventarioViewModel]",
@@ -763,6 +765,7 @@ namespace Nesto.Tests
             "AuditoriaEnlacesPagoView | AuditoriaEnlacesPagoView | AuditoriaEnlacesPagoViewModel",
             "InmovilizadosView | InmovilizadosView | InmovilizadosViewModel", // 25/11/26, después de la referencia de Prism
             "ProyectosView | ProyectosView | ProyectosViewModel", // NestoAPI#901, después de la referencia de Prism
+            "TableroKpiView | TableroKpiView | TableroKpiViewModel", // NestoAPI#914, después de la referencia de Prism
             "GanavisionesView | GanavisionesView | GanavisionesViewModel",
             "OfertasCombinadasView | OfertasCombinadasView | OfertasCombinadasViewModel",
         };

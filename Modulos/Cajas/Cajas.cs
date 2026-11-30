@@ -18,6 +18,9 @@ namespace Nesto.Modulos.Cajas
         /// <summary>Proyectos (gemela de NestoAPI#901): imputar apuntes a cada curso del SEPE, feria o evento y su cuenta de explotación.</summary>
         public const string PROYECTOS_VIEW = "ProyectosView";
 
+        /// <summary>Calidad: tablero de KPI (NestoAPI#914). De momento solo con el parámetro Calidad.VerTableroKpi = 1.</summary>
+        public const string TABLERO_KPI_VIEW = "TableroKpiView";
+
         public void Registrar(IRegistroNesto registro)
         {
             registro.Vista<CajasView>("CajasView");
@@ -35,6 +38,9 @@ namespace Nesto.Modulos.Cajas
             // Proyectos (NestoAPI#901): cuenta de explotación de cada curso del SEPE, feria o evento
             registro.Vista<ProyectosView>(PROYECTOS_VIEW);
             registro.Transitorio<Interfaces.IProyectosService, Services.ProyectosService>();
+            // Calidad: tablero de KPI (NestoAPI#914), solo lectura
+            registro.Vista<TableroKpiView>(TABLERO_KPI_VIEW);
+            registro.Transitorio<Interfaces.ITableroKpiService, Services.TableroKpiService>();
             // Nesto#645: cobro en caja de la factura recién creada en la tienda (lo abre el detalle del pedido)
             registro.RegistrarDialogo<CobroCajaDialog, ViewModels.CobroCajaDialogViewModel>(ViewModels.CobroCajaDialogViewModel.NOMBRE);
             registro.Transitorio<ViewModels.CobroCajaDialogViewModel>();
@@ -50,6 +56,7 @@ namespace Nesto.Modulos.Cajas
             registro.Transitorio<ViewModels.AuditoriaEnlacesPagoViewModel>();
             registro.Transitorio<ViewModels.InmovilizadosViewModel>();
             registro.Transitorio<ViewModels.ProyectosViewModel>();
+            registro.Transitorio<ViewModels.TableroKpiViewModel>();
         }
 
         public void Inicializar(IResolutorNesto resolutor)

@@ -1,6 +1,9 @@
 ﻿using Nesto.Infrastructure.Contracts;
 using Nesto.Infrastructure.Shared;
 using CommunityToolkit.Mvvm.Input;
+using Nesto.Modulos.Cajas.Models;
+using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Input;
 
 namespace Nesto.Modulos.Cajas
@@ -21,6 +24,8 @@ namespace Nesto.Modulos.Cajas
             AbrirAuditoriaEnlacesPagoCommand = new RelayCommand(OnAbrirAuditoriaEnlacesPago, CanAbrirAuditoriaEnlacesPago);
             AbrirInmovilizadosCommand = new RelayCommand(OnAbrirInmovilizados, CanAbrirInmovilizados);
             AbrirProyectosCommand = new RelayCommand(OnAbrirProyectos, CanAbrirProyectos);
+            AbrirTableroKpiCommand = new RelayCommand(OnAbrirTableroKpi, () => PuedeVerTableroKpi);
+            CargaPermisoTableroKpi = CargarPermisoTableroKpiAsync();
         }
 
         public ICommand AbrirModuloCajasCommand { get; private set; }
@@ -106,6 +111,49 @@ namespace Nesto.Modulos.Cajas
         private void OnAbrirProyectos()
         {
             Navegacion.RequestNavigate("MainRegion", Cajas.PROYECTOS_VIEW);
+        }
+
+        // Calidad: tablero de KPI (NestoAPI#914). Carlos 30/11/26: «El tablero de dirección lo ponemos solo para mí, si puede ser. Y cuando
+        // los datos estén más finos, ya pondremos a dirección y a cada usuario los suyos.» Por eso NO va por grupos: solo sale con el
+        // parámetro de usuario Calidad.VerTableroKpi = 1. Sin fila, con otro valor o si no se puede leer: no sale (sin error a la vista).
+        public ICommand AbrirTableroKpiCommand { get; private set; }
+
+        /// <summary>La lectura del parámetro que se lanza al crear el menú (para los tests).</summary>
+        internal Task CargaPermisoTableroKpi { get; }
+
+        private bool _puedeVerTableroKpi;
+        public bool PuedeVerTableroKpi
+        {
+            get => _puedeVerTableroKpi;
+            private set
+            {
+                if (SetProperty(ref _puedeVerTableroKpi, value))
+                {
+                    OnPropertyChanged(nameof(TableroKpiVisible));
+                    (AbrirTableroKpiCommand as RelayCommand)?.NotifyCanExecuteChanged();
+                }
+            }
+        }
+
+        /// <summary>El grupo «Calidad» de la cinta (y, con él, su entrada del menú lateral).</summary>
+        public Visibility TableroKpiVisible => PuedeVerTableroKpi ? Visibility.Visible : Visibility.Collapsed;
+
+        private async Task CargarPermisoTableroKpiAsync()
+        {
+            try
+            {
+                string valor = await Configuracion.leerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.CalidadVerTableroKpi);
+                PuedeVerTableroKpi = ReglasTableroKpi.PuedeVerTablero(valor);
+            }
+            catch
+            {
+                PuedeVerTableroKpi = false; // sin el parámetro o sin red: no sale, y sin avisos
+            }
+        }
+
+        private void OnAbrirTableroKpi()
+        {
+            Navegacion.RequestNavigate("MainRegion", Cajas.TABLERO_KPI_VIEW);
         }
     }
 }

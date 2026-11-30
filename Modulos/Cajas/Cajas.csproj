@@ -35,6 +35,7 @@
     <Resource Include="Images\FacturasVerifactu.png" />
     <Resource Include="Images\Inmovilizados.png" />
     <Resource Include="Images\Proyectos.png" />
+    <Resource Include="Images\TableroKpi.png" />
   </ItemGroup>
 
 </Project>
