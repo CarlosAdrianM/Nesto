@@ -910,8 +910,13 @@
                                     <ColumnDefinition Width="3*"/>
                                 </Grid.ColumnDefinitions>
                                 <!-- ClipValueToMinMax: teclear una fecha anterior a la mínima la ajusta a la mínima. Sin él, Xceed
-                                     lanza ArgumentOutOfRangeException desde OnPreviewKeyDown y tumbaba Nesto (ELMAH 24/09/26). -->
-                                <xctk:DateTimePicker Grid.Column="0" Minimum="{Binding fechaMinimaEntrega}" ClipValueToMinMax="True" Format="ShortDate" AutoCloseCalendar="True" TimePickerVisibility="Hidden"  Value="{Binding fechaEntrega}"></xctk:DateTimePicker>
+                                     lanza ArgumentOutOfRangeException desde OnPreviewKeyDown y tumbaba Nesto (ELMAH 24/09/26).
+                                     Sin flechas, sin AllowSpin (teclas arriba/abajo) y sin rueda del ratón: con Minimum y ClipValueToMinMax
+                                     un clic o una muesca solo podía mover la fecha HACIA ADELANTE sin que nadie la eligiera (caso 931892).
+                                     La fecha solo cambia eligiéndola en el calendario o tecleándola. -->
+                                <xctk:DateTimePicker Grid.Column="0" Minimum="{Binding fechaMinimaEntrega}" ClipValueToMinMax="True" Format="ShortDate" AutoCloseCalendar="True" TimePickerVisibility="Hidden"
+                                                     AllowSpin="False" ShowButtonSpinner="False" MouseWheelActiveTrigger="Disabled"
+                                                     Value="{Binding fechaEntrega}"></xctk:DateTimePicker>
                             </Grid>
                             <TextBlock></TextBlock>
                             <TextBlock></TextBlock>
