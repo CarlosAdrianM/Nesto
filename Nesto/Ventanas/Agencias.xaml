@@ -613,7 +613,12 @@
                         </DataGrid>
 
                     </DockPanel>
-                    <DockPanel Grid.Row="2" LastChildFill="False">
+                    <!-- Incidencia 1521 (Alfredo, 30/11/26): los botones van en un WrapPanel. Antes iban sueltos en el DockPanel y, cuando ya
+                         no cabían a lo ancho, el motivo (TextWrapping) se medía casi sin ancho, se partía letra a letra y la fila crecía
+                         hasta comerse la lista de envíos. Ahora los botones bajan de línea y el motivo se mide con su ancho. -->
+                    <DockPanel Grid.Row="2">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding etiquetaBultosTramitados}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                        <WrapPanel Orientation="Horizontal">
                         <!-- Nesto#359: visible solo si la agencia del envío seleccionado permite edición manual
                              (hoy solo Canteras) y CodigoBarras está vacío. CanExecute del comando hace el filtrado. -->
                         <Button DockPanel.Dock="Left" MinWidth="120" Margin="3" Padding="6,2"
@@ -684,8 +689,8 @@
                                 Content="Cambiar dirección de entrega"
                                 Command="{Binding CambiarDireccionEntregaCommand}"
                                 ToolTip="Pide a la agencia que entregue el envío en otra dirección (conserva el número de envío y el reembolso)."/>
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding MotivoSinGestiones}" Foreground="Gray" FontSize="11" VerticalAlignment="Center" Margin="6,0" TextWrapping="Wrap" MaxWidth="300"/>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding etiquetaBultosTramitados}" HorizontalAlignment="Right"/>
+                        <TextBlock Text="{Binding MotivoSinGestiones}" Foreground="Gray" FontSize="11" VerticalAlignment="Center" Margin="6,0" TextWrapping="Wrap" MaxWidth="300"/>
+                        </WrapPanel>
                     </DockPanel>
                 </Grid>
             </TabItem>
