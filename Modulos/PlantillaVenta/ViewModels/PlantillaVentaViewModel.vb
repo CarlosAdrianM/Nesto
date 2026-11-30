@@ -5314,8 +5314,22 @@ Public Class PlantillaVentaViewModel
             Not IsNothing(FormaPagoSeleccionada) AndAlso Not IsNothing(plazoPagoSeleccionado) AndAlso
             (Not String.IsNullOrEmpty(clienteSeleccionado.cifNif) OrElse String.IsNullOrEmpty(clienteSeleccionado.iva) OrElse EsPresupuesto)
     End Function
+    ''' <summary>
+    ''' Pedidos 932041 y 932042 (Bellsur, 30/11/26): dos pedidos iguales con 5 segundos de diferencia. El comando se ejecutó
+    ''' dos veces mientras el servidor tardaba 12 segundos en crear el primero: nada impedía una segunda pulsación (o un Intro
+    ''' sobre el botón) durante los avisos previos y la espera. Mientras haya una creación en marcha, la segunda no hace nada.
+    ''' </summary>
+    Private _creandoPedido As Boolean
     Private Async Sub OnCrearPedido()
-        Await CrearPedidoAsync()
+        If _creandoPedido Then
+            Return
+        End If
+        _creandoPedido = True
+        Try
+            Await CrearPedidoAsync()
+        Finally
+            _creandoPedido = False
+        End Try
     End Sub
 
     ''' <summary>
