@@ -468,6 +468,8 @@ Public Class DetallePedidoViewModel
             If IsNothing(pedido) Then Return False
             ' Pedido nuevo sin guardar
             If EstaCreandoPedido Then Return True
+            ' Incidencia 1505: la línea del cupón añadida y sin guardar (la foto no compara las líneas)
+            If HayCuponSinGuardar Then Return True
             ' Pedido existente: comparar con snapshot
             If IsNothing(_snapshotPedidoGuardado) Then Return False
             Return Not pedido.Model.Equals(_snapshotPedidoGuardado)
@@ -2520,6 +2522,10 @@ Public Class DetallePedidoViewModel
         If EstaCreandoPedido Then
             mensaje = "El pedido aún no ha sido guardado. Debe guardar el pedido antes de crear albarán o factura." & vbCrLf & vbCrLf &
                      "¿Desea guardar el pedido ahora?"
+        ElseIf HayCuponSinGuardar Then
+            ' Incidencia 1505 (Paloma, 27/11/26): se facturó sin el cupón porque no se guardó; se dice con todas las letras
+            titulo = Nesto.Infrastructure.Models.ReglasCupon.TITULO_SIN_GUARDAR
+            mensaje = Nesto.Infrastructure.Models.ReglasCupon.PREGUNTA_SIN_GUARDAR
         Else
             ' Caso pedido 918386 (Issue #254): forma de pago Recibo (RCB) sin CCC en BD.
             ' El SelectorCCC asigna el CCC automáticamente al cargar, lo que dispara este
@@ -3655,10 +3661,62 @@ Public Class DetallePedidoViewModel
         End Get
     End Property
 
-    ''' <summary>Cupón que se puede usar y el pedido sin línea de cupón: aviso con «Añadir el cupón».</summary>
+    ''' <summary>
+    ''' Cupón que se puede usar, el pedido sin línea de cupón y con alguna línea de producto pendiente de albarán: aviso con
+    ''' «Añadir el cupón». Incidencia 1505: en un pedido ya albaranado o facturado no se ofrece (ver MotivoCuponNoSePuedeAnadir).
+    ''' </summary>
     Public ReadOnly Property MostrarAvisoCupon As Boolean
         Get
-            Return Cupon.SePuedeUsar AndAlso Not PedidoLlevaCupon
+            Return Cupon.SePuedeUsar AndAlso Not PedidoLlevaCupon AndAlso MotivoCuponNoSePuedeAnadir Is Nothing
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Incidencia 1505 (Paloma, 27/11/26): «Este pedido ya está facturado: el cupón se puede usar en el próximo pedido.» cuando
+    ''' todas las líneas de producto están ya en albarán o factura; si no, nada. La regla, en ReglasCupon.MotivoNoSePuedeAnadir.
+    ''' </summary>
+    Public ReadOnly Property MotivoCuponNoSePuedeAnadir As String
+        Get
+            If pedido?.Lineas Is Nothing Then
+                Return Nothing
+            End If
+            Return Nesto.Infrastructure.Models.ReglasCupon.MotivoNoSePuedeAnadir(
+                pedido.Lineas.Where(Function(l) l.tipoLinea.HasValue AndAlso l.tipoLinea.Value = 1 AndAlso
+                                        Not Nesto.Infrastructure.Models.ReglasCupon.EsLineaDeCupon(l.Producto, Cupon.Cupon)).
+                              Select(Function(l) l.estado))
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Incidencia 1505: el cliente tiene un cupón (que vale ya o que se puede adelantar) pero este pedido ya no puede llevarlo:
+    ''' en lugar del botón, el mensaje del cupón y el motivo.
+    ''' </summary>
+    Public ReadOnly Property MostrarCuponNoAplicable As Boolean
+        Get
+            Return (Cupon.SePuedeUsar OrElse Cupon.SePuedeAdelantar) AndAlso Not PedidoLlevaCupon AndAlso MotivoCuponNoSePuedeAnadir IsNot Nothing
+        End Get
+    End Property
+
+    ' Incidencia 1505: la línea puesta con «Añadir el cupón» y la foto del guardado de ese momento. En cuanto el pedido se guarda
+    ' (o se vuelve a leer) la foto es otra y la línea ya no está «sin guardar».
+    Private _lineaCuponSinGuardar As LineaPedidoVentaWrapper
+    Private _snapshotAlAnadirCupon As PedidoVentaDTO
+
+    ''' <summary>
+    ''' Incidencia 1505 (Paloma, 27/11/26): se ha añadido la línea del cupón y el pedido no se ha guardado desde entonces. Cuenta
+    ''' como cambio sin guardar (TieneCambiosSinGuardar), porque la foto del guardado solo compara la cabecera.
+    ''' </summary>
+    Public ReadOnly Property HayCuponSinGuardar As Boolean
+        Get
+            Return _lineaCuponSinGuardar IsNot Nothing AndAlso pedido?.Lineas IsNot Nothing AndAlso
+                pedido.Lineas.Contains(_lineaCuponSinGuardar) AndAlso ReferenceEquals(_snapshotPedidoGuardado, _snapshotAlAnadirCupon)
+        End Get
+    End Property
+
+    ''' <summary>«El cupón no quedará aplicado hasta que guarde el pedido.» mientras HayCuponSinGuardar; si no, nada.</summary>
+    Public ReadOnly Property AvisoCuponSinGuardar As String
+        Get
+            Return If(HayCuponSinGuardar, Nesto.Infrastructure.Models.ReglasCupon.AVISO_SIN_GUARDAR, Nothing)
         End Get
     End Property
 
@@ -3668,7 +3726,7 @@ Public Class DetallePedidoViewModel
     ''' </summary>
     Public ReadOnly Property MostrarAvisoCuponAdelantable As Boolean
         Get
-            Return Cupon.SePuedeAdelantar AndAlso Not PedidoLlevaCupon
+            Return Cupon.SePuedeAdelantar AndAlso Not PedidoLlevaCupon AndAlso MotivoCuponNoSePuedeAnadir Is Nothing ' incidencia 1505
         End Get
     End Property
 
@@ -3758,7 +3816,10 @@ Public Class DetallePedidoViewModel
             .Usuario = configuracion?.usuario,
             .EsFicticio = True
         }
-        pedido.Lineas.Add(New LineaPedidoVentaWrapper(nueva))
+        Dim lineaNueva As New LineaPedidoVentaWrapper(nueva)
+        pedido.Lineas.Add(lineaNueva)
+        _lineaCuponSinGuardar = lineaNueva ' incidencia 1505: hasta que se guarde
+        _snapshotAlAnadirCupon = _snapshotPedidoGuardado
         NotificarCupon()
         OnActualizarTotales()
     End Sub
@@ -3781,6 +3842,10 @@ Public Class DetallePedidoViewModel
         OnPropertyChanged(NameOf(MostrarAvisoCuponAdelantable))
         OnPropertyChanged(NameOf(SePuedeQuitarCupon))
         OnPropertyChanged(NameOf(TextoCuponAplicado))
+        OnPropertyChanged(NameOf(MotivoCuponNoSePuedeAnadir)) ' incidencia 1505
+        OnPropertyChanged(NameOf(MostrarCuponNoAplicable))
+        OnPropertyChanged(NameOf(HayCuponSinGuardar))
+        OnPropertyChanged(NameOf(AvisoCuponSinGuardar))
         AnadirCuponCommand?.NotifyCanExecuteChanged()
         QuitarCuponCommand?.NotifyCanExecuteChanged()
         AdelantarCuponCommand?.NotifyCanExecuteChanged()

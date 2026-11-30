@@ -370,6 +370,37 @@ namespace Infrastructure.Tests
             Assert.IsFalse(vista.HayCupon);
         }
 
+        // Incidencia 1505 (Paloma, 27/11/26): en un pedido ya albaranado o facturado no se ofrece añadir el cupón
+
+        [TestMethod]
+        public void MotivoNoSePuedeAnadir_ConAlgunaLineaPendiente_SeOfrece()
+        {
+            Assert.IsNull(ReglasCupon.MotivoNoSePuedeAnadir(new short[] { 4, 2, 1 }));
+            Assert.IsNull(ReglasCupon.MotivoNoSePuedeAnadir(new short[] { -1 }));
+            Assert.IsNull(ReglasCupon.MotivoNoSePuedeAnadir(new short[] { -3 }), "Presupuesto");
+        }
+
+        [TestMethod]
+        public void MotivoNoSePuedeAnadir_SinLineasDeProducto_SeOfrece()
+        {
+            Assert.IsNull(ReglasCupon.MotivoNoSePuedeAnadir(new short[0]), "Pedido nuevo");
+            Assert.IsNull(ReglasCupon.MotivoNoSePuedeAnadir(null));
+        }
+
+        [TestMethod]
+        public void MotivoNoSePuedeAnadir_TodoFacturado_DiceFacturado()
+        {
+            Assert.AreEqual("Este pedido ya está facturado: el cupón se puede usar en el próximo pedido.",
+                ReglasCupon.MotivoNoSePuedeAnadir(new short[] { 4, 4 }));
+        }
+
+        [TestMethod]
+        public void MotivoNoSePuedeAnadir_AlgoSoloEnAlbaran_DiceAlbaran()
+        {
+            Assert.AreEqual(ReglasCupon.MOTIVO_PEDIDO_ALBARANADO, ReglasCupon.MotivoNoSePuedeAnadir(new short[] { 2, 4 }));
+            Assert.AreEqual(ReglasCupon.MOTIVO_PEDIDO_ALBARANADO, ReglasCupon.MotivoNoSePuedeAnadir(new short[] { 2 }));
+        }
+
         #endregion
     }
 }

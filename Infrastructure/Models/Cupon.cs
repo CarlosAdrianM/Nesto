@@ -284,6 +284,38 @@ namespace Nesto.Infrastructure.Models
             return cupon != null && !cupon.SePuedeUsar && cupon.SePuedeAdelantar && !string.IsNullOrWhiteSpace(cupon.Codigo);
         }
 
+        /// <summary>Incidencia 1505: aviso junto a la línea del cupón recién añadida, mientras el pedido no se guarde.</summary>
+        public const string AVISO_SIN_GUARDAR = "El cupón no quedará aplicado hasta que guarde el pedido.";
+
+        public const string TITULO_SIN_GUARDAR = "Cupón sin guardar";
+
+        /// <summary>Incidencia 1505: lo que se pregunta al ir a albarán o factura con la línea del cupón sin guardar.</summary>
+        public const string PREGUNTA_SIN_GUARDAR =
+            "Ha añadido el cupón pero el pedido todavía no está guardado: si sigue sin guardar, el albarán y la factura saldrán SIN el cupón.\r\n\r\n" +
+            "¿Desea guardar el pedido ahora, con el cupón, antes de continuar?";
+
+        public const string MOTIVO_PEDIDO_FACTURADO = "Este pedido ya está facturado: el cupón se puede usar en el próximo pedido.";
+        public const string MOTIVO_PEDIDO_ALBARANADO = "Este pedido ya tiene albarán: el cupón se puede usar en el próximo pedido.";
+
+        private const short ESTADO_LINEA_ALBARAN = 2;
+        private const short ESTADO_LINEA_FACTURA = 4;
+
+        /// <summary>
+        /// Incidencia 1505 (Paloma, 27/11/26): por qué no se ofrece añadir el cupón a este pedido, o null si se puede. Recibe el
+        /// estado de las líneas de producto del pedido (sin la del cupón). Si todas están ya en albarán o factura (estado ≥ 2) el
+        /// cupón no puede ir en él: «ya está facturado» si todas están facturadas y «ya tiene albarán» si alguna está solo en
+        /// albarán. Sin líneas de producto (pedido nuevo) o con alguna pendiente de albarán, null.
+        /// </summary>
+        public static string MotivoNoSePuedeAnadir(IEnumerable<short> estadosLineasProducto)
+        {
+            List<short> estados = (estadosLineasProducto ?? Enumerable.Empty<short>()).ToList();
+            if (estados.Count == 0 || estados.Any(e => e < ESTADO_LINEA_ALBARAN))
+            {
+                return null;
+            }
+            return estados.All(e => e >= ESTADO_LINEA_FACTURA) ? MOTIVO_PEDIDO_FACTURADO : MOTIVO_PEDIDO_ALBARANADO;
+        }
+
         /// <summary>Solo se anula lo que no se ha usado: Emitido o Activo.</summary>
         public static bool SePuedeAnular(CuponDTO cupon)
         {

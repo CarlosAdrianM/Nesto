@@ -42,10 +42,14 @@ namespace PedidoVentaTests
             Mensaje = "Tiene un cupón de 50,00 € (EV-2610-7K3Q) para un pedido de al menos 100,00 € de productos, hasta el 30/04/2027."
         };
 
-        private static async Task<(DetallePedidoViewModel vm, IServicioCupones cupones)> Vm(CuponDTO cupon, string iva, params LineaPedidoVentaDTO[] lineas)
+        private static Task<(DetallePedidoViewModel vm, IServicioCupones cupones)> Vm(CuponDTO cupon, string iva, params LineaPedidoVentaDTO[] lineas) =>
+            VmCon(cupon, iva, A.Fake<IPedidoVentaService>(), A.Fake<IServicioDialogos>(), lineas);
+
+        private static async Task<(DetallePedidoViewModel vm, IServicioCupones cupones)> VmCon(CuponDTO cupon, string iva, IPedidoVentaService servicio,
+            IServicioDialogos dialogos, params LineaPedidoVentaDTO[] lineas)
         {
-            var vm = new DetallePedidoViewModel(A.Fake<IServicioNavegacion>(), A.Fake<IConfiguracion>(), A.Fake<IPedidoVentaService>(), new WeakReferenceMessenger(),
-                A.Fake<IServicioDialogos>(), A.Fake<IAbridorPedidos>(), A.Fake<IServicioAutenticacion>());
+            var vm = new DetallePedidoViewModel(A.Fake<IServicioNavegacion>(), A.Fake<IConfiguracion>(), servicio, new WeakReferenceMessenger(),
+                dialogos, A.Fake<IAbridorPedidos>(), A.Fake<IServicioAutenticacion>());
             vm.ServicioFechaEntregaAgencia = A.Fake<IServicioFechaEntregaAgencia>();
             vm.ServicioChequesRegalo = A.Fake<IServicioChequesRegalo>();
             IServicioCupones cupones = A.Fake<IServicioCupones>();
@@ -191,6 +195,128 @@ namespace PedidoVentaTests
 
             var (vm2, _) = await Vm(Cupon("Usado", 930001), "G21", Producto(), LineaCupon(picking: 81000));
             Assert.IsFalse(vm2.SePuedeQuitarCupon);
+        }
+
+        // ---------- Incidencia 1505 (Paloma, 27/11/26): se facturó sin el cupón porque no se guardó ----------
+
+        private static LineaPedidoVentaDTO ProductoEnEstado(short estado)
+        {
+            LineaPedidoVentaDTO linea = Producto();
+            linea.estado = estado;
+            return linea;
+        }
+
+        [TestMethod]
+        public async Task PedidoFacturado_NoSeOfreceElCupon_YSeDicePorQue()
+        {
+            var (vm, _) = await Vm(Cupon(), "G21", ProductoEnEstado(4));
+
+            Assert.IsFalse(vm.MostrarAvisoCupon);
+            Assert.IsFalse(vm.AnadirCuponCommand.CanExecute(null));
+            Assert.IsTrue(vm.MostrarCuponNoAplicable);
+            Assert.AreEqual("Este pedido ya está facturado: el cupón se puede usar en el próximo pedido.", vm.MotivoCuponNoSePuedeAnadir);
+
+            vm.AnadirCupon();
+            Assert.IsFalse(vm.pedido.Lineas.Any(l => l.Producto == "CUPONEVENTO"), "Ni llamándolo directamente");
+        }
+
+        [TestMethod]
+        public async Task PedidoAlbaranado_NoSeOfreceElCupon()
+        {
+            var (vm, _) = await Vm(Cupon(), "G21", ProductoEnEstado(2));
+
+            Assert.IsFalse(vm.MostrarAvisoCupon);
+            Assert.AreEqual(ReglasCupon.MOTIVO_PEDIDO_ALBARANADO, vm.MotivoCuponNoSePuedeAnadir);
+        }
+
+        [TestMethod]
+        public async Task ConAlgunaLineaPendiente_SeOfreceElCupon()
+        {
+            var (vm, _) = await Vm(Cupon(), "G21", ProductoEnEstado(4), ProductoEnEstado(1));
+
+            Assert.IsTrue(vm.MostrarAvisoCupon);
+            Assert.IsFalse(vm.MostrarCuponNoAplicable);
+            Assert.IsNull(vm.MotivoCuponNoSePuedeAnadir);
+        }
+
+        [TestMethod]
+        public async Task PedidoFacturado_CuponAdelantable_TampocoSeOfreceAdelantar()
+        {
+            CuponDTO emitido = Cupon("Emitido");
+            emitido.SePuedeAdelantar = true;
+            var (vm, _) = await Vm(emitido, "G21", ProductoEnEstado(4));
+
+            Assert.IsFalse(vm.MostrarAvisoCuponAdelantable);
+            Assert.IsTrue(vm.MostrarCuponNoAplicable);
+        }
+
+        [TestMethod]
+        public async Task AnadirElCupon_QuedaSinGuardarConSuAviso_HastaQueSeGuarda()
+        {
+            var (vm, _) = await Vm(Cupon(), "G21", Producto());
+            vm.MarcarComoGuardado();
+            Assert.IsFalse(vm.TieneCambiosSinGuardar);
+
+            vm.AnadirCuponCommand.Execute(null);
+
+            Assert.IsTrue(vm.HayCuponSinGuardar);
+            Assert.AreEqual("El cupón no quedará aplicado hasta que guarde el pedido.", vm.AvisoCuponSinGuardar);
+            Assert.IsTrue(vm.TieneCambiosSinGuardar, "La foto del guardado no mira las líneas: el cupón cuenta igual");
+
+            vm.MarcarComoGuardado(); // lo que hace el guardado (o volver a leer el pedido)
+
+            Assert.IsFalse(vm.HayCuponSinGuardar);
+            Assert.IsNull(vm.AvisoCuponSinGuardar);
+            Assert.IsFalse(vm.TieneCambiosSinGuardar);
+        }
+
+        [TestMethod]
+        public async Task AnadirYQuitarElCupon_YaNoQuedaNadaSinGuardar()
+        {
+            var (vm, _) = await Vm(Cupon(), "G21", Producto());
+            vm.MarcarComoGuardado();
+
+            vm.AnadirCuponCommand.Execute(null);
+            vm.QuitarCuponCommand.Execute(null);
+
+            Assert.IsFalse(vm.HayCuponSinGuardar);
+            Assert.IsFalse(vm.TieneCambiosSinGuardar);
+        }
+
+        [TestMethod]
+        public async Task GuardarElPedido_ConElCupon_YaNoQuedaSinGuardar()
+        {
+            IPedidoVentaService servicio = A.Fake<IPedidoVentaService>();
+            A.CallTo(() => servicio.modificarPedido(A<PedidoVentaDTO>._)).Returns(new List<AvisoPedidoModel>());
+            var (vm, _) = await VmCon(Cupon(), "G21", servicio, A.Fake<IServicioDialogos>(), Producto());
+            vm.MarcarComoGuardado();
+            vm.AnadirCuponCommand.Execute(null);
+
+            await vm.ModificarPedidoAsync();
+
+            A.CallTo(() => servicio.modificarPedido(A<PedidoVentaDTO>.That.Matches(p => p.Lineas.Any(l => l.CodigoCupon == "EV-2610-7K3Q"))))
+                .MustHaveHappenedOnceExactly();
+            Assert.IsFalse(vm.HayCuponSinGuardar);
+        }
+
+        [TestMethod]
+        public async Task CrearAlbaran_ConElCuponSinGuardar_LoAvisaYSiNoGuardaNoSigue()
+        {
+            IPedidoVentaService servicio = A.Fake<IPedidoVentaService>();
+            IServicioDialogos dialogos = A.Fake<IServicioDialogos>();
+            A.CallTo(() => dialogos.ShowConfirmationAsync(A<string>._, A<string>._)).Returns(Task.FromResult(false));
+            var (vm, _) = await VmCon(Cupon(), "G21", servicio, dialogos, Producto());
+            vm.MarcarComoGuardado();
+            vm.AlmacenUsuario = "ALG";
+            vm.AnadirCuponCommand.Execute(null);
+
+            Assert.IsTrue(vm.CrearAlbaranVentaCommand.CanExecute(null));
+            vm.CrearAlbaranVentaCommand.Execute(null);
+
+            A.CallTo(() => dialogos.ShowConfirmationAsync(ReglasCupon.TITULO_SIN_GUARDAR,
+                A<string>.That.Contains("SIN el cupón"))).MustHaveHappenedOnceExactly();
+            A.CallTo(() => servicio.CrearAlbaranVenta(A<string>._, A<int>._)).MustNotHaveHappened();
+            A.CallTo(() => servicio.modificarPedido(A<PedidoVentaDTO>._)).MustNotHaveHappened();
         }
 
         [TestMethod]
