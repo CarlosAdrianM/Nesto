@@ -43,6 +43,9 @@ namespace Nesto.Modulos.Cliente
         public DateTime Caducidad => Cupon.Caducidad;
         /// <summary>Dónde se usó, desde cuándo vale, hasta cuándo...</summary>
         public string Situacion => ReglasCupon.Situacion(Cupon);
+        /// <summary>Nesto#648 (NestoAPI#910): «Adelantado por Manuel el 26/11/2026 a las 10:32», o null.</summary>
+        public string TextoAdelantado => ReglasCupon.TextoAdelantado(Cupon);
+        public bool HayTextoAdelantado => !string.IsNullOrEmpty(TextoAdelantado);
         public string FacturaOrigen => Cupon.FacturaOrigen?.Trim();
         public bool SePuedeAnular => ReglasCupon.SePuedeAnular(Cupon);
     }

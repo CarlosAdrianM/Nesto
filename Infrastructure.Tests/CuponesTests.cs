@@ -401,6 +401,86 @@ namespace Infrastructure.Tests
             Assert.AreEqual(ReglasCupon.MOTIVO_PEDIDO_ALBARANADO, ReglasCupon.MotivoNoSePuedeAnadir(new short[] { 2 }));
         }
 
+        // Nesto#648 (NestoAPI#910): quién y cuándo adelantó el cupón
+
+        private static CuponDTO Adelantado(string por = "Manuel", DateTime? el = null) => new CuponDTO
+        {
+            Codigo = "EV-2611-7K3Q",
+            Estado = ReglasCupon.ESTADO_ACTIVO,
+            SePuedeUsar = true,
+            Adelantado = true,
+            AdelantadoPor = por,
+            AdelantadoEl = el
+        };
+
+        [TestMethod]
+        public void TextoAdelantado_ConUsuarioYFecha()
+        {
+            Assert.AreEqual("Adelantado por Manuel el 26/11/2026 a las 10:32",
+                ReglasCupon.TextoAdelantado(Adelantado(" Manuel ", new DateTime(2026, 11, 26, 10, 32, 47))));
+            Assert.AreEqual("Adelantado por Manuel el 05/01/2027 a las 09:05",
+                ReglasCupon.TextoAdelantado(Adelantado("Manuel", new DateTime(2027, 1, 5, 9, 5, 0))), "Con ceros y en 24 h");
+        }
+
+        [TestMethod]
+        public void TextoAdelantado_SinUsuario_SinPor()
+        {
+            Assert.AreEqual("Adelantado el 26/11/2026 a las 10:32", ReglasCupon.TextoAdelantado(Adelantado(null, new DateTime(2026, 11, 26, 10, 32, 0))));
+            Assert.AreEqual("Adelantado el 26/11/2026 a las 10:32", ReglasCupon.TextoAdelantado(Adelantado("  ", new DateTime(2026, 11, 26, 10, 32, 0))));
+        }
+
+        [TestMethod]
+        public void TextoAdelantado_SinFecha_SinEl()
+        {
+            Assert.AreEqual("Adelantado por Manuel", ReglasCupon.TextoAdelantado(Adelantado("Manuel")));
+            Assert.AreEqual("Adelantado", ReglasCupon.TextoAdelantado(Adelantado(null)));
+        }
+
+        [TestMethod]
+        public void TextoAdelantado_NoAdelantado_Null()
+        {
+            Assert.IsNull(ReglasCupon.TextoAdelantado(null));
+            Assert.IsNull(ReglasCupon.TextoAdelantado(Cupon()), "Una API anterior no manda Adelantado: false");
+            CuponDTO raro = Adelantado("Manuel", new DateTime(2026, 11, 26, 10, 32, 0));
+            raro.Adelantado = false;
+            Assert.IsNull(ReglasCupon.TextoAdelantado(raro), "Manda Adelantado, no que venga el usuario");
+        }
+
+        [TestMethod]
+        public void Adelantado_SeLeeDelJsonDeLaApi()
+        {
+            CuponDTO cupon = Newtonsoft.Json.JsonConvert.DeserializeObject<CuponDTO>(ACTIVO.TrimEnd('}') +
+                ",\"Adelantado\":true,\"AdelantadoPor\":\"Manuel\",\"AdelantadoEl\":\"2026-11-26T10:32:15\"}");
+            Assert.IsTrue(cupon.Adelantado);
+            Assert.AreEqual("Manuel", cupon.AdelantadoPor);
+            Assert.AreEqual(new DateTime(2026, 11, 26, 10, 32, 15), cupon.AdelantadoEl);
+
+            CuponDTO antiguo = Newtonsoft.Json.JsonConvert.DeserializeObject<CuponDTO>(ACTIVO);
+            Assert.IsFalse(antiguo.Adelantado);
+            Assert.IsNull(antiguo.AdelantadoPor);
+            Assert.IsNull(antiguo.AdelantadoEl);
+        }
+
+        [TestMethod]
+        public void Vista_ExponeElTextoAdelantado_YAvisaAlCambiar()
+        {
+            var vista = new CuponVista();
+            var cambios = new List<string>();
+            vista.PropertyChanged += (s, e) => cambios.Add(e.PropertyName);
+            Assert.IsNull(vista.TextoAdelantado);
+            Assert.IsFalse(vista.HayTextoAdelantado);
+
+            vista.Aplicar(Adelantado("Manuel", new DateTime(2026, 11, 26, 10, 32, 0)));
+
+            Assert.AreEqual("Adelantado por Manuel el 26/11/2026 a las 10:32", vista.TextoAdelantado);
+            Assert.IsTrue(vista.HayTextoAdelantado);
+            CollectionAssert.Contains(cambios, nameof(CuponVista.TextoAdelantado));
+            CollectionAssert.Contains(cambios, nameof(CuponVista.HayTextoAdelantado));
+
+            vista.Aplicar(Cupon());
+            Assert.IsFalse(vista.HayTextoAdelantado);
+        }
+
         #endregion
     }
 }

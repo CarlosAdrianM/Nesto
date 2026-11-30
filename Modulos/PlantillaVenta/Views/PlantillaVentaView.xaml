@@ -44,6 +44,9 @@
                     Visibility="{Binding Cupon.HayCupon, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <StackPanel>
                     <TextBlock Text="{Binding Cupon.Mensaje}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                    <!-- Nesto#648 (NestoAPI#910): quién y cuándo lo adelantó, en pequeño y gris -->
+                    <TextBlock Text="{Binding Cupon.TextoAdelantado}" TextWrapping="Wrap" FontSize="10" Foreground="Gray" Margin="0,2,0,0"
+                               Visibility="{Binding Cupon.HayTextoAdelantado, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <CheckBox Content="{Binding Cupon.TextoUsar}" IsChecked="{Binding UsarCupon, Mode=TwoWay}" Margin="0,4,0,0"
                               Foreground="{DynamicResource {x:Static SystemColors.InfoTextBrushKey}}"
                               ToolTip="Añade al pedido la línea del cupón (descuenta su importe con el IVA incluido). Para quitarlo, desmarque la casilla."

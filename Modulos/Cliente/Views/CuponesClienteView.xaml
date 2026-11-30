@@ -54,7 +54,18 @@
                 <DataGridTextColumn Header="Válido desde" Binding="{Binding ValidoDesde, StringFormat=d}" Width="Auto"/>
                 <DataGridTextColumn Header="Caduca" Binding="{Binding Caducidad, StringFormat=d}" Width="Auto"/>
                 <DataGridTextColumn Header="Origen" Binding="{Binding Origen}" Width="2*"/>
-                <DataGridTextColumn Header="Situación" Binding="{Binding Situacion}" Width="3*"/>
+                <!-- Nesto#648 (NestoAPI#910): debajo de la situación, quién y cuándo lo adelantó, en pequeño y gris -->
+                <DataGridTemplateColumn Header="Situación" Width="3*" SortMemberPath="Situacion">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Situacion}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding TextoAdelantado}" TextWrapping="Wrap" FontSize="10" Foreground="Gray"
+                                           Visibility="{Binding HayTextoAdelantado, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Factura del curso" Binding="{Binding FacturaOrigen}" Width="Auto"/>
             </DataGrid.Columns>
         </DataGrid>

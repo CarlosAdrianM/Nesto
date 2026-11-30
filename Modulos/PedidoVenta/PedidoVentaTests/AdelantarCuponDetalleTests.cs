@@ -146,5 +146,19 @@ namespace PedidoVentaTests
             Assert.AreEqual("Emitido", vm.Cupon.Cupon.Estado);
             Assert.IsFalse(vm.pedido.Lineas.Any(l => l.Producto == "CUPONEVENTO"));
         }
+
+        [TestMethod]
+        public async Task CuponYaAdelantado_ElDetalleDiceQuienYCuando()
+        {
+            CuponDTO cupon = Cupon("Activo");
+            cupon.Adelantado = true;
+            cupon.AdelantadoPor = "Manuel";
+            cupon.AdelantadoEl = new DateTime(2026, 11, 26, 10, 32, 0);
+            var (vm, _, _) = await Vm(cupon);
+
+            Assert.IsTrue(vm.MostrarAvisoCupon);
+            Assert.AreEqual("Adelantado por Manuel el 26/11/2026 a las 10:32", vm.Cupon.TextoAdelantado);
+            Assert.IsTrue(vm.Cupon.HayTextoAdelantado);
+        }
     }
 }

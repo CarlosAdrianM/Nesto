@@ -294,5 +294,25 @@ namespace ClienteTests
         {
             Assert.IsNull(CuponesClienteViewModel.LeerPedidoMinimo(texto));
         }
+
+        [TestMethod]
+        public async Task CuponAdelantado_LaFilaDiceQuienYCuando()
+        {
+            CuponDTO adelantado = Cupon("EV-2611-DDDD", "Usado", new DateTime(2026, 11, 1));
+            adelantado.Adelantado = true;
+            adelantado.AdelantadoPor = "Manuel";
+            adelantado.AdelantadoEl = new DateTime(2026, 11, 26, 10, 32, 0);
+            Devuelve(adelantado, Cupon("EV-2610-BBBB", "Activo", new DateTime(2026, 10, 1)));
+            var vm = Vm();
+
+            await vm.CargarAsync("1", "15191", "0");
+
+            CuponClienteFila fila = vm.Cupones.Single(c => c.Codigo == "EV-2611-DDDD");
+            Assert.AreEqual("Adelantado por Manuel el 26/11/2026 a las 10:32", fila.TextoAdelantado);
+            Assert.IsTrue(fila.HayTextoAdelantado);
+            CuponClienteFila normal = vm.Cupones.Single(c => c.Codigo == "EV-2610-BBBB");
+            Assert.IsNull(normal.TextoAdelantado);
+            Assert.IsFalse(normal.HayTextoAdelantado);
+        }
     }
 }

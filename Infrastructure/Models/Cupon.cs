@@ -61,6 +61,15 @@ namespace Nesto.Infrastructure.Models
         /// motivo (<c>POST api/Cupones/{codigo}/Adelantar</c>). Con una API anterior no viene: false.
         /// </summary>
         public bool SePuedeAdelantar { get; set; }
+        /// <summary>
+        /// Nesto#648 (NestoAPI#910): el cupón se adelantó como excepción (se usó antes de la fecha en que empezaba a valer). Con
+        /// una API anterior no viene: false.
+        /// </summary>
+        public bool Adelantado { get; set; }
+        /// <summary>Nesto#648 (NestoAPI#910): quién lo adelantó (usuario sin dominio). Null si no está adelantado.</summary>
+        public string AdelantadoPor { get; set; }
+        /// <summary>Nesto#648 (NestoAPI#910): cuándo se adelantó (fecha y hora). Null si no está adelantado.</summary>
+        public DateTime? AdelantadoEl { get; set; }
     }
 
     /// <summary>Nesto#648 (NestoAPI#885): <c>POST api/Cupones/{codigo}/Adelantar</c>, motivo obligatorio (1..500).</summary>
@@ -284,6 +293,28 @@ namespace Nesto.Infrastructure.Models
             return cupon != null && !cupon.SePuedeUsar && cupon.SePuedeAdelantar && !string.IsNullOrWhiteSpace(cupon.Codigo);
         }
 
+        /// <summary>
+        /// Nesto#648 (NestoAPI#910): «Adelantado por Manuel el 26/11/2026 a las 10:32». Sin usuario, sin «por»; sin fecha, sin
+        /// «el …». Null si el cupón no está adelantado.
+        /// </summary>
+        public static string TextoAdelantado(CuponDTO cupon)
+        {
+            if (cupon == null || !cupon.Adelantado)
+            {
+                return null;
+            }
+            string texto = "Adelantado";
+            if (!string.IsNullOrWhiteSpace(cupon.AdelantadoPor))
+            {
+                texto += $" por {cupon.AdelantadoPor.Trim()}";
+            }
+            if (cupon.AdelantadoEl.HasValue)
+            {
+                texto += $" el {Fecha(cupon.AdelantadoEl.Value)} a las {cupon.AdelantadoEl.Value.ToString("HH:mm", Espanol)}";
+            }
+            return texto;
+        }
+
         /// <summary>Incidencia 1505: aviso junto a la línea del cupón recién añadida, mientras el pedido no se guarde.</summary>
         public const string AVISO_SIN_GUARDAR = "El cupón no quedará aplicado hasta que guarde el pedido.";
 
@@ -345,6 +376,8 @@ namespace Nesto.Infrastructure.Models
                     OnPropertyChanged(nameof(NoSePuedeUsar));
                     OnPropertyChanged(nameof(SePuedeAdelantar));
                     OnPropertyChanged(nameof(Mensaje));
+                    OnPropertyChanged(nameof(TextoAdelantado));
+                    OnPropertyChanged(nameof(HayTextoAdelantado));
                     OnPropertyChanged(nameof(TextoUsar));
                     OnPropertyChanged(nameof(TextoAnadir));
                     OnPropertyChanged(nameof(Importe));
@@ -360,6 +393,9 @@ namespace Nesto.Infrastructure.Models
         /// <summary>Nesto#648: todavía no vale, pero se puede adelantar como excepción («Usar ya (excepción)»).</summary>
         public bool SePuedeAdelantar => ReglasCupon.SePuedeAdelantar(Cupon);
         public string Mensaje => ReglasCupon.Mensaje(Cupon);
+        /// <summary>Nesto#648 (NestoAPI#910): «Adelantado por Manuel el 26/11/2026 a las 10:32», o null.</summary>
+        public string TextoAdelantado => ReglasCupon.TextoAdelantado(Cupon);
+        public bool HayTextoAdelantado => !string.IsNullOrEmpty(TextoAdelantado);
         public string TextoUsar => ReglasCupon.TextoUsar(Cupon);
         public string TextoAnadir => ReglasCupon.TextoAnadir(Cupon);
         /// <summary>IVA incluido.</summary>

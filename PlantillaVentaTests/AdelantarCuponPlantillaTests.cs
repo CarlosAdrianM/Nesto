@@ -112,5 +112,20 @@ namespace PlantillaVentaTests
             Assert.IsTrue(vm.PuedeAdelantarCupon);
             Assert.IsFalse(vm.PuedeUsarCupon);
         }
+
+        [TestMethod]
+        public async Task CuponYaAdelantado_LaPlantillaDiceQuienYCuando()
+        {
+            CuponDTO cupon = Cupon("Activo");
+            cupon.Adelantado = true;
+            cupon.AdelantadoPor = "Manuel";
+            cupon.AdelantadoEl = new DateTime(2026, 11, 26, 10, 32, 0);
+            var (vm, _, _) = CrearViewModel(cupon);
+            await vm.CargarCuponAsync();
+
+            Assert.IsTrue(vm.PuedeUsarCupon);
+            Assert.AreEqual("Adelantado por Manuel el 26/11/2026 a las 10:32", vm.Cupon.TextoAdelantado);
+            Assert.IsTrue(vm.Cupon.HayTextoAdelantado);
+        }
     }
 }
