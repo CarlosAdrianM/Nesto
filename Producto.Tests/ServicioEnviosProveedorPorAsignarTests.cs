@@ -206,5 +206,49 @@ namespace Producto.Tests
             Assert.IsFalse(envio.Candidatos[1].DePendientes);
             Assert.IsNull(envio.Candidatos[1].MotivoDePendientes);
         }
+
+        [TestMethod]
+        public async Task LeerPorAsignar_IntentoFallido_TraduceElEstadoYEnsenaElDiaYElMotivo()
+        {
+            // NestoAPI#857k (caso SEUR PV26-58844): el intento fallido es el correo más reciente con estado
+            const string json = @"{""Envios"":[{""Clave"":101,""Agencia"":""SEUR"",""Codigos"":[""PV26-58844""],
+                ""Correos"":[{""Id"":101,""Recibido"":""2026-11-26T10:00:00"",""EstadoEnvio"":""EnCamino""},
+                {""Id"":102,""Recibido"":""2026-11-27T16:57:00"",""EstadoEnvio"":""IntentoFallido"",""IntentoFallidoDia"":""2026-11-27T00:00:00"",""MotivoIntentoFallido"":""AUSENCIA""},
+                {""Id"":103,""Recibido"":""2026-11-27T18:00:00""}]}],""PedidosEnAire"":[]}";
+            var handler = new HandlerFalso(_ => Json(HttpStatusCode.OK, json));
+
+            EnviosProveedorPorAsignar leido = await Crear(handler).LeerPorAsignar(7);
+
+            EnvioProveedorPorAsignar envio = leido.Envios.Single();
+            Assert.AreEqual("En camino", envio.Correos[0].EstadoCompletoTexto);
+            Assert.AreEqual("Intento de entrega fallido", envio.Correos[1].EstadoEnvioTexto);
+            Assert.AreEqual("Intento fallido el 27/11 (AUSENCIA)", envio.Correos[1].IntentoFallidoTexto);
+            Assert.IsFalse(envio.Correos[2].HayEstado, "Sin estado, sin texto");
+            Assert.AreEqual("Intento de entrega fallido  ·  Intento fallido el 27/11 (AUSENCIA)", envio.EstadoEnvioTexto);
+            Assert.IsTrue(envio.HayEstadoEnvio);
+        }
+
+        [TestMethod]
+        public async Task LeerPorAsignar_EstadoQueNestoNoConoce_NoRompeLaCargaYSeEnsenaTalCual()
+        {
+            const string json = @"{""Envios"":[{""Clave"":101,""Correos"":[{""Id"":101,""Recibido"":""2026-11-27T10:00:00"",""EstadoEnvio"":""EnAduana""}]},
+                {""Clave"":102,""Correos"":[{""Id"":102,""Recibido"":""2026-11-27T10:00:00""}]}],""PedidosEnAire"":[]}";
+            var handler = new HandlerFalso(_ => Json(HttpStatusCode.OK, json));
+
+            EnviosProveedorPorAsignar leido = await Crear(handler).LeerPorAsignar(7);
+
+            Assert.AreEqual("EnAduana", leido.Envios[0].EstadoEnvioTexto);
+            Assert.AreEqual(string.Empty, leido.Envios[1].EstadoEnvioTexto, "La API de antes no manda estado: nada");
+            Assert.IsFalse(leido.Envios[1].HayEstadoEnvio);
+        }
+
+        [TestMethod]
+        public void TextoIntentoFallido_SinMotivoSinParentesis_YSinDiaVacio()
+        {
+            Assert.AreEqual("Intento fallido el 27/11", CorreoEnvioProveedor.TextoIntentoFallido(new DateTime(2026, 11, 27), " "));
+            Assert.AreEqual(string.Empty, CorreoEnvioProveedor.TextoIntentoFallido(null, "AUSENCIA"));
+            Assert.AreEqual("Entrega reprogramada", CorreoEnvioProveedor.TextoEstadoEnvio("Reprogramada"));
+            Assert.AreEqual("En reparto", CorreoEnvioProveedor.TextoEstadoEnvio(" EnReparto "));
+        }
 }
 }

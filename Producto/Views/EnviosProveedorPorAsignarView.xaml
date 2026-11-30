@@ -110,6 +110,11 @@
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="Entrega estimada (según el correo)" Style="{StaticResource Etiqueta}" />
                                     <TextBlock Text="{Binding EnvioSeleccionado.EntregaEstimadaTexto}" Style="{StaticResource Dato}" />
+                                    <!-- 30/11/26 (NestoAPI#857k): el estado que dice la agencia en su último correo, p. ej. «Intento de entrega fallido  ·  Intento fallido el 27/11 (AUSENCIA)» -->
+                                    <TextBlock Text="Estado (según la agencia)" Style="{StaticResource Etiqueta}"
+                                               Visibility="{Binding EnvioSeleccionado.HayEstadoEnvio, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}" />
+                                    <TextBlock Text="{Binding EnvioSeleccionado.EstadoEnvioTexto}" Style="{StaticResource Dato}" TextWrapping="Wrap"
+                                               Visibility="{Binding EnvioSeleccionado.HayEstadoEnvio, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}" />
                                     <TextBlock Text="Fecha de recepción que se pondría" Style="{StaticResource Etiqueta}" />
                                     <TextBlock Text="{Binding EnvioSeleccionado.FechaRecepcionPropuestaTexto}" Style="{StaticResource Dato}" FontWeight="SemiBold" />
                                 </StackPanel>
@@ -143,6 +148,8 @@
                                                     <Run Text="{Binding Recibido, StringFormat='dd/MM/yy HH:mm', Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Remitente, Mode=OneWay}" />
                                                 </TextBlock>
                                                 <TextBlock Text="{Binding Asunto}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding EstadoCompletoTexto}" Opacity="0.8" FontStyle="Italic" TextWrapping="Wrap"
+                                                           Visibility="{Binding HayEstado, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                 <TextBlock Text="{Binding Extracto}" TextWrapping="Wrap" MaxHeight="80" TextTrimming="CharacterEllipsis"
                                                            ToolTip="{Binding Extracto}" />
                                             </StackPanel>

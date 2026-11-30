@@ -162,6 +162,20 @@ namespace Nesto.Modules.Producto
         [JsonIgnore]
         public string BultosKilosSufijo => string.IsNullOrEmpty(BultosKilosTexto) ? string.Empty : "  ·  " + BultosKilosTexto;
 
+        /// <summary>
+        /// 30/11/26 (NestoAPI#857k): el estado que dice la agencia en el correo MÁS RECIENTE del envío que lo trae
+        /// («Intento de entrega fallido  ·  Intento fallido el 27/11 (AUSENCIA)»); vacío si ninguno lo dice.
+        /// </summary>
+        [JsonIgnore]
+        public string EstadoEnvioTexto => (Correos ?? new List<CorreoEnvioProveedor>())
+            .Where(c => c != null && c.HayEstado)
+            .OrderByDescending(c => c.Recibido)
+            .Select(c => c.EstadoCompletoTexto)
+            .FirstOrDefault() ?? string.Empty;
+
+        [JsonIgnore]
+        public bool HayEstadoEnvio => !string.IsNullOrEmpty(EstadoEnvioTexto);
+
         [JsonIgnore]
         public string FechaRecepcionPropuestaTexto => FechaRecepcionPropuesta.ToString("dddd dd/MM/yy", CultureInfo.GetCultureInfo("es-ES"));
 
@@ -218,8 +232,60 @@ namespace Nesto.Modules.Producto
             return partes.Count == 0 ? null : string.Join(" · ", partes);
         }
 
+        /// <summary>
+        /// NestoAPI#857f/#857k: EnCamino, EnReparto, Reprogramada, Entregado o IntentoFallido según la propia agencia; null si no lo dice.
+        /// Se lee como texto (no como enumerado) para que un estado nuevo de la API no rompa la carga.
+        /// </summary>
+        public string EstadoEnvio { get; set; }
+        /// <summary>NestoAPI#857k (30/11/26): con EstadoEnvio «IntentoFallido», el día que la agencia intentó entregarlo; null si no.</summary>
+        public DateTime? IntentoFallidoDia { get; set; }
+        /// <summary>NestoAPI#857k: el motivo del intento fallido tal como lo dice la agencia («AUSENCIA»); null si no lo dice.</summary>
+        public string MotivoIntentoFallido { get; set; }
+
         [JsonIgnore]
         public string Remitente => string.IsNullOrWhiteSpace(RemitenteDireccion) ? RemitenteDominio?.Trim() : RemitenteDireccion.Trim();
+
+        /// <summary>«Intento de entrega fallido», «En reparto»…; un estado que Nesto no conoce, tal cual; vacío si no viene.</summary>
+        [JsonIgnore]
+        public string EstadoEnvioTexto => TextoEstadoEnvio(EstadoEnvio);
+
+        /// <summary>«Intento fallido el 27/11 (AUSENCIA)», sin el paréntesis si no hay motivo; vacío si no viene el día.</summary>
+        [JsonIgnore]
+        public string IntentoFallidoTexto => TextoIntentoFallido(IntentoFallidoDia, MotivoIntentoFallido);
+
+        /// <summary>Lo que se pinta del estado en la pantalla: «Intento de entrega fallido · Intento fallido el 27/11 (AUSENCIA)»; vacío si nada.</summary>
+        [JsonIgnore]
+        public string EstadoCompletoTexto => string.Join("  ·  ", new[] { EstadoEnvioTexto, IntentoFallidoTexto }.Where(t => !string.IsNullOrEmpty(t)));
+
+        [JsonIgnore]
+        public bool HayEstado => !string.IsNullOrEmpty(EstadoCompletoTexto);
+
+        public static string TextoEstadoEnvio(string estado)
+        {
+            if (string.IsNullOrWhiteSpace(estado))
+            {
+                return string.Empty;
+            }
+            switch (estado.Trim())
+            {
+                case "EnCamino": return "En camino";
+                case "EnReparto": return "En reparto";
+                case "Reprogramada": return "Entrega reprogramada";
+                case "Entregado": return "Entregado";
+                case "IntentoFallido": return "Intento de entrega fallido";
+                default: return estado.Trim();
+            }
+        }
+
+        public static string TextoIntentoFallido(DateTime? dia, string motivo)
+        {
+            if (!dia.HasValue)
+            {
+                return string.Empty;
+            }
+            string texto = "Intento fallido el " + dia.Value.ToString("dd/MM", CultureInfo.GetCultureInfo("es-ES"));
+            return string.IsNullOrWhiteSpace(motivo) ? texto : $"{texto} ({motivo.Trim()})";
+        }
     }
 
     /// <summary>
