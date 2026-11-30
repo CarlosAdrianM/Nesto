@@ -2326,6 +2326,7 @@ Public Class PlantillaVentaViewModel
                 SeleccionarElCliente(value)
             End If
             If _clienteSeleccionado.cliente = Constantes.Clientes.Especiales.EL_EDEN Then
+                _peticionesFechaMinima += 1 ' caso 931892: una respuesta pendiente de antes no pisa el «hoy» de El Edén
                 fechaMinimaEntrega = Date.Today
                 PonerFechaEntregaAutomatica(Date.Today)
             End If
@@ -3154,11 +3155,19 @@ Public Class PlantillaVentaViewModel
     ''' </summary>
     Friend Function RecalcularFechaMinimaEntregaAsync() As Task
         _claveFechaMinimaPedida = ClaveFechaMinima()
-        Return PedirYAplicarFechaMinimaAsync()
+        _peticionesFechaMinima += 1
+        Return PedirYAplicarFechaMinimaAsync(_peticionesFechaMinima)
     End Function
 
-    Private Async Function PedirYAplicarFechaMinimaAsync() As Task
+    ' Caso 931892: cada petición lleva su número; la que llega cuando ya se ha pedido otra (otra dirección, otro almacén)
+    ' se descarta, para que una respuesta lenta de una selección anterior no pise la de la actual.
+    Private _peticionesFechaMinima As Integer
+
+    Private Async Function PedirYAplicarFechaMinimaAsync(peticion As Integer) As Task
         Dim fechaMinima As Date = Await ObtenerFechaMinimaEntregaAsync()
+        If peticion <> _peticionesFechaMinima Then
+            Return
+        End If
         If fechaMinima > Date.MinValue Then
             fechaMinimaEntrega = fechaMinima
         End If

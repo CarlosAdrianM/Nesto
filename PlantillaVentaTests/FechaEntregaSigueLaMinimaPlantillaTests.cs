@@ -166,6 +166,24 @@ namespace PlantillaVentaTests
         }
 
         [TestMethod]
+        public void UnaRespuestaLentaDeLaDireccionAnterior_NoPisaLaDeLaActual()
+        {
+            var vm = CrearViewModel();
+            var lenta = new TaskCompletionSource<DateTime>();
+            A.CallTo(() => _servicio.CalcularFechaEntrega(A<DateTime>._, "16", A<string>._)).Returns(lenta.Task);
+            MinimaPorRuta("00", LUNES);
+
+            vm.direccionEntregaSeleccionada = Direccion("0", "16"); // su respuesta no ha llegado
+            vm.direccionEntregaSeleccionada = Direccion("1", "00");
+            Assert.AreEqual(LUNES, vm.fechaEntrega);
+
+            lenta.SetResult(MARTES); // llega tarde la de la dirección anterior (sin contexto, la continuación corre aquí mismo)
+
+            Assert.AreEqual(LUNES, vm.fechaMinimaEntrega, "Manda la petición de la dirección elegida, no la que llega la última");
+            Assert.AreEqual(LUNES, vm.fechaEntrega);
+        }
+
+        [TestMethod]
         public void SiFallaLaApi_NoSeTocaLaFecha()
         {
             var vm = CrearViewModel();
