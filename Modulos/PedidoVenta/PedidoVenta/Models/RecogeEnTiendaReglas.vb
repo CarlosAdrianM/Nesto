@@ -40,6 +40,24 @@ Public NotInheritable Class RecogeEnTiendaReglas
     End Function
 
     ''' <summary>
+    ''' La ruta de recogida de cada tienda, la misma que pone la API al grabar (NestoAPI TiendasRecogida: ALG → AM, ALC → ALC,
+    ''' REI → REI). Nothing si el almacén no es una tienda de recogida. Caso 931892: con ella se pide la fecha mínima de un
+    ''' pedido que se recoge (en Algete, AM da hoy; la ruta de la dirección, p. ej. «00», da el día siguiente tras el corte).
+    ''' </summary>
+    Public Shared Function RutaDeRecogida(almacen As String) As String
+        Select Case Limpio(almacen)
+            Case Constantes.Almacenes.ALMACEN_ALGETE
+                Return "AM"
+            Case Constantes.Almacenes.ALMACEN_ALCOBENDAS
+                Return "ALC"
+            Case Constantes.Almacenes.ALMACEN_REINA
+                Return "REI"
+            Case Else
+                Return Nothing
+        End Select
+    End Function
+
+    ''' <summary>
     ''' Lo que se ve en la casilla: siempre marcada donde se recoge siempre; en Algete, lo que haya elegido el usuario o, si no
     ''' la ha tocado, lo que dice la ruta; desmarcada en el resto.
     ''' </summary>

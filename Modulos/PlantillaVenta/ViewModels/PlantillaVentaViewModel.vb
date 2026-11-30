@@ -1840,6 +1840,11 @@ Public Class PlantillaVentaViewModel
             Next
             ' Nesto#543: modos, ofertas sugeridas, fecha de agencia... son del pedido de productos: sin cursos
             QuitarLineasCurso(pedido)
+            ' Caso 931728 (NestoAPI, 30/11/26): la API sugiere «Según vaya entrando» a un pedido de Algete que se recoge en
+            ' tienda si la ruta es de recogida o viene la marca. Aquí va lo que se VE en la casilla (también sin tocarla);
+            ' al grabar solo viaja si se ha tocado (RecogeEnTiendaParaGuardar).
+            pedido.RecogeEnTienda = If(RecogeEnTienda, CType(True, Boolean?), RecogeEnTiendaParaGuardar)
+            pedido.RecogeEnTiendaTocado = pedido.RecogeEnTienda.HasValue
             Return pedido
         Catch ex As Exception
             Return Nothing
@@ -3182,14 +3187,29 @@ Public Class PlantillaVentaViewModel
     End Sub
 
     Private Function ClaveFechaMinima() As String
-        Return $"{clienteSeleccionado?.cliente?.Trim()}|{direccionEntregaSeleccionada?.ruta?.Trim()}|{almacenSeleccionado?.Codigo?.Trim()}"
+        Return $"{clienteSeleccionado?.cliente?.Trim()}|{RutaParaFechaMinima()?.Trim()}|{almacenSeleccionado?.Codigo?.Trim()}"
+    End Function
+
+    ''' <summary>
+    ''' Caso 931892 (Carlos 30/11/26: «pudiendo servir antes, es tontería servir después»): con «Recoge en tienda», la ruta de
+    ''' recogida del almacén (ALG → AM, ALC → ALC, REI → REI, como la pone la API al grabar); si no, la de la dirección de
+    ''' entrega. En Algete, AM da hoy y la ruta de la dirección (p. ej. «00») daba el día siguiente después del corte.
+    ''' </summary>
+    Friend Function RutaParaFechaMinima() As String
+        If RecogeEnTienda Then
+            Dim rutaRecogida As String = RecogeEnTiendaReglas.RutaDeRecogida(almacenSeleccionado?.Codigo)
+            If rutaRecogida IsNot Nothing Then
+                Return rutaRecogida
+            End If
+        End If
+        Return direccionEntregaSeleccionada?.ruta
     End Function
 
     Public Async Function ObtenerFechaMinimaEntregaAsync() As Task(Of Date)
         Try
             Return If(clienteSeleccionado?.cliente = Constantes.Clientes.Especiales.EL_EDEN,
                 Await Task.FromResult(Date.Today),
-                Await servicio.CalcularFechaEntrega(Date.Now, direccionEntregaSeleccionada?.ruta, almacenSeleccionado?.Codigo))
+                Await servicio.CalcularFechaEntrega(Date.Now, RutaParaFechaMinima(), almacenSeleccionado?.Codigo))
         Catch ex As Exception
             dialogService.ShowError(ex.Message)
             Return Nothing
@@ -3930,6 +3950,12 @@ Public Class PlantillaVentaViewModel
             _recogeEnTiendaTocado = True
             NotificarRecogeEnTienda()
             CargarInfoPortesConDebounce()
+            ' Caso 931892: con recogida la fecha mínima es la de la ruta de recogida (en Algete, AM: hoy); la fecha la sigue
+            ' mientras nadie la haya elegido a mano (setter de fechaMinimaEntrega)
+            RecalcularFechaMinimaSiCambiaLaRuta()
+            ' Caso 931728 (NestoAPI): un pedido de Algete que se recoge sugiere «Según vaya entrando»; la marca va en la
+            ' pregunta (PrepararPedidoParaSugerencias), así que cambia la huella y se vuelve a preguntar
+            PedirSugerenciasConDebounce()
         End Set
     End Property
 

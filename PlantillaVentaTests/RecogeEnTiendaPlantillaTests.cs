@@ -188,5 +188,99 @@ namespace PlantillaVentaTests
 
             Assert.AreEqual(true, borrador.RecogeEnTienda);
         }
+
+        // --- Caso 931892 (Carlos 30/11/26): la fecha mínima con «Recoge en tienda» es la de la ruta de recogida ---
+
+        private static readonly System.DateTime LUNES = new System.DateTime(2026, 11, 30);
+        private static readonly System.DateTime MARTES = new System.DateTime(2026, 12, 1);
+        private static readonly System.DateTime JUEVES = new System.DateTime(2026, 12, 3);
+
+        private void MinimaPorRuta(string ruta, System.DateTime fecha) =>
+            A.CallTo(() => _servicio.CalcularFechaEntrega(A<System.DateTime>._, ruta, A<string>._)).Returns(Task.FromResult(fecha));
+
+        [TestMethod]
+        public void Algete_MarcarRecoge_LaMinimaEsLaDeAM_YDesmarcarVuelveALaDeLaDireccion()
+        {
+            var vm = CrearViewModel(ruta: "00");
+            MinimaPorRuta("00", MARTES); // después del corte del picking
+            MinimaPorRuta("AM", LUNES);  // se recoge hoy
+            vm.direccionEntregaSeleccionada = new DireccionesEntregaCliente { contacto = "0", ruta = "00", codigoPostal = "28119" };
+            Assert.AreEqual(MARTES, vm.fechaEntrega);
+
+            vm.RecogeEnTienda = true;
+
+            Assert.AreEqual("AM", vm.RutaParaFechaMinima());
+            Assert.AreEqual(LUNES, vm.fechaMinimaEntrega);
+            Assert.AreEqual(LUNES, vm.fechaEntrega, "Pudiendo servir antes, es tontería servir después");
+
+            vm.RecogeEnTienda = false;
+
+            Assert.AreEqual("00", vm.RutaParaFechaMinima());
+            Assert.AreEqual(MARTES, vm.fechaEntrega);
+        }
+
+        [TestMethod]
+        public void Algete_MarcarRecoge_ConUnaFechaElegidaAMano_SeRespeta()
+        {
+            var vm = CrearViewModel(ruta: "00");
+            MinimaPorRuta("00", MARTES);
+            MinimaPorRuta("AM", LUNES);
+            vm.direccionEntregaSeleccionada = new DireccionesEntregaCliente { contacto = "0", ruta = "00", codigoPostal = "28119" };
+            vm.fechaEntrega = JUEVES; // el cliente pasará el jueves
+
+            vm.RecogeEnTienda = true;
+
+            Assert.AreEqual(LUNES, vm.fechaMinimaEntrega);
+            Assert.AreEqual(JUEVES, vm.fechaEntrega);
+        }
+
+        [TestMethod]
+        public void RutaParaFechaMinima_AlcobendasYReina_LaDeSuTienda()
+        {
+            var vm = CrearViewModel("ALC", "00");
+            vm.direccionEntregaSeleccionada = new DireccionesEntregaCliente { contacto = "0", ruta = "00" };
+            Assert.AreEqual("ALC", vm.RutaParaFechaMinima());
+
+            vm.almacenSeleccionado = new Sede { Codigo = "REI", Nombre = "REI" };
+            Assert.AreEqual("REI", vm.RutaParaFechaMinima());
+        }
+
+        [TestMethod]
+        public void RutaDeRecogida_ComoLaApi()
+        {
+            Assert.AreEqual("AM", RecogeEnTiendaReglas.RutaDeRecogida("ALG "));
+            Assert.AreEqual("ALC", RecogeEnTiendaReglas.RutaDeRecogida("alc"));
+            Assert.AreEqual("REI", RecogeEnTiendaReglas.RutaDeRecogida("REI"));
+            Assert.IsNull(RecogeEnTiendaReglas.RutaDeRecogida("AMZ"));
+            Assert.IsNull(RecogeEnTiendaReglas.RutaDeRecogida(null));
+        }
+
+        [TestMethod]
+        public void Algete_LaPreguntaDeModosLlevaLaMarca_YMarcarCambiaLaHuella()
+        {
+            // Caso 931728 (NestoAPI): la API sugiere «Según vaya entrando» si se recoge; sin la marca en la pregunta no lo sabía,
+            // y con la misma huella ni siquiera se volvía a preguntar al marcar la casilla
+            var vm = CrearViewModel();
+            PedidoVentaDTO sinMarcar = vm.PrepararPedidoParaSugerencias();
+            Assert.IsNull(sinMarcar.RecogeEnTienda);
+
+            vm.RecogeEnTienda = true;
+            PedidoVentaDTO marcada = vm.PrepararPedidoParaSugerencias();
+
+            Assert.AreEqual(true, marcada.RecogeEnTienda);
+            StringAssert.Contains(JsonConvert.SerializeObject(marcada), "\"RecogeEnTienda\":true");
+            Assert.AreNotEqual(PlantillaVentaViewModel.HuellaPedidoOpcionesModos(sinMarcar), PlantillaVentaViewModel.HuellaPedidoOpcionesModos(marcada));
+        }
+
+        [TestMethod]
+        public void Algete_ConRutaDeRecogidaEnLaFichaSinTocarla_LaPreguntaTambienLlevaLaMarca()
+        {
+            var vm = CrearViewModel(ruta: "AM");
+
+            PedidoVentaDTO pedido = vm.PrepararPedidoParaSugerencias();
+
+            Assert.AreEqual(true, pedido.RecogeEnTienda);
+            Assert.IsNull(vm.RecogeEnTiendaParaGuardar, "Al grabar sigue sin viajar si no se ha tocado");
+        }
     }
 }
