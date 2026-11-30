@@ -177,6 +177,8 @@ Public Class PlantillaVentaViewModel
         messenger.Register(Of ClienteCreadoMensaje)(Me, Sub(r, m) DirectCast(r, PlantillaVentaViewModel).ActualizarCliente(m.Value))
         ' Nesto#544 (corte 2): «✓ Añadir» desde la cinta del rapport, si esta plantilla es de ese cliente
         messenger.Register(Of AnadirProductoSugeridoMensaje)(Me, Sub(r, m) DirectCast(r, PlantillaVentaViewModel).AlPedirProductoSugerido(m))
+        ' Caso 931892: el aviso «podría salir antes» sigue a la fecha y a la mínima
+        AddHandler PropertyChanged, AddressOf AlCambiarFechaParaAvisoAdelantar
 
     End Sub
 
@@ -3205,6 +3207,93 @@ Public Class PlantillaVentaViewModel
         Return direccionEntregaSeleccionada?.ruta
     End Function
 
+#Region "Caso 931892: al modificar un pedido, avisar si podría salir antes"
+    ' Lo que se sabe del pedido cargado con «Modificar con la plantilla» (lo pone CargarPedidoParaModificarAsync). El aviso
+    ' solo vale para ESE pedido y mientras su fecha siga siendo la que traía: adelantarla o cambiarla lo quita.
+    Private _avisoFechaNumeroPedido As Integer?
+    Private _avisoFechaPedido As Date
+    Private _avisoFechaEsPresupuesto As Boolean
+    Private _avisoFechaCliente As String
+    Private _avisoFechaHayPicking As Boolean
+
+    Friend Sub PrepararAvisoAdelantarFecha(pedido As PedidoParaPlantillaModel)
+        If pedido Is Nothing OrElse pedido.NumeroPedido = 0 OrElse Not pedido.FechaEntrega.HasValue Then
+            _avisoFechaNumeroPedido = Nothing
+        Else
+            _avisoFechaNumeroPedido = pedido.NumeroPedido
+            _avisoFechaPedido = pedido.FechaEntrega.Value
+            _avisoFechaEsPresupuesto = pedido.EsPresupuesto
+            _avisoFechaCliente = pedido.Cliente
+            _avisoFechaHayPicking = FechaEntregaLineasConPicking.HayLineasConPicking(pedido)
+        End If
+        NotificarAvisoAdelantarFecha()
+    End Sub
+
+    ''' <summary>
+    ''' Caso 931892: el pedido que se modifica tiene una fecha de entrega posterior a la mínima que hoy da el servidor. Aviso que
+    ''' no bloquea nada, con un botón para adelantar (<see cref="AvisoAdelantarFechaPedido"/>).
+    ''' </summary>
+    Public ReadOnly Property HayAvisoAdelantarFecha As Boolean
+        Get
+            Return _avisoFechaNumeroPedido.HasValue AndAlso Nullable.Equals(NumeroPedidoEnEdicion, _avisoFechaNumeroPedido) AndAlso
+                fechaEntrega.Date = _avisoFechaPedido.Date AndAlso
+                AvisoAdelantarFechaPedido.HayQueAvisar(_avisoFechaPedido, fechaMinimaEntrega, _avisoFechaEsPresupuesto, _avisoFechaCliente, _avisoFechaHayPicking)
+        End Get
+    End Property
+
+    Public ReadOnly Property TextoAvisoAdelantarFecha As String
+        Get
+            Return If(HayAvisoAdelantarFecha, AvisoAdelantarFechaPedido.Texto(_avisoFechaPedido, fechaMinimaEntrega), String.Empty)
+        End Get
+    End Property
+
+    Public ReadOnly Property TextoBotonAdelantarFecha As String
+        Get
+            Return If(HayAvisoAdelantarFecha, AvisoAdelantarFechaPedido.TextoBoton(fechaMinimaEntrega), String.Empty)
+        End Get
+    End Property
+
+    Private _adelantarFechaEntregaCommand As RelayCommand
+    Public ReadOnly Property AdelantarFechaEntregaCommand As RelayCommand
+        Get
+            If _adelantarFechaEntregaCommand Is Nothing Then
+                _adelantarFechaEntregaCommand = New RelayCommand(AddressOf AdelantarFechaEntrega, Function() HayAvisoAdelantarFecha)
+            End If
+            Return _adelantarFechaEntregaCommand
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Pone la fecha de la plantilla en la mínima (y la del pedido en restauración, que es la que manda mientras se modifica);
+    ''' al guardar la llevan las líneas sin picking, como cualquier fecha de la plantilla.
+    ''' </summary>
+    Friend Sub AdelantarFechaEntrega()
+        If Not HayAvisoAdelantarFecha Then
+            Return
+        End If
+        Dim nueva As Date = fechaMinimaEntrega
+        If _borradorEnRestauracion IsNot Nothing Then
+            _borradorEnRestauracion.FechaEntrega = nueva
+        End If
+        _fechaEntregaElegidaAMano = False
+        PonerFechaEntregaAutomatica(nueva)
+        NotificarAvisoAdelantarFecha()
+    End Sub
+
+    Private Sub NotificarAvisoAdelantarFecha()
+        OnPropertyChanged(NameOf(HayAvisoAdelantarFecha))
+        OnPropertyChanged(NameOf(TextoAvisoAdelantarFecha))
+        OnPropertyChanged(NameOf(TextoBotonAdelantarFecha))
+        _adelantarFechaEntregaCommand?.NotifyCanExecuteChanged()
+    End Sub
+
+    Private Sub AlCambiarFechaParaAvisoAdelantar(sender As Object, e As PropertyChangedEventArgs)
+        If e.PropertyName = NameOf(fechaEntrega) OrElse e.PropertyName = NameOf(fechaMinimaEntrega) Then
+            NotificarAvisoAdelantarFecha()
+        End If
+    End Sub
+#End Region
+
     Public Async Function ObtenerFechaMinimaEntregaAsync() As Task(Of Date)
         Try
             Return If(clienteSeleccionado?.cliente = Constantes.Clientes.Especiales.EL_EDEN,
@@ -5418,6 +5507,7 @@ Public Class PlantillaVentaViewModel
                 Next
                 numPedido = NumeroPedidoEnEdicion.Value.ToString()
                 NumeroPedidoEnEdicion = Nothing
+                NotificarAvisoAdelantarFecha() ' caso 931892: ya no se modifica ningún pedido
                 ' Refrescar ListaPedidosVenta (está suscrita, igual que tras modificar en DetallePedido)
                 messenger.Send(New PedidoModificadoMensaje(pedido))
             ElseIf PedidoPendienteSeleccionado = 0 Then
@@ -7697,6 +7787,8 @@ Public Class PlantillaVentaViewModel
                 Return
             End If
             Dim borrador = servicioBorradores.CrearBorradorDesdePedido(pedidoPlantilla)
+            ' Caso 931892: si su fecha es posterior a la mínima de hoy, la plantilla lo avisa (con un botón para adelantar)
+            PrepararAvisoAdelantarFecha(pedidoPlantilla)
             OnCargarBorrador(borrador)
             ' NestoAPI#303: las líneas ya albaranadas/facturadas no se cargan (el servidor las
             ' excluye y el PUT las conserva sin tocar); avisar para que nadie las eche en falta.

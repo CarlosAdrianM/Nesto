@@ -918,6 +918,16 @@
                                                      AllowSpin="False" ShowButtonSpinner="False" MouseWheelActiveTrigger="Disabled"
                                                      Value="{Binding fechaEntrega}"></xctk:DateTimePicker>
                             </Grid>
+                            <!-- Caso 931892: modificando un pedido cuya fecha es posterior a la mínima de hoy, un aviso que no bloquea, con un
+                                 botón para adelantar. Si no se pulsa, todo queda como está. -->
+                            <Border BorderBrush="#E0A800" BorderThickness="1" Background="#FFF8E1" CornerRadius="3" Padding="5" Margin="3,4,3,0"
+                                    Visibility="{Binding HayAvisoAdelantarFecha, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding TextoAvisoAdelantarFecha}" TextWrapping="Wrap"/>
+                                    <Button Content="{Binding TextoBotonAdelantarFecha}" Command="{Binding AdelantarFechaEntregaCommand}"
+                                            HorizontalAlignment="Left" Padding="8,1" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
                             <TextBlock></TextBlock>
                             <TextBlock></TextBlock>
                             <TextBlock Text="{Binding textoFacturacionElectronica}" Margin="3,0"></TextBlock>
