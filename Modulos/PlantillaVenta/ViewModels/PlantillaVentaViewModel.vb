@@ -273,9 +273,8 @@ Public Class PlantillaVentaViewModel
                                                                              String.Join(vbCrLf, sinStock.Take(10).Select(Function(l) $"- {l.producto?.Trim()} {l.texto?.Trim()}: pedidas {l.cantidad + l.cantidadOferta}, disponibles {l.cantidadDisponible}")))
                                                                      End If
                                                                      estaOcupado = False
-                                                                     Dim fechaPuente = Await ObtenerFechaMinimaEntregaAsync()
-                                                                     fechaMinimaEntrega = fechaPuente
-                                                                     fechaEntrega = fechaPuente
+                                                                     ' Caso 931892: con el almacén nuevo, la mínima (y la fecha, si nadie la ha elegido)
+                                                                     Await RecalcularFechaMinimaEntregaAsync()
                                                                  End Sub)
                 If Application.Current?.Dispatcher IsNot Nothing Then
                     Application.Current.Dispatcher.Invoke(refrescarStocks)
@@ -2328,7 +2327,7 @@ Public Class PlantillaVentaViewModel
             End If
             If _clienteSeleccionado.cliente = Constantes.Clientes.Especiales.EL_EDEN Then
                 fechaMinimaEntrega = Date.Today
-                fechaEntrega = Date.Today
+                PonerFechaEntregaAutomatica(Date.Today)
             End If
             OnPropertyChanged(NameOf(SePuedeFinalizar))
             Dim unusedIva = CargarIvaPublicoFinal()
@@ -2679,7 +2678,11 @@ Public Class PlantillaVentaViewModel
                 OnPropertyChanged(NameOf(ComentarioPicking))
             End If
             If fechaEntrega < fechaMinimaEntrega Then
-                fechaEntrega = fechaMinimaEntrega
+                PonerFechaEntregaAutomatica(fechaMinimaEntrega)
+            End If
+            ' Caso 931892: otra ruta es otra fecha mínima (antes se quedaba la de la dirección o el cliente anterior)
+            If value IsNot Nothing Then
+                RecalcularFechaMinimaSiCambiaLaRuta()
             End If
             OnPropertyChanged(NameOf(textoFacturacionElectronica))
             'OnPropertyChanged(NameOf(fechaMinimaEntrega))
@@ -3060,13 +3063,38 @@ Public Class PlantillaVentaViewModel
             If value < fechaMinimaEntrega AndAlso fechaMinimaEntrega > Date.MinValue Then
                 value = fechaMinimaEntrega
             End If
-            If Estado.FechaEntrega <> value Then
-                Estado.FechaEntrega = value
-                OnPropertyChanged()
-                PedirFechaEntregaAgenciaConDebounce() ' NestoAPI#606: una entrega futura cambia el día
+            ' Caso 931892 (Carlos, 30/11/26): este setter es el de la vista (el DateTimePicker); los cálculos del propio
+            ' ViewModel van por PonerFechaEntregaAutomatica. Elegir un día POSTERIOR a la mínima es «a mano» y se respeta;
+            ' elegir la mínima es «lo antes posible» y vuelve a seguirla. Solo cuenta el día (Xceed le pone la hora).
+            If value.Date <> Estado.FechaEntrega.Date Then
+                _fechaEntregaElegidaAMano = value.Date > fechaMinimaEntrega.Date
             End If
+            PonerFechaEntregaAutomatica(value)
         End Set
     End Property
+
+    Private Sub PonerFechaEntregaAutomatica(value As Date)
+        If value < fechaMinimaEntrega AndAlso fechaMinimaEntrega > Date.MinValue Then
+            value = fechaMinimaEntrega
+        End If
+        If Estado.FechaEntrega <> value Then
+            Estado.FechaEntrega = value
+            OnPropertyChanged(NameOf(fechaEntrega))
+            PedirFechaEntregaAgenciaConDebounce() ' NestoAPI#606: una entrega futura cambia el día
+        End If
+    End Sub
+
+    ''' <summary>
+    ''' Caso 931892: ¿ha elegido el usuario en la vista una fecha de entrega posterior a la mínima? Mientras no, la fecha
+    ''' es siempre la mínima que da el servidor para el cliente, la dirección (ruta) y el almacén actuales, también cuando
+    ''' la mínima BAJA (antes se quedaba la de una dirección o almacén anterior).
+    ''' </summary>
+    Friend ReadOnly Property FechaEntregaElegidaAMano As Boolean
+        Get
+            Return _fechaEntregaElegidaAMano
+        End Get
+    End Property
+    Private _fechaEntregaElegidaAMano As Boolean
 
     Private _fechaMinimaEntrega As Date
     Public Property fechaMinimaEntrega As Date
@@ -3077,11 +3105,14 @@ Public Class PlantillaVentaViewModel
             If _fechaMinimaEntrega < Value Then
                 ' Issue #288: No sobreescribir la fecha del borrador con la fecha mínima
                 Dim fechaReferencia = fechaEntrega
-                If _borradorEnRestauracion IsNot Nothing AndAlso _borradorEnRestauracion.FechaEntrega > Date.MinValue Then
+                If HayFechaDeBorradorEnRestauracion() Then
                     fechaReferencia = _borradorEnRestauracion.FechaEntrega
                 End If
                 If fechaReferencia < Value Then
-                    fechaEntrega = Value
+                    PonerFechaEntregaAutomatica(Value)
+                    _fechaEntregaElegidaAMano = False ' caso 931892: la que eligió ya no se puede; desde aquí sigue a la mínima
+                ElseIf Not _fechaEntregaElegidaAMano AndAlso Not HayFechaDeBorradorEnRestauracion() Then
+                    PonerFechaEntregaAutomatica(Value) ' caso 931892: sin elegirla, la fecha ES la mínima
                 End If
                 ' Sugerencia 832: el mínimo NUNCA sube por encima de la fecha que tiene la vista (el DateTimePicker de Xceed
                 ' revienta al tachar el día seleccionado). El borrador vuelve a poner la suya al terminar de restaurarse.
@@ -3095,15 +3126,55 @@ Public Class PlantillaVentaViewModel
             If _fechaMinimaEntrega > Value Then
                 Dim unused = SetProperty(_fechaMinimaEntrega, Value)
                 Dim fechaReferencia2 = fechaEntrega
-                If _borradorEnRestauracion IsNot Nothing AndAlso _borradorEnRestauracion.FechaEntrega > Date.MinValue Then
+                If HayFechaDeBorradorEnRestauracion() Then
                     fechaReferencia2 = _borradorEnRestauracion.FechaEntrega
                 End If
                 If fechaReferencia2 < Value Then
-                    fechaEntrega = Value
+                    PonerFechaEntregaAutomatica(Value)
+                ElseIf Not _fechaEntregaElegidaAMano AndAlso Not HayFechaDeBorradorEnRestauracion() AndAlso Value > Date.MinValue Then
+                    ' Caso 931892: la mínima BAJA (otra dirección, otro almacén, Glovo...) y nadie ha elegido la fecha: baja con
+                    ' ella. Antes se quedaba la de antes y el pedido salía más tarde de lo que se podía servir.
+                    PonerFechaEntregaAutomatica(Value)
                 End If
             End If
         End Set
     End Property
+
+    Private Function HayFechaDeBorradorEnRestauracion() As Boolean
+        Return _borradorEnRestauracion IsNot Nothing AndAlso _borradorEnRestauracion.FechaEntrega > Date.MinValue
+    End Function
+
+    ' Caso 931892: la ruta y el almacén con los que se pidió la última fecha mínima (Nothing = aún no se ha pedido).
+    Private _claveFechaMinimaPedida As String
+
+    ''' <summary>
+    ''' Caso 931892: vuelve a pedir la fecha mínima al servidor para el cliente, la dirección (ruta) y el almacén ACTUALES y
+    ''' la aplica (el setter de <see cref="fechaMinimaEntrega"/> mueve la fecha si nadie la ha elegido). Si la API falla, no
+    ''' se toca nada (antes se ponía 01/01/0001). Devuelve la tarea para los tests.
+    ''' </summary>
+    Friend Function RecalcularFechaMinimaEntregaAsync() As Task
+        _claveFechaMinimaPedida = ClaveFechaMinima()
+        Return PedirYAplicarFechaMinimaAsync()
+    End Function
+
+    Private Async Function PedirYAplicarFechaMinimaAsync() As Task
+        Dim fechaMinima As Date = Await ObtenerFechaMinimaEntregaAsync()
+        If fechaMinima > Date.MinValue Then
+            fechaMinimaEntrega = fechaMinima
+        End If
+    End Function
+
+    ''' <summary>Caso 931892: si la ruta de la dirección o el almacén han cambiado desde la última petición, se vuelve a pedir.</summary>
+    Private Sub RecalcularFechaMinimaSiCambiaLaRuta()
+        If _claveFechaMinimaPedida IsNot Nothing AndAlso _claveFechaMinimaPedida = ClaveFechaMinima() Then
+            Return
+        End If
+        Dim unused = RecalcularFechaMinimaEntregaAsync()
+    End Sub
+
+    Private Function ClaveFechaMinima() As String
+        Return $"{clienteSeleccionado?.cliente?.Trim()}|{direccionEntregaSeleccionada?.ruta?.Trim()}|{almacenSeleccionado?.Codigo?.Trim()}"
+    End Function
 
     Public Async Function ObtenerFechaMinimaEntregaAsync() As Task(Of Date)
         Try
@@ -4622,7 +4693,7 @@ Public Class PlantillaVentaViewModel
             estaOcupado = False
         End Try
 
-        fechaMinimaEntrega = Await ObtenerFechaMinimaEntregaAsync()
+        Await RecalcularFechaMinimaEntregaAsync()
     End Sub
 
     Private _cargarCorreoYMovilTarjeta As RelayCommand
@@ -4669,7 +4740,7 @@ Public Class PlantillaVentaViewModel
             Return
         End If
         If almacenSeleccionado.Codigo = Constantes.Almacenes.ALMACEN_CENTRAL AndAlso clienteSeleccionado?.cliente <> Constantes.Clientes.Especiales.EL_EDEN Then
-            fechaMinimaEntrega = Await ObtenerFechaMinimaEntregaAsync()
+            Await RecalcularFechaMinimaEntregaAsync()
         End If
 
 
