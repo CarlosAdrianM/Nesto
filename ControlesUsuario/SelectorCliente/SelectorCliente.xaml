@@ -126,7 +126,15 @@
                                 <TextBlock DockPanel.Dock="Top" Text="{Binding nombre}" FontWeight="Black" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock DockPanel.Dock="Top" Text="{Binding DireccionMostrar}" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock DockPanel.Dock="Top" Text="{Binding poblacionConCodigoPostal}" MaxHeight="60" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock DockPanel.Dock="Top" Text="{Binding cliente}" FontStyle="Italic" TextTrimming="CharacterEllipsis"/>
+                                <!-- Nesto#656 (sugerencia 1516): el nombre del estado, en pequeño y gris a la derecha del número de cliente, en la
+                                     misma línea (no añade altura). Colapsado si no llega (API antigua). El color del borde sigue igual. -->
+                                <DockPanel DockPanel.Dock="Top" LastChildFill="True">
+                                    <TextBlock x:Name="txtNombreEstado" DockPanel.Dock="Right" Text="{Binding NombreEstadoMostrar, Mode=OneWay}"
+                                               Visibility="{Binding TieneNombreEstado, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                               FontSize="10" Foreground="Gray" VerticalAlignment="Center" Margin="6,0,0,0"
+                                               TextTrimming="CharacterEllipsis" ToolTip="Estado del contacto"/>
+                                    <TextBlock Text="{Binding cliente}" FontStyle="Italic" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
                                 <StackPanel DockPanel.Dock="Top" MaxWidth="{Binding ActualWidth, ElementName=pnlDatosCliente}">
                                     <TextBlock Text="{Binding comentarios}" MaxHeight="60" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" HorizontalAlignment="Stretch"/>
                                 </StackPanel>

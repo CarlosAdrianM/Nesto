@@ -46,6 +46,17 @@ namespace ControlesUsuario.Models
         public string provincia { get; set; }
         public string comentarios { get; set; }
         public int estado { get; set; }
+        /// <summary>
+        /// Nesto#656 (sugerencia 1516 de Paloma, Carlos 30/11/26): el nombre del estado («Visita de comercial», «Escuela»…) que manda la
+        /// API (NestoAPI, tabla EstadosCliente). Se pinta en pequeño junto al número de cliente; con la API antigua no llega (null).
+        /// </summary>
+        public string nombreEstado { get; set; }
+        /// <summary>Nesto#656: el texto que se pinta (recortado) o null si no hay nombre.</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public string NombreEstadoMostrar => string.IsNullOrWhiteSpace(nombreEstado) ? null : nombreEstado.Trim();
+        /// <summary>Nesto#656: si no llega el nombre (API antigua o estado sin nombre), el texto va colapsado.</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public bool TieneNombreEstado => NombreEstadoMostrar != null;
         public string vendedor { get; set; }
         public string cifNif { get; set; }
         // NestoAPI#464: lo que sabe la ficha y si la pantalla de rapport tiene que preguntarlo. La
