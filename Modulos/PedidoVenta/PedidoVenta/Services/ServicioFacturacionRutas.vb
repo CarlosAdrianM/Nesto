@@ -225,6 +225,59 @@ Namespace Services
             Return JsonConvert.DeserializeObject(Of PreferenciaClienteFinDeMesDTO)(body)
         End Function
 
+        ''' <summary>Facturación, 01/12/26: cambia (o, con Ensayo, prueba) la forma y los plazos de pago de un grupo de la previa.</summary>
+        Public Async Function CambiarPlazosGrupoFinDeMes(request As CambiarPlazosGrupoFinDeMesRequestDTO) As Task(Of CambioPlazosGrupoFinDeMesDTO) Implements IServicioFacturacionRutas.CambiarPlazosGrupoFinDeMes
+            If request Is Nothing OrElse String.IsNullOrWhiteSpace(request.Clave) Then
+                Throw New ArgumentException("Falta el grupo.", NameOf(request))
+            End If
+            Dim body As String = Await EnviarFinDeMes(HttpMethod.Put, RUTA_FIN_DE_MES & "/Grupos/Plazos", request, TimeSpan.FromMinutes(2))
+            Return If(JsonConvert.DeserializeObject(Of CambioPlazosGrupoFinDeMesDTO)(body), New CambioPlazosGrupoFinDeMesDTO())
+        End Function
+
+        ''' <summary>Carlos 01/12/26: retiene el cliente en el fin de mes (PUT …/FinDeMes/Retenciones/{cliente}).</summary>
+        Public Async Function RetenerClienteFinDeMes(empresa As String, cliente As String, motivo As String, mes As String) As Task(Of RetenidoFinDeMesDTO) Implements IServicioFacturacionRutas.RetenerClienteFinDeMes
+            If String.IsNullOrWhiteSpace(cliente) Then
+                Throw New ArgumentException("Falta el cliente.", NameOf(cliente))
+            End If
+            Dim cuerpo As New RetencionFinDeMesRequestDTO With {
+                .Empresa = EmpresaOPorDefecto(empresa),
+                .Mes = If(String.IsNullOrWhiteSpace(mes), Nothing, mes.Trim()),
+                .Motivo = If(motivo, String.Empty).Trim()
+            }
+            Dim url As String = $"{RUTA_FIN_DE_MES}/Retenciones/{Uri.EscapeDataString(cliente.Trim())}"
+            Dim body As String = Await EnviarFinDeMes(HttpMethod.Put, url, cuerpo, TimeSpan.FromMinutes(1))
+            Return If(String.IsNullOrWhiteSpace(body), Nothing, JsonConvert.DeserializeObject(Of RetenidoFinDeMesDTO)(body))
+        End Function
+
+        ''' <summary>Carlos 01/12/26: levanta la retención del cliente para ese mes (DELETE …/FinDeMes/Retenciones/{cliente}).</summary>
+        Public Async Function LevantarRetencionFinDeMes(empresa As String, cliente As String, mes As Date) As Task(Of String) Implements IServicioFacturacionRutas.LevantarRetencionFinDeMes
+            If String.IsNullOrWhiteSpace(cliente) Then
+                Throw New ArgumentException("Falta el cliente.", NameOf(cliente))
+            End If
+            Dim url As String = $"{RUTA_FIN_DE_MES}/Retenciones/{Uri.EscapeDataString(cliente.Trim())}" &
+                $"?empresa={Uri.EscapeDataString(EmpresaOPorDefecto(empresa))}&mes={mes.ToString("yyyy-MM", Globalization.CultureInfo.InvariantCulture)}"
+            Dim body As String = Await EnviarFinDeMes(HttpMethod.Delete, url, Nothing, TimeSpan.FromMinutes(1))
+            Return If(String.IsNullOrWhiteSpace(body), Nothing, HttpErrorHelper.ParsearErrorHttp(body))
+        End Function
+
+        ''' <summary>Carlos 01/12/26: los albaranes del mes anterior que siguen sin facturar (solo lectura).</summary>
+        Public Async Function AlbaranesMesAnteriorSinFacturar(empresa As String, mes As String) As Task(Of InformeAlbaranesSinFacturarDTO) Implements IServicioFacturacionRutas.AlbaranesMesAnteriorSinFacturar
+            Dim parametros As New List(Of String)
+            If Not String.IsNullOrWhiteSpace(empresa) Then
+                parametros.Add("empresa=" & Uri.EscapeDataString(empresa.Trim()))
+            End If
+            If Not String.IsNullOrWhiteSpace(mes) Then
+                parametros.Add("mes=" & Uri.EscapeDataString(mes.Trim()))
+            End If
+            Dim url As String = "FacturacionRutas/AlbaranesMesAnteriorSinFacturar" & If(parametros.Any(), "?" & String.Join("&", parametros), String.Empty)
+            Dim body As String = Await EnviarFinDeMes(HttpMethod.Get, url, Nothing, TimeSpan.FromMinutes(2))
+            Return If(String.IsNullOrWhiteSpace(body), Nothing, JsonConvert.DeserializeObject(Of InformeAlbaranesSinFacturarDTO)(body))
+        End Function
+
+        Private Shared Function EmpresaOPorDefecto(empresa As String) As String
+            Return If(String.IsNullOrWhiteSpace(empresa), Constantes.Empresas.EMPRESA_DEFECTO, empresa).Trim()
+        End Function
+
         Friend Const RUTA_FIN_DE_MES As String = "FacturacionRutas/FinDeMes"
 
         ''' <summary>
@@ -245,7 +298,7 @@ Namespace Services
                     End If
                     Dim responseBody As String = If(response.Content Is Nothing, Nothing, Await response.Content.ReadAsStringAsync())
                     If Not response.IsSuccessStatusCode Then
-                        Throw New InvalidOperationException(MensajeErrorFinDeMes(response.StatusCode, responseBody))
+                        Throw New ErrorApiFinDeMesException(response.StatusCode, MensajeErrorFinDeMes(response.StatusCode, responseBody))
                     End If
                     Return responseBody
                 End Using

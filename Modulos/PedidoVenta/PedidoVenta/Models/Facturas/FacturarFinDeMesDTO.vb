@@ -1,7 +1,6 @@
 Imports System
 Imports System.Collections.Generic
 Imports Newtonsoft.Json
-Imports Newtonsoft.Json.Linq
 
 Namespace Models.Facturas
     ''' <summary>
@@ -26,8 +25,8 @@ Namespace Models.Facturas
         <JsonProperty(NullValueHandling:=NullValueHandling.Ignore)>
         Public Property GruposConfirmados As List(Of GrupoConfirmadoFinDeMesDTO)
         ''' <summary>
-        ''' Plazo legal de 60 días (Ley 3/2004; en la API, rama aún sin mezclar): las claves de los grupos que superan el plazo y
-        ''' que el usuario ha aceptado facturar igualmente. Una API que no lo conozca lo ignora.
+        ''' Plazo legal de 60 días (Ley 3/2004): las claves de los grupos que superan el plazo y que el usuario ha aceptado facturar
+        ''' igualmente. Solo cuenta con GruposConfirmados; el que supera y no está aquí sale en Saltados con PLAZO_LEGAL_SIN_ACEPTAR.
         ''' </summary>
         <JsonProperty(NullValueHandling:=NullValueHandling.Ignore)>
         Public Property PlazoLegalAceptado As List(Of String)
@@ -85,6 +84,15 @@ Namespace Models.Facturas
         Public Property NumeroFactura As String
         ''' <summary>Algo que revisar aunque la factura esté hecha (o Nothing).</summary>
         Public Property Aviso As String
+        ''' <summary>Plazo legal de 60 días de la factura creada (Nothing si no lo supera o la API no lo manda).</summary>
+        Public Property PlazoLegal As PlazoLegalFinDeMesDTO
+
+        ''' <summary>El texto del plazo legal si la factura lo supera (Nothing si no).</summary>
+        Public ReadOnly Property TextoPlazoLegal As String
+            Get
+                Return If(PlazoLegal IsNot Nothing AndAlso PlazoLegal.Supera, PlazoLegal.Texto, Nothing)
+            End Get
+        End Property
 
         Public ReadOnly Property TextoPedidosReunidos As String
             Get
@@ -102,8 +110,10 @@ Namespace Models.Facturas
         Public Property Clave As String
         Public Property Pedidos As List(Of Integer) = New List(Of Integer)
         Public Property Motivo As String
-        ''' <summary>Plazo legal (rama de la API sin mezclar): p. ej. PLAZO_LEGAL_SIN_ACEPTAR. Nothing si la API no lo manda.</summary>
+        ''' <summary>PLAZO_LEGAL_SIN_ACEPTAR (supera los 60 días y no se aceptó), RETENIDO (cliente retenido hasta el día 15) o Nothing.</summary>
         Public Property Codigo As String
+        ''' <summary>Con PLAZO_LEGAL_SIN_ACEPTAR, el bloque del plazo legal del grupo.</summary>
+        Public Property PlazoLegal As PlazoLegalFinDeMesDTO
 
         Public ReadOnly Property TextoPedidos As String
             Get
@@ -145,11 +155,12 @@ Namespace Models.Facturas
         Public Property Avisos As List(Of String) = New List(Of String)
         Public Property BaseImponible As Decimal
         Public Property Total As Decimal
-        ''' <summary>
-        ''' Plazo legal (rama de la API sin mezclar): no se sabe aún si será un número o una lista, así que se lee sin tipo y la
-        ''' pantalla no depende de él (cuenta los grupos con PlazoLegal.Supera).
-        ''' </summary>
-        Public Property GruposQueSuperanPlazoLegal As JToken
+        ''' <summary>Plazo legal de 60 días: cuántos grupos lo superan y sus claves (la pantalla mira PlazoLegal.Supera de cada grupo).</summary>
+        Public Property GruposQueSuperanPlazoLegal As ResumenPlazoLegalFinDeMesDTO
+        ''' <summary>Los grupos con pedidos «Al completar el pedido» sin completar (la pantalla los deja sin marcar).</summary>
+        Public Property GruposSinCompletar As ResumenGruposFinDeMesDTO
+        ''' <summary>Clientes retenidos del fin de mes (no se facturan; salen en Saltados con Codigo = RETENIDO).</summary>
+        Public Property Retenidos As List(Of RetenidoFinDeMesDTO) = New List(Of RetenidoFinDeMesDTO)
     End Class
 
     Public Class GrupoPreviaFinDeMesDTO
@@ -179,8 +190,16 @@ Namespace Models.Facturas
         Public Property Provincia As String
         ''' <summary>Algo que revisar (o Nothing).</summary>
         Public Property Aviso As String
-        ''' <summary>Plazo legal de 60 días (rama de la API sin mezclar): Nothing si la API no lo manda.</summary>
+        ''' <summary>Plazo legal de 60 días desde la entrega (Ley 3/2004). Nothing si la API no lo manda.</summary>
         Public Property PlazoLegal As PlazoLegalFinDeMesDTO
+        ''' <summary>Algún pedido del grupo es «Al completar el pedido» y tiene líneas sin servir.</summary>
+        Public Property SinCompletar As Boolean
+        Public Property PedidosSinCompletar As List(Of PedidoSinCompletarFinDeMesDTO) = New List(Of PedidoSinCompletarFinDeMesDTO)
+    End Class
+
+    Public Class PedidoSinCompletarFinDeMesDTO
+        Public Property Pedido As Integer
+        Public Property LineasPendientes As Integer
     End Class
 
     Public Class PedidoPreviaFinDeMesDTO
@@ -188,21 +207,178 @@ Namespace Models.Facturas
         Public Property Contacto As String
         ''' <summary>Los números de albarán (distintos) de las líneas que entran.</summary>
         Public Property Albaranes As List(Of Integer) = New List(Of Integer)
+        ''' <summary>Cada albarán con su fecha (la más antigua de sus líneas que entran).</summary>
+        Public Property AlbaranesDetalle As List(Of AlbaranPreviaFinDeMesDTO) = New List(Of AlbaranPreviaFinDeMesDTO)
         Public Property Lineas As Integer
         Public Property BaseImponible As Decimal
         Public Property Total As Decimal
     End Class
 
+    Public Class AlbaranPreviaFinDeMesDTO
+        Public Property Numero As Integer
+        Public Property Fecha As DateTime?
+    End Class
+
     ''' <summary>
-    ''' Plazo legal (Ley 3/2004: no se puede cobrar a más de 60 días desde la entrega). En la API, rama aún sin mezclar: todos
-    ''' los campos opcionales, para que un nombre que llegue distinto o que no llegue no rompa la lectura.
+    ''' Plazo legal de pago (Ley 3/2004: no más de 60 días naturales desde la entrega), PlazoLegalPago de la API: del albarán más
+    ''' antiguo de la factura al último vencimiento previsto. Calculable = False: no se ha podido calcular (no bloquea).
     ''' </summary>
     Public Class PlazoLegalFinDeMesDTO
+        Public Property Calculable As Boolean
+        Public Property Supera As Boolean
+        Public Property DiasMaximos As Integer = 60
+        Public Property AlbaranMasAntiguo As Integer?
         Public Property FechaEntregaMasAntigua As DateTime?
         Public Property UltimoVencimiento As DateTime?
-        Public Property Dias As Integer?
-        Public Property DiasDeExceso As Integer?
-        Public Property Supera As Boolean
+        Public Property Dias As Integer
+        Public Property DiasDeExceso As Integer
+        Public Property Vencimientos As List(Of DateTime) = New List(Of DateTime)
+        Public Property FormaPago As String
+        Public Property PlazosPago As String
         Public Property Texto As String
+    End Class
+
+    ''' <summary>GruposQueSuperanPlazoLegal de la previa (ResumenPlazoLegalFinDeMes de la API).</summary>
+    Public Class ResumenPlazoLegalFinDeMesDTO
+        Public Property Cantidad As Integer
+        Public Property Claves As List(Of String) = New List(Of String)
+        Public Property DiasMaximos As Integer = 60
+    End Class
+
+    ''' <summary>GruposSinCompletar de la previa (ResumenGruposFinDeMes de la API).</summary>
+    Public Class ResumenGruposFinDeMesDTO
+        Public Property Cantidad As Integer
+        Public Property Claves As List(Of String) = New List(Of String)
+    End Class
+
+    ''' <summary>
+    ''' Un cliente retenido del fin de mes: RetenidoFinDeMes de la previa y RetencionFinDeMesDTO del PUT de retenciones (que además
+    ''' trae Fecha y DiasHastaTope). Mes = día 1 del mes de los albaranes retenidos; FechaTope = día 15 del mes siguiente.
+    ''' </summary>
+    Public Class RetenidoFinDeMesDTO
+        Public Property Empresa As String
+        Public Property Cliente As String
+        Public Property Nombre As String
+        Public Property Mes As DateTime
+        Public Property Motivo As String
+        Public Property Usuario As String
+        Public Property Fecha As DateTime?
+        Public Property FechaTope As DateTime
+        Public Property DiasHastaTope As Integer?
+        Public Property Albaranes As List(Of AlbaranSinFacturarDTO) = New List(Of AlbaranSinFacturarDTO)
+        Public Property Base As Decimal
+
+        Public ReadOnly Property NumeroAlbaranes As Integer
+            Get
+                Return If(Albaranes Is Nothing, 0, Albaranes.Count)
+            End Get
+        End Property
+
+        ''' <summary>«noviembre de 2026».</summary>
+        Public ReadOnly Property TextoMes As String
+            Get
+                Return Mes.ToString("MMMM 'de' yyyy", Globalization.CultureInfo.GetCultureInfo("es-ES"))
+            End Get
+        End Property
+    End Class
+
+    ''' <summary>Un albarán sin facturar (AlbaranSinFacturar de la API).</summary>
+    Public Class AlbaranSinFacturarDTO
+        Public Property Empresa As String
+        Public Property Cliente As String
+        Public Property Numero As Integer
+        Public Property Fecha As DateTime?
+        Public Property Pedido As Integer
+        Public Property Base As Decimal
+        Public Property BaseCero As Boolean
+    End Class
+
+    ''' <summary>Los albaranes sin facturar de un cliente y, si la tiene, su retención (ClienteAlbaranesSinFacturar de la API).</summary>
+    Public Class ClienteAlbaranesSinFacturarDTO
+        Public Property Empresa As String
+        Public Property Cliente As String
+        Public Property Nombre As String
+        Public Property Albaranes As List(Of AlbaranSinFacturarDTO) = New List(Of AlbaranSinFacturarDTO)
+        Public Property Base As Decimal
+        Public Property Motivo As String
+        Public Property Usuario As String
+        Public Property FechaRetencion As DateTime?
+        Public Property Retenido As Boolean
+    End Class
+
+    ''' <summary>
+    ''' GET api/FacturacionRutas/AlbaranesMesAnteriorSinFacturar (InformeAlbaranesSinFacturar de la API): los albaranes de un mes que
+    ''' siguen sin facturar, retenidos y no retenidos, y aparte los de 0 €, con el tope del día 15.
+    ''' </summary>
+    Public Class InformeAlbaranesSinFacturarDTO
+        Public Property Mes As DateTime
+        Public Property FechaTope As DateTime
+        Public Property DiasHastaTope As Integer
+        Public Property Texto As String
+        Public Property Retenidos As List(Of ClienteAlbaranesSinFacturarDTO) = New List(Of ClienteAlbaranesSinFacturarDTO)
+        Public Property NoRetenidos As List(Of ClienteAlbaranesSinFacturarDTO) = New List(Of ClienteAlbaranesSinFacturarDTO)
+        Public Property AlbaranesBaseCero As List(Of AlbaranSinFacturarDTO) = New List(Of AlbaranSinFacturarDTO)
+        Public Property Albaranes As Integer
+        Public Property Base As Decimal
+    End Class
+
+    ''' <summary>Body de PUT api/FacturacionRutas/FinDeMes/Grupos/Plazos (CambiarPlazosGrupoFinDeMesRequestDTO de la API).</summary>
+    Public Class CambiarPlazosGrupoFinDeMesRequestDTO
+        Public Property Empresa As String
+        ''' <summary>yyyy-MM-dd, la MISMA de la vista previa.</summary>
+        Public Property FechaCorte As String
+        Public Property Clave As String
+        Public Property Huella As String
+        ''' <summary>Nothing = no cambia la forma de pago.</summary>
+        Public Property FormaPago As String
+        Public Property PlazosPago As String
+        ''' <summary>True = no graba nada: dice cómo quedaría el grupo.</summary>
+        Public Property Ensayo As Boolean
+    End Class
+
+    ''' <summary>Respuesta de PUT …/FinDeMes/Grupos/Plazos (CambioPlazosGrupoFinDeMes de la API).</summary>
+    Public Class CambioPlazosGrupoFinDeMesDTO
+        Public Property Ensayo As Boolean
+        ''' <summary>El grupo recalculado, con su Huella nueva y su PlazoLegal.</summary>
+        Public Property Grupo As GrupoPreviaFinDeMesDTO
+        Public Property Pedidos As List(Of CambioPlazosPedidoFinDeMesDTO) = New List(Of CambioPlazosPedidoFinDeMesDTO)
+        Public Property Avisos As List(Of String) = New List(Of String)
+    End Class
+
+    Public Class CambioPlazosPedidoFinDeMesDTO
+        Public Property Pedido As Integer
+        Public Property FormaPagoAnterior As String
+        Public Property PlazosPagoAnterior As String
+        Public Property PrimerVencimientoAnterior As DateTime?
+        Public Property FormaPago As String
+        Public Property PlazosPago As String
+        Public Property PrimerVencimiento As DateTime?
+        Public Property CccCambiada As Boolean
+
+        ''' <summary>«RCB 1/30 (1.er vto. 30/12/2026) → RCB 3/30/60/90 (1.er vto. 30/12/2026)», más «CCC cambiada».</summary>
+        Public ReadOnly Property TextoCambio As String
+            Get
+                Dim antes As String = TextoPago(FormaPagoAnterior, PlazosPagoAnterior, PrimerVencimientoAnterior)
+                Dim despues As String = TextoPago(FormaPago, PlazosPago, PrimerVencimiento)
+                Return $"Pedido {Pedido}: {antes} → {despues}" & If(CccCambiada, " · cambia la cuenta (CCC)", String.Empty)
+            End Get
+        End Property
+
+        Private Shared Function TextoPago(forma As String, plazos As String, primerVto As DateTime?) As String
+            Dim texto As String = String.Join(" ", {forma, plazos}.Where(Function(p) Not String.IsNullOrWhiteSpace(p)).Select(Function(p) p.Trim()))
+            If primerVto.HasValue Then
+                texto &= $" (1.er vto. {primerVto.Value:dd/MM/yyyy})"
+            End If
+            Return texto
+        End Function
+    End Class
+
+    ''' <summary>Body de PUT api/FacturacionRutas/FinDeMes/Retenciones/{cliente} (RetencionFinDeMesRequestDTO de la API).</summary>
+    Public Class RetencionFinDeMesRequestDTO
+        Public Property Empresa As String
+        ''' <summary>yyyy-MM. Nothing = el de la API (hasta el día 15, el mes anterior; después, el actual).</summary>
+        <JsonProperty(NullValueHandling:=NullValueHandling.Ignore)>
+        Public Property Mes As String
+        Public Property Motivo As String
     End Class
 End Namespace

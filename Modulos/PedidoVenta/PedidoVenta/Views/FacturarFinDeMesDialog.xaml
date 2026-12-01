@@ -2,17 +2,20 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:dialogos="clr-namespace:ControlesUsuario.Dialogs;assembly=ControlesUsuario"
+             xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
              dialogos:DialogoNesto.SinBloquear="True"
              Background="White">
     <!-- NestoAPI#727 y sugerencia 1522 (Alfredo, Facturación, 30/11/26): vista previa del fin de mes de las empresas 1 y 3 antes
-         de facturar. No bloquea Nesto: «Abrir pedido» abre el pedido en su pestaña para cambiar los plazos de pago y,
-         al volver, «Actualizar». Solo Administración, Facturación, Dirección e Informática. -->
+         de facturar. No bloquea Nesto: «Abrir pedido» abre el pedido en su pestaña y, al volver, «Actualizar». Facturación
+         (01/12/26): la forma y los plazos de pago de un grupo se cambian aquí mismo; pedidos «Al completar» sin completar,
+         fecha de cada albarán, clientes retenidos hasta el día 15 y albaranes del mes anterior sin facturar. Solo
+         Administración, Facturación, Dirección e Informática. -->
     <dialogos:DialogoNesto.EstiloVentana>
         <Style TargetType="Window">
             <Setter Property="SizeToContent" Value="Manual" />
             <Setter Property="ResizeMode" Value="CanResize" />
-            <Setter Property="Width" Value="1250" />
-            <Setter Property="Height" Value="800" />
+            <Setter Property="Width" Value="1300" />
+            <Setter Property="Height" Value="850" />
             <Setter Property="MinWidth" Value="800" />
             <Setter Property="MinHeight" Value="500" />
             <Setter Property="ShowInTaskbar" Value="True" />
@@ -23,6 +26,17 @@
         <Style x:Key="BotonFila" TargetType="Button">
             <Setter Property="Padding" Value="6,1"/>
             <Setter Property="Margin" Value="2,1"/>
+        </Style>
+        <Style x:Key="SoloSiHayTexto" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+                <Trigger Property="Text" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Resources>
 
@@ -42,7 +56,7 @@
         <!-- 0. Qué hace -->
         <StackPanel Grid.Row="0" Margin="0,0,0,8">
             <TextBlock TextWrapping="Wrap"
-                       Text="Vista previa del fin de mes de las empresas 1 y 3: cada fila es una factura que se haría. No se factura nada hasta pulsar «Facturar lo marcado» y confirmar. Para cambiar los plazos de pago, abra el pedido (seleccione la fila y verá sus pedidos y albaranes), cámbielos y pulse «Actualizar»."/>
+                       Text="Vista previa del fin de mes de las empresas 1 y 3: cada fila es una factura que se haría. No se factura nada hasta pulsar «Facturar lo marcado» y confirmar. La forma y los plazos de pago se cambian aquí mismo («Cambiar forma y plazos»); para lo demás, abra el pedido (seleccione la fila y verá sus pedidos y albaranes) y pulse «Actualizar» al volver."/>
             <TextBlock Foreground="DarkRed" TextWrapping="Wrap" Margin="0,4,0,0"
                        Text="Solo pueden facturar el fin de mes Administración, Facturación, Dirección e Informática.">
                 <TextBlock.Style>
@@ -63,14 +77,17 @@
             <DatePicker SelectedDate="{Binding FechaCorte}" DisplayDateEnd="{Binding FechaMaxima, Mode=OneWay}" Width="120"
                         IsEnabled="{Binding Libre}" Margin="0,0,8,0"/>
             <Button Content="Actualizar" Command="{Binding ActualizarCommand}" Padding="12,3" Margin="0,0,20,0"
-                    ToolTip="Vuelve a pedir la vista previa (después de cambiar un pedido o la fecha de corte). Conserva lo que ha marcado."/>
+                    ToolTip="Vuelve a pedir la vista previa (después de cambiar un pedido o la fecha de corte). Conserva lo que ha marcado a mano."/>
             <TextBlock Text="Empresa:" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <ComboBox ItemsSource="{Binding FiltrosEmpresa}" SelectedItem="{Binding FiltroEmpresa}" Width="80" Margin="0,0,12,0"/>
             <TextBlock Text="Buscar:" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <TextBox Text="{Binding FiltroTexto, UpdateSourceTrigger=PropertyChanged}" Width="140" VerticalContentAlignment="Center" Margin="0,0,12,0"
                      ToolTip="Cliente, nombre o número de pedido"/>
             <CheckBox Content="Solo los que superan los 60 días" IsChecked="{Binding SoloPlazoLegal}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-            <Button Content="Marcar los visibles" Command="{Binding MarcarTodosCommand}" Padding="8,3" Margin="0,0,4,0"/>
+            <CheckBox Content="Solo sin completar" IsChecked="{Binding SoloSinCompletar}" VerticalAlignment="Center" Margin="0,0,12,0"
+                      ToolTip="Solo los grupos con pedidos «Al completar el pedido» a los que les quedan líneas por servir"/>
+            <Button Content="Marcar los visibles" Command="{Binding MarcarTodosCommand}" Padding="8,3" Margin="0,0,4,0"
+                    ToolTip="Si entre los visibles hay grupos sin completar o que superan los 60 días, le preguntará antes"/>
             <Button Content="Desmarcar los visibles" Command="{Binding DesmarcarTodosCommand}" Padding="8,3"/>
         </WrapPanel>
 
@@ -80,7 +97,7 @@
             <TextBlock Text="{Binding TextoProceso}" Foreground="Gray" Margin="0,2,0,0"/>
         </StackPanel>
 
-        <!-- 3. Errores, la lista desactualizada y el plazo legal -->
+        <!-- 3. Errores, avisos y el panel de cambiar forma y plazos -->
         <StackPanel Grid.Row="3">
             <TextBlock Text="{Binding MensajeError}" Foreground="Red" TextWrapping="Wrap" Margin="0,0,0,6"
                        Visibility="{Binding HayMensajeError, Converter={StaticResource BooleanToVisibilityConverter}}"/>
@@ -92,17 +109,47 @@
                                Text="La lista ya no es lo que se facturaría (ha cambiado la fecha de corte o algún grupo desde la vista previa). Pulse «Actualizar» antes de facturar."/>
                 </DockPanel>
             </Border>
-            <TextBlock Text="{Binding TextoPlazoLegal}" Foreground="#B35C00" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding TextoPlazoLegal}" Value="{x:Null}">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+            <!-- Albaranes del mes anterior sin facturar (tope el día 15) -->
+            <Border Background="#FDECEA" BorderBrush="#D9534F" BorderThickness="1" Padding="6" Margin="0,0,0,6"
+                    Visibility="{Binding HayAlbaranesPendientes, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Ver el detalle" Command="{Binding VerAlbaranesPendientesCommand}" Padding="10,2" Margin="8,0,0,0"/>
+                    <TextBlock Text="{Binding TextoAlbaranesPendientes}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#8A1F1B"/>
+                </DockPanel>
+            </Border>
+            <TextBlock Text="{Binding TextoPlazoLegal}" Foreground="#B35C00" FontWeight="SemiBold" Style="{StaticResource SoloSiHayTexto}" Margin="0,0,0,4"/>
+            <TextBlock Text="{Binding TextoSinCompletar}" Foreground="#1F5FA8" FontWeight="SemiBold" Style="{StaticResource SoloSiHayTexto}" Margin="0,0,0,6"/>
+
+            <!-- Cambiar forma y plazos de pago del grupo (sin salir de la pantalla) -->
+            <Border Background="#F5F9FF" BorderBrush="#7FA7D9" BorderThickness="1" Padding="8" Margin="0,0,0,6"
+                    Visibility="{Binding HayEdicionPlazos, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding EdicionPlazos.TextoTitulo}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="Se cambian en TODOS los pedidos del grupo, para que la factura salga con ellos. Al elegir, se calcula cómo quedaría (no se graba nada hasta «Aplicar»)."
+                               Foreground="Gray" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,4"/>
+                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding Libre}">
+                        <controles:SelectorFormaPago Configuracion="{Binding Configuracion}" Empresa="{Binding EdicionPlazos.Fila.Empresa}"
+                                                     Cliente="{Binding EdicionPlazos.Fila.Cliente}"
+                                                     Seleccionada="{Binding EdicionPlazos.FormaPago, Mode=TwoWay}" Width="260"/>
+                        <controles:SelectorPlazosPago Configuracion="{Binding Configuracion}" Empresa="{Binding EdicionPlazos.Fila.Empresa}"
+                                                      Cliente="{Binding EdicionPlazos.Fila.Cliente}"
+                                                      Seleccionada="{Binding EdicionPlazos.PlazosPago, Mode=TwoWay}" Width="300" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="Calculando cómo quedaría…" Foreground="Gray" Margin="0,4,0,0"
+                               Visibility="{Binding EdicionPlazos.Ensayando, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <TextBlock Text="{Binding EdicionPlazos.TextoResultado}" Style="{StaticResource SoloSiHayTexto}" Margin="0,4,0,0"/>
+                    <DockPanel Margin="0,4,0,0" Visibility="{Binding EdicionPlazos.HayMensajeError, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Button DockPanel.Dock="Right" Content="Actualizar" Command="{Binding ActualizarCommand}" Padding="10,2" Margin="8,0,0,0"
+                                Visibility="{Binding EdicionPlazos.GrupoCambiado, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        <TextBlock Text="{Binding EdicionPlazos.MensajeError}" Foreground="Red" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                        <Button Content="Aplicar" Command="{Binding AplicarPlazosCommand}" Padding="14,3" FontWeight="SemiBold" Margin="0,0,6,0"
+                                ToolTip="Graba la forma y los plazos en todos los pedidos del grupo y actualiza la fila"/>
+                        <Button Content="Cancelar" Command="{Binding CancelarPlazosCommand}" Padding="10,3"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <!-- 4. Totales de lo marcado y Facturar -->
@@ -120,6 +167,9 @@
             <DataGrid.RowStyle>
                 <Style TargetType="DataGridRow">
                     <Style.Triggers>
+                        <DataTrigger Binding="{Binding SinCompletar}" Value="True">
+                            <Setter Property="Background" Value="#EAF2FB"/>
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding SuperaPlazoLegal}" Value="True">
                             <Setter Property="Background" Value="#FFF4E5"/>
                         </DataTrigger>
@@ -153,6 +203,7 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Albaranes" Binding="{Binding NumeroAlbaranes}" Width="65" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Alb. más antiguo" Binding="{Binding FechaAlbaranMasAntiguo, StringFormat='{}{0:dd/MM/yyyy}'}" Width="95" IsReadOnly="True"/>
                 <DataGridTextColumn Header="Base" Binding="{Binding BaseImponible, StringFormat='{}{0:N2}', ConverterCulture=es-ES}" Width="80" IsReadOnly="True">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style>
@@ -163,28 +214,56 @@
                         <Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
-                <DataGridTextColumn Header="Forma y plazos de pago" Binding="{Binding TextoPago}" Width="130" IsReadOnly="True"/>
-                <DataGridTemplateColumn Header="Plazo legal (60 días)" Width="1.5*" IsReadOnly="True">
+                <DataGridTemplateColumn Header="Forma y plazos de pago" Width="150" IsReadOnly="True">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <StackPanel Visibility="{Binding SuperaPlazoLegal, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock TextWrapping="Wrap" Foreground="#B35C00">
-                                    <Run Text="⚠" FontWeight="Bold"/>
-                                    <Run Text="{Binding TextoPlazoLegal, Mode=OneWay}"/>
-                                </TextBlock>
-                                <CheckBox Content="Facturar aunque supere los 60 días" IsChecked="{Binding PlazoLegalAceptado, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding PuedeAceptarPlazoLegal}"/>
+                            <StackPanel>
+                                <TextBlock Text="{Binding TextoPago}" TextTrimming="CharacterEllipsis"/>
+                                <Button Content="Cambiar forma y plazos" Style="{StaticResource BotonFila}" HorizontalAlignment="Left"
+                                        Command="{Binding DataContext.CambiarPlazosCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip="Cambia la forma y los plazos de pago de todos los pedidos del grupo sin salir de esta pantalla"/>
                             </StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Cliente y contactos" Width="190" IsReadOnly="True">
+                <DataGridTemplateColumn Header="Plazo legal (60 días)" Width="1.5*" IsReadOnly="True">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel>
+                                <StackPanel Visibility="{Binding SuperaPlazoLegal, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock TextWrapping="Wrap" Foreground="#B35C00">
+                                        <Run Text="⚠" FontWeight="Bold"/>
+                                        <Run Text="{Binding TextoPlazoLegal, Mode=OneWay}"/>
+                                    </TextBlock>
+                                    <CheckBox Content="Facturar aunque supere los 60 días" IsChecked="{Binding PlazoLegalAceptado, UpdateSourceTrigger=PropertyChanged}"
+                                              IsEnabled="{Binding PuedeAceptarPlazoLegal}"/>
+                                </StackPanel>
+                                <TextBlock Text="No se ha podido calcular" Foreground="Gray" FontSize="10"
+                                           Visibility="{Binding PlazoLegalNoCalculable, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Sin completar" Width="1.2*" IsReadOnly="True">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding TextoSinCompletar}" Foreground="#1F5FA8" TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Cliente y contactos" Width="200" IsReadOnly="True">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <Button Content="Retener hasta el día 15" Style="{StaticResource BotonFila}" HorizontalAlignment="Left"
+                                        Command="{Binding DataContext.RetenerClienteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip="{Binding DataContext.TextoAyudaRetener, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                                 <Button Content="{Binding TextoAccionExcluir}" Style="{StaticResource BotonFila}" HorizontalAlignment="Left"
                                         Command="{Binding DataContext.ExcluirClienteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        CommandParameter="{Binding}"/>
+                                        CommandParameter="{Binding}"
+                                        ToolTip="{Binding DataContext.TextoAyudaExcluir, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                                 <StackPanel Visibility="{Binding PuedeCambiarModoContactos, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <TextBlock Text="{Binding TextoModoContactos}" FontSize="10" Foreground="Gray" Margin="2,0"/>
                                     <Button Content="{Binding TextoAccionContactos}" Style="{StaticResource BotonFila}" HorizontalAlignment="Left"
@@ -212,12 +291,14 @@
                             <Run Text="· pedido en el que se reúne:"/>
                             <Run Text="{Binding PedidoDestino, Mode=OneWay}"/>
                         </TextBlock>
+                        <TextBlock Text="{Binding TextoDetallePlazoLegal}" FontSize="11" Foreground="#7A4A00" Style="{StaticResource SoloSiHayTexto}" Margin="0,0,0,2"/>
+                        <TextBlock Text="{Binding TextoSinCompletar}" FontSize="11" Foreground="#1F5FA8" Style="{StaticResource SoloSiHayTexto}" Margin="0,0,0,2"/>
                         <DataGrid ItemsSource="{Binding Pedidos}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                                   HeadersVisibility="Column" HorizontalAlignment="Left" MaxHeight="220">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Pedido" Binding="{Binding Pedido}" Width="70"/>
                                 <DataGridTextColumn Header="Contacto" Binding="{Binding Contacto}" Width="60"/>
-                                <DataGridTextColumn Header="Albaranes" Binding="{Binding TextoAlbaranes}" Width="200"/>
+                                <DataGridTextColumn Header="Albaranes (fecha)" Binding="{Binding TextoAlbaranes}" Width="300"/>
                                 <DataGridTextColumn Header="Líneas" Binding="{Binding Lineas}" Width="50"/>
                                 <DataGridTextColumn Header="Base" Binding="{Binding BaseImponible, StringFormat='{}{0:N2}', ConverterCulture=es-ES}" Width="80"/>
                                 <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}', ConverterCulture=es-ES}" Width="80"/>
@@ -239,8 +320,9 @@
 
         <GridSplitter Grid.Row="6" Height="5" HorizontalAlignment="Stretch" Background="#E6E6E6" Margin="0,4"/>
 
-        <!-- 7. Lo que no entra (de la previa) y el resultado de facturar -->
-        <TabControl Grid.Row="7">
+        <!-- 7. Lo que no entra (de la previa), retenidos, albaranes del mes anterior y el resultado de facturar.
+             El orden importa: PestanaSeleccionada usa los índices PESTANA_* del ViewModel. -->
+        <TabControl Grid.Row="7" SelectedIndex="{Binding PestanaSeleccionada}">
             <TabItem Header="No entran (vista previa)">
                 <DataGrid ItemsSource="{Binding SaltadosPrevia}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
                     <DataGrid.Columns>
@@ -264,6 +346,71 @@
                         </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
+            </TabItem>
+            <TabItem Header="Retenidos">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="4" TextWrapping="Wrap" Foreground="Gray"
+                               Text="Clientes que el fin de mes no factura hasta que se levante la retención. El tope para facturar lo entregado es el día 15 del mes siguiente; del 8 al 15 se avisa a Administración."/>
+                    <DataGrid ItemsSource="{Binding Retenidos}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Emp." Binding="{Binding Empresa}" Width="40"/>
+                            <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="60"/>
+                            <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="1.5*"/>
+                            <DataGridTextColumn Header="Mes" Binding="{Binding TextoMes}" Width="120"/>
+                            <DataGridTextColumn Header="Motivo" Binding="{Binding Motivo}" Width="2*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Retenido por" Binding="{Binding Usuario}" Width="100"/>
+                            <DataGridTextColumn Header="Hasta" Binding="{Binding FechaTope, StringFormat='{}{0:dd/MM/yyyy}'}" Width="80"/>
+                            <DataGridTextColumn Header="Albaranes" Binding="{Binding NumeroAlbaranes}" Width="65"/>
+                            <DataGridTextColumn Header="Base" Binding="{Binding Base, StringFormat='{}{0:N2}', ConverterCulture=es-ES}" Width="80"/>
+                            <DataGridTemplateColumn Width="150">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Levantar la retención" Style="{StaticResource BotonFila}"
+                                                Command="{Binding DataContext.LevantarRetencionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Albaranes del mes anterior sin facturar"
+                     Visibility="{Binding HayAlbaranesPendientes, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding TextoAlbaranesPendientes}" Margin="4" TextWrapping="Wrap" Foreground="#8A1F1B"/>
+                    <DataGrid ItemsSource="{Binding AlbaranesPendientes}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Qué" Binding="{Binding Tipo}" Width="80"/>
+                            <DataGridTextColumn Header="Emp." Binding="{Binding Empresa}" Width="40"/>
+                            <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="60"/>
+                            <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="1.5*"/>
+                            <DataGridTextColumn Header="Albarán" Binding="{Binding Albaran}" Width="70"/>
+                            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="80"/>
+                            <DataGridTextColumn Header="Pedido" Binding="{Binding Pedido}" Width="70"/>
+                            <DataGridTextColumn Header="Base" Binding="{Binding Base, StringFormat='{}{0:N2}', ConverterCulture=es-ES}" Width="80"/>
+                            <DataGridTextColumn Header="Motivo de la retención" Binding="{Binding Motivo}" Width="2*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Retenido por" Binding="{Binding Usuario}" Width="100"/>
+                            <DataGridTemplateColumn Width="110">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Abrir pedido" Style="{StaticResource BotonFila}"
+                                                Command="{Binding DataContext.AbrirPedidoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
             </TabItem>
             <TabItem Header="Errores y avisos (vista previa)">
                 <DockPanel>
@@ -302,6 +449,14 @@
                             <DataGridTextColumn Header="Pedido destino" Binding="{Binding PedidoDestino}" Width="95"/>
                             <DataGridTextColumn Header="Pedidos reunidos" Binding="{Binding TextoPedidosReunidos}" Width="150"/>
                             <DataGridTextColumn Header="Líneas" Binding="{Binding LineasMovidas}" Width="50"/>
+                            <DataGridTextColumn Header="Plazo legal" Binding="{Binding TextoPlazoLegal}" Width="*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                        <Setter Property="Foreground" Value="#B35C00"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                             <DataGridTextColumn Header="Aviso" Binding="{Binding Aviso}" Width="*"/>
                             <DataGridTemplateColumn Width="110">
                                 <DataGridTemplateColumn.CellTemplate>

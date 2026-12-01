@@ -88,23 +88,189 @@ namespace PedidoVentaTests
             Assert.AreEqual(929999, previa.Saltados[0].PrimerPedido);
         }
 
+        /// <summary>El contrato real de la API (01/12/26): plazo legal, sin completar, fecha de cada albarán y retenidos.</summary>
+        private const string PREVIA_COMPLETA = "{\"Empresa\":\"1\",\"FechaCorte\":\"2026-11-30T00:00:00\",\"Grupos\":[{\"Clave\":\"1|12345|0|G21\",\"Huella\":\"h1\"," +
+            "\"Empresa\":\"1\",\"Cliente\":\"12345\",\"Contacto\":\"0\",\"PedidoDestino\":930001,\"Pedidos\":[{\"Pedido\":930001,\"Contacto\":\"0\",\"Albaranes\":[732380,732400]," +
+            "\"AlbaranesDetalle\":[{\"Numero\":732380,\"Fecha\":\"2026-11-03T00:00:00\"},{\"Numero\":732400,\"Fecha\":\"2026-11-20T00:00:00\"}],\"Lineas\":2,\"BaseImponible\":100.0,\"Total\":121.0}]," +
+            "\"PlazoLegal\":{\"Calculable\":true,\"Supera\":true,\"DiasMaximos\":60,\"AlbaranMasAntiguo\":732380,\"FechaEntregaMasAntigua\":\"2026-11-03T00:00:00\"," +
+            "\"UltimoVencimiento\":\"2027-01-20T00:00:00\",\"Dias\":78,\"DiasDeExceso\":18,\"Vencimientos\":[\"2026-12-20T00:00:00\",\"2027-01-20T00:00:00\"]," +
+            "\"FormaPago\":\"RCB\",\"PlazosPago\":\"2/30/60\",\"Texto\":\"El cliente 12345/0 pagaría a 78 días\"}," +
+            "\"SinCompletar\":true,\"PedidosSinCompletar\":[{\"Pedido\":930001,\"LineasPendientes\":3}]}]," +
+            "\"Saltados\":[{\"Empresa\":\"1\",\"Cliente\":\"40183\",\"Clave\":\"1|40183|0|G21\",\"Pedidos\":[930050],\"Motivo\":\"Retenido por manuel hasta el 15/12: espera\",\"Codigo\":\"RETENIDO\"}]," +
+            "\"GruposQueSuperanPlazoLegal\":{\"Cantidad\":1,\"Claves\":[\"1|12345|0|G21\"],\"DiasMaximos\":60}," +
+            "\"GruposSinCompletar\":{\"Cantidad\":1,\"Claves\":[\"1|12345|0|G21\"]}," +
+            "\"Retenidos\":[{\"Empresa\":\"1\",\"Cliente\":\"40183\",\"Nombre\":\"Centro Prueba\",\"Mes\":\"2026-11-01T00:00:00\",\"Motivo\":\"espera\",\"Usuario\":\"manuel\"," +
+            "\"FechaTope\":\"2026-12-15T00:00:00\",\"Albaranes\":[{\"Numero\":732500,\"Fecha\":\"2026-11-10T00:00:00\",\"Pedido\":930050,\"Base\":0.0,\"BaseCero\":true}],\"Base\":0.0}]}";
+
         [TestMethod]
-        public async Task Previa_ConElPlazoLegal_LoLee_SeaNumeroOLista()
+        public async Task Previa_ContratoReal_PlazoLegalSinCompletarFechasYRetenidos()
         {
-            string json = "{\"Grupos\":[{\"Clave\":\"1|1|0|G21\",\"PlazoLegal\":{\"FechaEntregaMasAntigua\":\"2026-10-02T00:00:00\",\"UltimoVencimiento\":\"2026-12-16T00:00:00\"," +
-                "\"Dias\":75,\"DiasDeExceso\":15,\"Supera\":true,\"Texto\":\"75 días\",\"OtroCampoNuevo\":1}}],\"GruposQueSuperanPlazoLegal\":1}";
-            PreviaFinDeMesDTO previa = await Servicio(new RespuestaFija(HttpStatusCode.OK, json)).PreviaFinDeMes(new FacturarFinDeMesRequestDTO { Empresa = "1" });
+            PreviaFinDeMesDTO previa = await Servicio(new RespuestaFija(HttpStatusCode.OK, PREVIA_COMPLETA)).PreviaFinDeMes(new FacturarFinDeMesRequestDTO { Empresa = "1" });
 
-            PlazoLegalFinDeMesDTO plazo = previa.Grupos[0].PlazoLegal;
+            GrupoPreviaFinDeMesDTO grupo = previa.Grupos[0];
+            PlazoLegalFinDeMesDTO plazo = grupo.PlazoLegal;
+            Assert.IsTrue(plazo.Calculable);
             Assert.IsTrue(plazo.Supera);
-            Assert.AreEqual(15, plazo.DiasDeExceso);
-            Assert.AreEqual(new DateTime(2026, 12, 16), plazo.UltimoVencimiento);
-            Assert.AreEqual("75 días", plazo.Texto);
-            Assert.AreEqual(1, (int)previa.GruposQueSuperanPlazoLegal);
+            Assert.AreEqual(60, plazo.DiasMaximos);
+            Assert.AreEqual(732380, plazo.AlbaranMasAntiguo);
+            Assert.AreEqual(new DateTime(2026, 11, 3), plazo.FechaEntregaMasAntigua);
+            Assert.AreEqual(78, plazo.Dias);
+            Assert.AreEqual(18, plazo.DiasDeExceso);
+            CollectionAssert.AreEqual(new[] { new DateTime(2026, 12, 20), new DateTime(2027, 1, 20) }, plazo.Vencimientos);
+            Assert.AreEqual("2/30/60", plazo.PlazosPago);
+            Assert.AreEqual(1, previa.GruposQueSuperanPlazoLegal.Cantidad);
+            Assert.AreEqual("1|12345|0|G21", previa.GruposQueSuperanPlazoLegal.Claves[0]);
+            Assert.IsTrue(grupo.SinCompletar);
+            Assert.AreEqual(3, grupo.PedidosSinCompletar[0].LineasPendientes);
+            Assert.AreEqual(1, previa.GruposSinCompletar.Cantidad);
+            Assert.AreEqual(new DateTime(2026, 11, 3), grupo.Pedidos[0].AlbaranesDetalle[0].Fecha);
+            Assert.AreEqual(732400, grupo.Pedidos[0].AlbaranesDetalle[1].Numero);
+            Assert.AreEqual("RETENIDO", previa.Saltados[0].Codigo);
+            RetenidoFinDeMesDTO retenido = previa.Retenidos[0];
+            Assert.AreEqual("40183", retenido.Cliente);
+            Assert.AreEqual(new DateTime(2026, 11, 1), retenido.Mes);
+            Assert.AreEqual(new DateTime(2026, 12, 15), retenido.FechaTope);
+            Assert.AreEqual("manuel", retenido.Usuario);
+            Assert.IsTrue(retenido.Albaranes[0].BaseCero);
+            Assert.AreEqual("noviembre de 2026", retenido.TextoMes);
+        }
 
-            PreviaFinDeMesDTO conLista = await Servicio(new RespuestaFija(HttpStatusCode.OK, "{\"GruposQueSuperanPlazoLegal\":[\"1|1|0|G21\"]}"))
-                .PreviaFinDeMes(new FacturarFinDeMesRequestDTO { Empresa = "1" });
-            Assert.AreEqual(JTokenType.Array, conLista.GruposQueSuperanPlazoLegal.Type);
+        [TestMethod]
+        public async Task Facturar_LeeElPlazoLegalDeLaFacturaYDelSaltado()
+        {
+            var handler = new RespuestaFija(HttpStatusCode.OK,
+                "{\"Facturas\":[{\"Clave\":\"1|1|0|G21\",\"NumeroFactura\":\"NV26/9\",\"PlazoLegal\":{\"Calculable\":true,\"Supera\":true,\"Dias\":70,\"DiasDeExceso\":10,\"Texto\":\"70 días\"}}]," +
+                "\"Saltados\":[{\"Clave\":\"1|2|0|G21\",\"Codigo\":\"PLAZO_LEGAL_SIN_ACEPTAR\",\"PlazoLegal\":{\"Calculable\":true,\"Supera\":true,\"Texto\":\"80 días\"},\"Motivo\":\"80 días. No se ha facturado\"}]}");
+
+            ResultadoFacturacionFinDeMesDTO resultado = await Servicio(handler).FacturarFinDeMes(new FacturarFinDeMesRequestDTO { Empresa = "1" });
+
+            Assert.AreEqual("70 días", resultado.Facturas[0].TextoPlazoLegal);
+            Assert.AreEqual(10, resultado.Facturas[0].PlazoLegal.DiasDeExceso);
+            Assert.AreEqual("80 días", resultado.Saltados[0].PlazoLegal.Texto);
+        }
+
+        // ---------- Cambiar forma y plazos de pago de un grupo ----------
+
+        private const string CAMBIO_PLAZOS = "{\"Ensayo\":true,\"Grupo\":{\"Clave\":\"1|12345|0|G21\",\"Huella\":\"h2\",\"PlazosPago\":\"1/30\"," +
+            "\"PlazoLegal\":{\"Calculable\":true,\"Supera\":false,\"Dias\":47,\"Vencimientos\":[\"2026-12-20T00:00:00\"]}}," +
+            "\"Pedidos\":[{\"Pedido\":930001,\"FormaPagoAnterior\":\"RCB\",\"PlazosPagoAnterior\":\"2/30/60\",\"PrimerVencimientoAnterior\":\"2026-12-20T00:00:00\"," +
+            "\"FormaPago\":\"RCB\",\"PlazosPago\":\"1/30\",\"PrimerVencimiento\":\"2026-12-20T00:00:00\",\"CccCambiada\":false}],\"Avisos\":[\"Aviso X\"]}";
+
+        [TestMethod]
+        public async Task CambiarPlazos_PutConClaveHuellaYEnsayo_YLeeElGrupoRecalculado()
+        {
+            var handler = new RespuestaFija(HttpStatusCode.OK, CAMBIO_PLAZOS);
+
+            CambioPlazosGrupoFinDeMesDTO cambio = await Servicio(handler).CambiarPlazosGrupoFinDeMes(new CambiarPlazosGrupoFinDeMesRequestDTO
+            {
+                Empresa = "1",
+                FechaCorte = "2026-11-30",
+                Clave = "1|12345|0|G21",
+                Huella = "h1",
+                FormaPago = null,
+                PlazosPago = "1/30",
+                Ensayo = true
+            });
+
+            Assert.AreEqual(HttpMethod.Put, handler.Metodo);
+            Assert.AreEqual("https://api.prueba.test/api/FacturacionRutas/FinDeMes/Grupos/Plazos", handler.Url);
+            var cuerpo = JObject.Parse(handler.Cuerpo);
+            Assert.AreEqual("1", (string)cuerpo["Empresa"]);
+            Assert.AreEqual("2026-11-30", (string)cuerpo["FechaCorte"]);
+            Assert.AreEqual("1|12345|0|G21", (string)cuerpo["Clave"]);
+            Assert.AreEqual("h1", (string)cuerpo["Huella"]);
+            Assert.AreEqual(JTokenType.Null, cuerpo["FormaPago"].Type, "null = no cambia la forma de pago");
+            Assert.AreEqual("1/30", (string)cuerpo["PlazosPago"]);
+            Assert.IsTrue((bool)cuerpo["Ensayo"]);
+            Assert.IsTrue(cambio.Ensayo);
+            Assert.AreEqual("h2", cambio.Grupo.Huella);
+            Assert.IsFalse(cambio.Grupo.PlazoLegal.Supera);
+            Assert.AreEqual(47, cambio.Grupo.PlazoLegal.Dias);
+            Assert.AreEqual("2/30/60", cambio.Pedidos[0].PlazosPagoAnterior);
+            Assert.AreEqual("Pedido 930001: RCB 2/30/60 (1.er vto. 20/12/2026) → RCB 1/30 (1.er vto. 20/12/2026)", cambio.Pedidos[0].TextoCambio);
+            Assert.AreEqual("Aviso X", cambio.Avisos[0]);
+        }
+
+        [DataTestMethod]
+        [DataRow(HttpStatusCode.BadRequest, "{\"Message\":\"La forma de pago XYZ no existe en la empresa 1.\"}", "La forma de pago XYZ no existe en la empresa 1.")]
+        [DataRow(HttpStatusCode.Conflict, "\"El grupo ha cambiado desde la vista previa: actualice la vista previa y vuelva a intentarlo.\"", "El grupo ha cambiado desde la vista previa: actualice la vista previa y vuelva a intentarlo.")]
+        public async Task CambiarPlazos_400Y409_LanzanConElTextoYElCodigo(HttpStatusCode codigo, string cuerpo, string texto)
+        {
+            var handler = new RespuestaFija(codigo, cuerpo);
+
+            var ex = await Assert.ThrowsExceptionAsync<ErrorApiFinDeMesException>(() => Servicio(handler).CambiarPlazosGrupoFinDeMes(
+                new CambiarPlazosGrupoFinDeMesRequestDTO { Clave = "1|1|0|G21", Huella = "h", PlazosPago = "1/30", Ensayo = true }));
+
+            Assert.AreEqual(texto, ex.Message);
+            Assert.AreEqual(codigo, ex.StatusCode);
+        }
+
+        // ---------- Retenciones y albaranes del mes anterior ----------
+
+        [TestMethod]
+        public async Task Retener_PutConEmpresaYMotivo_SinMesSiNoSeDice()
+        {
+            var handler = new RespuestaFija(HttpStatusCode.OK,
+                "{\"Empresa\":\"1\",\"Cliente\":\"40183\",\"Mes\":\"2026-11-01T00:00:00\",\"Motivo\":\"espera\",\"Usuario\":\"Alfredo\",\"Fecha\":\"2026-12-01T10:00:00\",\"FechaTope\":\"2026-12-15T00:00:00\",\"DiasHastaTope\":14}");
+
+            RetenidoFinDeMesDTO retenido = await Servicio(handler).RetenerClienteFinDeMes(" 1 ", " 40183 ", " espera al siguiente pedido ", null);
+
+            Assert.AreEqual(HttpMethod.Put, handler.Metodo);
+            Assert.AreEqual("https://api.prueba.test/api/FacturacionRutas/FinDeMes/Retenciones/40183", handler.Url);
+            var cuerpo = JObject.Parse(handler.Cuerpo);
+            Assert.AreEqual("1", (string)cuerpo["Empresa"]);
+            Assert.AreEqual("espera al siguiente pedido", (string)cuerpo["Motivo"]);
+            Assert.IsNull(cuerpo["Mes"], "sin mes, el de la API por defecto");
+            Assert.AreEqual(14, retenido.DiasHastaTope);
+            Assert.AreEqual(new DateTime(2026, 12, 15), retenido.FechaTope);
+        }
+
+        [TestMethod]
+        public async Task Retener_403ConTexto_LanzaConElTexto()
+        {
+            var handler = new RespuestaFija(HttpStatusCode.Forbidden, "\"Solo pueden retener los albaranes del cliente 40183 Facturación, Administración, Dirección, su vendedor o su jefe de ventas.\"");
+
+            var ex = await Assert.ThrowsExceptionAsync<ErrorApiFinDeMesException>(() => Servicio(handler).RetenerClienteFinDeMes("1", "40183", "x", null));
+
+            StringAssert.StartsWith(ex.Message, "Solo pueden retener los albaranes del cliente 40183");
+            Assert.AreEqual(HttpStatusCode.Forbidden, ex.StatusCode);
+        }
+
+        [TestMethod]
+        public async Task Levantar_DeleteConEmpresaYMes_DevuelveElTexto()
+        {
+            var handler = new RespuestaFija(HttpStatusCode.OK, "\"Levantada la retención del cliente 40183 (noviembre de 2026): entrará en el próximo fin de mes.\"");
+
+            string texto = await Servicio(handler).LevantarRetencionFinDeMes("3", "40183", new DateTime(2026, 11, 1));
+
+            Assert.AreEqual(HttpMethod.Delete, handler.Metodo);
+            Assert.AreEqual("https://api.prueba.test/api/FacturacionRutas/FinDeMes/Retenciones/40183?empresa=3&mes=2026-11", handler.Url);
+            Assert.IsNull(handler.Cuerpo);
+            StringAssert.StartsWith(texto, "Levantada la retención del cliente 40183");
+        }
+
+        [TestMethod]
+        public async Task AlbaranesMesAnterior_GetSinParametros_YLeeElInforme()
+        {
+            var handler = new RespuestaFija(HttpStatusCode.OK,
+                "{\"Mes\":\"2026-11-01T00:00:00\",\"FechaTope\":\"2026-12-15T00:00:00\",\"DiasHastaTope\":14,\"Texto\":\"Quedan 3 albaranes de noviembre sin facturar\"," +
+                "\"Retenidos\":[{\"Empresa\":\"1\",\"Cliente\":\"40183\",\"Nombre\":\"A\",\"Albaranes\":[{\"Numero\":1,\"Fecha\":\"2026-11-10T00:00:00\",\"Pedido\":9,\"Base\":10.0}],\"Base\":10.0,\"Motivo\":\"espera\",\"Usuario\":\"manuel\",\"Retenido\":true}]," +
+                "\"NoRetenidos\":[{\"Empresa\":\"3\",\"Cliente\":\"5\",\"Nombre\":\"B\",\"Albaranes\":[{\"Numero\":2,\"Pedido\":8,\"Base\":20.0}],\"Base\":20.0,\"Retenido\":false}]," +
+                "\"AlbaranesBaseCero\":[{\"Empresa\":\"1\",\"Cliente\":\"6\",\"Numero\":3,\"Pedido\":7,\"Base\":0.0,\"BaseCero\":true}],\"Albaranes\":3,\"Base\":30.0}");
+
+            InformeAlbaranesSinFacturarDTO informe = await Servicio(handler).AlbaranesMesAnteriorSinFacturar(null, null);
+
+            Assert.AreEqual(HttpMethod.Get, handler.Metodo);
+            Assert.AreEqual("https://api.prueba.test/api/FacturacionRutas/AlbaranesMesAnteriorSinFacturar", handler.Url);
+            Assert.AreEqual(3, informe.Albaranes);
+            Assert.AreEqual(14, informe.DiasHastaTope);
+            Assert.IsTrue(informe.Retenidos[0].Retenido);
+            Assert.AreEqual("manuel", informe.Retenidos[0].Usuario);
+            Assert.AreEqual(20m, informe.NoRetenidos[0].Base);
+            Assert.AreEqual(3, informe.AlbaranesBaseCero[0].Numero);
+
+            await Servicio(handler).AlbaranesMesAnteriorSinFacturar("3", "2026-10");
+            Assert.AreEqual("https://api.prueba.test/api/FacturacionRutas/AlbaranesMesAnteriorSinFacturar?empresa=3&mes=2026-10", handler.Url);
         }
 
         [TestMethod]
@@ -143,7 +309,7 @@ namespace PedidoVentaTests
         {
             var handler = new RespuestaFija(HttpStatusCode.BadRequest, "{\"Message\":\"No ha confirmado ningún grupo de la vista previa: no hay nada que facturar.\"}");
 
-            var ex = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => Servicio(handler).FacturarFinDeMes(new FacturarFinDeMesRequestDTO { Empresa = "1" }));
+            var ex = await Assert.ThrowsExceptionAsync<ErrorApiFinDeMesException>(() => Servicio(handler).FacturarFinDeMes(new FacturarFinDeMesRequestDTO { Empresa = "1" }));
 
             Assert.AreEqual("No ha confirmado ningún grupo de la vista previa: no hay nada que facturar.", ex.Message);
         }
@@ -181,7 +347,7 @@ namespace PedidoVentaTests
         {
             var handler = new RespuestaFija(HttpStatusCode.Forbidden, string.Empty);
 
-            var ex = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => Servicio(handler).GuardarPreferenciaClienteFinDeMes("1", "2341", false));
+            var ex = await Assert.ThrowsExceptionAsync<ErrorApiFinDeMesException>(() => Servicio(handler).GuardarPreferenciaClienteFinDeMes("1", "2341", false));
 
             StringAssert.Contains(ex.Message, "Administración, Facturación, Dirección e Informática");
         }

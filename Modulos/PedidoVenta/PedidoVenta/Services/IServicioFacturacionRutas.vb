@@ -67,5 +67,42 @@ Namespace Services
         ''' cliente en una factura (True) o hace una por contacto (False, el valor por defecto). Queda guardado para los siguientes.
         ''' </summary>
         Function GuardarPreferenciaClienteFinDeMes(empresa As String, cliente As String, juntarContactos As Boolean) As Task(Of PreferenciaClienteFinDeMesDTO)
+
+        ''' <summary>
+        ''' Facturación, 01/12/26: PUT api/FacturacionRutas/FinDeMes/Grupos/Plazos. Cambia la forma y los plazos de pago de TODOS los
+        ''' pedidos de un grupo de la previa (con Ensayo = True no graba nada: dice cómo quedaría). 400/409 llegan como
+        ''' <see cref="ErrorApiFinDeMesException"/> con el texto de la API tal cual y el código de estado.
+        ''' </summary>
+        Function CambiarPlazosGrupoFinDeMes(request As CambiarPlazosGrupoFinDeMesRequestDTO) As Task(Of CambioPlazosGrupoFinDeMesDTO)
+
+        ''' <summary>
+        ''' Carlos 01/12/26: PUT api/FacturacionRutas/FinDeMes/Retenciones/{cliente}: retiene el cliente (el fin de mes no lo factura)
+        ''' con su motivo, con tope el día 15 del mes siguiente. mes = yyyy-MM o Nothing (el de la API por defecto).
+        ''' </summary>
+        Function RetenerClienteFinDeMes(empresa As String, cliente As String, motivo As String, mes As String) As Task(Of RetenidoFinDeMesDTO)
+
+        ''' <summary>Carlos 01/12/26: DELETE api/FacturacionRutas/FinDeMes/Retenciones/{cliente}?empresa=&amp;mes=. Devuelve el texto de la API.</summary>
+        Function LevantarRetencionFinDeMes(empresa As String, cliente As String, mes As Date) As Task(Of String)
+
+        ''' <summary>
+        ''' Carlos 01/12/26: GET api/FacturacionRutas/AlbaranesMesAnteriorSinFacturar?empresa=&amp;mes= (empresa vacía = la 1 y la 3; mes
+        ''' vacío = el anterior). Solo lectura.
+        ''' </summary>
+        Function AlbaranesMesAnteriorSinFacturar(empresa As String, mes As String) As Task(Of InformeAlbaranesSinFacturarDTO)
     End Interface
+
+    ''' <summary>
+    ''' La API ha dicho que no (400, 403, 404, 409…) en una llamada del fin de mes: el mensaje es su texto tal cual y
+    ''' <see cref="StatusCode"/> permite distinguir, p. ej., el 409 de «la vista previa ha cambiado».
+    ''' </summary>
+    Public Class ErrorApiFinDeMesException
+        Inherits InvalidOperationException
+
+        Public Sub New(statusCode As Net.HttpStatusCode, mensaje As String)
+            MyBase.New(mensaje)
+            Me.StatusCode = statusCode
+        End Sub
+
+        Public ReadOnly Property StatusCode As Net.HttpStatusCode
+    End Class
 End Namespace
