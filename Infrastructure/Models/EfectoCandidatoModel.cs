@@ -137,6 +137,84 @@ namespace Nesto.Infrastructure.Models
             }
         }
 
+        // NestoAPI#896 (Carlos, 01/12/26, «que Administración sepa qué hacer con cada recibo»): lo que
+        // la API aconseja hacer antes de girarlo (Llamar / WhatsApp / Correo) y el importe en riesgo.
+        // Con una API anterior no viene nada y todo queda a null (las columnas no se enseñan).
+        private string _accion;
+        /// <summary>«Llamar», «WhatsApp» o «Correo» (Accion de la API); null sin dato.</summary>
+        public string Accion
+        {
+            get => _accion;
+            set
+            {
+                if (_accion != value)
+                {
+                    _accion = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Accion)));
+                }
+            }
+        }
+
+        private int _ordenAccion;
+        /// <summary>Para ordenar la columna «Qué hacer»: 3 llamar, 2 WhatsApp, 1 correo, 0 sin dato.</summary>
+        public int OrdenAccion
+        {
+            get => _ordenAccion;
+            set
+            {
+                if (_ordenAccion != value)
+                {
+                    _ordenAccion = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(OrdenAccion)));
+                }
+            }
+        }
+
+        private string _textoAccion;
+        /// <summary>«Llamar antes de girar», «WhatsApp con confirmación de lectura», «Solo el correo de siempre».</summary>
+        public string TextoAccion
+        {
+            get => _textoAccion;
+            set
+            {
+                if (_textoAccion != value)
+                {
+                    _textoAccion = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TextoAccion)));
+                }
+            }
+        }
+
+        private string _motivoAccion;
+        /// <summary>Por qué esa acción (tooltip y en pequeño debajo); null si no viene.</summary>
+        public string MotivoAccion
+        {
+            get => _motivoAccion;
+            set
+            {
+                if (_motivoAccion != value)
+                {
+                    _motivoAccion = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MotivoAccion)));
+                }
+            }
+        }
+
+        private decimal? _importeEnRiesgo;
+        /// <summary>Importe del recibo por su probabilidad de devolución (ImporteEnRiesgo de la API); null sin dato.</summary>
+        public decimal? ImporteEnRiesgo
+        {
+            get => _importeEnRiesgo;
+            set
+            {
+                if (_importeEnRiesgo != value)
+                {
+                    _importeEnRiesgo = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ImporteEnRiesgo)));
+                }
+            }
+        }
+
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
@@ -153,6 +231,8 @@ namespace Nesto.Infrastructure.Models
         public TotalRiesgoImpagosModel Total { get; set; }
         public List<TramoRiesgoImpagosModel> Tramos { get; set; } = new List<TramoRiesgoImpagosModel>();
         public List<EfectoRiesgoImpagoModel> Efectos { get; set; } = new List<EfectoRiesgoImpagoModel>();
+        /// <summary>01/12/26: los límites de cada acción; null con una API anterior.</summary>
+        public UmbralesRiesgoImpagosModel Umbrales { get; set; }
     }
 
     public class TotalRiesgoImpagosModel
@@ -161,6 +241,19 @@ namespace Nesto.Infrastructure.Models
         public decimal Importe { get; set; }
         public double? DevolucionesEsperadas { get; set; }
         public decimal? ImporteEnRiesgo { get; set; }
+        // 01/12/26: null con una API anterior.
+        public int? Llamadas { get; set; }
+        public int? WhatsApps { get; set; }
+        public decimal? ImporteEnRiesgoLlamadas { get; set; }
+    }
+
+    /// <summary>NestoAPI#896 (01/12/26): desde qué probabilidad se aconseja llamar o mandar un WhatsApp.</summary>
+    public class UmbralesRiesgoImpagosModel
+    {
+        public double? LlamarDesde { get; set; }
+        public double? WhatsAppDesde { get; set; }
+        public decimal? ImporteGrande { get; set; }
+        public double? LlamarImporteGrandeDesde { get; set; }
     }
 
     public class TramoRiesgoImpagosModel
@@ -188,6 +281,11 @@ namespace Nesto.Infrastructure.Models
         public double? ProbabilidadRegla { get; set; }
         public string Tramo { get; set; }
         public List<string> Motivos { get; set; } = new List<string>();
+        // 01/12/26 (aditivos; null con una API anterior)
+        public string Accion { get; set; }
+        public string TextoAccion { get; set; }
+        public string MotivoAccion { get; set; }
+        public decimal? ImporteEnRiesgo { get; set; }
     }
 
     /// <summary>Respuesta del POST api/Remesas (NestoAPI#332).</summary>

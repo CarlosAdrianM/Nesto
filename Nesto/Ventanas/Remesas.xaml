@@ -4,7 +4,12 @@
     xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
     xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
     xmlns:scm="clr-namespace:System.ComponentModel;assembly=WindowsBase"
-    xmlns:local="clr-namespace:Nesto.Views">
+    xmlns:local="clr-namespace:Nesto.Views"
+    xmlns:globos="clr-namespace:ControlesUsuario.Globos;assembly=ControlesUsuario"
+    globos:Globo.Pantalla="Remesas">
+    <!-- Globos (01/12/26): el tipo no acaba en «View», así que la pantalla de sus globos se pone a mano (Globo.Pantalla).
+         Ancla Remesas.QueHacer: la línea «Esta remesa: N llamadas…» de la pestaña Cartera viva (una columna de la rejilla no
+         es un control y no puede llevar ancla). Solo se ve cuando la API manda qué hacer: hasta entonces el globo espera. -->
 
     <UserControl.Resources>
         <!-- #3: total en € por grupo (fecha de cargo) en la cabecera del detalle -->
@@ -92,6 +97,23 @@
                                     </Style>
                                 </TextBox.Style>
                             </TextBox>
+                            <!-- NestoAPI#896 (Carlos, 01/12/26): qué hacer con lo seleccionado (llamadas, WhatsApp). Solo si la API
+                                 lo manda; con una API anterior o sin permiso no se ve. Es el ancla del globo de la 1.10.71.0. -->
+                            <TextBox Margin="0,4,0,0" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                     Cursor="IBeam" IsTabStop="False" TextWrapping="Wrap" FontWeight="SemiBold"
+                                     globos:Globo.Ancla="Remesas.QueHacer"
+                                     Text="{Binding ResumenAcciones, Mode=OneWay}"
+                                     ToolTip="{Binding AyudaAcciones}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ResumenAcciones}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
                         </StackPanel>
                         <!-- #2: doble clic en un efecto (naranja/con negativos) abre el Extracto
                              de Cliente cargado con ese cliente para liquidar -->
@@ -141,6 +163,79 @@
                                             </Style.Triggers>
                                         </Style>
                                     </DataGridTextColumn.CellStyle>
+                                </DataGridTextColumn>
+                                <!-- NestoAPI#896 (Carlos, 01/12/26): qué hacer con el recibo antes de girarlo. Rojo suave = llamar,
+                                     ámbar = WhatsApp, sin color = solo el correo. Ordena por la urgencia (OrdenAccion). -->
+                                <DataGridTemplateColumn Header="Qué hacer" SortMemberPath="OrdenAccion" IsReadOnly="True"
+                                                        Visibility="{Binding Data.HayAcciones, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolAVisible}}">
+                                    <DataGridTemplateColumn.HeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader">
+                                            <Setter Property="ToolTip" Value="{Binding Data.AyudaAcciones, Source={StaticResource ViewModelProxy}}"/>
+                                        </Style>
+                                    </DataGridTemplateColumn.HeaderStyle>
+                                    <DataGridTemplateColumn.CellStyle>
+                                        <Style TargetType="DataGridCell">
+                                            <Setter Property="ToolTip" Value="{Binding MotivoAccion}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding OrdenAccion}" Value="3">
+                                                    <Setter Property="Background" Value="#FBDADA"/>
+                                                    <Setter Property="Foreground" Value="Black"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding OrdenAccion}" Value="2">
+                                                    <Setter Property="Background" Value="#FFF1CC"/>
+                                                    <Setter Property="Foreground" Value="Black"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGridTemplateColumn.CellStyle>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="2,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <!-- Segoe MDL2 Assets: E717 teléfono, E8BD mensaje, E715 sobre -->
+                                                    <TextBlock FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,5,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding OrdenAccion}" Value="3">
+                                                                        <Setter Property="Text" Value="&#xE717;"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding OrdenAccion}" Value="2">
+                                                                        <Setter Property="Text" Value="&#xE8BD;"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding OrdenAccion}" Value="1">
+                                                                        <Setter Property="Text" Value="&#xE715;"/>
+                                                                        <Setter Property="Foreground" Value="Gray"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding TextoAccion}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding MotivoAccion}" FontSize="10" Foreground="DimGray" TextWrapping="Wrap" MaxWidth="260">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding MotivoAccion}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <!-- NestoAPI#896 (01/12/26): importe del recibo por su probabilidad de devolución -->
+                                <DataGridTextColumn Header="En riesgo" Binding="{Binding ImporteEnRiesgo, StringFormat=c}" SortMemberPath="ImporteEnRiesgo" IsReadOnly="True"
+                                                    Visibility="{Binding Data.HayImporteEnRiesgo, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolAVisible}}">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="HorizontalAlignment" Value="Right"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
                                 <DataGridTextColumn Header="Motivo" Binding="{Binding Motivo}" Width="*" IsReadOnly="True"/>
                             </DataGrid.Columns>

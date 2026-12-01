@@ -50,7 +50,93 @@ Public NotInheritable Class RiesgoImpagosRemesa
         candidato.NivelRiesgo = Nivel(riesgo?.Tramo, probabilidad)
         Dim motivos = If(riesgo?.Motivos, New List(Of String)).Where(Function(m) Not String.IsNullOrWhiteSpace(m)).Select(Function(m) m.Trim()).ToList()
         candidato.MotivosRiesgo = If(motivos.Any(), String.Join(Environment.NewLine, motivos), Nothing)
+        ' 01/12/26: qué hacer con el recibo. Con una API anterior no viene y todo queda a Nothing.
+        Dim accion = Limpio(riesgo?.Accion)
+        candidato.Accion = accion
+        candidato.OrdenAccion = OrdenDeAccion(accion)
+        candidato.TextoAccion = If(Limpio(riesgo?.TextoAccion), accion)
+        candidato.MotivoAccion = Limpio(riesgo?.MotivoAccion)
+        candidato.ImporteEnRiesgo = riesgo?.ImporteEnRiesgo
     End Sub
+
+    Public Const ACCION_LLAMAR As String = "Llamar"
+    Public Const ACCION_WHATSAPP As String = "WhatsApp"
+    Public Const ACCION_CORREO As String = "Correo"
+
+    Private Shared Function Limpio(texto As String) As String
+        Return If(String.IsNullOrWhiteSpace(texto), Nothing, texto.Trim())
+    End Function
+
+    ''' <summary>Para ordenar la columna «Qué hacer»: 3 llamar, 2 WhatsApp, 1 correo, 0 sin dato (o una acción que no se conoce).</summary>
+    Public Shared Function OrdenDeAccion(accion As String) As Integer
+        If String.Equals(accion, ACCION_LLAMAR, StringComparison.OrdinalIgnoreCase) Then
+            Return 3
+        ElseIf String.Equals(accion, ACCION_WHATSAPP, StringComparison.OrdinalIgnoreCase) Then
+            Return 2
+        ElseIf String.Equals(accion, ACCION_CORREO, StringComparison.OrdinalIgnoreCase) Then
+            Return 1
+        End If
+        Return 0
+    End Function
+
+    ''' <summary>True si la API ha mandado alguna acción (con una API anterior, False: no se enseña la columna «Qué hacer»).</summary>
+    Public Shared Function HayAcciones(respuesta As CandidatosRiesgoImpagosModel) As Boolean
+        Return If(respuesta?.Efectos, New List(Of EfectoRiesgoImpagoModel)).Any(Function(e) e IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(e.Accion))
+    End Function
+
+    ''' <summary>True si la API ha mandado el importe en riesgo de algún recibo (columna «En riesgo»).</summary>
+    Public Shared Function HayImporteEnRiesgo(respuesta As CandidatosRiesgoImpagosModel) As Boolean
+        Return If(respuesta?.Efectos, New List(Of EfectoRiesgoImpagoModel)).Any(Function(e) e IsNot Nothing AndAlso e.ImporteEnRiesgo.HasValue)
+    End Function
+
+    ''' <summary>
+    ''' 01/12/26: la línea «Esta remesa: N llamadas (X € en riesgo), M WhatsApp. Devoluciones esperadas: D.» Nothing si la API
+    ''' no manda acciones (API anterior o sin permiso). Como el resumen del riesgo, sigue a lo SELECCIONADO (ajuste de Carlos
+    ''' 27/11/26): si se saca de la remesa un recibo tras llamar, deja de contar.
+    ''' </summary>
+    Public Shared Function ComponerResumenAcciones(respuesta As CandidatosRiesgoImpagosModel, candidatos As IEnumerable(Of EfectoCandidatoModel)) As String
+        If Not HayAcciones(respuesta) Then
+            Return Nothing
+        End If
+        Dim seleccionados = If(candidatos, Enumerable.Empty(Of EfectoCandidatoModel)()).
+            Where(Function(c) c IsNot Nothing AndAlso c.Seleccionado).ToList()
+        Dim llamadas = seleccionados.Where(Function(c) c.OrdenAccion = 3).ToList()
+        Dim whatsapps = seleccionados.Where(Function(c) c.OrdenAccion = 2).Count()
+        Dim frase = $"Esta remesa: {llamadas.Count} {If(llamadas.Count = 1, "llamada", "llamadas")}"
+        If llamadas.Any(Function(c) c.ImporteEnRiesgo.HasValue) Then
+            Dim enRiesgo = llamadas.Where(Function(c) c.ImporteEnRiesgo.HasValue).Sum(Function(c) c.ImporteEnRiesgo.Value)
+            frase &= $" ({enRiesgo.ToString("C", Cultura)} en riesgo)"
+        End If
+        frase &= $", {whatsapps} WhatsApp."
+        Dim conProbabilidad = seleccionados.Where(Function(c) c.ProbabilidadDevolucion.HasValue).ToList()
+        If conProbabilidad.Any() Then
+            Dim esperadas = Math.Round(conProbabilidad.Sum(Function(c) c.ProbabilidadDevolucion.Value), 1, MidpointRounding.AwayFromZero)
+            frase &= $" Devoluciones esperadas: {esperadas.ToString("0.0", Cultura)}."
+        End If
+        Return frase
+    End Function
+
+    ''' <summary>
+    ''' 01/12/26: la ayuda de la columna «Qué hacer», con los límites que manda la API (Umbrales); sin ellos, sin números.
+    ''' </summary>
+    Public Shared Function ComponerAyudaAcciones(respuesta As CandidatosRiesgoImpagosModel) As String
+        Dim inicio = "Lo mínimo que conviene hacer con cada recibo antes de girarlo para evitar el mayor importe de impagados."
+        Dim u = respuesta?.Umbrales
+        If u Is Nothing OrElse Not u.LlamarDesde.HasValue OrElse Not u.WhatsAppDesde.HasValue Then
+            Return inicio & " Es una estimación con lo que ha pasado antes con cada cliente."
+        End If
+        Dim llamar = $"Llamar: {Porcentaje(u.LlamarDesde.Value)} o más"
+        If u.ImporteGrande.HasValue AndAlso u.LlamarImporteGrandeDesde.HasValue Then
+            llamar &= $", o recibos de más de {u.ImporteGrande.Value.ToString("#,##0.##", Cultura)} € con {Porcentaje(u.LlamarImporteGrandeDesde.Value)} o más"
+        End If
+        Return inicio & Environment.NewLine & llamar & "." & Environment.NewLine &
+            $"WhatsApp con confirmación de lectura: del {Porcentaje(u.WhatsAppDesde.Value)} al {Porcentaje(u.LlamarDesde.Value)}." & Environment.NewLine &
+            "Los demás: solo el correo de siempre, que se envía a todos."
+    End Function
+
+    Private Shared Function Porcentaje(valor As Double) As String
+        Return (valor * 100).ToString("0.#", Cultura) & " %"
+    End Function
 
     Private Shared Function Clave(empresa As String, cliente As String, documento As String, efecto As String) As String
         Return String.Join("|", {If(empresa, ""), If(cliente, ""), If(documento, ""), If(efecto, "")}.Select(Function(s) s.Trim()))

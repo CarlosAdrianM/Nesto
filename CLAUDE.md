@@ -283,6 +283,21 @@ WPF control for customer selection with:
   solo rellena campos vacíos y no si es una modificación. Al llegar `ClienteCreadoMensaje` (solo si se pidió el alta desde ese selector),
   el control pone Cliente/Contacto si es la misma empresa y sigue habilitado. El menú «Crear Cliente» no tiene permiso: lo ve todo el mundo.
 
+### Remesas: riesgo de devolución y «Qué hacer» con cada recibo (NestoAPI#896, Carlos 01/12/26)
+- Quién ve el riesgo lo decide SOLO la API (`GET api/Remesas/ModeloImpagados/Candidatos`): con 403/503/error, `RemesasService.LeerRiesgoCandidatos`
+  devuelve Nothing y la pestaña Cartera viva queda como siempre, sin aviso. Nesto no mira grupos: para que lo vea Administración basta la API.
+- Campos aditivos (con una API anterior no vienen y no se enseña nada nuevo): por efecto `Accion` (Llamar/WhatsApp/Correo), `TextoAccion`,
+  `MotivoAccion`, `ImporteEnRiesgo`; `Total.Llamadas/WhatsApps/ImporteEnRiesgoLlamadas`; `Umbrales` (LlamarDesde, WhatsAppDesde, ImporteGrande,
+  LlamarImporteGrandeDesde). `RiesgoImpagosRemesa.Casar` los pasa a `EfectoCandidatoModel` (`OrdenAccion` 3/2/1/0 para ordenar).
+- Rejilla: columnas «Qué hacer» (icono Segoe MDL2 + texto; rojo suave llamar, ámbar WhatsApp; motivo en pequeño y en el tooltip; ordena por
+  urgencia) y «En riesgo» (importe), visibles con `HayAcciones` / `HayImporteEnRiesgo`. Línea `ResumenAcciones` bajo el resumen del riesgo
+  («Esta remesa: N llamadas (X € en riesgo), M WhatsApp. Devoluciones esperadas: D.»), calculada sobre lo SELECCIONADO como el resto del riesgo
+  (si tras llamar se saca un recibo, deja de contar); su tooltip y el de la cabecera (`AyudaAcciones`) llevan los límites de `Umbrales`, sin
+  copiarlos a mano.
+- Globo: `Remesas.xaml` lleva `Globo.Pantalla="Remesas"` (el tipo no acaba en «View») y el ancla `Remesas.QueHacer` en esa línea (una columna
+  no puede llevar ancla); el globo espera a que la línea se vea. Fila en NestoAPI `Scripts/Novedades_1_10_71_0_Globos.sql`.
+- Tests: ViewModels.Tests (`RiesgoImpagosRemesaTests`, región «Qué hacer»), ControlesUsuario.Tests (`GlobosTests`).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

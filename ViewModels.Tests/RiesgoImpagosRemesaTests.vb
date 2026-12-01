@@ -355,4 +355,184 @@ Public Class RiesgoImpagosRemesaTests
 
 #End Region
 
+#Region "Qué hacer (01/12/26)"
+
+    ' NestoAPI#896 (Carlos, 01/12/26): Administración también lo ve (lo decide la API) y la pantalla dice qué hacer
+    ' con cada recibo. Campos aditivos: con una API anterior la pantalla queda como estaba.
+
+    Private Shared Function ConAccion(numOrden As Integer, probabilidad As Double, accion As String, texto As String,
+                                      importeEnRiesgo As Decimal?, Optional motivo As String = Nothing) As EfectoRiesgoImpagoModel
+        Return New EfectoRiesgoImpagoModel With {.NumOrden = numOrden, .Probabilidad = probabilidad, .Accion = accion,
+            .TextoAccion = texto, .MotivoAccion = motivo, .ImporteEnRiesgo = importeEnRiesgo}
+    End Function
+
+    Private Shared Function RespuestaConAcciones() As CandidatosRiesgoImpagosModel
+        Dim r = Respuesta(
+            ConAccion(10, 0.4, "Llamar", "Llamar antes de girar", 40D, "Le devolvieron 2 recibos el último año"),
+            ConAccion(11, 0.12, "Llamar", "Llamar antes de girar", 120D, "Recibo de más de 1.000 €"),
+            ConAccion(12, 0.08, "WhatsApp", "WhatsApp con confirmación de lectura", 8D, " "),
+            ConAccion(13, 0.01, "Correo", "Solo el correo de siempre", 1D))
+        r.Total.Llamadas = 2
+        r.Total.WhatsApps = 1
+        r.Total.ImporteEnRiesgoLlamadas = 160D
+        r.Umbrales = New UmbralesRiesgoImpagosModel With {.LlamarDesde = 0.3, .WhatsAppDesde = 0.05, .ImporteGrande = 1000D, .LlamarImporteGrandeDesde = 0.1}
+        Return r
+    End Function
+
+    <TestMethod()>
+    Public Sub Casar_ConAcciones_PoneQueHacerMotivoEImporteEnRiesgo()
+        Dim c = {Candidato(10), Candidato(12), Candidato(13)}
+        RiesgoImpagosRemesa.Casar(c, RespuestaConAcciones())
+
+        Assert.AreEqual("Llamar", c(0).Accion)
+        Assert.AreEqual(3, c(0).OrdenAccion)
+        Assert.AreEqual("Llamar antes de girar", c(0).TextoAccion)
+        Assert.AreEqual("Le devolvieron 2 recibos el último año", c(0).MotivoAccion)
+        Assert.AreEqual(40D, c(0).ImporteEnRiesgo)
+        Assert.AreEqual(2, c(1).OrdenAccion)
+        Assert.IsNull(c(1).MotivoAccion, "un motivo en blanco no se enseña")
+        Assert.AreEqual(1, c(2).OrdenAccion)
+        Assert.AreEqual("Solo el correo de siempre", c(2).TextoAccion)
+    End Sub
+
+    <TestMethod()>
+    Public Sub Casar_ApiAnterior_SinQueHacerNiImporteEnRiesgo()
+        Dim c = Candidato(10)
+        Dim r = Respuesta(New EfectoRiesgoImpagoModel With {.NumOrden = 10, .Probabilidad = 0.4, .Tramo = "≥ 30 %"})
+        RiesgoImpagosRemesa.Casar({c}, r)
+
+        Assert.AreEqual("40,0 %", c.RiesgoTexto)
+        Assert.IsNull(c.Accion)
+        Assert.IsNull(c.TextoAccion)
+        Assert.AreEqual(0, c.OrdenAccion)
+        Assert.IsNull(c.ImporteEnRiesgo)
+        Assert.IsFalse(RiesgoImpagosRemesa.HayAcciones(r))
+        Assert.IsFalse(RiesgoImpagosRemesa.HayImporteEnRiesgo(r))
+        Assert.IsNull(RiesgoImpagosRemesa.ComponerResumenAcciones(r, {c}))
+    End Sub
+
+    <TestMethod()>
+    Public Sub ComponerResumenAcciones_CuentaLoSeleccionado()
+        Dim c = {Candidato(10), Candidato(11), Candidato(12), Candidato(13)}
+        For Each x In c
+            x.Seleccionado = True
+        Next
+        Dim r = RespuestaConAcciones()
+        RiesgoImpagosRemesa.Casar(c, r)
+
+        Assert.AreEqual("Esta remesa: 2 llamadas (160,00 € en riesgo), 1 WhatsApp. Devoluciones esperadas: 0,6.",
+                        RiesgoImpagosRemesa.ComponerResumenAcciones(r, c))
+
+        ' Tras llamar, se saca de la remesa: deja de contar.
+        c(1).Seleccionado = False
+        Assert.AreEqual("Esta remesa: 1 llamada (40,00 € en riesgo), 1 WhatsApp. Devoluciones esperadas: 0,5.",
+                        RiesgoImpagosRemesa.ComponerResumenAcciones(r, c))
+    End Sub
+
+    <TestMethod()>
+    Public Sub ComponerAyudaAcciones_ConLosUmbralesDeLaApi()
+        Dim ayuda = RiesgoImpagosRemesa.ComponerAyudaAcciones(RespuestaConAcciones())
+        StringAssert.Contains(ayuda, "Llamar: 30 % o más, o recibos de más de 1.000 € con 10 % o más.")
+        StringAssert.Contains(ayuda, "del 5 % al 30 %")
+
+        Dim otra = RespuestaConAcciones()
+        otra.Umbrales.LlamarDesde = 0.25
+        StringAssert.Contains(RiesgoImpagosRemesa.ComponerAyudaAcciones(otra), "Llamar: 25 % o más")
+    End Sub
+
+    <TestMethod()>
+    Public Sub ComponerAyudaAcciones_SinUmbrales_SinNumeros()
+        Dim r = RespuestaConAcciones()
+        r.Umbrales = Nothing
+        Dim ayuda = RiesgoImpagosRemesa.ComponerAyudaAcciones(r)
+        Assert.IsFalse(ayuda.Contains("%"))
+    End Sub
+
+    <TestMethod()>
+    Public Sub Json_ConYSinLosCamposNuevos_SeLeeSinFallar()
+        Dim nuevo = Newtonsoft.Json.JsonConvert.DeserializeObject(Of CandidatosRiesgoImpagosModel)(
+            "{""ConModelo"":true,""Total"":{""Recibos"":1,""Llamadas"":1,""WhatsApps"":0,""ImporteEnRiesgoLlamadas"":40.5}," &
+            """Umbrales"":{""LlamarDesde"":0.30,""WhatsAppDesde"":0.05,""ImporteGrande"":1000,""LlamarImporteGrandeDesde"":0.10}," &
+            """Efectos"":[{""NumOrden"":10,""Probabilidad"":0.4,""Accion"":""Llamar"",""TextoAccion"":""Llamar antes de girar""," &
+            """MotivoAccion"":null,""ImporteEnRiesgo"":40.5}]}")
+        Assert.AreEqual(1, nuevo.Total.Llamadas)
+        Assert.AreEqual(40.5D, nuevo.Total.ImporteEnRiesgoLlamadas)
+        Assert.AreEqual(0.3, nuevo.Umbrales.LlamarDesde.Value, 0.0000001)
+        Assert.AreEqual("Llamar", nuevo.Efectos.Single().Accion)
+        Assert.AreEqual(40.5D, nuevo.Efectos.Single().ImporteEnRiesgo)
+
+        Dim viejo = Newtonsoft.Json.JsonConvert.DeserializeObject(Of CandidatosRiesgoImpagosModel)(
+            "{""ConModelo"":true,""Total"":{""Recibos"":1},""Efectos"":[{""NumOrden"":10,""Probabilidad"":0.4}]}")
+        Assert.IsNull(viejo.Umbrales)
+        Assert.IsNull(viejo.Total.Llamadas)
+        Assert.IsNull(viejo.Efectos.Single().Accion)
+    End Sub
+
+    <TestMethod()>
+    Public Async Function VM_ConAcciones_EnsenaQueHacerYElResumen() As Task
+        A.CallTo(Function() _servicio.LeerEfectosCandidatos(A(Of String).Ignored, A(Of Date?).Ignored)) _
+            .Returns(Task.FromResult(New List(Of EfectoCandidatoModel) From {Candidato(10), Candidato(12), Candidato(13, preseleccionado:=False)}))
+        A.CallTo(Function() _servicio.LeerRiesgoCandidatos(A(Of String).Ignored, A(Of Date?).Ignored)) _
+            .Returns(Task.FromResult(RespuestaConAcciones()))
+
+        Dim vm = CrearViewModel()
+        vm.empresaActual = "1  "
+        Await vm.CargarCandidatosAsync()
+        Await vm.UltimaCargaRiesgo
+
+        Assert.IsTrue(vm.HayRiesgo)
+        Assert.IsTrue(vm.HayAcciones)
+        Assert.IsTrue(vm.HayImporteEnRiesgo)
+        Assert.AreEqual("Esta remesa: 1 llamada (40,00 € en riesgo), 1 WhatsApp. Devoluciones esperadas: 0,5.", vm.ResumenAcciones)
+        StringAssert.Contains(vm.AyudaAcciones, "30 %")
+        Assert.AreEqual("Llamar antes de girar", vm.ListaCandidatos.Single(Function(c) c.Id = 10).TextoAccion)
+
+        ' Sigue a la selección
+        vm.ListaCandidatos.Single(Function(c) c.Id = 10).Seleccionado = False
+        Assert.AreEqual("Esta remesa: 0 llamadas, 1 WhatsApp. Devoluciones esperadas: 0,1.", vm.ResumenAcciones)
+    End Function
+
+    <TestMethod()>
+    Public Async Function VM_ApiAnterior_LaPantallaQuedaComoAntes() As Task
+        A.CallTo(Function() _servicio.LeerEfectosCandidatos(A(Of String).Ignored, A(Of Date?).Ignored)) _
+            .Returns(Task.FromResult(New List(Of EfectoCandidatoModel) From {Candidato(10)}))
+        A.CallTo(Function() _servicio.LeerRiesgoCandidatos(A(Of String).Ignored, A(Of Date?).Ignored)) _
+            .Returns(Task.FromResult(Respuesta(New EfectoRiesgoImpagoModel With {.NumOrden = 10, .Probabilidad = 0.31, .Tramo = "≥ 30 %"})))
+
+        Dim vm = CrearViewModel()
+        vm.empresaActual = "1  "
+        Await vm.CargarCandidatosAsync()
+        Await vm.UltimaCargaRiesgo
+
+        Assert.IsTrue(vm.HayRiesgo)
+        Assert.IsNotNull(vm.ResumenRiesgo)
+        Assert.IsFalse(vm.HayAcciones)
+        Assert.IsFalse(vm.HayImporteEnRiesgo)
+        Assert.IsNull(vm.ResumenAcciones)
+        Assert.IsNull(vm.AyudaAcciones)
+    End Function
+
+    <TestMethod()>
+    Public Async Function VM_SinPermiso403_NiRiesgoNiQueHacerNiAviso() As Task
+        A.CallTo(Function() _servicio.LeerEfectosCandidatos(A(Of String).Ignored, A(Of Date?).Ignored)) _
+            .Returns(Task.FromResult(New List(Of EfectoCandidatoModel) From {Candidato(10)}))
+        A.CallTo(Function() _servicio.LeerRiesgoCandidatos(A(Of String).Ignored, A(Of Date?).Ignored)) _
+            .Returns(Task.FromResult(Of CandidatosRiesgoImpagosModel)(Nothing))
+
+        Dim vm = CrearViewModel()
+        vm.empresaActual = "1  "
+        Dim mensajeAntes = vm.mensajeError
+        Await vm.CargarCandidatosAsync()
+        Await vm.UltimaCargaRiesgo
+
+        Assert.IsFalse(vm.HayRiesgo)
+        Assert.IsFalse(vm.HayAcciones)
+        Assert.IsFalse(vm.HayImporteEnRiesgo)
+        Assert.IsNull(vm.ResumenAcciones)
+        Assert.IsNull(vm.ListaCandidatos.Single().TextoAccion)
+        Assert.AreEqual(mensajeAntes, vm.mensajeError)
+    End Function
+
+#End Region
+
 End Class

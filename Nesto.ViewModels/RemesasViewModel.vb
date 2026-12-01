@@ -165,6 +165,7 @@ Public Class RemesasViewModel
         Dim version = _versionRiesgo
         _respuestaRiesgo = Nothing
         ResumenRiesgo = Nothing
+        ResumenAcciones = Nothing
         Try
             estaOcupado = True
             Await InicializarFechaSeleccionAsync()
@@ -213,6 +214,10 @@ Public Class RemesasViewModel
         Try
             RiesgoImpagosRemesa.Casar(lista, respuesta, empresa)
             HayRiesgo = respuesta IsNot Nothing
+            ' 01/12/26: «Qué hacer» y «En riesgo» solo si la API los manda (con una API anterior, como antes).
+            HayAcciones = RiesgoImpagosRemesa.HayAcciones(respuesta)
+            HayImporteEnRiesgo = RiesgoImpagosRemesa.HayImporteEnRiesgo(respuesta)
+            AyudaAcciones = If(HayAcciones, RiesgoImpagosRemesa.ComponerAyudaAcciones(respuesta), Nothing)
             _respuestaRiesgo = respuesta
             RecalcularResumenRiesgo()
         Catch
@@ -232,7 +237,58 @@ Public Class RemesasViewModel
             ' Best-effort: el riesgo nunca puede estropear la ventana.
             ResumenRiesgo = Nothing
         End Try
+        Try
+            ResumenAcciones = RiesgoImpagosRemesa.ComponerResumenAcciones(_respuestaRiesgo, ListaCandidatos)
+        Catch
+            ResumenAcciones = Nothing
+        End Try
     End Sub
+
+    ' NestoAPI#896 (Carlos, 01/12/26): Administración también ve el riesgo (lo decide la API) y la pantalla
+    ' le dice qué hacer con cada recibo: llamar, WhatsApp o solo el correo de siempre.
+    Private _resumenAcciones As String
+    ''' <summary>«Esta remesa: N llamadas (X € en riesgo), M WhatsApp. Devoluciones esperadas: D.»; Nothing = no se enseña.</summary>
+    Public Property ResumenAcciones As String
+        Get
+            Return _resumenAcciones
+        End Get
+        Private Set(value As String)
+            Dim unused = SetProperty(_resumenAcciones, value)
+        End Set
+    End Property
+
+    Private _ayudaAcciones As String
+    ''' <summary>Ayuda de «Qué hacer» con los límites que manda la API (Umbrales).</summary>
+    Public Property AyudaAcciones As String
+        Get
+            Return _ayudaAcciones
+        End Get
+        Private Set(value As String)
+            Dim unused = SetProperty(_ayudaAcciones, value)
+        End Set
+    End Property
+
+    Private _hayAcciones As Boolean
+    ''' <summary>True si la API manda qué hacer con cada recibo: se enseña la columna «Qué hacer».</summary>
+    Public Property HayAcciones As Boolean
+        Get
+            Return _hayAcciones
+        End Get
+        Private Set(value As Boolean)
+            Dim unused = SetProperty(_hayAcciones, value)
+        End Set
+    End Property
+
+    Private _hayImporteEnRiesgo As Boolean
+    ''' <summary>True si la API manda el importe en riesgo: se enseña la columna «En riesgo».</summary>
+    Public Property HayImporteEnRiesgo As Boolean
+        Get
+            Return _hayImporteEnRiesgo
+        End Get
+        Private Set(value As Boolean)
+            Dim unused = SetProperty(_hayImporteEnRiesgo, value)
+        End Set
+    End Property
 
     Private _resumenRiesgo As String
     ''' <summary>Línea de resumen del riesgo de devolución; Nothing = no se enseña.</summary>
