@@ -30,7 +30,7 @@ Public Interface IPlantillaVentaService
     ''' (GET api/Eventos/PorProducto). Lista vacía si no tiene ninguno; Nothing si no se ha podido consultar.
     ''' </summary>
     Function CargarEventosProducto(empresa As String, producto As String) As Task(Of List(Of EventoCursoDTO))
-    Function EnviarCobroTarjeta(cobroTarjetaCorreo As String, cobroTarjetaMovil As String, totalPedido As Decimal, pedido As String, empresa As String, cliente As String) As Task(Of String)
+    Function EnviarCobroTarjeta(cobroTarjetaCorreo As String, cobroTarjetaMovil As String, totalPedido As Decimal, pedido As String, empresa As String, cliente As String) As Task(Of ControlesUsuario.Models.RespuestaEnlacePago)
     ''' <summary>
     ''' Nesto#505: lo que el cliente tiene a su favor en el extracto (GET api/ExtractosCliente/SaldoAFavor).
     ''' Devuelve Nothing si la API falla o es anterior al endpoint: entonces no hay aviso y todo sigue como siempre.

@@ -30,7 +30,7 @@ Public Interface IPedidoVentaService
     ''' <summary>Sugerencia 575: pasa a nuestra ruta los pedidos marcados (solo si siguen con la ruta que se vio).</summary>
     Function CambiarRutaPedidos(cambios As IEnumerable(Of SugerenciaRutaPicking)) As Task(Of List(Of ResultadoCambioRutaPicking))
     Function CargarEnlacesSeguimiento(empresa As String, numero As Integer) As Task(Of List(Of EnvioAgenciaDTO))
-    Function EnviarCobroTarjeta(cobroTarjetaCorreo As String, cobroTarjetaMovil As String, totalPedido As Decimal, pedido As String, empresa As String, cliente As String) As Task(Of String)
+    Function EnviarCobroTarjeta(cobroTarjetaCorreo As String, cobroTarjetaMovil As String, totalPedido As Decimal, pedido As String, empresa As String, cliente As String) As Task(Of ControlesUsuario.Models.RespuestaEnlacePago)
     Function CargarPedidosPendientes(empresa As String, cliente As String) As Task(Of ObservableCollection(Of Integer))
     ' Nesto#416/NestoAPI#324: sinPasarValidacion = el usuario confirmó "unir de todas formas"
     Function UnirPedidos(empresa As String, numeroPedidoOriginal As Integer, numeroPedidoAmpliacion As Integer, Optional sinPasarValidacion As Boolean = False) As Task(Of PedidoVentaDTO)

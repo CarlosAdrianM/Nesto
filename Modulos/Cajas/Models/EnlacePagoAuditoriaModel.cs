@@ -31,6 +31,11 @@ namespace Nesto.Modulos.Cajas.Models
         public string? MetodoPago { get; set; }
         public int NumeroEfectos { get; set; }
         public string? Documentos { get; set; }
+        /// <summary>
+        /// NestoAPI#849 (01/12/26): el pedido del enlace (PagoTPVAuditoriaDTO.Pedido): el guardado en el enlace y, en los antiguos sin él,
+        /// el que dice el concepto. Null si no es de ningún pedido.
+        /// </summary>
+        public int? Pedido { get; set; }
     }
 
     /// <summary>Nesto#261: filtros de la consulta (todos opcionales). Con identificador se ignoran las fechas.</summary>

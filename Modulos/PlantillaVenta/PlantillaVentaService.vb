@@ -25,7 +25,7 @@ Public Class PlantillaVentaService
         _clienteApiFactory = New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)
     End Sub
 
-    Public Async Function EnviarCobroTarjeta(correo As String, movil As String, totalPedido As Decimal, pedido As String, empresa As String, cliente As String) As Task(Of String) Implements IPlantillaVentaService.EnviarCobroTarjeta
+    Public Async Function EnviarCobroTarjeta(correo As String, movil As String, totalPedido As Decimal, pedido As String, empresa As String, cliente As String) As Task(Of ControlesUsuario.Models.RespuestaEnlacePago) Implements IPlantillaVentaService.EnviarCobroTarjeta
         Using client As HttpClient = _clienteApiFactory.Crear()
 
             If Not Await _servicioAutenticacion.ConfigurarAutorizacion(client) Then
@@ -38,8 +38,10 @@ Public Class PlantillaVentaService
                 .Importe = totalPedido,
                 .Descripcion = String.Format("Pago pedido {0} de Nueva Visión", pedido),
                 .Correo = correo,
-                .Movil = movil
+                .Movil = movil,
+                .PedidoRelacionado = ControlesUsuario.Models.RespuestaEnlacePago.PedidoRelacionado(pedido)
             }
+            ' NestoAPI#849 (01/12/26): PedidoRelacionado = el pedido del enlace, que la API guarda aunque el concepto sea texto libre
 
             Dim solicitudJson As String = JsonConvert.SerializeObject(solicitud)
             Dim content As New StringContent(solicitudJson, Encoding.UTF8, "application/json")
@@ -50,14 +52,8 @@ Public Class PlantillaVentaService
                 Throw New Exception($"Error al crear enlace de pago: {errorMsg}")
             End If
 
-            Dim respuesta = Await response.Content.ReadAsStringAsync()
-            Dim resultado = JsonConvert.DeserializeObject(Of Dictionary(Of String, Object))(respuesta)
-
-            If resultado.ContainsKey("UrlPaginaPago") Then
-                Return resultado("UrlPaginaPago").ToString()
-            End If
-
-            Return String.Empty
+            ' La página de pago y los avisos (NestoAPI#849: PedidoNoGuardado si el pedido no se ha podido asociar; el enlace se crea igual)
+            Return ControlesUsuario.Models.RespuestaEnlacePago.Leer(Await response.Content.ReadAsStringAsync())
         End Using
     End Function
 

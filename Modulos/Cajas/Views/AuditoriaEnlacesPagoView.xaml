@@ -74,6 +74,8 @@
                     <DataGridTextColumn Header="Usuario" Binding="{Binding Usuario}"/>
                     <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}"/>
                     <DataGridTextColumn Header="Nombre" Binding="{Binding NombreCliente}" Width="180"/>
+                    <!-- NestoAPI#849 (01/12/26): el pedido del enlace, aunque el concepto sea texto libre -->
+                    <DataGridTextColumn Header="Pedido" Binding="{Binding Pedido}"/>
                     <DataGridTextColumn Header="Importe" Binding="{Binding Importe, StringFormat=N2}">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">

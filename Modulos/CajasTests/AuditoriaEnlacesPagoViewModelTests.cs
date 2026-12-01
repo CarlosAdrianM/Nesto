@@ -47,6 +47,18 @@ namespace CajasTests
         }
 
         [TestMethod]
+        public void ElPedidoDelEnlace_SeLeeDeLaApi_YEnLosAntiguosSinElCampoQuedaVacio()
+        {
+            // NestoAPI#849 (01/12/26): PagoTPVAuditoriaDTO.Pedido, la columna «Pedido» de la pantalla
+            var conPedido = Newtonsoft.Json.JsonConvert.DeserializeObject<List<EnlacePagoAuditoriaModel>>(
+                "[{\"Id\":1,\"Descripcion\":\"Pago Nueva Visión\",\"Pedido\":927295},{\"Id\":2,\"Descripcion\":\"Deuda\",\"Pedido\":null},{\"Id\":3}]")!;
+
+            Assert.AreEqual(927295, conPedido[0].Pedido);
+            Assert.IsNull(conPedido[1].Pedido);
+            Assert.IsNull(conPedido[2].Pedido);
+        }
+
+        [TestMethod]
         public void AlCrear_FiltraLosUltimos30Dias()
         {
             Assert.AreEqual(DateTime.Today, vm.FechaHasta);

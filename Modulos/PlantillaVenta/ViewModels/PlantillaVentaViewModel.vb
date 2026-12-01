@@ -5645,7 +5645,13 @@ Public Class PlantillaVentaViewModel
                     dialogService.ShowNotification("Cobro tarjeta", "El saldo a favor del cliente cubre el pedido entero: no se ha mandado enlace de pago." & vbCrLf &
                                                    "Recuerda aplicar ese saldo al pedido en el extracto.")
                 Else
-                    Dim enlace = Await servicio.EnviarCobroTarjeta(CobroTarjetaCorreo, CobroTarjetaMovil, importeEnlace, numPedido, pedido.empresa, clienteSeleccionado.cliente)
+                    Dim respuestaEnlace = Await servicio.EnviarCobroTarjeta(CobroTarjetaCorreo, CobroTarjetaMovil, importeEnlace, numPedido, pedido.empresa, clienteSeleccionado.cliente)
+                    Dim enlace As String = respuestaEnlace?.UrlPaginaPago
+                    ' NestoAPI#849: el pedido no se ha podido asociar al enlace (se ha creado igual): aviso, no error
+                    Dim avisoEnlace As String = respuestaEnlace?.TextoAviso
+                    If String.IsNullOrEmpty(enlace) AndAlso Not String.IsNullOrEmpty(avisoEnlace) Then
+                        dialogService.ShowNotification("Cobro tarjeta", "Enlace de pago creado." & vbCrLf & vbCrLf & "Aviso: " & avisoEnlace)
+                    End If
                     If Not String.IsNullOrEmpty(enlace) Then
                         Clipboard.SetText(enlace)
                         Dim aviso As String = "Enlace de pago copiado al portapapeles:" & vbCrLf & enlace
@@ -5653,6 +5659,9 @@ Public Class PlantillaVentaViewModel
                             aviso &= vbCrLf & vbCrLf & String.Format(Globalization.CultureInfo.GetCultureInfo("es-ES"),
                                 "El enlace sale por {0:C2}: el pedido son {1:C2} y se han descontado {2:C2} del saldo a favor. Recuerda aplicar ese saldo al pedido en el extracto.",
                                 importeEnlace, pedidoCreado.Total, descontado)
+                        End If
+                        If Not String.IsNullOrEmpty(avisoEnlace) Then
+                            aviso &= vbCrLf & vbCrLf & "Aviso: " & avisoEnlace
                         End If
                         dialogService.ShowNotification("Cobro tarjeta", aviso)
                     End If

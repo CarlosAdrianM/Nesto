@@ -56,7 +56,7 @@ Public Class ClientesViewModelCobroPedidoTests
     Public Async Function PedidoPendiente_EnviaElEnlaceConElTotalDelPedido() As Task
         Await SeleccionarPedido(927295, estadoLinea:=-1)
         A.CallTo(Function() _servicioPedidos.EnviarCobroTarjeta("pilmon@example.com", Nothing, 121D, "927295", "1", "30676")) _
-            .Returns(Task.FromResult("https://pago.example/abc"))
+            .Returns(Task.FromResult(New ControlesUsuario.Models.RespuestaEnlacePago With {.UrlPaginaPago = "https://pago.example/abc"}))
         ElUsuarioConfirma(True)
 
         Assert.AreEqual(121D, _vm.ImporteCobroPedido)
@@ -64,6 +64,26 @@ Public Class ClientesViewModelCobroPedidoTests
         Await _vm.EnviarEnlacePagoPedidoAsync()
 
         A.CallTo(Function() _servicioPedidos.EnviarCobroTarjeta("pilmon@example.com", Nothing, 121D, "927295", "1", "30676")).MustHaveHappenedOnceExactly()
+        Assert.AreEqual("https://pago.example/abc", DirectCast(_vm.PortapapelesCobroPedido, PortapapelesFalso).Copiado)
+    End Function
+
+    <TestMethod()>
+    Public Async Function SiLaApiNoHaPodidoGuardarElPedidoDelEnlace_LoDiceComoAviso_NoComoError() As Task
+        ' NestoAPI#849 (01/12/26): el enlace se ha creado igual; la respuesta trae el aviso PedidoNoGuardado
+        Await SeleccionarPedido(927295, estadoLinea:=-1)
+        Dim respuesta = ControlesUsuario.Models.RespuestaEnlacePago.Leer(
+            "{""UrlPaginaPago"":""https://pago.example/abc"",""Avisos"":[{""Codigo"":""PedidoNoGuardado"",""Texto"":""No se ha podido asociar el pedido 927295 al enlace (no existe o no es de este cliente): el enlace se ha creado igual, sin pedido.""}]}")
+        A.CallTo(Function() _servicioPedidos.EnviarCobroTarjeta(A(Of String).Ignored, A(Of String).Ignored, A(Of Decimal).Ignored, A(Of String).Ignored, A(Of String).Ignored, A(Of String).Ignored)) _
+            .Returns(Task.FromResult(respuesta))
+        ElUsuarioConfirma(True)
+        Dim mensaje As String = Nothing
+        A.CallTo(Sub() _dialogService.ShowNotification(A(Of String).Ignored, A(Of String).Ignored)).Invokes(Sub(t As String, m As String) mensaje = m)
+
+        Await _vm.EnviarEnlacePagoPedidoAsync()
+
+        StringAssert.Contains(mensaje, "https://pago.example/abc")
+        StringAssert.Contains(mensaje, "Aviso: No se ha podido asociar el pedido 927295 al enlace")
+        A.CallTo(Sub() _dialogService.ShowError(A(Of String).Ignored)).MustNotHaveHappened()
         Assert.AreEqual("https://pago.example/abc", DirectCast(_vm.PortapapelesCobroPedido, PortapapelesFalso).Copiado)
     End Function
 

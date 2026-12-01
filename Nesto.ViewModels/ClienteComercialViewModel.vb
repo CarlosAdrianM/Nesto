@@ -1652,14 +1652,21 @@ Public Class ClienteComercialViewModel
             Return
         End If
         Try
-            Dim enlace As String = Await ServicioPedidos.EnviarCobroTarjeta(CorreoReclamarDeuda, MovilReclamarDeuda, ImporteCobroPedido,
+            Dim respuesta As RespuestaEnlacePago = Await ServicioPedidos.EnviarCobroTarjeta(CorreoReclamarDeuda, MovilReclamarDeuda, ImporteCobroPedido,
                 pedido.numero.ToString(), pedido.empresa, pedido.cliente)
+            Dim enlace As String = respuesta?.UrlPaginaPago
+            Dim mensaje As String
             If Not String.IsNullOrEmpty(enlace) Then
                 PortapapelesCobroPedido.CopiarTexto(enlace)
-                dialogService.ShowNotification("Enlace de pago", "Enlace de pago enviado y copiado al portapapeles:" & vbCrLf & enlace)
+                mensaje = "Enlace de pago enviado y copiado al portapapeles:" & vbCrLf & enlace
             Else
-                dialogService.ShowNotification("Enlace de pago", "Enlace de pago enviado correctamente.")
+                mensaje = "Enlace de pago enviado correctamente."
             End If
+            ' NestoAPI#849: el pedido no se ha podido asociar al enlace (se ha creado igual): aviso, no error
+            If Not String.IsNullOrEmpty(respuesta?.TextoAviso) Then
+                mensaje &= vbCrLf & vbCrLf & "Aviso: " & respuesta.TextoAviso
+            End If
+            dialogService.ShowNotification("Enlace de pago", mensaje)
         Catch ex As Exception
             dialogService.ShowError("No se ha podido crear el enlace de pago: " & ex.Message)
         End Try
