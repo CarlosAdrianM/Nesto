@@ -164,19 +164,45 @@ WPF control for customer selection with:
   de esa empresa (a la previa NO se mandan, para que sus grupos sigan en la lista y se puedan volver a incluir). Totales de lo marcado arriba.
 - Cliente con varios contactos: «Juntar todos sus contactos en una factura» / «Una factura por contacto» → confirmación, `PUT
   …/FinDeMes/Clientes/{cliente}` (queda guardado para los meses siguientes) y se vuelve a pedir la previa entera.
-- Plazo legal de 60 días (rama de la API sin mezclar a 01/12/26; DTO tolerante: `PlazoLegal` opcional, `GruposQueSuperanPlazoLegal` como
-  JToken): el grupo con `PlazoLegal.Supera` sale en naranja con su `Texto`, NO se marca solo ni se deja marcar hasta «Facturar aunque supere
-  los 60 días», que lo manda en `PlazoLegalAceptado`; antes de facturar, segunda confirmación que los enumera («Se avisará a Administración»).
+- Plazo legal de 60 días (contrato real desde 01/12/26 tarde): `PlazoLegal` {Calculable, Supera, DiasMaximos, AlbaranMasAntiguo,
+  FechaEntregaMasAntigua, UltimoVencimiento, Dias, DiasDeExceso, Vencimientos[], FormaPago, PlazosPago, Texto} por grupo (también en
+  `Facturas[i]` y en el saltado `PLAZO_LEGAL_SIN_ACEPTAR`) y `GruposQueSuperanPlazoLegal` {Cantidad, Claves, DiasMaximos}. El grupo con
+  `Supera` sale en naranja con su `Texto`, NO se marca solo ni se deja marcar hasta «Facturar aunque supere los 60 días», que lo manda en
+  `PlazoLegalAceptado`; antes de facturar, segunda confirmación que los enumera («Se avisará a Administración»). En el detalle del grupo,
+  los vencimientos previstos y los días desde la entrega más antigua (`TextoDetallePlazoLegal`); con `Calculable` = false, «no se ha podido
+  calcular» sin bloquear.
+- «Al completar el pedido» sin completar (decisión de Carlos, 01/12/26): el grupo con `SinCompletar` / `PedidosSinCompletar` [{Pedido,
+  LineasPendientes}] sale SIN marcar, en azul y con «Pedido sin completar: quedan N líneas por servir en el pedido X» (señal distinta de la
+  del plazo legal), filtro «Solo sin completar»; se puede marcar a mano (la confirmación de facturar dice que se factura lo servido). Lo que
+  se marca o desmarca a mano se recuerda (`GrupoFinDeMesFila.MarcadoAMano`): al «Actualizar», lo no tocado vuelve a su valor por defecto
+  (`CopiarDecisionesDe`). «Marcar los visibles» con grupos sin completar o que superan el plazo legal entre los visibles pregunta antes
+  (porDefectoNo): «Sí» los marca también (los del plazo legal, aceptándolos); «No», solo los demás.
+- Fecha de cada albarán: `Pedidos[j].AlbaranesDetalle` [{Numero, Fecha}]; en el detalle «700001 (03/11/2026), …» y en la fila la columna
+  «Alb. más antiguo». Sin el detalle, solo los números.
+- «Cambiar forma y plazos» (columna de forma y plazos de pago): panel sobre la lista con `SelectorFormaPago`/`SelectorPlazosPago` de
+  ControlesUsuario (los del detalle del pedido: empresa y cliente del grupo). Al elegir, `PUT api/FacturacionRutas/FinDeMes/Grupos/Plazos`
+  con `Ensayo` = true (`FormaPago` null si no cambia; `FechaCorte` la de la previa; `Clave` y `Huella` del grupo) y enseña cómo quedaría
+  (vencimientos, días, «Deja de superar los 60 días» / «Pasaría a superar…», cada pedido antes → después y los `Avisos`); «Aplicar» solo con
+  un ensayo vigente de lo elegido, con `Ensayo` = false: sustituye la fila por el `Grupo` devuelto (huella nueva) conservando lo marcado a
+  mano (si ya no supera y no se tocó, queda marcado). 400/409 se enseñan tal cual (`ErrorApiFinDeMesException.StatusCode`); con 409 la
+  lista queda desactualizada y el panel ofrece «Actualizar» (que cierra el panel). Un ensayo cada vez (si se cambia mientras, se repite).
+- Retenidos (tope el día 15 del mes siguiente): «Retener hasta el día 15» en cada grupo (recomendado; pide el motivo obligatorio con
+  `GetText`, `PUT …/FinDeMes/Retenciones/{cliente}` {Empresa, Motivo} sin `Mes`: el de la API por defecto) y vuelve a pedir la previa;
+  «Excluir el cliente» queda para «solo en esta pasada» (tooltips `TEXTO_AYUDA_RETENER` / `TEXTO_AYUDA_EXCLUIR`). Pestaña «Retenidos»
+  con la lista `Retenidos` de la previa (quién, motivo, mes, hasta, albaranes, base) y «Levantar la retención» (confirmación, `DELETE
+  …/Retenciones/{cliente}?empresa=&mes=yyyy-MM`, previa otra vez). Los saltados `RETENIDO` no salen en «No entran» (tienen su pestaña) y,
+  al facturar, no son huella cambiada.
+- Albaranes del mes anterior sin facturar: con cada previa, `GET api/FacturacionRutas/AlbaranesMesAnteriorSinFacturar` (sin parámetros: la
+  1 y la 3, el mes anterior). Si hay algo, aviso rojo arriba con su `Texto` y «Ver el detalle» → pestaña de solo lectura (retenidos, sin
+  retener y a 0 €, con «Abrir pedido»). Si la llamada falla, la pantalla sigue sin el aviso.
 - Facturar: confirmación (porDefectoNo) y una llamada por empresa con `GruposConfirmados` [{Clave, Huella}] (la empresa sin grupos marcados no
   se llama: lista vacía = 400) y la fecha de corte de la previa. Los facturados salen de la lista. De los `Saltados` solo se enseñan los
   grupos confirmados (los no marcados o excluidos vuelven como «No estaba entre los grupos confirmados»/«Excluido» y no se pintan); un
-  confirmado saltado que no sea `PLAZO_LEGAL_SIN_ACEPTAR`, o un aviso «ya no está en el fin de mes», es huella cambiada: se dice, la lista
-  queda desactualizada y no se puede volver a facturar sin «Actualizar».
-- Guarda de doble ejecución: `Ocupado` se pone antes de las confirmaciones y deshabilita todo; la ventana no se cierra mientras.
-- Flecos (01/12/26): la previa no trae la fecha de cada albarán (solo el número); no hay API para cambiar los plazos de pago de un grupo
-  (se abre el pedido); los pedidos «Al completar el pedido» con parte servida no vienen aparte en la previa (la API los factura quitando y
-  volviendo a poner MantenerJunto; solo avisa en `Aviso` de que al destino le quedan líneas sin servir). Tests en PedidoVentaTests
-  (`FacturarFinDeMesDialogViewModelTests`, `ServicioFacturacionRutasFinDeMesTests`).
+  confirmado saltado que no sea `PLAZO_LEGAL_SIN_ACEPTAR` ni `RETENIDO`, o un aviso «ya no está en el fin de mes», es huella cambiada: se
+  dice, la lista queda desactualizada y no se puede volver a facturar sin «Actualizar».
+- Guarda de doble ejecución: `Ocupado` se pone antes de las confirmaciones (y antes de pedir el motivo de una retención) y deshabilita
+  todo; la ventana no se cierra mientras. Los errores de la API del fin de mes llegan como `ErrorApiFinDeMesException` (texto tal cual y
+  código de estado). Tests en PedidoVentaTests (`FacturarFinDeMesDialogViewModelTests`, `ServicioFacturacionRutasFinDeMesTests`).
 
 ## Configuration
 
