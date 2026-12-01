@@ -492,4 +492,68 @@ Public Class MenuBarViewModelTests
 
 #End Region
 
+#Region "Sugerencia 1533: resumen de ventas con Unión Láser aparte (botón desplegable)"
+
+    <TestMethod()>
+    Public Async Function VentasUnionLaser_MismasFechasQueElOficial_YOtroFichero() As Task
+        Dim servicioInformes = A.Fake(Of IInformesService)()
+        A.CallTo(Function() servicioInformes.DescargarResumenVentasUnionLaserPdf(A(Of Date).Ignored, A(Of Date).Ignored, A(Of Boolean).Ignored)) _
+            .Returns(Task.FromResult(New Byte() {1, 2}))
+        Dim vm = CrearViewModelConInformes(servicioInformes)
+        vm.OpcionesFechas = "Personalizar"
+        vm.FechaInformeInicial = New Date(2026, 1, 1)
+        vm.FechaInformeFinal = New Date(2026, 11, 30)
+        Dim abierto As String = Nothing
+        vm.AbrirPdf = Sub(nombre, pdf) abierto = nombre
+
+        Await vm.GenerarInformeVentasGrupoAsync(separarUnionLaser:=True)
+
+        A.CallTo(Function() servicioInformes.DescargarResumenVentasUnionLaserPdf(New Date(2026, 1, 1), New Date(2026, 11, 30), True)).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() servicioInformes.DescargarResumenVentasPdf(A(Of Date).Ignored, A(Of Date).Ignored, A(Of Boolean).Ignored)).MustNotHaveHappened()
+        Assert.AreEqual(MenuBarViewModel.FICHERO_INFORME_VENTAS_UNION_LASER, abierto)
+        Assert.AreNotEqual(MenuBarViewModel.FICHERO_INFORME_VENTAS, abierto, "No pisa el oficial si están los dos abiertos")
+        Assert.IsNotNull(vm.VentasEmpresasUnionLaserCommand)
+    End Function
+
+    <TestMethod()>
+    Public Async Function VentasUnionLaser_LaApiDiceQueNo_SuTextoTalCual() As Task
+        Dim servicioInformes = A.Fake(Of IInformesService)()
+        A.CallTo(Function() servicioInformes.DescargarResumenVentasUnionLaserPdf(A(Of Date).Ignored, A(Of Date).Ignored, A(Of Boolean).Ignored)) _
+            .ThrowsAsync(New Exception("El resumen con Unión Láser aparte solo está disponible para periodos desde el 01/01/2022."))
+        Dim vm = CrearViewModelConInformes(servicioInformes)
+        Dim abierto As String = Nothing
+        vm.AbrirPdf = Sub(nombre, pdf) abierto = nombre
+
+        Await vm.GenerarInformeVentasGrupoAsync(separarUnionLaser:=True)
+
+        A.CallTo(Sub() _servicioDialogos.ShowError("El resumen con Unión Láser aparte solo está disponible para periodos desde el 01/01/2022.")).MustHaveHappened()
+        Assert.IsNull(abierto)
+    End Function
+
+    <TestMethod()>
+    Public Sub FechasInformeVentas_LasDeSiempre()
+        Dim ahora As New Date(2026, 12, 1, 10, 0, 0)
+        Dim actual = MenuBarViewModel.FechasInformeVentas("Actual", ahora, Date.MinValue, Date.MinValue)
+        Assert.AreEqual(New Date(2026, 12, 1), actual.Desde)
+        Assert.AreEqual(New Date(2026, 12, 31), actual.Hasta)
+        Assert.IsFalse(actual.SoloFacturas)
+        Dim anterior = MenuBarViewModel.FechasInformeVentas("Anterior", ahora, Date.MinValue, Date.MinValue)
+        Assert.AreEqual(New Date(2026, 11, 1), anterior.Desde)
+        Assert.AreEqual(New Date(2026, 11, 30), anterior.Hasta)
+        Assert.IsTrue(anterior.SoloFacturas)
+        Dim otra = MenuBarViewModel.FechasInformeVentas("Personalizar", ahora, New Date(2025, 1, 1), New Date(2025, 6, 30))
+        Assert.AreEqual(New Date(2025, 1, 1), otra.Desde)
+        Assert.AreEqual(New Date(2025, 6, 30), otra.Hasta)
+        Assert.IsTrue(otra.SoloFacturas)
+    End Sub
+
+    <TestMethod()>
+    Public Sub UrlResumenVentasPdf_ConYSinUnionLaser()
+        Dim oficial = InformesService.UrlResumenVentasPdf(New Date(2026, 11, 1), New Date(2026, 11, 30), True, False)
+        Assert.AreEqual("Informes/ResumenVentas/Pdf?fechaDesde=2026-11-01&fechaHasta=2026-11-30&soloFacturas=true", oficial)
+        Assert.AreEqual(oficial & "&separarUnionLaser=true", InformesService.UrlResumenVentasPdf(New Date(2026, 11, 1), New Date(2026, 11, 30), True, True))
+    End Sub
+
+#End Region
+
 End Class

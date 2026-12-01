@@ -85,6 +85,17 @@ namespace Nesto.Infrastructure.Cinta
                         if (objeto is FrameworkElement origen)
                         {
                             elementos.Add(Crear(origen, tituloPestana, tituloGrupo, pestana, grupo));
+                            // Sugerencia 1533: las entradas de la flecha de un botón desplegable, cada una como un botón más
+                            if (origen is RibbonSplitButton desplegable)
+                            {
+                                foreach (object entrada in desplegable.Items)
+                                {
+                                    if (entrada is RibbonMenuItem menuItem)
+                                    {
+                                        elementos.Add(CrearEntradaDesplegable(menuItem, desplegable, tituloPestana, tituloGrupo, pestana, grupo));
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -106,6 +117,19 @@ namespace Nesto.Infrastructure.Cinta
                         : RibbonButton.SmallImageSourceProperty);
                 Enlazar(elementoBoton, ElementoMenu.ComandoProperty, boton, ButtonBase.CommandProperty);
                 Enlazar(elementoBoton, ElementoMenu.ParametroComandoProperty, boton, ButtonBase.CommandParameterProperty);
+                elemento = elementoBoton;
+            }
+            else if (origen is RibbonSplitButton desplegable)
+            {
+                // Sugerencia 1533: el clic del botón desplegable es su acción principal (la flecha va aparte, CrearEntradaDesplegable)
+                var elementoBoton = new ElementoMenu(clave);
+                Enlazar(elementoBoton, ElementoMenuBase.TituloProperty, desplegable, RibbonMenuButton.LabelProperty);
+                Enlazar(elementoBoton, ElementoMenuBase.IconoProperty, desplegable,
+                    desplegable.LargeImageSource != null || BindingOperations.IsDataBound(desplegable, RibbonMenuButton.LargeImageSourceProperty)
+                        ? RibbonMenuButton.LargeImageSourceProperty
+                        : RibbonMenuButton.SmallImageSourceProperty);
+                Enlazar(elementoBoton, ElementoMenu.ComandoProperty, desplegable, RibbonSplitButton.CommandProperty);
+                Enlazar(elementoBoton, ElementoMenu.ParametroComandoProperty, desplegable, RibbonSplitButton.CommandParameterProperty);
                 elemento = elementoBoton;
             }
             else
@@ -130,6 +154,38 @@ namespace Nesto.Infrastructure.Cinta
         }
 
         /// <summary>
+        /// Sugerencia 1533 (Carlos 01/12/26): una entrada de la flecha de un botón desplegable de la cinta. Su clave es la de su texto
+        /// en el mismo grupo; el icono, el del botón; y, si la entrada no tiene visibilidad propia, la del botón (así no la ve quien
+        /// no ve el botón).
+        /// </summary>
+        private static ElementoMenuBase CrearEntradaDesplegable(RibbonMenuItem entrada, RibbonSplitButton desplegable, string pestana, string grupo,
+            RibbonTab tab, RibbonGroup ribbonGroup)
+        {
+            var elemento = new ElementoMenu(MapaMenuPorRol.Clave(pestana, grupo, NombreEnLaCinta(entrada)));
+            Enlazar(elemento, ElementoMenuBase.TituloProperty, entrada, HeaderedItemsControl.HeaderProperty);
+            Enlazar(elemento, ElementoMenuBase.IconoProperty, desplegable,
+                desplegable.LargeImageSource != null || BindingOperations.IsDataBound(desplegable, RibbonMenuButton.LargeImageSourceProperty)
+                    ? RibbonMenuButton.LargeImageSourceProperty
+                    : RibbonMenuButton.SmallImageSourceProperty);
+            Enlazar(elemento, ElementoMenu.ComandoProperty, entrada, MenuItem.CommandProperty);
+            Enlazar(elemento, ElementoMenu.ParametroComandoProperty, entrada, MenuItem.CommandParameterProperty);
+            elemento.Fuente = entrada.DataContext;
+            elemento.Origen = entrada;
+            Enlazar(elemento, ElementoMenuBase.AyudaProperty, entrada, FrameworkElement.ToolTipProperty);
+            if (BindingOperations.IsDataBound(entrada, UIElement.VisibilityProperty))
+            {
+                Enlazar(elemento, ElementoMenuBase.VisibilidadProperty, entrada, UIElement.VisibilityProperty);
+            }
+            else
+            {
+                Enlazar(elemento, ElementoMenuBase.VisibilidadProperty, desplegable, UIElement.VisibilityProperty);
+            }
+            Enlazar(elemento, ElementoMenuBase.VisibilidadGrupoProperty, ribbonGroup, UIElement.VisibilityProperty);
+            Enlazar(elemento, ElementoMenuBase.VisibilidadPestanaProperty, tab, UIElement.VisibilityProperty);
+            return elemento;
+        }
+
+        /// <summary>
         /// Cómo se nombra el elemento en la clave del mapa: su texto si es fijo; si el texto es un Binding (cambia), el
         /// comando entre corchetes; si no tiene ni lo uno ni lo otro, su tipo entre corchetes.
         /// </summary>
@@ -140,6 +196,8 @@ namespace Nesto.Infrastructure.Cinta
                 RibbonButton b => (RibbonButton.LabelProperty, b.Label),
                 RibbonToggleButton t => (RibbonToggleButton.LabelProperty, t.Label),
                 RibbonCheckBox c => (RibbonCheckBox.LabelProperty, c.Label),
+                RibbonMenuButton m => (RibbonMenuButton.LabelProperty, m.Label),
+                RibbonMenuItem i => (HeaderedItemsControl.HeaderProperty, i.Header as string),
                 _ => ((DependencyProperty)null, (string)null)
             };
             if (propiedadTexto != null && !BindingOperations.IsDataBound(origen, propiedadTexto) && !string.IsNullOrWhiteSpace(texto))

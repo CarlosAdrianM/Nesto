@@ -44,6 +44,7 @@ Public Class MenuBarViewModel
         _servicioInformes = servicioInformes
 
         VentasEmpresasCommand = New RelayCommand(AddressOf OnVentasEmpresas)
+        VentasEmpresasUnionLaserCommand = New AsyncRelayCommand(Function() GenerarInformeVentasGrupoAsync(separarUnionLaser:=True)) ' Sugerencia 1533
         RapportCommand = New RelayCommand(AddressOf OnRapport)
         ClientesFichaCommand = New RelayCommand(AddressOf OnClientesFicha)
         ControlPedidosCommand = New RelayCommand(AddressOf OnControlPedidos)
@@ -176,6 +177,8 @@ Public Class MenuBarViewModel
 #Region "Commands"
 
     Public Property VentasEmpresasCommand As ICommand
+    ''' <summary>Sugerencia 1533 (Carlos 01/12/26): la flecha del botón «Ventas», el resumen con Unión Láser aparte.</summary>
+    Public Property VentasEmpresasUnionLaserCommand As ICommand
     Public Property RapportCommand As ICommand
     Public Property ClientesFichaCommand As ICommand
     Public Property ControlPedidosCommand As ICommand
@@ -253,15 +256,24 @@ Public Class MenuBarViewModel
 #Region "Métodos de comando"
 
     Private Sub OnVentasEmpresas()
-        Select Case OpcionesFechas
-            Case "Actual"
-                GenerarInformeVentasGrupo(DateSerial(Year(Now()), Month(Now()) + 0, 1), DateSerial(Year(Now()), Month(Now()) + 1, 0), False)
-            Case "Anterior"
-                GenerarInformeVentasGrupo(DateSerial(Year(Now()), Month(Now()) - 1, 1), DateSerial(Year(Now()), Month(Now()), 0), True)
-            Case Else
-                GenerarInformeVentasGrupo(FechaInformeInicial, FechaInformeFinal, True)
-        End Select
+        Dim fechas = FechasInformeVentas(OpcionesFechas, Now(), FechaInformeInicial, FechaInformeFinal)
+        GenerarInformeVentasGrupo(fechas.Desde, fechas.Hasta, fechas.SoloFacturas)
     End Sub
+
+    ''' <summary>
+    ''' Las fechas del informe de ventas del grupo según las opciones comunes de los informes: «Actual» = este mes con lo que no
+    ''' está facturado; «Anterior» = el mes pasado, solo facturas; si no, las fechas elegidas, solo facturas (como siempre).
+    ''' </summary>
+    Friend Shared Function FechasInformeVentas(opcion As String, ahora As Date, inicial As Date, final As Date) As (Desde As Date, Hasta As Date, SoloFacturas As Boolean)
+        Select Case opcion
+            Case "Actual"
+                Return (DateSerial(Year(ahora), Month(ahora) + 0, 1), DateSerial(Year(ahora), Month(ahora) + 1, 0), False)
+            Case "Anterior"
+                Return (DateSerial(Year(ahora), Month(ahora) - 1, 1), DateSerial(Year(ahora), Month(ahora), 0), True)
+            Case Else
+                Return (inicial, final, True)
+        End Select
+    End Function
 
     Private Sub OnRapport()
         Select Case OpcionesFechas
@@ -421,12 +433,51 @@ Public Class MenuBarViewModel
         ' El PDF lo genera NestoAPI con QuestPDF (api/Informes/ResumenVentas/Pdf) en vista comparativa
         ' Año Actual vs. Año Anterior; ya no se renderiza el RDLC en local.
         Dim pdf As Byte() = Await _servicioInformes.DescargarResumenVentasPdf(FechaDesde, FechaHasta, SoloFacturas)
-        Dim fileName As String = Path.GetTempPath + "InformeVentas.pdf"
-        File.WriteAllBytes(fileName, pdf)
-        Process.Start(New ProcessStartInfo(fileName) With {
-            .UseShellExecute = True
-        })
+        AbrirPdf.Invoke(NombreFicheroInformeVentas(separarUnionLaser:=False), pdf)
     End Sub
+
+    Public Const FICHERO_INFORME_VENTAS As String = "InformeVentas.pdf"
+    Public Const FICHERO_INFORME_VENTAS_UNION_LASER As String = "InformeVentasUnionLaserAparte.pdf"
+
+    ''' <summary>Sugerencia 1533: otro fichero temporal para no pisar el oficial si están los dos abiertos.</summary>
+    Friend Shared Function NombreFicheroInformeVentas(separarUnionLaser As Boolean) As String
+        Return If(separarUnionLaser, FICHERO_INFORME_VENTAS_UNION_LASER, FICHERO_INFORME_VENTAS)
+    End Function
+
+    ''' <summary>Escribe el PDF en la carpeta temporal y lo abre. Friend para los tests (que no abren nada).</summary>
+    Friend Property AbrirPdf As Action(Of String, Byte()) =
+        Sub(nombre, pdf)
+            Dim fileName As String = Path.GetTempPath + nombre
+            File.WriteAllBytes(fileName, pdf)
+            Process.Start(New ProcessStartInfo(fileName) With {
+                .UseShellExecute = True
+            })
+        End Sub
+
+    ''' <summary>
+    ''' Sugerencia 1533 (Carlos 01/12/26): la entrada «Resumen de ventas con Unión Láser aparte» del botón «Ventas». Las mismas fechas
+    ''' que el informe oficial (opciones comunes), con separarUnionLaser=true y otro fichero. Si la API dice que no (antes del
+    ''' 01/01/2022, o tarda demasiado), su texto tal cual.
+    ''' </summary>
+    Friend Async Function GenerarInformeVentasGrupoAsync(separarUnionLaser As Boolean) As Task
+        Dim fechas = FechasInformeVentas(OpcionesFechas, Now(), FechaInformeInicial, FechaInformeFinal)
+        Dim pdf As Byte() = Nothing
+        Dim fallo As Exception = Nothing
+        Try
+            If separarUnionLaser Then
+                pdf = Await _servicioInformes.DescargarResumenVentasUnionLaserPdf(fechas.Desde, fechas.Hasta, fechas.SoloFacturas)
+            Else
+                pdf = Await _servicioInformes.DescargarResumenVentasPdf(fechas.Desde, fechas.Hasta, fechas.SoloFacturas)
+            End If
+        Catch ex As Exception
+            fallo = ex
+        End Try
+        If fallo IsNot Nothing Then
+            _servicioDialogos?.ShowError(fallo.Message)
+            Return
+        End If
+        AbrirPdf.Invoke(NombreFicheroInformeVentas(separarUnionLaser), pdf)
+    End Function
 
     ' NestoAPI#350: balances y cuentas de resultados (BPY, PGP...) calculados por el servidor
     ' desde las tablas Balances/LinBalance (sustituye a los informes del Nesto viejo). Fechas:

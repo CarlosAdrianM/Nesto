@@ -229,7 +229,7 @@ namespace Nesto.Tests
                 {
                     resultado.FuentesYComandosDistintos.Add(elemento.Clave + ": Fuente distinta del DataContext de la cinta");
                 }
-                if (elemento is ElementoMenu boton && !ReferenceEquals(ComandoDeLaCinta((RibbonButton)origen), boton.Comando))
+                if (elemento is ElementoMenu boton && !ReferenceEquals(ComandoDeLaCinta(origen), boton.Comando))
                 {
                     resultado.FuentesYComandosDistintos.Add(elemento.Clave + ": ICommand distinto del de la cinta");
                 }
@@ -246,12 +246,19 @@ namespace Nesto.Tests
 
         // El ICommand que tendrá el botón de la cinta: el de su Binding, leído del DataContext (su Command aún no está
         // activado sin dispatcher) o, si no está enlazado, el que tenga
-        private static object ComandoDeLaCinta(RibbonButton boton)
+        private static object ComandoDeLaCinta(FrameworkElement boton)
         {
-            var enlace = System.Windows.Data.BindingOperations.GetBinding(boton, System.Windows.Controls.Primitives.ButtonBase.CommandProperty);
+            // Sugerencia 1533: también el botón desplegable (su propio Command) y las entradas de su flecha (las de MenuItem)
+            DependencyProperty propiedad = boton switch
+            {
+                RibbonSplitButton => RibbonSplitButton.CommandProperty,
+                System.Windows.Controls.MenuItem => System.Windows.Controls.MenuItem.CommandProperty,
+                _ => System.Windows.Controls.Primitives.ButtonBase.CommandProperty
+            };
+            var enlace = System.Windows.Data.BindingOperations.GetBinding(boton, propiedad);
             if (enlace == null)
             {
-                return boton.Command;
+                return boton.GetValue(propiedad);
             }
             return boton.DataContext?.GetType().GetProperty(enlace.Path.Path)?.GetValue(boton.DataContext);
         }
@@ -487,8 +494,9 @@ namespace Nesto.Tests
             Resultado r = ResultadoDelArranque();
             Assert.IsTrue(r.CatalogoEsElDelServicio, "InicializarModulos no llamó a IServicioCinta.Completar()");
             // Los elementos de la cinta de referencia: lo que cuelga de un grupo (cuatro espacios), en el mismo orden
+            // (y, sugerencia 1533, las entradas de la flecha de un botón desplegable, que el panel enseña como botones)
             var esperados = CintaConPrism
-                .Where(l => l.StartsWith("    ") && !l.StartsWith("     "))
+                .Where(l => (l.StartsWith("    ") && !l.StartsWith("     ")) || l.StartsWith("      RibbonMenuItem"))
                 .Select(l => l.Substring(l.LastIndexOf('[') + 1).TrimEnd(']'))
                 .ToList();
             CompararConPrism(esperados, r.Catalogo, "fuentes del catálogo del menú lateral (DataContext de cada elemento)");
@@ -502,7 +510,8 @@ namespace Nesto.Tests
         public void ConElPilotoEncendido_LaCintaSeEsconde_LaCampanaVaALaCabecera_YElPanelLoTieneTodo()
         {
             Resultado r = ResultadoDelArranque();
-            int botones = CintaConPrism.Count(l => l.StartsWith("    RibbonButton"));
+            int botones = CintaConPrism.Count(l => l.StartsWith("    RibbonButton") || l.StartsWith("    RibbonSplitButton")
+                || l.StartsWith("      RibbonMenuItem"));
             CollectionAssert.AreEqual(new[]
             {
                 "cinta Collapsed",
@@ -643,7 +652,8 @@ namespace Nesto.Tests
             "  RibbonGroup «Vendedores Teléfono» [MenuBarViewModel]",
             "    RibbonButton «Rapport» [MenuBarViewModel]",
             "  RibbonGroup «Grupo de Empresas» [MenuBarViewModel]",
-            "    RibbonButton «Ventas» [MenuBarViewModel]",
+            "    RibbonSplitButton «Ventas» [MenuBarViewModel]", // sugerencia 1533 (desplegable), después de la referencia de Prism
+            "      RibbonMenuItem «Resumen de ventas con Unión Láser aparte» [MenuBarViewModel]", // sugerencia 1533
             "  RibbonGroup «Informes de Control» [MenuBarViewModel]",
             "    RibbonButton «Pedidos» [MenuBarViewModel]",
             "  RibbonGroup «Inventario» [MenuBarViewModel]",

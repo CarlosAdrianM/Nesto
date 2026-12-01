@@ -182,6 +182,48 @@ namespace Nesto.Infrastructure.Tests
             });
         }
 
+        // Sugerencia 1533 (Carlos 01/12/26): el botón «Ventas» pasa a desplegable. Su clic es un botón del panel y cada entrada de su
+        // flecha, otro; la entrada sin visibilidad propia sigue la del botón (no la ve quien no ve el botón).
+        [TestMethod]
+        public void UnBotonDesplegable_DaSuAccionYLasDeSuFlecha_ConLaVisibilidadDelBoton()
+        {
+            EnSta(() =>
+            {
+                var vm = new MenuViewModel();
+                var desplegable = new RibbonSplitButton { Label = "Ventas" };
+                desplegable.SetBinding(RibbonSplitButton.CommandProperty, new Binding(nameof(MenuViewModel.AbrirCommand)));
+                desplegable.SetBinding(UIElement.VisibilityProperty, new Binding(nameof(MenuViewModel.Visibilidad)));
+                var entrada = new RibbonMenuItem { Header = "Resumen de ventas con Unión Láser aparte", ToolTip = "Variante" };
+                entrada.SetBinding(MenuItem.CommandProperty, new Binding(nameof(MenuViewModel.OtroCommand)));
+                desplegable.Items.Add(entrada);
+                var grupo = new RibbonGroup { Header = "Grupo de Empresas" };
+                grupo.Items.Add(desplegable);
+                var pestana = new RibbonTab { Header = "Informes" };
+                pestana.Items.Add(grupo);
+                var cinta = new Ribbon { DataContext = vm };
+                cinta.Items.Add(pestana);
+
+                var elementos = LectorCinta.Leer(cinta);
+
+                Assert.AreEqual(2, elementos.Count);
+                var principal = (ElementoMenu)elementos[0];
+                var variante = (ElementoMenu)elementos[1];
+                Assert.AreEqual(MapaMenuPorRol.Clave("Informes", "Grupo de Empresas", "Ventas"), principal.Clave);
+                Assert.AreEqual(MapaMenuPorRol.Clave("Informes", "Grupo de Empresas", "Resumen de ventas con Unión Láser aparte"), variante.Clave);
+                Assert.AreSame(vm.AbrirCommand, principal.Comando);
+                Assert.AreSame(vm.OtroCommand, variante.Comando);
+                Assert.AreEqual("Ventas", principal.Titulo);
+                Assert.AreEqual("Resumen de ventas con Unión Láser aparte", variante.Titulo);
+                Assert.AreEqual("Variante", variante.Ayuda);
+                Assert.AreSame(vm, variante.Fuente);
+
+                vm.Visibilidad = Visibility.Collapsed;
+                Bombear();
+                Assert.AreEqual(Visibility.Collapsed, principal.Visibilidad);
+                Assert.AreEqual(Visibility.Collapsed, variante.Visibilidad, "Quien no ve el botón tampoco ve su variante");
+            });
+        }
+
         [TestMethod]
         public void LoQueNoEsUnBoton_EsUnContenido()
         {

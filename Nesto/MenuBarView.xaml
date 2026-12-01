@@ -121,7 +121,12 @@
 
             <RibbonGroup x:Name="grpGrupoEmpresas"
                                     Header="Grupo de Empresas">
-                <RibbonButton Label="Ventas" HorizontalAlignment="Center" LargeImageSource="/Icono2_NV_256x256.ico" Visibility="{Binding VentasEmpresasVisible}" Command="{Binding VentasEmpresasCommand}" />
+                <!-- Sugerencia 1533 (Carlos 01/12/26): el clic es el informe oficial de siempre; la flecha, la variante con Unión Láser aparte.
+                     El panel lateral lee las dos (LectorCinta). -->
+                <RibbonSplitButton Label="Ventas" HorizontalAlignment="Center" LargeImageSource="/Icono2_NV_256x256.ico" Visibility="{Binding VentasEmpresasVisible}" Command="{Binding VentasEmpresasCommand}">
+                    <RibbonMenuItem Header="Resumen de ventas con Unión Láser aparte" Command="{Binding VentasEmpresasUnionLaserCommand}"
+                                    ToolTip="El mismo resumen de ventas con Unión Láser aparte, con las fechas de las opciones de los informes. El oficial no cambia."/>
+                </RibbonSplitButton>
             </RibbonGroup>
             <RibbonGroup x:Name="grpControles"
                                     Header="Informes de Control">

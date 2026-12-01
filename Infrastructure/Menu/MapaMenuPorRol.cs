@@ -174,6 +174,8 @@ namespace Nesto.Infrastructure.Menu
 
             // ── Informes y dirección: los informes con fechas (ventas del grupo, balances, rapports) y el control de pedidos
             (Clave("Informes", "Grupo de Empresas", "Ventas"), new DestinoMenu(INFORMES, "Informes", 10, "Ventas del grupo")),
+            // Sugerencia 1533 (Carlos 01/12/26): la flecha del botón «Ventas» de la cinta
+            (Clave("Informes", "Grupo de Empresas", "Resumen de ventas con Unión Láser aparte"), new DestinoMenu(INFORMES, "Informes", 11, "Ventas del grupo con Unión Láser aparte")),
             (Clave("Informes", "Contabilidad", "Balance Pymes"), new DestinoMenu(INFORMES, "Informes", 20)),
             (Clave("Informes", "Contabilidad", "PyG Pymes"), new DestinoMenu(INFORMES, "Informes", 30)),
             (Clave("Informes", "Vendedores Teléfono", "Rapport"), new DestinoMenu(INFORMES, "Informes", 40, "Informe de rapports")),

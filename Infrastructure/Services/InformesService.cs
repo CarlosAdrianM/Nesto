@@ -28,9 +28,16 @@ namespace Nesto.Infrastructure.Services
                 "el resumen de ventas").ConfigureAwait(false);
 
         public async Task<byte[]> DescargarResumenVentasPdf(DateTime fechaDesde, DateTime fechaHasta, bool soloFacturas)
-            => await GetBytesAsync(
-                $"Informes/ResumenVentas/Pdf?fechaDesde={fechaDesde:yyyy-MM-dd}&fechaHasta={fechaHasta:yyyy-MM-dd}&soloFacturas={soloFacturas.ToString().ToLower()}",
+            => await GetBytesAsync(UrlResumenVentasPdf(fechaDesde, fechaHasta, soloFacturas, separarUnionLaser: false),
                 "el PDF del resumen de ventas").ConfigureAwait(false);
+
+        public async Task<byte[]> DescargarResumenVentasUnionLaserPdf(DateTime fechaDesde, DateTime fechaHasta, bool soloFacturas)
+            => await GetBytesConTextoDeErrorAsync(UrlResumenVentasPdf(fechaDesde, fechaHasta, soloFacturas, separarUnionLaser: true)).ConfigureAwait(false);
+
+        /// <summary>GET api/Informes/ResumenVentas/Pdf; con <paramref name="separarUnionLaser"/>, la variante de la sugerencia 1533.</summary>
+        public static string UrlResumenVentasPdf(DateTime fechaDesde, DateTime fechaHasta, bool soloFacturas, bool separarUnionLaser)
+            => $"Informes/ResumenVentas/Pdf?fechaDesde={fechaDesde:yyyy-MM-dd}&fechaHasta={fechaHasta:yyyy-MM-dd}&soloFacturas={soloFacturas.ToString().ToLower()}"
+               + (separarUnionLaser ? "&separarUnionLaser=true" : string.Empty);
 
         public async Task<List<ControlPedidosModel>> LeerControlPedidos()
             => await GetAsync<List<ControlPedidosModel>>("Informes/ControlPedidos", "el control de pedidos").ConfigureAwait(false);
@@ -179,6 +186,27 @@ namespace Nesto.Infrastructure.Services
 
                 string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 return JsonConvert.DeserializeObject<T>(body);
+            }
+        }
+
+        // Como GetBytesAsync, pero si la API dice que no (400, 503...), el texto de la API tal cual.
+        private async Task<byte[]> GetBytesConTextoDeErrorAsync(string urlRelativa)
+        {
+            using (var client = new HttpClient())
+            {
+                client.BaseAddress = new Uri(_configuracion.servidorAPI);
+                if (!await _servicioAutenticacion.ConfigurarAutorizacion(client).ConfigureAwait(false))
+                    throw new UnauthorizedAccessException("No se pudo configurar la autorización");
+
+                var response = await client.GetAsync(urlRelativa).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    string cuerpo = response.Content == null ? null : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    throw new Exception(string.IsNullOrWhiteSpace(cuerpo)
+                        ? $"El servidor no ha podido generar el informe ({(int)response.StatusCode} {response.StatusCode})."
+                        : Shared.HttpErrorHelper.ParsearErrorHttp(cuerpo));
+                }
+                return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
             }
         }
 

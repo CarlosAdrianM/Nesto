@@ -11,6 +11,11 @@ namespace Nesto.Infrastructure.Services
     {
         Task<List<ResumenVentasModel>> LeerResumenVentas(DateTime fechaDesde, DateTime fechaHasta, bool soloFacturas);
         Task<byte[]> DescargarResumenVentasPdf(DateTime fechaDesde, DateTime fechaHasta, bool soloFacturas);
+        /// <summary>
+        /// Sugerencia 1533 (Carlos 01/12/26): el mismo informe con Unión Láser aparte (separarUnionLaser=true). Si la API dice que no
+        /// (400 antes del 01/01/2022, 503 si tarda demasiado), lanza con su texto tal cual.
+        /// </summary>
+        Task<byte[]> DescargarResumenVentasUnionLaserPdf(DateTime fechaDesde, DateTime fechaHasta, bool soloFacturas);
         Task<List<ControlPedidosModel>> LeerControlPedidos();
         Task<byte[]> DescargarControlPedidosPdf();
         Task<List<DetalleRapportsModel>> LeerDetalleRapports(DateTime fechaDesde, DateTime fechaHasta, string listaVendedores);
