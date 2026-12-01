@@ -235,11 +235,43 @@ WPF control for customer selection with:
   `ControlesUsuario/Notificaciones`, expuesto como `ListaPedidosVentaViewModel.AvisoAutorizaciones`). Solo se ve con alguna Pendiente.
 - Datos: `GET api/PedidosVenta/Autorizaciones?pendientes=true&mias=false` (`IServicioAutorizacionesPendientes`, Singleton en
   ComposicionNesto): las suyas y las que puede autorizar. `PuedeAutorizar` (NestoAPI#909) → «pendiente de que usted lo autorice»;
-  si no, «pendiente de que se lo autoricen» (con una API sin los campos, por el solicitante). La API solo lista los últimos 30 días
-  (`ReglasAutorizacionPedido.DIAS_LISTADO`): una pendiente más antigua no sale.
+  si no, «pendiente de que se lo autoricen» (con una API sin los campos, por el solicitante). Las pendientes NO caducan en el listado
+  (API, 01/12/26: con `pendientes=true` salen todas, `ReglasAutorizacionPedido.EntraEnListado`; las resueltas, sus 30 días).
 - «Ver la solicitud» / «Ver» navega como la campana: `MainRegion`, `AutorizacionesPedidoView`, `Datos["id"]`. Se lee al cargarse el
   control y con `IAvisosEnTiempoReal.HayNotificacionesNuevas` (se suscribe en Loaded y se quita en Unloaded); sin temporizadores. Si la
-  API falla, sin aviso. Si la resuelve OTRO autorizador, los demás no reciben notificación: su aviso se corrige al volver a la lista.
+  API falla, sin aviso.
+- Si la resuelve OTRO (autoriza, deniega o quien la pidió la anula), la API manda a los demás que podían autorizarla el aviso de campana
+  `AutorizacionPedidoCerrada` (`NotificacionBuzon.TIPO_AUTORIZACION_PEDIDO_CERRADA`; «… ya lo ha autorizado Y: es el pedido N.»). Al
+  guardarlo en el buzón llega `hayNotificacionesNuevas` y este aviso se vuelve a leer solo (la resuelta desaparece). Al pulsarlo en la
+  campana: con `Datos["pedido"]`, se abre ese pedido sin preguntar; sin él (denegada/anulada), la ventana «Autorizaciones de pedidos» en
+  esa solicitud. Tests en ControlesUsuario.Tests (`CampanaNotificacionesViewModelTests`, `AvisoAutorizacionesPendientesTests`).
+- Recordatorio (API, job de L-V a las 9:20 sin festivos): a quien puede autorizarla, la pendiente de más de un día laborable, una vez al día,
+  con el tipo del aviso inicial (`AutorizacionPedidoPedida` + `Datos["recordatorio"]`: abre la ventana en la solicitud); y a quien la pidió.
+
+### Enlace de pago de un pedido con su número (NestoAPI#849, 01/12/26)
+- Los caminos que crean un enlace con un pedido a la vista pasan todos por `EnviarCobroTarjeta`: detalle del pedido
+  (`PedidoVentaService`), plantilla de venta al crear el pedido (`PlantillaVentaService`) y la pestaña Pedidos de la ficha del cliente
+  (`ClienteComercialViewModel.EnviarEnlacePagoPedidoAsync`, con `IPedidoVentaService`). Mandan `PedidoRelacionado` = número del pedido
+  (`RespuestaEnlacePago.PedidoRelacionado`, solo un número positivo) junto al concepto de siempre; la API lo guarda en el enlace.
+- Devuelven `RespuestaEnlacePago` (ControlesUsuario.Models: `UrlPaginaPago` y `Avisos` [{Codigo, Texto}] de `RespuestaIniciarPago`). Con el
+  aviso `PedidoNoGuardado` (no existe o es de otro cliente; el enlace se ha creado igual) se añade «Aviso: <texto de la API>» al mensaje de
+  siempre, como notificación, no como error (`TextoAviso`). Los demás avisos (contra reembolso…) se conservan pero no se enseñan, como antes.
+- La reclamación de deuda de la ficha del cliente (sin pedido) no manda `PedidoRelacionado`.
+- Auditoría de enlaces de pago (Cajas, `GET api/Pagos/Auditoria`): columna «Pedido» con `PagoTPVAuditoriaDTO.Pedido` (`EnlacePagoAuditoriaModel.Pedido`).
+- Tests: PedidoVentaTests (`EnlacePagoPedidoRelacionadoTests`), ViewModels.Tests (`ClientesViewModelCobroPedidoTests`), CajasTests.
+
+### Prepagos automáticos: origen y solo lectura (medida 3 de los prepagos de la API, 01/12/26)
+- `PrepagoDTO.Origen` (Nesto.Models; nombre y valores de `PrepagoDTO.Origen` / `OrigenesPrepago` de la API): Nothing = a mano; «APP»,
+  «ENLACE_TPV», «PAGO_PLAZOS», «CANAL_EXTERNO» = automático (dinero que ya está en el banco: la API rechaza con 400
+  `PREPAGO_AUTOMATICO` que se le cambie importe, cuenta o fecha de cobro, o que se quite). `EsAutomatico` solo con un origen que la API
+  conoce (uno desconocido la API lo trata como a mano). `EsAutomatico`, `TextoOrigen` y `AyudaOrigen` llevan `JsonIgnore`.
+- CanalesExternos (Amazon, Miravia y las tiendas PrestaShop) crea el prepago con `Origen = PrepagoDTO.ORIGEN_CANAL_EXTERNO`.
+- Detalle del pedido, rejilla de prepagos: columna «Origen»; en los automáticos concepto, cuenta e importe de solo lectura (el concepto
+  también: es la clave con la que la API empareja los prepagos del PUT), ayuda «Cobro automático: es lo que hay en el banco y no se puede
+  modificar.» en la fila y sin poder borrarlos (`CanUserDeleteRows` según el elegido; selección simple). Los puestos a mano, como siempre.
+  El origen viaja tal cual en el PUT (también al clonar y al fusionar con el servidor). El 400 de la API, si llega, por el camino de error
+  de siempre (`InterpretarRespuestaError`), con su texto.
+- Tests: PedidoVentaTests (`PrepagoAutomaticoTests`), CanalesExternosTests (`CanalExternoPedidosPrestashopTiendasTests`).
 
 ### Selector de clientes sin resultados y alta desde el pedido nuevo (sugerencia 1538, 01/12/26)
 - `SelectorClienteViewModel`: sin resultados (lista vacía o error de la búsqueda) → `TextoNoEncontrado` («No se ha encontrado ningún
