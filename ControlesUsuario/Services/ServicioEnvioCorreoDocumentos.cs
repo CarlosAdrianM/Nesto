@@ -29,6 +29,36 @@ namespace ControlesUsuario.Services
     }
 
     /// <summary>
+    /// Incidencia 1534 (Carlos 01/12/26): lo que contesta POST api/PedidosVenta/{empresa}/{pedido}/EnviarValoradoAFacturacion
+    /// (ResultadoValoradoFacturacionDTO de la API). En el ensayo, si se puede y a quién; al enviar, además Enviado y Mensaje.
+    /// </summary>
+    public class ResultadoValoradoFacturacion
+    {
+        public bool SePuede { get; set; }
+        public string Motivo { get; set; }
+        /// <summary>La casilla «Albarán valorado» de la ficha del contacto del pedido.</summary>
+        public bool AlbaranValorado { get; set; }
+        /// <summary>La ficha dice «sin valorar»: hay que enseñar el <see cref="Aviso"/> y mandar Confirmado = true.</summary>
+        public bool NecesitaConfirmacion { get; set; }
+        public List<string> Destinatarios { get; set; } = new List<string>();
+        public string NombreContacto { get; set; }
+        public string Aviso { get; set; }
+        public bool Enviado { get; set; }
+        public string Adjunto { get; set; }
+        public string Mensaje { get; set; }
+    }
+
+    /// <summary>
+    /// Incidencia 1534 (Carlos 01/12/26): el pedido CON precios solo al correo de facturación (personas de contacto con cargo de
+    /// factura electrónica) aunque la ficha diga «sin valorar». La descarga del PDF no cambia: sin valorar sigue sin precios.
+    /// </summary>
+    public interface IServicioValoradoFacturacion
+    {
+        /// <summary>Ensayo = true: no envía (200 siempre, con SePuede y Motivo). Si la API dice que no, InvalidOperationException con su texto.</summary>
+        Task<ResultadoValoradoFacturacion> EnviarValoradoAFacturacion(string empresa, int pedido, bool ensayo, bool confirmado);
+    }
+
+    /// <summary>
     /// Nesto#563 (NestoAPI#724): mandar por correo, desde la API, el pedido, el mandato SEPA o una factura, sin descargarlos.
     /// </summary>
     public interface IServicioEnvioCorreoDocumentos
@@ -43,7 +73,7 @@ namespace ControlesUsuario.Services
         Task<ResultadoEnvioCorreo> EnviarFactura(string empresa, string factura, PeticionEnvioCorreo peticion);
     }
 
-    public class ServicioEnvioCorreoDocumentos : IServicioEnvioCorreoDocumentos
+    public class ServicioEnvioCorreoDocumentos : IServicioEnvioCorreoDocumentos, IServicioValoradoFacturacion
     {
         private readonly IClienteApiFactory _clienteApiFactory;
 
@@ -143,6 +173,22 @@ namespace ControlesUsuario.Services
                     };
                 }
                 throw new InvalidOperationException(MensajeDeError(texto));
+            }
+        }
+
+        public async Task<ResultadoValoradoFacturacion> EnviarValoradoAFacturacion(string empresa, int pedido, bool ensayo, bool confirmado)
+        {
+            string url = $"PedidosVenta/{Url(string.IsNullOrWhiteSpace(empresa) ? "1" : empresa)}/{pedido}/EnviarValoradoAFacturacion";
+            using (HttpClient client = _clienteApiFactory.Crear())
+            using (var contenido = new StringContent(JsonConvert.SerializeObject(new { Ensayo = ensayo, Confirmado = confirmado }), Encoding.UTF8, "application/json"))
+            using (HttpResponseMessage respuesta = await client.PostAsync(url, contenido).ConfigureAwait(false))
+            {
+                string texto = await respuesta.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (!respuesta.IsSuccessStatusCode)
+                {
+                    throw new InvalidOperationException(MensajeDeError(texto));
+                }
+                return JsonConvert.DeserializeObject<ResultadoValoradoFacturacion>(texto) ?? new ResultadoValoradoFacturacion();
             }
         }
 

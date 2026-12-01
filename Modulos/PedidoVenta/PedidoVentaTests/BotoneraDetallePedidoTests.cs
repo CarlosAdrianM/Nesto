@@ -28,7 +28,8 @@ namespace PedidoVentaTests
             "EnviarPedidoPorCorreoCommand", "EnviarPedidoPorWhatsAppCommand", "AbrirFacturarFinDeMesCommand",
             "NuevaNotaRecogidaCommand", "NuevaNotaCobroCommand", "LeerEtiquetaRecogidaCommand",
             "BorrarPedidoCommand", // Novedades 1283
-            "FacturarLoServidoCommand" // Carlos 01/12/26
+            "FacturarLoServidoCommand", // Carlos 01/12/26
+            "EnviarValoradoAFacturacionCommand" // Incidencia 1534
         };
 
         private static readonly Dictionary<string, string> VISIBILIDAD_DE_ANTES = new Dictionary<string, string>
@@ -45,7 +46,8 @@ namespace PedidoVentaTests
             // Carlos 25/11/26: un pedido sin IVA no tiene documentos descargables
             ["DescargarPresupuestoCommand"] = "TieneDocumentosDescargables",
             ["EnviarPedidoPorCorreoCommand"] = "TieneDocumentosDescargables",
-            ["EnviarPedidoPorWhatsAppCommand"] = "TieneDocumentosDescargables"
+            ["EnviarPedidoPorWhatsAppCommand"] = "TieneDocumentosDescargables",
+            ["EnviarValoradoAFacturacionCommand"] = "TieneDocumentosDescargables" // Incidencia 1534
         };
 
         [TestMethod]
@@ -99,7 +101,7 @@ namespace PedidoVentaTests
                     .Select(c => c is Separator ? "|" : (string)((MenuItem)c).Header).ToArray();
                 CollectionAssert.AreEqual(new[]
                 {
-                    "Enviar por WhatsApp…", "Copiar factura", "|",
+                    "Enviar por WhatsApp…", "Enviar valorado al correo de facturación…", "Copiar factura", "|",
                     "Facturar fin de mes", "Facturar lo servido…", "Pasar a presupuesto", "Borrar pedido…", "|",
                     "Nueva nota de cobro…", "Nueva nota de recogida", "Leer etiqueta de recogida…"
                 }, secundarios);

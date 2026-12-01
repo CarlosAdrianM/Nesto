@@ -72,6 +72,11 @@
                                      Command="{Binding EnviarPedidoPorWhatsAppCommand}"
                                      Visibility="{Binding TieneDocumentosDescargables, Converter={StaticResource VisibleSi}}"
                                      ToolTip="Abrir WhatsApp Web con el mensaje para el cliente y el enlace de descarga del PDF del pedido; solo tiene que pulsar «Enviar»"/>
+                        <!-- Incidencia 1534: CON precios, solo a las personas de contacto con cargo de factura electrónica -->
+                        <ui:MenuItem x:Name="BotonEnviarValoradoFacturacion" Header="Enviar valorado al correo de facturación…" Icon="{ui:SymbolIcon MailArrowUp24}"
+                                     Command="{Binding EnviarValoradoAFacturacionCommand}"
+                                     Visibility="{Binding TieneDocumentosDescargables, Converter={StaticResource VisibleSi}}"
+                                     ToolTip="Mandar el pedido con precios solo al correo de facturación del cliente, aunque su ficha diga «sin valorar»; antes se ve a quién va"/>
                         <ui:MenuItem x:Name="BotonCopiarFactura" Header="Copiar factura" Icon="{ui:SymbolIcon Copy24}"
                                      Command="{Binding CopiarFacturaCommand}"
                                      Visibility="{Binding MostrarCopiarFactura, Converter={StaticResource VisibleSi}}"

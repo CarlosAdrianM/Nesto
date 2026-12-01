@@ -172,6 +172,7 @@ Public Class DetallePedidoViewModel
         InicializarNotaEntrega() ' Nesto#579
         InicializarAbonoRecogida() ' Nesto#581
         InicializarFacturarLoServido() ' Carlos 01/12/26
+        InicializarValoradoFacturacion(servicioAutenticacion) ' Incidencia 1534
 
         ' Nesto#490 (4C.1): Messenger en vez de IEventAggregator (mismo hilo que quien envía, como antes).
         messenger.Register(Of ProductoSeleccionadoMensaje)(Me, Sub(r, m) DirectCast(r, DetallePedidoViewModel).InsertarProducto(m.Value))
@@ -833,6 +834,7 @@ Public Class DetallePedidoViewModel
             EnviarFacturaPorWhatsAppCommand?.NotifyCanExecuteChanged()
             EnviarPedidoPorCorreoCommand?.NotifyCanExecuteChanged() ' Nesto#563
             EnviarPedidoPorWhatsAppCommand?.NotifyCanExecuteChanged() ' Nesto#570
+            EnviarValoradoAFacturacionCommand?.NotifyCanExecuteChanged() ' Incidencia 1534
             CopiarAlPortapapelesCommand.NotifyCanExecuteChanged() ' Nesto#385
             CrearAlbaranVentaCommand.NotifyCanExecuteChanged()
             CrearFacturaVentaCommand.NotifyCanExecuteChanged()
