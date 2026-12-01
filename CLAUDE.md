@@ -204,6 +204,31 @@ WPF control for customer selection with:
   todo; la ventana no se cierra mientras. Los errores de la API del fin de mes llegan como `ErrorApiFinDeMesException` (texto tal cual y
   código de estado). Tests en PedidoVentaTests (`FacturarFinDeMesDialogViewModelTests`, `ServicioFacturacionRutasFinDeMesTests`).
 
+### Detalle del pedido: facturar lo servido, los 60 días al crear la factura y mensajes de Nesto#658 (gemela de la API, 01/12/26)
+- Contratos en NestoAPI `docs/claude/facturacion-contabilidad.md` («Facturar lo servido», «Plazo legal de 60 días también al facturar un
+  pedido suelto…», NestoAPI#915) y `docs/claude/pedidos-venta.md` («Todo ahora» con el albarán ya hecho). Código en
+  `DetallePedidoViewModel.Facturacion.vb`; los errores de facturación llegan como `ErrorApiFacturacionException` (StatusCode, Codigo,
+  `TextoApi` = el texto de la API sin el código delante, `PlazoLegal` de `error.details.PlazoLegal`; el bloque es `PlazoLegalFinDeMesDTO`).
+- «Facturar lo servido…» (menú «Más» de la botonera): solo con `PermitirFacturarLoServido` = 1 (se lee en `AlLlegar`; la API mira
+  solo la fila del usuario) y algo en estado 2. `POST api/Facturas/FacturarLoServido` con `Ensayo` = true → `FacturarLoServidoDialog`
+  (qué entra, qué se queda, pago, vencimientos, plazo legal; con `Supera`, casilla «Facturar aunque supere los 60 días…»; «Cancelar» por
+  defecto) → la factura con `PlazoLegalAceptado` true (aceptado) o false (no supera: un cambio desde el ensayo da el 409 y se pregunta).
+  Después recarga y `TrasCrearFacturaAsync`. Guarda de doble clic (`_facturandoLoServido`).
+- «Crear factura» y «Crear albarán y factura» (los dos acaban en `POST api/Facturas/CrearFactura`) mandan `PlazoLegalAceptado` = false
+  (`CrearFacturaConPlazoLegalAsync`); con el 409 `PLAZO_LEGAL_SIN_ACEPTAR`, el texto y «¿Facturar de todos modos? Se avisará a
+  Administración.» (No por defecto); «Sí» repite con true. Facturar rutas no pregunta nunca (no se ha tocado).
+- La confirmación de «Crear factura» dice qué entra y qué se queda sin servir (`TextoConfirmacionCrearFactura`, con lo cargado). El error
+  `FACTURACION_AL_COMPLETAR_CON_PENDIENTES` (y el de la P.O.) se enseña tal cual (`TextoErrorCrearFactura`).
+- Bajo el combo «Facturación»: el motivo de cada modo que no se puede elegir (`SelectorModos.TextoMotivosNoPermitidos`) y
+  `Facturacion.AvisoTodoAhora` de OpcionesModos mientras «Todo ahora» siga elegido. «Servir» y «Facturación» llevan su ayuda breve.
+- Nesto#658 punto 1 («modificado por» tras un guardado propio): NO reproducido leyendo el código (el PUT devuelve la versión y Nesto la
+  adopta; ConVersionAlDiaAsync cubre las acciones de después). Sin arreglo inventado.
+- «Enviar valorado al correo de facturación…» (menú «Más», documentos; incidencia 1534): `POST api/PedidosVenta/{empresa}/{pedido}/
+  EnviarValoradoAFacturacion` (ensayo → confirmación con destinatarios y, con `NecesitaConfirmacion`, el `Aviso`; «Cancelar» por defecto →
+  `Ensayo` = false, `Confirmado` = true). Servicio `IServicioValoradoFacturacion` en ControlesUsuario. No hay descarga con precios.
+- Informes › «Ventas» es un `RibbonSplitButton` (sugerencia 1533): clic = el oficial; la flecha, `separarUnionLaser=true` con las mismas
+  fechas y otro fichero temporal. `LectorCinta` convierte el desplegable y cada entrada de su flecha en botones del panel lateral.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
