@@ -346,6 +346,20 @@ WPF control for customer selection with:
 - Tests: Producto.Tests `ProductosIncompletosTests.cs` (servicio y ViewModel: normal, sin permiso, 409, doble clic, reintento con la misma
   clave); ControlesUsuario.Tests `ParametrosProductoIncompleto`.
 
+### Recibir reposición: producto de otra reposición, «¿lo cuento en esa?» (NestoAPI#645 corte 2, decisión de Carlos 15/10/26; 01/12/26)
+- Contrato en NestoAPI `docs/claude/reposiciones-festivos.md`. La respuesta del POST …/Lecturas trae `OtraReposicion` (aditivo: una API
+  anterior no lo manda y la pantalla queda como siempre; el producto ajeno es «no venía» y diferencia al terminar).
+- `RecibirReposicionViewModel`: los avisos van a una cola (`_avisosOtra`, sin repetir el mismo `IdCliente`) y se enseña el más antiguo en
+  una BANDA de la propia pantalla (Border sobre `Mensaje`, como «Sin etiqueta»), NUNCA un diálogo: el lector sigue leyendo y los botones son
+  `Focusable="False"`. Varios seguidos: «(y N avisos más después de este)». Los avisos son de la reposición abierta: al cambiar de
+  `Seleccionada` (o al terminar) se quitan.
+- «Contarlo en la {Documento}» (`ContarEnLaOtraCommand`) → `ServicioRecepcionReposiciones.MoverLectura` (POST …/Lecturas/Mover con el
+  `IdCliente` del aviso): espera a que lo leído llegue al servidor, enseña el `Texto` (también el de un reintento, `Movida` false), pinta
+  `Lecturas` y quita la línea «no venía» que se queda a cero. Con error, el mensaje de la API tal cual y el aviso se queda. Doble clic:
+  `MoviendoLectura` desactiva los dos botones. «Dejarlo en esta» (`DejarEnEstaCommand`) solo quita el aviso.
+- No toca la etiqueta por bulto ni la lectura obligatoria: cada reposición sigue exigiendo la suya al terminar.
+- Tests: Producto.Tests `RecibirReposicionOtraReposicionTests.cs`; Infrastructure.Tests `RecepcionReposicionesServicioTests` (región #645).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

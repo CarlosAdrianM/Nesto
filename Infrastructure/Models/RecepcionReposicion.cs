@@ -223,6 +223,54 @@ namespace Nesto.Infrastructure.Models
         public List<string> CodigosBulto { get; set; } = new List<string>();
         /// <summary>Quién está recibiendo (o ha recibido) esta recepción en curso.</summary>
         public List<EquipoRecepcionReposicion> Equipos { get; set; } = new List<EquipoRecepcionReposicion>();
+        /// <summary>
+        /// NestoAPI#645 corte 2: solo en la respuesta del POST. Lo leído no es de esta reposición pero sí está pendiente en otra
+        /// del mismo origen: «Este producto es de la reposición puntual 81011; ¿lo cuento en esa?». Null si no hay (o con una
+        /// API anterior, que no lo manda: todo queda como siempre).
+        /// </summary>
+        public OtraReposicionRecepcion OtraReposicion { get; set; }
+    }
+
+    /// <summary>NestoAPI#645 corte 2: el aviso de que lo leído es de otra reposición pendiente del mismo origen.</summary>
+    public class OtraReposicionRecepcion
+    {
+        /// <summary>El traspaso de la otra reposición («81011»): el que se manda a …/Lecturas/Mover.</summary>
+        public string Documento { get; set; }
+        /// <summary>«Puntual», «Automatica»… o null.</summary>
+        public string Tipo { get; set; }
+        public bool EsPuntual { get; set; }
+        public string Origen { get; set; }
+        public string Destino { get; set; }
+        public string Producto { get; set; }
+        public int CantidadPendiente { get; set; }
+        /// <summary>El IdCliente de la lectura que ha hecho saltar el aviso (el que se manda a …/Lecturas/Mover).</summary>
+        public Guid IdCliente { get; set; }
+        /// <summary>«Este producto es de la reposición puntual 81011; ¿lo cuento en esa?».</summary>
+        public string Texto { get; set; }
+    }
+
+    /// <summary>NestoAPI#645 corte 2: POST …/REPO/{traspaso}/Lecturas/Mover, «contarlo en la otra».</summary>
+    public class MoverLecturaRecepcion
+    {
+        public Guid IdCliente { get; set; }
+        public string Documento { get; set; }
+        public string Dispositivo { get; set; }
+    }
+
+    /// <summary>NestoAPI#645 corte 2: la respuesta de …/Lecturas/Mover.</summary>
+    public class ResultadoMoverLecturaRecepcion
+    {
+        /// <summary>False si ya estaba movida (un reintento): no se ha vuelto a mover nada.</summary>
+        public bool Movida { get; set; }
+        public string Producto { get; set; }
+        public int Cantidad { get; set; }
+        public string Documento { get; set; }
+        /// <summary>«Contado en la reposición puntual 81011.» o «Ya estaba contado en…».</summary>
+        public string Texto { get; set; }
+        /// <summary>Lo leído en curso de ESTA reposición, después de mover (como el GET).</summary>
+        public LecturasRecepcionReposicion Lecturas { get; set; }
+        /// <summary>Lo leído en curso de la OTRA reposición.</summary>
+        public LecturasRecepcionReposicion LecturasOtra { get; set; }
     }
 
     /// <summary>Ariadna#51: un usuario en un equipo que está recibiendo la misma recepción.</summary>

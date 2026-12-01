@@ -64,6 +64,13 @@ namespace Nesto.Infrastructure.Services
         /// </summary>
         /// <exception cref="RecepcionReposicionException">La API no la ha apuntado (motivo no válido, producto que no viene…), con su texto.</exception>
         Task<ResultadoSinEtiquetaRecepcion> ApuntarSinEtiqueta(string empresa, string almacen, string traspaso, PeticionSinEtiquetaRecepcion peticion);
+        /// <summary>
+        /// NestoAPI#645 corte 2: «contarlo en la otra». La lectura ya apuntada en esta reposición (la del aviso
+        /// <see cref="LecturasRecepcionReposicion.OtraReposicion"/>) se quita de esta y se apunta en la otra
+        /// (POST …/REPO/{traspaso}/Lecturas/Mover). Un reintento devuelve Movida = false y no mueve nada otra vez.
+        /// </summary>
+        /// <exception cref="RecepcionReposicionException">La API no la ha movido (400/403/404/409), con su texto.</exception>
+        Task<ResultadoMoverLecturaRecepcion> MoverLectura(string empresa, string almacen, string traspaso, Guid idCliente, string documentoOtra);
     }
 
     public class ServicioRecepcionReposiciones : IServicioRecepcionReposiciones
@@ -232,6 +239,28 @@ namespace Nesto.Infrastructure.Services
                     throw new RecepcionReposicionException(ServicioEtiquetasHueco.Motivo(json, (int)response.StatusCode));
                 }
                 return JsonConvert.DeserializeObject<ResultadoSinEtiquetaRecepcion>(json) ?? new ResultadoSinEtiquetaRecepcion();
+            }
+        }
+
+        public async Task<ResultadoMoverLecturaRecepcion> MoverLectura(string empresa, string almacen, string traspaso, Guid idCliente, string documentoOtra)
+        {
+            using (HttpClient client = _clienteApiFactory.Crear())
+            {
+                string url = $"Almacen/Recepciones/{TIPO_REPOSICION}/{Uri.EscapeDataString(traspaso?.Trim() ?? string.Empty)}/Lecturas/Mover" + Consulta(empresa, almacen);
+                var mover = new MoverLecturaRecepcion { IdCliente = idCliente, Documento = documentoOtra?.Trim(), Dispositivo = Environment.MachineName };
+                var peticion = new HttpRequestMessage(HttpMethod.Post, url)
+                {
+                    Content = new StringContent(JsonConvert.SerializeObject(mover), Encoding.UTF8, "application/json")
+                };
+                _ = peticion.Headers.TryAddWithoutValidation(CABECERA_DISPOSITIVO, Environment.MachineName);
+                HttpResponseMessage response = await client.SendAsync(peticion).ConfigureAwait(false);
+                string json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new RecepcionReposicionException(ServicioEtiquetasHueco.Motivo(json, (int)response.StatusCode));
+                }
+                return JsonConvert.DeserializeObject<ResultadoMoverLecturaRecepcion>(json)
+                    ?? throw new RecepcionReposicionException("El servidor no ha contestado al mover la lectura.");
             }
         }
 

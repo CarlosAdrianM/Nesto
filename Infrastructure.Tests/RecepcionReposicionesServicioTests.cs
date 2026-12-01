@@ -378,5 +378,70 @@ namespace Infrastructure.Tests
 
             Assert.AreEqual("Con el motivo «Otro» hay que explicar qué pasa.", ex.Message);
         }
+
+        // ---- NestoAPI#645 corte 2: producto de otra reposición pendiente del mismo origen
+
+        [TestMethod]
+        public async Task GuardarLecturas_LeeElAvisoDeOtraReposicion_YSinElCampoEsNull()
+        {
+            var id = Guid.NewGuid();
+            var handler = new HandlerFalso
+            {
+                Respuesta = "{\"IdRecepcion\":\"5b1d0c1e-51c2-4a51-9b11-810100000001\",\"Lecturas\":[],\"OtraReposicion\":{\"Documento\":\"81011\","
+                    + "\"Tipo\":\"Puntual\",\"EsPuntual\":true,\"Origen\":\"ALC\",\"Destino\":\"ALG\",\"Producto\":\"77777\",\"CantidadPendiente\":2,"
+                    + "\"IdCliente\":\"" + id + "\",\"Texto\":\"Este producto es de la reposición puntual 81011; ¿lo cuento en esa?\"}}"
+            };
+            var servicio = new ServicioRecepcionReposiciones(new FactoriaFalsa(handler));
+
+            LecturasRecepcionReposicion lecturas = await servicio.GuardarLecturas("1", "ALG", "81010", new List<LecturaEnCursoRecepcion>(), null);
+
+            Assert.AreEqual("81011", lecturas.OtraReposicion.Documento);
+            Assert.IsTrue(lecturas.OtraReposicion.EsPuntual);
+            Assert.AreEqual(id, lecturas.OtraReposicion.IdCliente);
+            Assert.AreEqual(2, lecturas.OtraReposicion.CantidadPendiente);
+            Assert.AreEqual("Este producto es de la reposición puntual 81011; ¿lo cuento en esa?", lecturas.OtraReposicion.Texto);
+
+            handler.Respuesta = "{\"IdRecepcion\":\"5b1d0c1e-51c2-4a51-9b11-810100000001\",\"Lecturas\":[]}";
+            Assert.IsNull((await servicio.GuardarLecturas("1", "ALG", "81010", new List<LecturaEnCursoRecepcion>(), null)).OtraReposicion,
+                "Una API anterior no lo manda: como siempre");
+        }
+
+        [TestMethod]
+        public async Task MoverLectura_MandaElIdYLaOtraYLeeElResultado()
+        {
+            var id = Guid.NewGuid();
+            var handler = new HandlerFalso
+            {
+                Respuesta = "{\"Movida\":true,\"Producto\":\"77777\",\"Cantidad\":1,\"Documento\":\"81011\",\"Texto\":\"Contado en la reposición puntual 81011.\","
+                    + "\"Lecturas\":{\"IdRecepcion\":\"5b1d0c1e-51c2-4a51-9b11-810100000001\",\"Lecturas\":[]},\"LecturasOtra\":null}"
+            };
+            var servicio = new ServicioRecepcionReposiciones(new FactoriaFalsa(handler));
+
+            ResultadoMoverLecturaRecepcion resultado = await servicio.MoverLectura("1", "ALG", "81010", id, " 81011 ");
+
+            Assert.AreEqual("POST /api/Almacen/Recepciones/REPO/81010/Lecturas/Mover?almacen=ALG&empresa=1", handler.Urls[0]);
+            JObject cuerpo = JObject.Parse(handler.Cuerpos[0]);
+            Assert.AreEqual(id.ToString(), (string)cuerpo["IdCliente"]);
+            Assert.AreEqual("81011", (string)cuerpo["Documento"]);
+            Assert.AreEqual(Environment.MachineName, (string)cuerpo["Dispositivo"]);
+            Assert.IsTrue(resultado.Movida);
+            Assert.AreEqual("Contado en la reposición puntual 81011.", resultado.Texto);
+            Assert.AreEqual(new Guid("5b1d0c1e-51c2-4a51-9b11-810100000001"), resultado.Lecturas.IdRecepcion);
+        }
+
+        [TestMethod]
+        public async Task MoverLectura_ConUn409_LanzaConElMensajeDeLaApi()
+        {
+            var handler = new HandlerFalso
+            {
+                Codigo = HttpStatusCode.Conflict,
+                Respuesta = "{\"Message\":\"La reposición 81011 ya no está en curso.\"}"
+            };
+            var servicio = new ServicioRecepcionReposiciones(new FactoriaFalsa(handler));
+
+            var ex = await Assert.ThrowsExceptionAsync<RecepcionReposicionException>(() =>
+                servicio.MoverLectura("1", "ALG", "81010", Guid.NewGuid(), "81011"));
+            Assert.AreEqual("La reposición 81011 ya no está en curso.", ex.Message);
+        }
     }
 }

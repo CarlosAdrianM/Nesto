@@ -236,6 +236,19 @@
                     </WrapPanel>
                 </StackPanel>
             </Border>
+            <!-- NestoAPI#645 corte 2: lo leído es de otra reposición pendiente del mismo origen. Banda en la pantalla (no un
+                 diálogo): el lector sigue leyendo y los botones no le quitan el foco. Varios seguidos, de uno en uno con «y N más» -->
+            <Border BorderThickness="1" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" Padding="8" Margin="0,8,0,0"
+                    Visibility="{Binding HayAvisoOtraReposicion, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <WrapPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding TextoAvisoOtraReposicion}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock Text="{Binding TextoMasAvisosOtraReposicion}" FontStyle="Italic" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <Button Content="{Binding TextoContarEnLaOtra}" Command="{Binding ContarEnLaOtraCommand}" Padding="12,2" Focusable="False"
+                            ToolTip="Quita esta lectura de la reposición que está recibiendo y la cuenta en la otra, donde está pendiente" />
+                    <Button Content="Dejarlo en esta" Command="{Binding DejarEnEstaCommand}" Padding="12,2" Margin="8,0,0,0" Focusable="False"
+                            ToolTip="Se queda en esta reposición como un producto que no venía: al terminar será una diferencia, como siempre" />
+                </WrapPanel>
+            </Border>
             <TextBlock Text="{Binding Mensaje}" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
     </Grid>

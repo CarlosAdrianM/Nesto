@@ -240,6 +240,9 @@ namespace Nesto.Modules.Producto.ViewModels
             CancelarSinEtiquetaCommand = new RelayCommand(CancelarSinEtiqueta, () => LineaSinEtiqueta != null);
             QuitarUnoCommand = new RelayCommand<LineaRecibirReposicion>(QuitarUno,
                 l => l != null && l.Leido > 0 && SoloEscaneando && PuedeLeerProductos && !EstaOcupado);
+            // NestoAPI#645 corte 2: producto de otra reposición pendiente del mismo origen
+            ContarEnLaOtraCommand = new AsyncRelayCommand(ContarEnLaOtraAsync, () => AvisoOtraReposicion != null && !MoviendoLectura && !EstaOcupado);
+            DejarEnEstaCommand = new RelayCommand(DejarEnEsta, () => AvisoOtraReposicion != null && !MoviendoLectura && !EstaOcupado);
             // Sugerencia 545: la grid enseña las líneas filtradas; lo leído está en las líneas, así que filtrar no lo pierde
             var vista = new ListCollectionView(Lineas);
             vista.Filter = l => ((LineaRecibirReposicion)l).CasaConFiltro(Filtro);
@@ -305,6 +308,8 @@ namespace Nesto.Modules.Producto.ViewModels
                 {
                     ImprimirCommand.NotifyCanExecuteChanged();
                     RefrescarBultos();
+                    // NestoAPI#645 corte 2: los avisos de «otra reposición» son de la que estaba abierta
+                    QuitarAvisosDeOtras(value?.Documento);
                     // NestoAPI#906: ¿tiene fotos algún bulto de esta reposición?
                     _ = FotosBultos.ComprobarAsync(Empresa, value?.Documento);
                 }
@@ -349,6 +354,8 @@ namespace Nesto.Modules.Producto.ViewModels
                     ImprimirCommand.NotifyCanExecuteChanged();
                     ImprimirEtiquetaCommand.NotifyCanExecuteChanged();
                     RefrescarSoloEscaneando();
+                    ContarEnLaOtraCommand?.NotifyCanExecuteChanged();
+                    DejarEnEstaCommand?.NotifyCanExecuteChanged();
                 }
             }
         }
@@ -1022,6 +1029,8 @@ namespace Nesto.Modules.Producto.ViewModels
                         LecturaFallida(fallo ?? TEXTO_LECTURA_NO_GUARDADA);
                         continue;
                     }
+                    // NestoAPI#645 corte 2: lo leído es de otra reposición pendiente del mismo origen (una API anterior no lo manda)
+                    AnadirAvisoOtraReposicion(respuesta.OtraReposicion, abierta.Documento);
                     if (_cola.Count == 0)
                     {
                         // Lo que hay en el servidor, con lo de los demás equipos (si queda algo por mandar, lo pinta su respuesta)
@@ -1037,6 +1046,211 @@ namespace Nesto.Modules.Producto.ViewModels
             {
                 _recargarTrasEnviar = false;
                 RecargaEnCurso = RecargarLecturasAsync();
+            }
+        }
+
+        // ---------------------------------------------------------------- NestoAPI#645 corte 2: «¿lo cuento en esa?»
+
+        /// <summary>Un aviso de «otra reposición» y la reposición abierta en la que saltó.</summary>
+        private sealed class AvisoOtra
+        {
+            public OtraReposicionRecepcion Otra { get; set; }
+            public string Traspaso { get; set; }
+        }
+
+        /// <summary>Los avisos sin contestar, en el orden en que llegaron: se contesta el primero y no se pierde ninguno.</summary>
+        private readonly List<AvisoOtra> _avisosOtra = new List<AvisoOtra>();
+
+        /// <summary>
+        /// El aviso que se enseña (el más antiguo sin contestar): «Este producto es de la reposición puntual 81011; ¿lo cuento
+        /// en esa?». Null si no hay ninguno. Es una banda en la propia pantalla: el lector sigue leyendo mientras tanto.
+        /// </summary>
+        public OtraReposicionRecepcion AvisoOtraReposicion => _avisosOtra.FirstOrDefault()?.Otra;
+
+        public bool HayAvisoOtraReposicion => AvisoOtraReposicion != null;
+
+        /// <summary>Cuántos avisos de «otra reposición» hay sin contestar (con el que se enseña).</summary>
+        public int AvisosOtraReposicionPendientes => _avisosOtra.Count;
+
+        /// <summary>El texto de la banda: el de la API (o uno montado aquí si no lo trae).</summary>
+        public string TextoAvisoOtraReposicion
+        {
+            get
+            {
+                OtraReposicionRecepcion otra = AvisoOtraReposicion;
+                if (otra == null)
+                {
+                    return null;
+                }
+                return string.IsNullOrWhiteSpace(otra.Texto)
+                    ? $"Este producto ({otra.Producto?.Trim()}) es de la reposición {otra.Documento?.Trim()}; ¿lo cuento en esa?"
+                    : otra.Texto.Trim();
+            }
+        }
+
+        /// <summary>«y 2 avisos más» cuando hay varios seguidos. Null con uno.</summary>
+        public string TextoMasAvisosOtraReposicion => _avisosOtra.Count switch
+        {
+            0 or 1 => null,
+            2 => "(y 1 aviso más después de este)",
+            _ => $"(y {_avisosOtra.Count - 1} avisos más después de este)"
+        };
+
+        /// <summary>«Contarlo en la 81011».</summary>
+        public string TextoContarEnLaOtra => AvisoOtraReposicion == null ? null : $"Contarlo en la {AvisoOtraReposicion.Documento?.Trim()}";
+
+        private bool _moviendoLectura;
+        /// <summary>Se está llamando a …/Lecturas/Mover: los dos botones se desactivan (doble clic).</summary>
+        public bool MoviendoLectura
+        {
+            get => _moviendoLectura;
+            private set
+            {
+                if (SetProperty(ref _moviendoLectura, value))
+                {
+                    RefrescarAvisoOtraReposicion();
+                }
+            }
+        }
+
+        /// <summary>«Contarlo en la {Documento}»: la lectura se quita de esta reposición y se apunta en la otra.</summary>
+        public IAsyncRelayCommand ContarEnLaOtraCommand { get; }
+        /// <summary>«Dejarlo en esta»: solo quita el aviso (queda como siempre: producto que no venía, diferencia al terminar).</summary>
+        public IRelayCommand DejarEnEstaCommand { get; }
+
+        /// <summary>La Task del último «Contarlo en la otra» (los tests la esperan).</summary>
+        internal Task MovimientoEnCurso { get; private set; } = Task.CompletedTask;
+
+        private void AnadirAvisoOtraReposicion(OtraReposicionRecepcion otra, string traspaso)
+        {
+            if (otra == null || otra.IdCliente == Guid.Empty || string.IsNullOrWhiteSpace(otra.Documento))
+            {
+                return;
+            }
+            if (_avisosOtra.Any(a => a.Otra.IdCliente == otra.IdCliente))
+            {
+                // La misma lectura no se avisa dos veces
+                return;
+            }
+            _avisosOtra.Add(new AvisoOtra { Otra = otra, Traspaso = traspaso?.Trim() });
+            RefrescarAvisoOtraReposicion();
+        }
+
+        private void QuitarAvisosDeOtras(string traspasoAbierto)
+        {
+            string abierto = traspasoAbierto?.Trim();
+            if (_avisosOtra.RemoveAll(a => !string.Equals(a.Traspaso, abierto, StringComparison.OrdinalIgnoreCase)) > 0)
+            {
+                RefrescarAvisoOtraReposicion();
+            }
+        }
+
+        private void QuitarAviso(AvisoOtra aviso)
+        {
+            if (aviso != null && _avisosOtra.Remove(aviso))
+            {
+                RefrescarAvisoOtraReposicion();
+            }
+        }
+
+        private void RefrescarAvisoOtraReposicion()
+        {
+            OnPropertyChanged(nameof(AvisoOtraReposicion));
+            OnPropertyChanged(nameof(HayAvisoOtraReposicion));
+            OnPropertyChanged(nameof(AvisosOtraReposicionPendientes));
+            OnPropertyChanged(nameof(TextoAvisoOtraReposicion));
+            OnPropertyChanged(nameof(TextoMasAvisosOtraReposicion));
+            OnPropertyChanged(nameof(TextoContarEnLaOtra));
+            ContarEnLaOtraCommand?.NotifyCanExecuteChanged();
+            DejarEnEstaCommand?.NotifyCanExecuteChanged();
+        }
+
+        private void DejarEnEsta()
+        {
+            if (MoviendoLectura)
+            {
+                return;
+            }
+            QuitarAviso(_avisosOtra.FirstOrDefault());
+            PedirFocoEnLector?.Invoke();
+        }
+
+        private Task ContarEnLaOtraAsync()
+        {
+            MovimientoEnCurso = MoverLecturaAsync();
+            return MovimientoEnCurso;
+        }
+
+        private async Task MoverLecturaAsync()
+        {
+            AvisoOtra aviso = _avisosOtra.FirstOrDefault();
+            RecepcionPendiente abierta = Seleccionada;
+            if (aviso == null || abierta == null || MoviendoLectura)
+            {
+                return;
+            }
+            MoviendoLectura = true;
+            try
+            {
+                // Lo leído aquí tiene que estar en el servidor antes de pintar lo que devuelva el movimiento
+                await EsperarEnviosAsync().ConfigureAwait(true);
+                ResultadoMoverLecturaRecepcion resultado;
+                try
+                {
+                    resultado = await _servicio.MoverLectura(Empresa, Almacen, aviso.Traspaso ?? abierta.Documento,
+                        aviso.Otra.IdCliente, aviso.Otra.Documento).ConfigureAwait(true);
+                }
+                catch (RecepcionReposicionException ex)
+                {
+                    // El texto de la API tal cual; el aviso se queda para volver a intentarlo o dejarlo
+                    if (Seleccionada == abierta)
+                    {
+                        Mensaje = ex.Message;
+                    }
+                    return;
+                }
+                catch (Exception)
+                {
+                    if (Seleccionada == abierta)
+                    {
+                        Mensaje = "No se ha podido contar en la otra reposición: compruebe la conexión y vuelva a intentarlo.";
+                    }
+                    return;
+                }
+                if (Seleccionada != abierta)
+                {
+                    // Se ha cambiado de reposición mientras tanto: el aviso ya se ha quitado
+                    return;
+                }
+                QuitarAviso(aviso);
+                Mensaje = string.IsNullOrWhiteSpace(resultado?.Texto)
+                    ? (resultado?.Movida == false
+                        ? $"Ya estaba contado en la reposición {aviso.Otra.Documento?.Trim()}."
+                        : $"Contado en la reposición {aviso.Otra.Documento?.Trim()}.")
+                    : resultado.Texto.Trim();
+                if (_enviando)
+                {
+                    // Se ha leído algo más mientras tanto: al acabar de mandarlo se recarga lo del servidor
+                    _recargarTrasEnviar = true;
+                }
+                else if (resultado?.Lecturas != null && resultado.Lecturas.IdRecepcion != Guid.Empty)
+                {
+                    Pintar(resultado.Lecturas);
+                    // La línea «no venía» que se ha quedado a cero era la de lo movido: ya no está en esta
+                    foreach (LineaRecibirReposicion vacia in Lineas.Where(l => l.NoVenia && l.Leido == 0).ToList())
+                    {
+                        ComoDelServidor(() => Lineas.Remove(vacia));
+                    }
+                }
+                else
+                {
+                    await RecargarLecturasAsync().ConfigureAwait(true);
+                }
+            }
+            finally
+            {
+                MoviendoLectura = false;
+                PedirFocoEnLector?.Invoke();
             }
         }
 
