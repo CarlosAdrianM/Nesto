@@ -932,9 +932,38 @@
                             </StackPanel>
                         </StackPanel>
                         </ScrollViewer>
-                        <DataGrid Grid.Column="1" ItemsSource="{Binding pedido.Prepagos}" AutoGenerateColumns="False" Margin="3">
+                        <!-- Medida 3 de los prepagos (NestoAPI, 01/12/26): un prepago con Origen (APP, ENLACE_TPV, PAGO_PLAZOS, CANAL_EXTERNO) es
+                             automático: es lo que hay en el banco. Concepto, cuenta e importe de solo lectura y no se puede borrar (la API
+                             rechaza con 400 que se toque o se quite; el concepto es la clave con la que empareja). Selección simple para que
+                             «Supr» no se lleve uno automático de rebote. -->
+                        <DataGrid Grid.Column="1" ItemsSource="{Binding pedido.Prepagos}" AutoGenerateColumns="False" Margin="3" SelectionMode="Single">
+                            <DataGrid.Style>
+                                <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                                    <Setter Property="CanUserDeleteRows" Value="True"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedItem.EsAutomatico, RelativeSource={RelativeSource Self}}" Value="True">
+                                            <Setter Property="CanUserDeleteRows" Value="False"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.Style>
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding EsAutomatico}" Value="True">
+                                            <Setter Property="ToolTip" Value="{Binding AyudaOrigen}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Concepto" Binding="{Binding ConceptoAdicional}" Width="2*" />
+                                <DataGridTextColumn Header="Concepto" Binding="{Binding ConceptoAdicional}" Width="2*">
+                                    <DataGridTextColumn.EditingElementStyle>
+                                        <Style TargetType="TextBox">
+                                            <Setter Property="IsReadOnly" Value="{Binding EsAutomatico, Mode=OneWay}"/>
+                                        </Style>
+                                    </DataGridTextColumn.EditingElementStyle>
+                                </DataGridTextColumn>
                                 <!-- Carlos 28/09/26: la cuenta del prepago con el mismo selector que las líneas de cuenta
                                      contable (sugerencias al escribir, 572.13 → 57200013 y comprobación de que existe). -->
                                 <DataGridTemplateColumn Header="Cuenta" Width="Auto" MinWidth="90">
@@ -945,7 +974,7 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
-                                            <TextBox Text="{Binding CuentaContable}" VerticalAlignment="Center">
+                                            <TextBox Text="{Binding CuentaContable}" VerticalAlignment="Center" IsReadOnly="{Binding EsAutomatico, Mode=OneWay}">
                                                 <i:Interaction.Behaviors>
                                                     <behaviors:AutocompleteBehavior
                                                         Empresa="{Binding DataContext.pedido.empresa, RelativeSource={RelativeSource AncestorType=DataGrid}}"
@@ -968,8 +997,14 @@
                                             <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                                         </Style>
                                     </DataGridTextColumn.CellStyle>
+                                    <DataGridTextColumn.EditingElementStyle>
+                                        <Style TargetType="TextBox">
+                                            <Setter Property="IsReadOnly" Value="{Binding EsAutomatico, Mode=OneWay}"/>
+                                        </Style>
+                                    </DataGridTextColumn.EditingElementStyle>
                                 </DataGridTextColumn>
                                 <DataGridTextColumn Header="Factura" Binding="{Binding Factura}" IsReadOnly="True" Width="*"/>
+                                <DataGridTextColumn Header="Origen" Binding="{Binding TextoOrigen, Mode=OneWay}" IsReadOnly="True" Width="Auto"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Grid>

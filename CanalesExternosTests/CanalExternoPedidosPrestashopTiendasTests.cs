@@ -206,6 +206,29 @@ namespace CanalesExternosTests
         }
 
         [TestMethod]
+        public void ElPrepagoDeLaTiendaVaConOrigenCanalExterno()
+        {
+            // Medida 3 de los prepagos (NestoAPI, 01/12/26): es dinero que ya está en el banco; con el origen la API no deja tocarlo ni quitarlo
+            var nv = new CanalExternoPedidosPrestashopNuevaVision(configuracion, clientesLookup).TransformarPedido(PedidoDeLaTienda("PayPal"), ClienteTienda());
+            var ev = new CanalExternoPedidosPrestashopEvaVisnu(configuracion, clientesLookup).TransformarPedido(PedidoDeLaTienda("Card via Stripe"), ClienteTienda());
+
+            Assert.AreEqual("CANAL_EXTERNO", nv.Pedido.Prepagos.Single().Origen);
+            Assert.AreEqual("CANAL_EXTERNO", ev.Pedido.Prepagos.Single().Origen);
+            Assert.IsTrue(nv.Pedido.Prepagos.Single().EsAutomatico);
+        }
+
+        [TestMethod]
+        public void ElPrepagoDeLaTiendaSeMandaConSuOrigenEnElJson()
+        {
+            var nv = new CanalExternoPedidosPrestashopNuevaVision(configuracion, clientesLookup).TransformarPedido(PedidoDeLaTienda("PayPal"), ClienteTienda());
+
+            string json = Newtonsoft.Json.JsonConvert.SerializeObject(nv.Pedido.Prepagos.Single());
+
+            StringAssert.Contains(json, "\"Origen\":\"CANAL_EXTERNO\"");
+            Assert.IsFalse(json.Contains("EsAutomatico"), "Lo calculado no se manda a la API");
+        }
+
+        [TestMethod]
         public void EvaVisnu_ElRestoDeLaCabeceraEsComoEnNuevaVision()
         {
             var ev = new CanalExternoPedidosPrestashopEvaVisnu(configuracion, clientesLookup).TransformarPedido(PedidoDeLaTienda(), ClienteTienda());

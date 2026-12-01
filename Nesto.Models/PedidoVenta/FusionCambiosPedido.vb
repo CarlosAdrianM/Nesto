@@ -321,7 +321,7 @@ Public Module FusionCambiosPedido
         For Each nuevo In mios.Where(Function(m) Not deFoto.Any(Function(f) clave(f) = clave(m)))
             If Not servidor.Prepagos.Any(Function(s) s.Factura Is Nothing AndAlso clave(s) = clave(nuevo)) Then
                 servidor.Prepagos.Add(New PrepagoDTO With {.Importe = nuevo.Importe, .CuentaContable = nuevo.CuentaContable,
-                    .ConceptoAdicional = nuevo.ConceptoAdicional, .Pedido = servidor.numero})
+                    .ConceptoAdicional = nuevo.ConceptoAdicional, .Pedido = servidor.numero, .Origen = nuevo.Origen})
                 resultado.CambiosAplicados += 1
             End If
         Next

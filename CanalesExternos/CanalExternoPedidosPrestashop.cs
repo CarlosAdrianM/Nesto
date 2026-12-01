@@ -243,7 +243,9 @@ namespace Nesto.Modulos.CanalesExternos
                 {
                     Importe = totalPagado != 0 ? totalPagado : pedidoSalida.Total,
                     CuentaContable = cobro.CuentaPrepago,
-                    ConceptoAdicional = $"{Tienda.ConceptoPrepago} {formaPago}"
+                    ConceptoAdicional = $"{Tienda.ConceptoPrepago} {formaPago}",
+                    // Medida 3 de los prepagos (NestoAPI, 01/12/26): es lo que hay en el banco; la API no deja tocarlo ni quitarlo
+                    Origen = PrepagoDTO.ORIGEN_CANAL_EXTERNO
                 };
 
                 if (prepago.ConceptoAdicional.Length > 50)

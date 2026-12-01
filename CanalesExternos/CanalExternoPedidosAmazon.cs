@@ -190,7 +190,9 @@ namespace Nesto.Modulos.CanalesExternos
                 {
                     Importe = orderTotal,
                     CuentaContable = DatosMarkets.Buscar(order.MarketplaceId).CuentaContablePago,
-                    ConceptoAdicional = string.Format("{0} {1}", DatosMarkets.Buscar(order.MarketplaceId).NombreMarket, numeroOrderAmazon)
+                    ConceptoAdicional = string.Format("{0} {1}", DatosMarkets.Buscar(order.MarketplaceId).NombreMarket, numeroOrderAmazon),
+                    // Medida 3 de los prepagos (NestoAPI, 01/12/26): es lo que hay en el banco; la API no deja tocarlo ni quitarlo
+                    Origen = PrepagoDTO.ORIGEN_CANAL_EXTERNO
                 };
 
                 if (prepago.ConceptoAdicional.Length > 50)
