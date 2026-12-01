@@ -86,6 +86,10 @@
             // NestoAPI (PedidosVentaController.TieneParametroPermitirOmitirValidacion) y NestoApp.
             public const string PermitirCrearPedidoConErroresValidacion = "PermitirCrearPedidoConErroresValidacion";
             public const string PermitirCopiarSeguimientos = "PermitirCopiarSeguimientos";
+            // Carlos 01/12/26 (Dirección): "1" (Parametros.EsSi) = en el detalle del pedido sale «Facturar lo servido» (menú «Más»).
+            // La API mira SOLO la fila del propio usuario (la de «(defecto)» = 0 no da permiso; sin ella, 403). Script en NestoAPI:
+            // Scripts/FacturarLoServido_Permiso.sql (Alfredo y Santiago = 1).
+            public const string PermitirFacturarLoServido = "PermitirFacturarLoServido";
             // "1" o "true" (Parametros.EsSi) = el usuario busca y ve clientes de todos los vendedores (tiendas, centralita),
             // como Administración y Dirección: selector de clientes (incidencia 1506), plantilla, ficha comercial, rapports
             // y clientes de un producto. Fila «(defecto)» = '0'.

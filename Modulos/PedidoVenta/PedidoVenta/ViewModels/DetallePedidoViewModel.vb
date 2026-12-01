@@ -171,6 +171,7 @@ Public Class DetallePedidoViewModel
             configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.ADMINISTRACION)
         InicializarNotaEntrega() ' Nesto#579
         InicializarAbonoRecogida() ' Nesto#581
+        InicializarFacturarLoServido() ' Carlos 01/12/26
 
         ' Nesto#490 (4C.1): Messenger en vez de IEventAggregator (mismo hilo que quien envía, como antes).
         messenger.Register(Of ProductoSeleccionadoMensaje)(Me, Sub(r, m) DirectCast(r, DetallePedidoViewModel).InsertarProducto(m.Value))
@@ -836,6 +837,7 @@ Public Class DetallePedidoViewModel
             CrearAlbaranVentaCommand.NotifyCanExecuteChanged()
             CrearFacturaVentaCommand.NotifyCanExecuteChanged()
             CrearAlbaranYFacturaVentaCommand.NotifyCanExecuteChanged()
+            NotificarFacturarLoServido() ' Carlos 01/12/26
             ' Nesto#496: otro pedido en pantalla, el panel de cambio de cliente empieza cerrado
             MostrarCambioCliente = False
             OnPropertyChanged(NameOf(PuedeCambiarCliente))
@@ -2080,16 +2082,19 @@ Public Class DetallePedidoViewModel
             Return
         End If
 
-        If Not dialogService.ShowConfirmationAnswer("Crear factura", "¿Desea crear la factura del pedido?") Then
+        ' Nesto#658: la confirmación dice qué entra (lo que está en albarán) y qué se queda sin servir
+        If Not dialogService.ShowConfirmationAnswer("Crear factura", TextoConfirmacionCrearFactura(pedido.Model?.Lineas)) Then
             Return
         End If
         Try
             Dim cliente As String = pedido.cliente ' Nesto#645: para el cobro en caja (el pedido se recarga)
             Dim contacto As String = pedido.contacto
-            Dim resultado As CrearFacturaResponseDTO = Await servicio.CrearFacturaVenta(pedido.empresa.ToString, pedido.numero.ToString)
-            'If resultado.NumeroFactura = Constantes.PeriodosFacturacion.FIN_DE_MES Then
-            '    Throw New Exception("No se pudo crear factura porque el cliente es de fin de mes")
-            'End If
+            ' Carlos 01/12/26 (Ley 3/2004): si supera los 60 días desde la entrega, se pregunta (No por defecto)
+            Dim resultado As CrearFacturaResponseDTO = Await CrearFacturaConPlazoLegalAsync(pedido.empresa.ToString, pedido.numero)
+            If resultado Is Nothing Then
+                dialogService.ShowNotification("Crear factura", "No se ha creado la factura.")
+                Return
+            End If
 
             ' IMPORTANTE: Usar la empresa del resultado, no la original
             ' Si hubo traspaso a empresa espejo, resultado.Empresa contendrá la empresa correcta
@@ -2098,7 +2103,7 @@ Public Class DetallePedidoViewModel
             dialogService.ShowNotification($"Factura {resultado.NumeroFactura} creada correctamente")
             Await TrasCrearFacturaAsync(resultado, cliente, contacto) ' Nesto#645: avisos, cobro en caja e impresión (Nesto#620)
         Catch ex As Exception
-            dialogService.ShowError($"No se ha podido crear la factura:\n {ex.Message}")
+            dialogService.ShowError(TextoErrorCrearFactura(ex)) ' NestoAPI#915: el de «Al completar» tal cual
         Finally
             CrearFacturaVentaCommand.NotifyCanExecuteChanged()
             CrearAlbaranYFacturaVentaCommand.NotifyCanExecuteChanged()
@@ -2343,7 +2348,14 @@ Public Class DetallePedidoViewModel
             Dim albaran As Integer = Await servicio.CrearAlbaranVenta(pedido.empresa.ToString, pedido.numero.ToString)
             Await PreguntarFechaNotasEntregaAsync(pedido.empresa.ToString, pedido.numero) ' NestoAPI#582
             Try
-                Dim resultado As CrearFacturaResponseDTO = Await servicio.CrearFacturaVenta(pedido.empresa.ToString, pedido.numero.ToString)
+                ' Carlos 01/12/26 (Ley 3/2004): si supera los 60 días desde la entrega, se pregunta (No por defecto)
+                Dim resultado As CrearFacturaResponseDTO = Await CrearFacturaConPlazoLegalAsync(pedido.empresa.ToString, pedido.numero)
+                If resultado Is Nothing Then
+                    cmdCargarPedido.Execute(New ResumenPedido With {.empresa = pedido.empresa, .numero = pedido.numero})
+                    dialogService.ShowNotification("Crear albarán y factura",
+                        $"El albarán {albaran} se ha creado, pero la factura no (no ha aceptado el plazo de pago). Puede facturarlo luego con «Crear factura».")
+                    Return
+                End If
 
                 ' IMPORTANTE: Usar la empresa del resultado, no la original
                 ' Si hubo traspaso a empresa espejo, resultado.Empresa contendrá la empresa correcta
@@ -2358,7 +2370,7 @@ Public Class DetallePedidoViewModel
                 ' mostrador. Hay que recargar para pintar el estado real (líneas en albarán,
                 ' bloqueadas) y decir explícitamente qué se hizo y qué no.
                 cmdCargarPedido.Execute(New ResumenPedido With {.empresa = pedido.empresa, .numero = pedido.numero})
-                dialogService.ShowError($"El albarán {albaran} se creó correctamente, pero la factura NO se pudo crear: {exFactura.Message}" & vbCrLf &
+                dialogService.ShowError($"El albarán {albaran} se creó correctamente, pero la factura NO se pudo crear: {TextoErrorFacturaTrasAlbaran(exFactura)}" & vbCrLf &
                     "Corrija el problema y use 'Crear factura' para reintentar solo la factura.")
             End Try
         Catch ex As Exception
@@ -5332,6 +5344,7 @@ Public Class DetallePedidoViewModel
         Dim mostrarImg = Await configuracion.leerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.PedidoVentaMostrarImagenes)
         _mostrarImagenes = mostrarImg?.ToLower() = "true"
         OnPropertyChanged(NameOf(MostrarImagenes))
+        Await CargarPermisoFacturarLoServidoAsync() ' Carlos 01/12/26: nunca lanza
 
         cmdCargarPedido.Execute(resumen)
     End Sub

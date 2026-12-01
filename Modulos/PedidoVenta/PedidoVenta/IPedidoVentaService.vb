@@ -36,6 +36,14 @@ Public Interface IPedidoVentaService
     Function UnirPedidos(empresa As String, numeroPedidoOriginal As Integer, numeroPedidoAmpliacion As Integer, Optional sinPasarValidacion As Boolean = False) As Task(Of PedidoVentaDTO)
     Function CrearAlbaranVenta(empresa As String, numeroPedido As Integer) As Task(Of Integer)
     Function CrearFacturaVenta(empresa As String, numeroPedido As Integer) As Task(Of CrearFacturaResponseDTO)
+    ''' <summary>
+    ''' Carlos 01/12/26 (Ley 3/2004): lo mismo diciendo si el usuario acepta facturar por encima de los 60 días desde la entrega
+    ''' (False: si supera, 409 PLAZO_LEGAL_SIN_ACEPTAR sin facturar; Nothing: como antes). Los errores llegan como
+    ''' <see cref="ErrorApiFacturacionException"/>.
+    ''' </summary>
+    Function CrearFacturaVenta(empresa As String, numeroPedido As Integer, plazoLegalAceptado As Boolean?) As Task(Of CrearFacturaResponseDTO)
+    ''' <summary>Carlos 01/12/26: POST api/Facturas/FacturarLoServido (ensayo o de verdad). Errores como <see cref="ErrorApiFacturacionException"/>.</summary>
+    Function FacturarLoServido(peticion As FacturarLoServidoRequestDTO) As Task(Of FacturarLoServidoDTO)
     ''' <summary>NestoAPI#582: las notas de entrega de ese pedido que siguen sin fecha de entrega.</summary>
     Function LeerNotasEntregaSinFecha(empresa As String, numeroPedido As Integer) As Task(Of List(Of NotaEntregaSinFecha))
     ''' <summary>

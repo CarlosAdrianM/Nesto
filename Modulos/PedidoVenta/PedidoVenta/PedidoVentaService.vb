@@ -1106,50 +1106,58 @@ Public Class PedidoVentaService
         End Using
     End Function
 
-    Public Async Function CrearFacturaVenta(empresa As String, numeroPedido As Integer) As Task(Of CrearFacturaResponseDTO) Implements IPedidoVentaService.CrearFacturaVenta
+    Public Function CrearFacturaVenta(empresa As String, numeroPedido As Integer) As Task(Of CrearFacturaResponseDTO) Implements IPedidoVentaService.CrearFacturaVenta
+        Return CrearFacturaVenta(empresa, numeroPedido, Nothing)
+    End Function
+
+    ''' <summary>
+    ''' Carlos 01/12/26 (Ley 3/2004): con <paramref name="plazoLegalAceptado"/> = False, si la factura supera los 60 días desde la
+    ''' entrega la API no factura y contesta 409 PLAZO_LEGAL_SIN_ACEPTAR; con True factura y consta como aceptado; con Nothing no se
+    ''' manda (como antes). Si la API no factura, <see cref="ErrorApiFacturacionException"/> con su código y su texto.
+    ''' </summary>
+    Public Async Function CrearFacturaVenta(empresa As String, numeroPedido As Integer, plazoLegalAceptado As Boolean?) As Task(Of CrearFacturaResponseDTO) Implements IPedidoVentaService.CrearFacturaVenta
         Using client As HttpClient = _clienteApiFactory.Crear()
-            Dim response As HttpResponseMessage
-
-            ' Creo estas variables para que los campos .Empresa y .Usuario se creen con mayúscula
-            ' (si dejo empresa, como se llama igual que el campo, lo crea con minúscula
-            Dim empresaParametro = empresa
-            Dim usuarioParametro = configuracion.usuario
-            Dim parametro As New With {
-                .Empresa = empresaParametro,
-                .Pedido = numeroPedido,
-                .Usuario = usuarioParametro
-            }
-
+            Dim parametro As Object = CuerpoCrearFactura(empresa, numeroPedido, configuracion?.usuario, plazoLegalAceptado)
             Dim content As HttpContent = New StringContent(JsonConvert.SerializeObject(parametro), Encoding.UTF8, "application/json")
 
-            Try
-                If Not Await _servicioAutenticacion.ConfigurarAutorizacion(client) Then
-                    Throw New UnauthorizedAccessException("No se pudo configurar la autorización")
-                End If
+            If Not Await _servicioAutenticacion.ConfigurarAutorizacion(client) Then
+                Throw New UnauthorizedAccessException("No se pudo configurar la autorización")
+            End If
 
-                response = Await client.PostAsync("Facturas/CrearFactura", content)
+            Dim response As HttpResponseMessage = Await client.PostAsync("Facturas/CrearFactura", content)
+            Dim respuestaString As String = If(response.Content Is Nothing, Nothing, Await response.Content.ReadAsStringAsync())
+            If Not response.IsSuccessStatusCode Then
+                Throw ErrorApiFacturacionException.Desde(response.StatusCode, respuestaString)
+            End If
+            Dim resultado As CrearFacturaResponseDTO = JsonConvert.DeserializeObject(Of CrearFacturaResponseDTO)(respuestaString)
+            If IsNothing(resultado) Then
+                Throw New Exception("Factura no creada")
+            End If
+            Return resultado
+        End Using
+    End Function
 
-                If response.IsSuccessStatusCode Then
-                    Dim respuestaString As String = Await response.Content.ReadAsStringAsync()
-                    Dim resultado As CrearFacturaResponseDTO = JsonConvert.DeserializeObject(Of CrearFacturaResponseDTO)(respuestaString)
-                    If Not IsNothing(resultado) Then
-                        Return resultado
-                    Else
-                        Throw New Exception("Factura no creada")
-                    End If
-                Else
-                    Dim respuestaError = response.Content.ReadAsStringAsync().Result
-                    Dim detallesError As JObject = JsonConvert.DeserializeObject(Of Object)(respuestaError)
-                    ' Carlos 21/11/24: Usar HttpErrorHelper para parsear errores del API
-                    Dim contenido As String = HttpErrorHelper.ParsearErrorHttp(detallesError)
-                    Throw New Exception(contenido)
-                End If
-            Catch ex As Exception
-                Throw New Exception(ex.Message)
-            Finally
+    ''' <summary>El cuerpo de POST api/Facturas/CrearFactura. Sin plazo legal, el de siempre (sin el campo).</summary>
+    Friend Shared Function CuerpoCrearFactura(empresa As String, numeroPedido As Integer, usuario As String, plazoLegalAceptado As Boolean?) As Object
+        If plazoLegalAceptado.HasValue Then
+            Return New With {.Empresa = empresa, .Pedido = numeroPedido, .Usuario = usuario, .PlazoLegalAceptado = plazoLegalAceptado.Value}
+        End If
+        Return New With {.Empresa = empresa, .Pedido = numeroPedido, .Usuario = usuario}
+    End Function
 
-            End Try
-
+    ''' <summary>
+    ''' Carlos 01/12/26: POST api/Facturas/FacturarLoServido (ensayo o de verdad). Si la API dice que no (403, 400, 404, 409),
+    ''' <see cref="ErrorApiFacturacionException"/> con su código y su texto tal cual.
+    ''' </summary>
+    Public Async Function FacturarLoServido(peticion As FacturarLoServidoRequestDTO) As Task(Of FacturarLoServidoDTO) Implements IPedidoVentaService.FacturarLoServido
+        Using client As HttpClient = _clienteApiFactory.Crear()
+            Dim content As HttpContent = New StringContent(JsonConvert.SerializeObject(peticion), Encoding.UTF8, "application/json")
+            Dim response As HttpResponseMessage = Await client.PostAsync("Facturas/FacturarLoServido", content)
+            Dim cuerpo As String = If(response.Content Is Nothing, Nothing, Await response.Content.ReadAsStringAsync())
+            If Not response.IsSuccessStatusCode Then
+                Throw ErrorApiFacturacionException.Desde(response.StatusCode, cuerpo)
+            End If
+            Return If(JsonConvert.DeserializeObject(Of FacturarLoServidoDTO)(cuerpo), New FacturarLoServidoDTO())
         End Using
     End Function
 

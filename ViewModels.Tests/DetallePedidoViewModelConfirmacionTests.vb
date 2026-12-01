@@ -195,7 +195,7 @@ Public Class DetallePedidoViewModelConfirmacionTests
         Dim vm = CrearViewModel()
         vm.pedido = New PedidoVentaWrapper(New PedidoVentaDTO With {.empresa = "1", .numero = 922687})
         A.CallTo(Function() servicio.CrearAlbaranVenta("1", 922687)).Returns(Task.FromResult(725978))
-        A.CallTo(Function() servicio.CrearFacturaVenta("1", 922687)) _
+        A.CallTo(Function() servicio.CrearFacturaVenta("1", 922687, A(Of Boolean?).Ignored)) _
             .Throws(New Exception("Hay lineas que no tienen el visto bueno dado."))
 
         ' Act
@@ -307,7 +307,7 @@ Public Class DetallePedidoViewModelConfirmacionTests
 
         vm.CrearAlbaranYFacturaVentaCommand.Execute(Nothing)
 
-        A.CallTo(Function() servicio.CrearFacturaVenta(A(Of String).Ignored, A(Of Integer).Ignored)).MustNotHaveHappened()
+        A.CallTo(Function() servicio.CrearFacturaVenta(A(Of String).Ignored, A(Of Integer).Ignored, A(Of Boolean?).Ignored)).MustNotHaveHappened()
         A.CallTo(Function() servicio.cargarPedido(A(Of String).Ignored, A(Of Integer).Ignored)).MustNotHaveHappened()
     End Sub
 End Class

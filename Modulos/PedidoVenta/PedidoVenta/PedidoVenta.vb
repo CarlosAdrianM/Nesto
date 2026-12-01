@@ -27,6 +27,8 @@ Public Class PedidoVenta
         registro.Singleton(Of IConsultaReembolsoService, ConsultaReembolsoService)()
         ' Nesto#640 (NestoAPI#864): pago a plazos de un pedido ya creado (canal y enlace para el cliente)
         registro.RegistrarDialogo(Of PagoAPlazosDialog, PagoAPlazosDialogViewModel)(PagoAPlazosDialogViewModel.NOMBRE)
+        ' Carlos 01/12/26 (Dirección): «Facturar lo servido» con el ensayo de la API delante
+        registro.RegistrarDialogo(Of FacturarLoServidoDialog, FacturarLoServidoDialogViewModel)(FacturarLoServidoDialogViewModel.NOMBRE)
         registro.Singleton(Of Services.IServicioPagoAPlazos, Services.ServicioPagoAPlazos)()
 
         ' Registrar servicios del módulo

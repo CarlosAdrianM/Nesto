@@ -27,7 +27,8 @@ namespace PedidoVentaTests
             "cmdAbrirPicking", "DescargarPresupuestoCommand", "AceptarPresupuestoCommand", "PasarAPresupuestoCommand",
             "EnviarPedidoPorCorreoCommand", "EnviarPedidoPorWhatsAppCommand", "AbrirFacturarFinDeMesCommand",
             "NuevaNotaRecogidaCommand", "NuevaNotaCobroCommand", "LeerEtiquetaRecogidaCommand",
-            "BorrarPedidoCommand" // Novedades 1283
+            "BorrarPedidoCommand", // Novedades 1283
+            "FacturarLoServidoCommand" // Carlos 01/12/26
         };
 
         private static readonly Dictionary<string, string> VISIBILIDAD_DE_ANTES = new Dictionary<string, string>
@@ -37,6 +38,7 @@ namespace PedidoVentaTests
             ["CopiarFacturaCommand"] = "MostrarCopiarFactura",
             ["AceptarPresupuestoCommand"] = "mostrarAceptarPresupuesto",
             ["AbrirFacturarFinDeMesCommand"] = "PuedeFacturarFinDeMes",
+            ["FacturarLoServidoCommand"] = "PuedeFacturarLoServido", // Carlos 01/12/26
             ["NuevaNotaRecogidaCommand"] = "EsGrupoQuePuedeCrearNotas",
             ["NuevaNotaCobroCommand"] = "EsGrupoQuePuedeCrearNotas",
             ["LeerEtiquetaRecogidaCommand"] = "PuedeLeerEtiquetaRecogida",
@@ -98,7 +100,7 @@ namespace PedidoVentaTests
                 CollectionAssert.AreEqual(new[]
                 {
                     "Enviar por WhatsApp…", "Copiar factura", "|",
-                    "Facturar fin de mes", "Pasar a presupuesto", "Borrar pedido…", "|",
+                    "Facturar fin de mes", "Facturar lo servido…", "Pasar a presupuesto", "Borrar pedido…", "|",
                     "Nueva nota de cobro…", "Nueva nota de recogida", "Leer etiqueta de recogida…"
                 }, secundarios);
                 Assert.IsTrue(enMas.All(m => m.Icon is Ui.SymbolIcon), "Todas las opciones de «Más» llevan icono");

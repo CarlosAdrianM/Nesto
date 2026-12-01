@@ -32,4 +32,10 @@ Public Class CrearFacturaResponseDTO
     ''' Facturar rutas. Nothing = no lleva papel. Si DatosImpresion.ImpresoEnServidor viene relleno, la API ya la ha impreso.
     ''' </summary>
     Public Property DatosImpresion As DocumentoParaImprimir
+
+    ''' <summary>
+    ''' Carlos 01/12/26 (Ley 3/2004): el plazo legal de pago cuando la factura supera los 60 días desde la entrega (aceptado por el
+    ''' usuario o sin confirmación); Nothing si no supera. Ya va también en Avisos.
+    ''' </summary>
+    Public Property PlazoLegal As Models.Facturas.PlazoLegalFinDeMesDTO
 End Class

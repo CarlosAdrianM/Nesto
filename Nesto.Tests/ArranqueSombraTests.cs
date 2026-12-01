@@ -806,6 +806,7 @@ namespace Nesto.Tests
             "RetenerPedidoDialog | RetenerPedidoDialog | RetenerPedidoDialogViewModel", // NestoAPI#698
             "ConsultaReembolsoDialog | ConsultaReembolsoDialog | ConsultaReembolsoDialogViewModel", // Nesto#568 (NestoAPI#734)
             "PagoAPlazosDialog | PagoAPlazosDialog | PagoAPlazosDialogViewModel", // Nesto#640 (pago a plazos de un pedido)
+            "FacturarLoServidoDialog | FacturarLoServidoDialog | FacturarLoServidoDialogViewModel", // Carlos 01/12/26 (facturar lo servido)
             "CopiarSeguimientosView | CopiarSeguimientosView | CopiarSeguimientosViewModel",
             "ElegirEventoDialog | ElegirEventoDialog | ElegirEventoDialogViewModel",
             "InscribirEventoDialog | InscribirEventoDialog | InscribirEventoDialogViewModel",

@@ -1,0 +1,80 @@
+<UserControl x:Class="FacturarLoServidoDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="White" Width="640">
+    <!-- Carlos 01/12/26 (Dirección): «Facturar lo servido» con el ensayo de la API delante. Qué entra, qué se queda, cómo se paga
+         y el plazo legal de 60 días. «Cancelar» es el botón por defecto (Intro y Esc cancelan); «Facturar» hay que pulsarlo. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleSi"/>
+    </UserControl.Resources>
+    <DockPanel Margin="15">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontWeight="Bold" FontSize="14" Margin="0,0,0,10"/>
+
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Facturar" Command="{Binding FacturarCommand}" Width="100" Height="28" Margin="0,0,8,0"
+                    ToolTip="Crear la factura con lo que entra; lo demás sigue en el pedido"/>
+            <Button Content="Cancelar" Command="{Binding CancelarCommand}" Width="100" Height="28" IsDefault="True" IsCancel="True"/>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="560">
+            <StackPanel>
+                <!-- No se puede: el motivo de la API, tal cual -->
+                <Border Background="#FFEBEE" BorderBrush="#C62828" BorderThickness="1" CornerRadius="3" Padding="8,6" Margin="0,0,0,10"
+                        Visibility="{Binding NoSePuedeFacturar, Converter={StaticResource VisibleSi}}">
+                    <TextBlock Text="{Binding Motivo}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#7F0000"/>
+                </Border>
+
+                <TextBlock Text="{Binding TextoEntra}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <ItemsControl ItemsSource="{Binding AlbaranesQueEntran}" Margin="12,0,0,8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,0,4">
+                                <TextBlock Text="{Binding Titulo}" TextWrapping="Wrap"/>
+                                <ItemsControl ItemsSource="{Binding Lineas}" Margin="14,0,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="#555555"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="{Binding TextoSeQueda}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <ItemsControl ItemsSource="{Binding LineasQueSeQuedan}" Margin="12,0,0,8"
+                              Visibility="{Binding HayLineasQueSeQuedan, Converter={StaticResource VisibleSi}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="#555555"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="{Binding TextoPago}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                <TextBlock Text="{Binding TextoAvisos}" TextWrapping="Wrap" FontStyle="Italic" Foreground="#555555" Margin="0,0,0,8"
+                           Visibility="{Binding HayAvisos, Converter={StaticResource VisibleSi}}"/>
+
+                <!-- Plazo legal de pago (Ley 3/2004): el texto de la API; si supera, en naranja y con la casilla para aceptarlo -->
+                <TextBlock Text="{Binding TextoPlazoLegal}" TextWrapping="Wrap" Margin="0,0,0,6"
+                           Visibility="{Binding HayTextoPlazoLegal, Converter={StaticResource VisibleSi}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="#555555"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SuperaPlazoLegal}" Value="True">
+                                    <Setter Property="Foreground" Value="#B34700"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <CheckBox Content="{Binding TextoAceptarPlazoLegal}" IsChecked="{Binding PlazoLegalAceptado, Mode=TwoWay}"
+                          Visibility="{Binding SuperaPlazoLegal, Converter={StaticResource VisibleSi}}" Margin="0,0,0,4"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
