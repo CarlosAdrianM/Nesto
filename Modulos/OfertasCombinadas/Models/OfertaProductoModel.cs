@@ -32,6 +32,14 @@ namespace Nesto.Modulos.OfertasCombinadas.Models
         /// <summary>Prohíbe expresamente la oferta en vez de permitirla.</summary>
         public bool Denegar { get; set; }
 
+        /// <summary>
+        /// Nesto#506 (gemela de NestoAPI#589 corte 2): el N+M se admite aunque el producto vaya a su precio
+        /// especial (lo normal es que el N+M exija precio de ficha). Si una API anterior no manda el campo, false.
+        /// Viaja SIEMPRE (true/false) al guardar: en el PUT, un null sería «no tocar» y la casilla no se apagaría.
+        /// Incompatible con <see cref="Denegar"/> (la API responde 400).
+        /// </summary>
+        public bool AcumulaPrecioEspecial { get; set; }
+
         public string FiltroProducto { get; set; }
 
         /// <summary>Nulas = sin límite por ese lado. Inclusivas: hasta el 30/09 vale todo el día 30.</summary>

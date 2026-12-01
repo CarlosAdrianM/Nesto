@@ -360,6 +360,18 @@ WPF control for customer selection with:
 - No toca la etiqueta por bulto ni la lectura obligatoria: cada reposición sigue exigiendo la suya al terminar.
 - Tests: Producto.Tests `RecibirReposicionOtraReposicionTests.cs`; Infrastructure.Tests `RecepcionReposicionesServicioTests` (región #645).
 
+### Ofertas de producto: «Acumulable con precio especial» (Nesto#506, gemela de NestoAPI#589 corte 2, 01/12/26)
+- Contrato en NestoAPI `docs/claude/precios-campanas.md` (viñeta «La casilla por la API»). Campo JSON `AcumulaPrecioEspecial` en
+  `api/OfertasPermitidasProducto` (GET/POST/PUT). `OfertaProductoModel.AcumulaPrecioEspecial` es `bool`: si una API anterior no lo manda,
+  false; al guardar viaja SIEMPRE true/false (en el PUT un null es «no tocar» y la casilla no se apagaría).
+- Pestaña «Ofertas de Producto» de `OfertasCombinadasView`: columna-casilla tras «Denegar» (la rejilla es lista y edición a la vez).
+  `OfertaProductoWrapper`: marcar `Denegar` la desmarca y `PuedeAcumularPrecioEspecial` (= !Denegar) la desactiva; con Denegar no se
+  puede volver a marcar. Si aun así llega el 400 de la API, `ShowError` con el mensaje tal cual.
+- Al guardar marcada y sin «Hasta»: `ShowConfirmationAnswer` con `AVISO_ACUMULABLE_SIN_FECHA_FIN` (recordatorio, se puede guardar igual).
+- Sin aviso de «acumulable de familia»: esta pestaña solo tiene ofertas de producto (Producto obligatorio) y la pestaña «Ofertas por
+  Familia» no lleva la casilla (la API solo la lee en ofertas propias del producto).
+- Tests: OfertasCombinadasTests `OfertasProductoViewModelTests` (región Nesto#506).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

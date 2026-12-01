@@ -537,6 +537,10 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         }
 
         internal const string ERROR_FECHAS_AL_REVES = "La fecha «Hasta» no puede ser anterior a la fecha «Desde».";
+        internal const string AVISO_ACUMULABLE_SIN_FECHA_FIN =
+            "Ha marcado la oferta como acumulable con precio especial y no tiene fecha «Hasta». " +
+            "Lo normal es que sea una promoción puntual: sin fecha de fin seguirá vigente hasta que la quite.\n\n" +
+            "¿Desea guardarla sin fecha de fin?";
 
         internal static bool FechasAlReves(DateTime? desde, DateTime? hasta) =>
             desde.HasValue && hasta.HasValue && desde.Value.Date > hasta.Value.Date;
@@ -1196,6 +1200,13 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             if (FechasAlReves(oferta.FechaDesde, oferta.FechaHasta))
             {
                 _dialogService.ShowError(ERROR_FECHAS_AL_REVES);
+                return;
+            }
+            // Nesto#506: lo acumulable con el precio especial suele ser una promo puntual; se recuerda
+            // la fecha de fin, pero se puede guardar sin ella.
+            if (oferta.AcumulaPrecioEspecial && oferta.FechaHasta == null &&
+                !_dialogService.ShowConfirmationAnswer("Oferta acumulable sin fecha de fin", AVISO_ACUMULABLE_SIN_FECHA_FIN))
+            {
                 return;
             }
 
@@ -2509,6 +2520,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             CantidadConPrecio = model.CantidadConPrecio;
             CantidadRegalo = model.CantidadRegalo;
             Denegar = model.Denegar;
+            AcumulaPrecioEspecial = model.AcumulaPrecioEspecial && !model.Denegar;
             FiltroProducto = model.FiltroProducto;
             FechaDesde = model.FechaDesde;
             FechaHasta = model.FechaHasta;
@@ -2526,6 +2538,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
                 CantidadConPrecio = CantidadConPrecio,
                 CantidadRegalo = CantidadRegalo,
                 Denegar = Denegar,
+                AcumulaPrecioEspecial = AcumulaPrecioEspecial,
                 FiltroProducto = string.IsNullOrWhiteSpace(FiltroProducto) ? null : FiltroProducto.Trim(),
                 FechaDesde = FechaDesde,
                 FechaHasta = FechaHasta
@@ -2569,8 +2582,33 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         public bool Denegar
         {
             get => _denegar;
-            set { if (SetProperty(ref _denegar, value) && _rastreandoCambios) HaCambiado = true; }
+            set
+            {
+                if (!SetProperty(ref _denegar, value)) return;
+                if (_rastreandoCambios) HaCambiado = true;
+                // Nesto#506: una oferta denegada no puede acumular con el precio especial (la API da 400).
+                if (value) AcumulaPrecioEspecial = false;
+                OnPropertyChanged(nameof(PuedeAcumularPrecioEspecial));
+            }
         }
+
+        private bool _acumulaPrecioEspecial;
+        /// <summary>
+        /// Nesto#506: «Acumulable con precio especial». El N+M se admite aunque el producto vaya a su
+        /// precio especial. Con <see cref="Denegar"/> marcado no se puede marcar.
+        /// </summary>
+        public bool AcumulaPrecioEspecial
+        {
+            get => _acumulaPrecioEspecial;
+            set
+            {
+                if (value && Denegar) value = false;
+                if (SetProperty(ref _acumulaPrecioEspecial, value) && _rastreandoCambios) HaCambiado = true;
+            }
+        }
+
+        /// <summary>Para la View: la casilla se desactiva mientras «Denegar» esté marcado.</summary>
+        public bool PuedeAcumularPrecioEspecial => !Denegar;
 
         private string _filtroProducto;
         public string FiltroProducto

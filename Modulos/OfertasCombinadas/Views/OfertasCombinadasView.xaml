@@ -1555,6 +1555,28 @@
                                     </DataGridCheckBoxColumn.EditingElementStyle>
                                 </DataGridCheckBoxColumn>
 
+                                <!-- Acumulable con precio especial (Nesto#506 / NestoAPI#589 corte 2): desactivada con «Denegar» -->
+                                <DataGridCheckBoxColumn Binding="{Binding AcumulaPrecioEspecial, UpdateSourceTrigger=PropertyChanged}" Width="110">
+                                    <DataGridCheckBoxColumn.Header>
+                                        <TextBlock Text="Acumulable con precio especial" TextWrapping="Wrap" TextAlignment="Center"/>
+                                    </DataGridCheckBoxColumn.Header>
+                                    <DataGridCheckBoxColumn.ElementStyle>
+                                        <Style TargetType="CheckBox">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding PuedeAcumularPrecioEspecial}"/>
+                                            <Setter Property="ToolTip" Value="El N+M se admite aunque el producto vaya a su precio especial (lo normal es que exija el precio de ficha). Suele ser una promoción puntual: póngale fecha «Hasta». No se puede marcar en una oferta denegada."/>
+                                        </Style>
+                                    </DataGridCheckBoxColumn.ElementStyle>
+                                    <DataGridCheckBoxColumn.EditingElementStyle>
+                                        <Style TargetType="CheckBox">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding PuedeAcumularPrecioEspecial}"/>
+                                        </Style>
+                                    </DataGridCheckBoxColumn.EditingElementStyle>
+                                </DataGridCheckBoxColumn>
+
                                 <DataGridTextColumn Header="Filtro (nombre empieza por)" Binding="{Binding FiltroProducto, UpdateSourceTrigger=LostFocus}" Width="170">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">

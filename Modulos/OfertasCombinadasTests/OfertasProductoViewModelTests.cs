@@ -6,6 +6,7 @@ using Nesto.Infrastructure.Contracts;
 using Nesto.Modulos.OfertasCombinadas.Interfaces;
 using Nesto.Modulos.OfertasCombinadas.Models;
 using Nesto.Modulos.OfertasCombinadas.ViewModels;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -265,5 +266,173 @@ namespace Nesto.Modulos.OfertasCombinadasTests
             Assert.AreEqual(desde, wrapper.AModelo().FechaDesde);
             Assert.AreEqual(hasta, wrapper.AModelo().FechaHasta);
         }
+
+        #region Acumulable con precio especial (Nesto#506, gemela de NestoAPI#589 corte 2)
+
+        [TestMethod]
+        public void Modelo_LeeAcumulaPrecioEspecialDelJson()
+        {
+            var modelo = JsonConvert.DeserializeObject<OfertaProductoModel>(
+                "{\"NOrden\":792,\"Producto\":\"44724\",\"AcumulaPrecioEspecial\":true}");
+
+            Assert.IsTrue(modelo.AcumulaPrecioEspecial);
+        }
+
+        // Una API anterior no manda el campo: la casilla sale desmarcada, no rompe.
+        [TestMethod]
+        public void Modelo_SinElCampoEnElJson_EsFalse()
+        {
+            var modelo = JsonConvert.DeserializeObject<OfertaProductoModel>("{\"NOrden\":792,\"Producto\":\"44724\"}");
+
+            Assert.IsFalse(modelo.AcumulaPrecioEspecial);
+        }
+
+        // En el PUT un null sería «no tocar»: el false tiene que viajar explícito para poder apagarla.
+        [TestMethod]
+        public void Modelo_AlSerializar_MandaSiempreElValor()
+        {
+            var json = JsonConvert.SerializeObject(new OfertaProductoWrapper { Producto = "44724" }.AModelo());
+
+            StringAssert.Contains(json, "\"AcumulaPrecioEspecial\":false");
+        }
+
+        [TestMethod]
+        public async Task Cargar_TraeLaCasillaDelServidor()
+        {
+            A.CallTo(() => _service.GetOfertasProducto(A<bool>._))
+                .Returns(Task.FromResult(new List<OfertaProductoModel>
+                {
+                    new OfertaProductoModel { NOrden = 800, Producto = "45929", CantidadConPrecio = 6, CantidadRegalo = 1,
+                                              AcumulaPrecioEspecial = true, Vigente = true }
+                }));
+            var vm = CrearViewModel();
+
+            vm.CargarCommand.Execute(null);
+            await Task.Delay(80);
+
+            OfertaProductoWrapper oferta = vm.OfertasProducto.Single();
+            Assert.IsTrue(oferta.AcumulaPrecioEspecial);
+            Assert.IsFalse(oferta.HaCambiado);
+        }
+
+        [TestMethod]
+        public async Task Guardar_Existente_MarcadaConFechaFin_MandaTrueSinPreguntar()
+        {
+            OfertaProductoModel enviado = null;
+            A.CallTo(() => _service.UpdateOfertaProducto(A<int>._, A<OfertaProductoModel>._))
+                .Invokes((int _, OfertaProductoModel m) => enviado = m)
+                .Returns(Task.FromResult(new OfertaProductoModel { NOrden = 800, Producto = "45929", AcumulaPrecioEspecial = true }));
+            var vm = CrearViewModel();
+            var oferta = new OfertaProductoWrapper(new OfertaProductoModel
+            {
+                NOrden = 800, Producto = "45929", CantidadConPrecio = 6, CantidadRegalo = 1, FechaHasta = new DateTime(2026, 12, 16)
+            });
+            oferta.AcumulaPrecioEspecial = true;
+
+            vm.GuardarOfertaProductoCommand.Execute(oferta);
+            await Task.Delay(50);
+
+            Assert.IsTrue(enviado.AcumulaPrecioEspecial);
+            Assert.IsTrue(oferta.AcumulaPrecioEspecial);
+            A.CallTo(() => _dialogService.ShowConfirmationAnswer(A<string>._, A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task Guardar_Existente_Desmarcada_MandaFalseExplicito()
+        {
+            OfertaProductoModel enviado = null;
+            A.CallTo(() => _service.UpdateOfertaProducto(A<int>._, A<OfertaProductoModel>._))
+                .Invokes((int _, OfertaProductoModel m) => enviado = m)
+                .Returns(Task.FromResult(new OfertaProductoModel { NOrden = 800, Producto = "45929", AcumulaPrecioEspecial = false }));
+            var vm = CrearViewModel();
+            var oferta = new OfertaProductoWrapper(new OfertaProductoModel
+            {
+                NOrden = 800, Producto = "45929", CantidadConPrecio = 6, CantidadRegalo = 1, AcumulaPrecioEspecial = true
+            });
+            oferta.AcumulaPrecioEspecial = false;
+
+            vm.GuardarOfertaProductoCommand.Execute(oferta);
+            await Task.Delay(50);
+
+            Assert.IsNotNull(enviado);
+            Assert.IsFalse(enviado.AcumulaPrecioEspecial);
+            Assert.IsFalse(oferta.AcumulaPrecioEspecial);
+        }
+
+        [TestMethod]
+        public async Task Guardar_MarcadaSinFechaFin_SiNoConfirma_NoGuarda()
+        {
+            ResponderALaConfirmacion(ResultadoBoton.Cancel);
+            var vm = CrearViewModel();
+            var oferta = new OfertaProductoWrapper { Producto = "45929", CantidadConPrecio = 6, CantidadRegalo = 1, AcumulaPrecioEspecial = true };
+
+            vm.GuardarOfertaProductoCommand.Execute(oferta);
+            await Task.Delay(50);
+
+            A.CallTo(() => _dialogService.ShowConfirmationAnswer(A<string>._, OfertasCombinadasViewModel.AVISO_ACUMULABLE_SIN_FECHA_FIN))
+                .MustHaveHappenedOnceExactly();
+            A.CallTo(() => _service.CreateOfertaProducto(A<OfertaProductoModel>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task Guardar_MarcadaSinFechaFin_SiConfirma_GuardaTrue()
+        {
+            ResponderALaConfirmacion(ResultadoBoton.OK);
+            OfertaProductoModel enviado = null;
+            A.CallTo(() => _service.CreateOfertaProducto(A<OfertaProductoModel>._))
+                .Invokes((OfertaProductoModel m) => enviado = m)
+                .Returns(Task.FromResult(new OfertaProductoModel { NOrden = 801, Producto = "45929", AcumulaPrecioEspecial = true }));
+            var vm = CrearViewModel();
+            var oferta = new OfertaProductoWrapper { Producto = "45929", CantidadConPrecio = 6, CantidadRegalo = 1, AcumulaPrecioEspecial = true };
+
+            vm.GuardarOfertaProductoCommand.Execute(oferta);
+            await Task.Delay(50);
+
+            Assert.IsTrue(enviado.AcumulaPrecioEspecial);
+            Assert.AreEqual(801, oferta.NOrden);
+        }
+
+        [TestMethod]
+        public void Denegar_DesmarcaYDesactivaLaCasilla()
+        {
+            var oferta = new OfertaProductoWrapper(new OfertaProductoModel { NOrden = 800, Producto = "45929", AcumulaPrecioEspecial = true });
+            Assert.IsTrue(oferta.PuedeAcumularPrecioEspecial);
+
+            oferta.Denegar = true;
+
+            Assert.IsFalse(oferta.AcumulaPrecioEspecial);
+            Assert.IsFalse(oferta.PuedeAcumularPrecioEspecial);
+            Assert.IsFalse(oferta.AModelo().AcumulaPrecioEspecial);
+
+            oferta.AcumulaPrecioEspecial = true;
+            Assert.IsFalse(oferta.AcumulaPrecioEspecial, "Con «Denegar» no se puede volver a marcar");
+
+            oferta.Denegar = false;
+            Assert.IsTrue(oferta.PuedeAcumularPrecioEspecial);
+            Assert.IsFalse(oferta.AcumulaPrecioEspecial, "Quitar «Denegar» no la vuelve a marcar sola");
+        }
+
+        // Si aun así llega el 400 de la API, se enseña tal cual y la fila sigue pendiente de guardar.
+        [TestMethod]
+        public async Task Guardar_Error400DeLaApi_SeEnsenaTalCual()
+        {
+            const string mensaje = "Una oferta denegada no puede ser acumulable con precio especial";
+            A.CallTo(() => _service.UpdateOfertaProducto(A<int>._, A<OfertaProductoModel>._))
+                .ThrowsAsync(new Exception(mensaje));
+            var vm = CrearViewModel();
+            var oferta = new OfertaProductoWrapper(new OfertaProductoModel
+            {
+                NOrden = 800, Producto = "45929", CantidadConPrecio = 6, CantidadRegalo = 1, FechaHasta = new DateTime(2026, 12, 16)
+            });
+            oferta.AcumulaPrecioEspecial = true;
+
+            vm.GuardarOfertaProductoCommand.Execute(oferta);
+            await Task.Delay(50);
+
+            A.CallTo(() => _dialogService.ShowError(mensaje)).MustHaveHappenedOnceExactly();
+            Assert.IsTrue(oferta.HaCambiado);
+        }
+
+        #endregion
     }
 }
