@@ -55,5 +55,17 @@ Namespace Services
         ''' con su texto tal cual.
         ''' </summary>
         Function FacturarFinDeMes(request As FacturarFinDeMesRequestDTO) As Task(Of ResultadoFacturacionFinDeMesDTO)
+
+        ''' <summary>
+        ''' Sugerencia 1522: vista previa del fin de mes de UNA empresa (POST api/FacturacionRutas/FinDeMes/Previa), sin escribir
+        ''' nada: los grupos que se facturarían con su Clave y su Huella, los saltados y los avisos. Errores como FacturarFinDeMes.
+        ''' </summary>
+        Function PreviaFinDeMes(request As FacturarFinDeMesRequestDTO) As Task(Of PreviaFinDeMesDTO)
+
+        ''' <summary>
+        ''' Sugerencia 1522: PUT api/FacturacionRutas/FinDeMes/Clientes/{cliente}: si el fin de mes junta todos los contactos del
+        ''' cliente en una factura (True) o hace una por contacto (False, el valor por defecto). Queda guardado para los siguientes.
+        ''' </summary>
+        Function GuardarPreferenciaClienteFinDeMes(empresa As String, cliente As String, juntarContactos As Boolean) As Task(Of PreferenciaClienteFinDeMesDTO)
     End Interface
 End Namespace

@@ -23,6 +23,12 @@ Namespace Services
             _clienteApiFactory = New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)
         End Sub
 
+        ''' <summary>Sugerencia 1522: con la factoría inyectada (tests de las llamadas del fin de mes).</summary>
+        Friend Sub New(clienteApiFactory As IClienteApiFactory, servicioAutenticacion As IServicioAutenticacion)
+            Me.servicioAutenticacion = servicioAutenticacion
+            _clienteApiFactory = clienteApiFactory
+        End Sub
+
         ''' <summary>
         ''' Factura pedidos por rutas (propia o agencias)
         ''' </summary>
@@ -191,31 +197,58 @@ Namespace Services
         ''' <summary>
         ''' NestoAPI#727: facturar el fin de mes por la API. Los 400 (interruptor apagado, fecha no válida…) y el 403 llegan
         ''' como excepción con el texto de la API tal cual, sin adornos, para enseñárselo al usuario.
+        ''' Sugerencia 1522: con GruposConfirmados solo factura esos grupos y si su huella no ha cambiado.
         ''' </summary>
         Public Async Function FacturarFinDeMes(request As FacturarFinDeMesRequestDTO) As Task(Of ResultadoFacturacionFinDeMesDTO) Implements IServicioFacturacionRutas.FacturarFinDeMes
+            ' Todos los clientes de fin de mes de una vez: puede tardar bastante más que una ruta.
+            Dim body As String = Await EnviarFinDeMes(HttpMethod.Post, RUTA_FIN_DE_MES, request, TimeSpan.FromMinutes(20))
+            Return If(JsonConvert.DeserializeObject(Of ResultadoFacturacionFinDeMesDTO)(body), New ResultadoFacturacionFinDeMesDTO())
+        End Function
+
+        ''' <summary>Sugerencia 1522: la vista previa del fin de mes de UNA empresa (no escribe nada).</summary>
+        Public Async Function PreviaFinDeMes(request As FacturarFinDeMesRequestDTO) As Task(Of PreviaFinDeMesDTO) Implements IServicioFacturacionRutas.PreviaFinDeMes
+            Dim body As String = Await EnviarFinDeMes(HttpMethod.Post, RUTA_FIN_DE_MES & "/Previa", request, TimeSpan.FromMinutes(5))
+            Return If(JsonConvert.DeserializeObject(Of PreviaFinDeMesDTO)(body), New PreviaFinDeMesDTO())
+        End Function
+
+        ''' <summary>Sugerencia 1522: guarda si el cliente junta sus contactos en una factura de fin de mes (o una por contacto).</summary>
+        Public Async Function GuardarPreferenciaClienteFinDeMes(empresa As String, cliente As String, juntarContactos As Boolean) As Task(Of PreferenciaClienteFinDeMesDTO) Implements IServicioFacturacionRutas.GuardarPreferenciaClienteFinDeMes
+            If String.IsNullOrWhiteSpace(cliente) Then
+                Throw New ArgumentException("Falta el cliente.", NameOf(cliente))
+            End If
+            Dim cuerpo As New ClienteFinDeMesRequestDTO With {
+                .Empresa = If(String.IsNullOrWhiteSpace(empresa), Constantes.Empresas.EMPRESA_DEFECTO, empresa.Trim()),
+                .JuntarContactos = juntarContactos
+            }
+            Dim url As String = $"{RUTA_FIN_DE_MES}/Clientes/{Uri.EscapeDataString(cliente.Trim())}"
+            Dim body As String = Await EnviarFinDeMes(HttpMethod.Put, url, cuerpo, TimeSpan.FromMinutes(1))
+            Return JsonConvert.DeserializeObject(Of PreferenciaClienteFinDeMesDTO)(body)
+        End Function
+
+        Friend Const RUTA_FIN_DE_MES As String = "FacturacionRutas/FinDeMes"
+
+        ''' <summary>
+        ''' Llamada común del fin de mes: por <see cref="IClienteApiFactory"/> (el token lo pone su handler) con la ruta relativa a la
+        ''' API. Si la API dice que no, excepción con su texto tal cual (<see cref="MensajeErrorFinDeMes"/>).
+        ''' </summary>
+        Private Async Function EnviarFinDeMes(metodo As HttpMethod, url As String, cuerpo As Object, tiempoEspera As TimeSpan) As Task(Of String)
             Using client As HttpClient = _clienteApiFactory.Crear()
-                ' Todos los clientes de fin de mes de una vez: puede tardar bastante más que una ruta.
-                client.Timeout = TimeSpan.FromMinutes(20)
-
-                If Not Await servicioAutenticacion.ConfigurarAutorizacion(client) Then
-                    Throw New UnauthorizedAccessException("No se pudo configurar la autorización")
-                End If
-
-                Dim content As HttpContent = New StringContent(JsonConvert.SerializeObject(request), Encoding.UTF8, "application/json")
-                Dim baseUrl As String = configuracion.servidorAPI.TrimEnd("/"c)
-                Dim response As HttpResponseMessage = Await client.PostAsync($"{baseUrl}/FacturacionRutas/FinDeMes", content)
-
-                If response.StatusCode = Net.HttpStatusCode.Unauthorized Then
-                    servicioAutenticacion.LimpiarToken()
-                    Throw New UnauthorizedAccessException("Token de autenticación inválido")
-                End If
-
-                Dim responseBody As String = If(response.Content Is Nothing, Nothing, Await response.Content.ReadAsStringAsync())
-                If Not response.IsSuccessStatusCode Then
-                    Throw New InvalidOperationException(MensajeErrorFinDeMes(response.StatusCode, responseBody))
-                End If
-
-                Return JsonConvert.DeserializeObject(Of ResultadoFacturacionFinDeMesDTO)(responseBody)
+                client.Timeout = tiempoEspera
+                Using request As New HttpRequestMessage(metodo, url)
+                    If cuerpo IsNot Nothing Then
+                        request.Content = New StringContent(JsonConvert.SerializeObject(cuerpo), Encoding.UTF8, "application/json")
+                    End If
+                    Dim response As HttpResponseMessage = Await client.SendAsync(request)
+                    If response.StatusCode = Net.HttpStatusCode.Unauthorized Then
+                        servicioAutenticacion?.LimpiarToken()
+                        Throw New UnauthorizedAccessException("Token de autenticación inválido")
+                    End If
+                    Dim responseBody As String = If(response.Content Is Nothing, Nothing, Await response.Content.ReadAsStringAsync())
+                    If Not response.IsSuccessStatusCode Then
+                        Throw New InvalidOperationException(MensajeErrorFinDeMes(response.StatusCode, responseBody))
+                    End If
+                    Return responseBody
+                End Using
             End Using
         End Function
 

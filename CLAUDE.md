@@ -150,6 +150,34 @@ WPF control for customer selection with:
   Varios apuntes elegidos → «Imputar los elegidos enteros» a un proyecto: un PUT por apunte, con confirmación y resumen de lo que no se ha podido.
   Las filas de la rejilla (`FilaApunteProyecto`) se actualizan en su sitio para no perder la selección.
 
+### Facturar fin de mes: vista previa de las empresas 1 y 3 antes de facturar (sugerencia 1522, gemela de la API, 01/12/26)
+- Por qué: el fin de mes del 30/11/26 salió mal y Facturación (Alfredo) quiere verlo todo antes de facturar, sobre todo para cambiar plazos
+  de pago. Contrato en NestoAPI `docs/claude/facturacion-contabilidad.md` («Fin de mes: una factura por contacto…»).
+- Dónde: el mismo punto de entrada de siempre, «Facturar fin de mes» del menú del detalle del pedido (`AbrirFacturarFinDeMesCommand`, solo
+  Administración, Facturación, Dirección e Informática). Diálogo `FacturarFinDeMesDialog` + `FacturarFinDeMesDialogViewModel` (módulo
+  PedidoVenta), con `DialogoNesto.SinBloquear`: NO bloquea Nesto, para poder abrir un pedido y volver.
+- Al abrir pide `POST api/FacturacionRutas/FinDeMes/Previa` de la empresa 1 y de la 3 (la API no tiene «todas»: `Empresa` vacía es la 1)
+  y las enseña juntas (filtro por empresa, texto y «solo los que superan los 60 días»). Cada fila (`GrupoFinDeMesFila`) es una factura:
+  cliente, contacto, nombre y dirección, albaranes, base, total, forma y plazos de pago, aviso; al seleccionarla, sus pedidos con sus
+  albaranes y «Abrir pedido» (`IAbridorPedidos`). «Actualizar» vuelve a pedir la previa y conserva por `Clave` lo marcado y lo aceptado.
+- Marcar: casilla por grupo (marcada por defecto); «Excluir el cliente» quita todos sus grupos DE ESA EMPRESA y va en `ClientesExcluidos`
+  de esa empresa (a la previa NO se mandan, para que sus grupos sigan en la lista y se puedan volver a incluir). Totales de lo marcado arriba.
+- Cliente con varios contactos: «Juntar todos sus contactos en una factura» / «Una factura por contacto» → confirmación, `PUT
+  …/FinDeMes/Clientes/{cliente}` (queda guardado para los meses siguientes) y se vuelve a pedir la previa entera.
+- Plazo legal de 60 días (rama de la API sin mezclar a 01/12/26; DTO tolerante: `PlazoLegal` opcional, `GruposQueSuperanPlazoLegal` como
+  JToken): el grupo con `PlazoLegal.Supera` sale en naranja con su `Texto`, NO se marca solo ni se deja marcar hasta «Facturar aunque supere
+  los 60 días», que lo manda en `PlazoLegalAceptado`; antes de facturar, segunda confirmación que los enumera («Se avisará a Administración»).
+- Facturar: confirmación (porDefectoNo) y una llamada por empresa con `GruposConfirmados` [{Clave, Huella}] (la empresa sin grupos marcados no
+  se llama: lista vacía = 400) y la fecha de corte de la previa. Los facturados salen de la lista. De los `Saltados` solo se enseñan los
+  grupos confirmados (los no marcados o excluidos vuelven como «No estaba entre los grupos confirmados»/«Excluido» y no se pintan); un
+  confirmado saltado que no sea `PLAZO_LEGAL_SIN_ACEPTAR`, o un aviso «ya no está en el fin de mes», es huella cambiada: se dice, la lista
+  queda desactualizada y no se puede volver a facturar sin «Actualizar».
+- Guarda de doble ejecución: `Ocupado` se pone antes de las confirmaciones y deshabilita todo; la ventana no se cierra mientras.
+- Flecos (01/12/26): la previa no trae la fecha de cada albarán (solo el número); no hay API para cambiar los plazos de pago de un grupo
+  (se abre el pedido); los pedidos «Al completar el pedido» con parte servida no vienen aparte en la previa (la API los factura quitando y
+  volviendo a poner MantenerJunto; solo avisa en `Aviso` de que al destino le quedan líneas sin servir). Tests en PedidoVentaTests
+  (`FacturarFinDeMesDialogViewModelTests`, `ServicioFacturacionRutasFinDeMesTests`).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
