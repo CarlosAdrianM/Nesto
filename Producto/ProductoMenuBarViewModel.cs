@@ -38,6 +38,7 @@ namespace Nesto.Modules.Producto
             AbrirEnviosInternosCommand = new RelayCommand(OnAbrirEnviosInternos, CanAbrirEnviosInternos);
             AbrirMuestrasCommand = new RelayCommand(OnAbrirMuestras, CanAbrirMuestras);
             AbrirAlmacenesFicticiosCommand = new RelayCommand(OnAbrirAlmacenesFicticios);
+            AbrirProductosIncompletosCommand = new RelayCommand(OnAbrirProductosIncompletos, CanAbrirProductosIncompletos);
 
             if (Diferencias != null && CanAbrirRecibirReposicion())
             {
@@ -62,6 +63,17 @@ namespace Nesto.Modules.Producto
         private void OnAbrirAlmacenesFicticios()
         {
             Navegacion.RequestNavigate("MainRegion", VISTA_ALMACENES_FICTICIOS);
+        }
+
+        /// <summary>
+        /// Nesto#653 (gemela de NestoAPI#902): las unidades incompletas y «Sacar una pieza». Almacén, Compras, Tiendas, Dirección e
+        /// Informática; qué ve y qué puede hacer cada uno lo decide la API (Compras solo consulta; las tiendas, lo suyo).
+        /// </summary>
+        public ICommand AbrirProductosIncompletosCommand { get; private set; }
+        internal bool CanAbrirProductosIncompletos() => Nesto.Modules.Producto.ViewModels.ProductosIncompletosViewModel.PuedeUsarProductosIncompletos(Configuracion);
+        private void OnAbrirProductosIncompletos()
+        {
+            Navegacion.RequestNavigate("MainRegion", NotificacionBuzon.VISTA_PRODUCTOS_INCOMPLETOS);
         }
 
         /// <summary>

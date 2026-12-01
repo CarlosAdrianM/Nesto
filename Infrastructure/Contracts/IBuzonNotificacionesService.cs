@@ -176,6 +176,16 @@ namespace Nesto.Infrastructure.Contracts
         /// <summary>NestoAPI#880: la ventana «Bultos pendientes del reparto» (la registra el módulo Producto).</summary>
         public const string VISTA_BULTOS_PENDIENTES_REPARTO = "BultosPendientesView";
 
+        /// <summary>
+        /// Nesto#653 (NestoAPI#902): se ha sacado una pieza de un producto y la unidad queda incompleta (a Compras). Trae Datos["id"] (la
+        /// ficha); al pulsarlo se abre <see cref="VISTA_PRODUCTOS_INCOMPLETOS"/> con esa ficha elegida.
+        /// </summary>
+        public const string TIPO_PRODUCTO_INCOMPLETO = "ProductoIncompleto";
+        /// <summary>Nesto#653: la ventana (módulo Producto) «Unidades incompletas».</summary>
+        public const string VISTA_PRODUCTOS_INCOMPLETOS = "ProductosIncompletosView";
+        /// <summary>Nesto#653: el parámetro de navegación con el Id de la ficha (int).</summary>
+        public const string PARAMETRO_PRODUCTO_INCOMPLETO_ID = "id";
+
         public int Id { get; set; }
         public string Titulo { get; set; }
         public string Cuerpo { get; set; }

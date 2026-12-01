@@ -107,6 +107,11 @@ namespace Nesto.Modulos.Producto
             registro.Vista<AlmacenesFicticiosView>(ProductoMenuBarViewModel.VISTA_ALMACENES_FICTICIOS);
             registro.Transitorio<Nesto.Modules.Producto.ViewModels.AlmacenesFicticiosViewModel>();
             registro.Singleton<IServicioAlmacenesFicticios, ServicioAlmacenesFicticios>();
+
+            // Nesto#653 (gemela de NestoAPI#902): unidades incompletas y «Sacar una pieza» sin que sea un inventario
+            registro.Vista<ProductosIncompletosView>(NotificacionBuzon.VISTA_PRODUCTOS_INCOMPLETOS);
+            registro.Transitorio<Nesto.Modules.Producto.ViewModels.ProductosIncompletosViewModel>();
+            registro.Singleton<IServicioProductosIncompletos, ServicioProductosIncompletos>();
         }
 
         public void Inicializar(IResolutorNesto resolutor)

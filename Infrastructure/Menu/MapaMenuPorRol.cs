@@ -122,6 +122,7 @@ namespace Nesto.Infrastructure.Menu
             (Clave("Productos", "Almacén", "Muestras"), new DestinoMenu(ALMACEN, "Almacén", 62, "Muestras (etiquetas y hoja)")),
             (Clave("Productos", "Almacén", "Recorrido"), new DestinoMenu(ALMACEN, "Almacén", 65, "Recorrido del almacén")), // Nesto#528
             (Clave("Productos", "Almacén", "Almacenes ficticios"), new DestinoMenu(ALMACEN, "Almacén", 67)), // Nesto#651 (NestoAPI#894)
+            (Clave("Productos", "Almacén", "Unidades incompletas"), new DestinoMenu(ALMACEN, "Almacén", 68)), // Nesto#653 (NestoAPI#902)
             (Clave("Clientes", "Mantenimiento", "Agencias"), new DestinoMenu(ALMACEN, "Envíos", 70)),
             (Clave("Clientes", "Mantenimiento", "Mant. agencias"), new DestinoMenu(ALMACEN, "Envíos", 80, "Mantenimiento de agencias")),
             (Clave("Productos", "Almacén", "Recogidas solicitadas"), new DestinoMenu(ALMACEN, "Envíos", 85)), // Nesto#635 (NestoAPI#855)

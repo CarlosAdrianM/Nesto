@@ -1,0 +1,236 @@
+<UserControl x:Class="Nesto.Modules.Producto.Views.ProductosIncompletosView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:viewmodels="clr-namespace:Nesto.Modules.Producto.ViewModels"
+             xmlns:escaner="clr-namespace:ControlesUsuario.EscanerRemoto;assembly=ControlesUsuario"
+             d:DataContext="{d:DesignInstance Type=viewmodels:ProductosIncompletosViewModel}"
+             mc:Ignorable="d" d:DesignHeight="700" d:DesignWidth="1300"
+             Background="White">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisibilidad" />
+    </UserControl.Resources>
+    <!-- Nesto#653 (gemela de NestoAPI#902): unidades incompletas y «Sacar una pieza» -->
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="{Binding Titulo}" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Ayuda}" TextWrapping="Wrap" Foreground="Gray" Margin="0,4,0,8" />
+        </StackPanel>
+
+        <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+            <CheckBox Content="Solo las vivas" IsChecked="{Binding SoloVivas}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <TextBlock Text="Almacén:" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <ComboBox Width="80" ItemsSource="{Binding AlmacenesFiltro}" SelectedItem="{Binding FiltroAlmacen}" Margin="0,0,12,0" />
+            <TextBlock Text="Producto:" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <TextBox Width="120" Text="{Binding FiltroProducto, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
+                     ToolTip="Referencia del producto incompleto; pulse Intro o «Actualizar»">
+                <TextBox.InputBindings>
+                    <KeyBinding Key="Return" Command="{Binding CargarCommand}" />
+                </TextBox.InputBindings>
+            </TextBox>
+            <Button Content="Actualizar" Command="{Binding CargarCommand}" Padding="12,2" Margin="0,0,16,0" />
+            <Button Content="Sacar una pieza" Command="{Binding EmpezarSacarCommand}" Padding="12,2" FontWeight="SemiBold"
+                    ToolTip="Saca una pieza de un producto: la unidad queda incompleta (no cuenta como disponible) y sale su etiqueta" />
+        </WrapPanel>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <DockPanel Grid.Column="0">
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding TextoTotales}" Margin="0,4,0,0" FontWeight="SemiBold" />
+                <DataGrid ItemsSource="{Binding Fichas}" SelectedItem="{Binding FichaSeleccionada}" AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
+                          Background="White" RowBackground="White" AlternatingRowBackground="#F7F7F7">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Producto" Binding="{Binding ProductoDonante}" />
+                        <DataGridTextColumn Header="Nombre" Binding="{Binding NombreDonante}" Width="*" />
+                        <DataGridTextColumn Header="Nº de serie" Binding="{Binding NumeroSerie}" />
+                        <DataGridTextColumn Header="Le falta" Binding="{Binding TextoPieza}" Width="*" />
+                        <DataGridTextColumn Header="Días" Binding="{Binding Dias}" />
+                        <DataGridTextColumn Header="Pedido" Binding="{Binding Pedido}" />
+                        <DataGridTextColumn Header="Valor PVP" Binding="{Binding ValorPvp, StringFormat=N2, ConverterCulture=es-ES}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="HorizontalAlignment" Value="Right" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Dónde" Binding="{Binding Donde}" Width="*" />
+                        <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="White" />
+
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Margin="6,0,0,0">
+                <StackPanel>
+                    <!-- La ficha elegida: completar, dar de baja o reimprimir -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <Button Content="Completar" Command="{Binding EmpezarCompletarCommand}" Padding="12,2" Margin="0,0,6,0"
+                                ToolTip="Ha llegado la pieza: la unidad vuelve a su almacén" />
+                        <Button Content="Dar de baja" Command="{Binding EmpezarBajaCommand}" Padding="12,2" Margin="0,0,6,0"
+                                ToolTip="La unidad no tiene arreglo: sale del stock (pide el motivo)" />
+                        <Button Content="Reimprimir etiqueta" Command="{Binding ReimprimirEtiquetaCommand}" Padding="12,2" />
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding EnCompletar, Converter={StaticResource BoolAVisibilidad}}">
+                        <TextBlock Text="{Binding TextoAccionFicha}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <WrapPanel Visibility="{Binding ConHuecoCompletar, Converter={StaticResource BoolAVisibilidad}}" Margin="0,0,0,6">
+                            <TextBlock Text="Hueco de la pieza (opcional):" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <TextBox Width="45" Text="{Binding PasilloCompletar, UpdateSourceTrigger=PropertyChanged}" ToolTip="Pasillo" Margin="0,0,4,0" />
+                            <TextBox Width="45" Text="{Binding FilaCompletar, UpdateSourceTrigger=PropertyChanged}" ToolTip="Fila" Margin="0,0,4,0" />
+                            <TextBox Width="45" Text="{Binding ColumnaCompletar, UpdateSourceTrigger=PropertyChanged}" ToolTip="Columna" />
+                        </WrapPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Left" Text="Comentario:" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <TextBox Text="{Binding ComentarioCompletar, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" />
+                        </DockPanel>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding EnBaja, Converter={StaticResource BoolAVisibilidad}}">
+                        <TextBlock Text="{Binding TextoAccionFicha}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <TextBlock Text="Motivo de la baja:" Margin="0,0,0,2" />
+                        <TextBox Text="{Binding MotivoBaja, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" TextWrapping="Wrap"
+                                 AcceptsReturn="True" MinHeight="44" Margin="0,0,0,6" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EnCompletar}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnBaja}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <Button Content="Comprobar" Command="{Binding ComprobarFichaCommand}" Padding="12,2" Margin="0,0,6,0"
+                                ToolTip="La API lo comprueba y dice lo que hará. No guarda nada." />
+                        <Button Content="Confirmar" Command="{Binding ConfirmarFichaCommand}" Padding="12,2" Margin="0,0,6,0" FontWeight="SemiBold"
+                                ToolTip="Lo hace tal como se ha comprobado (si cambia algo, hay que volver a comprobar)" ToolTipService.ShowOnDisabled="True" />
+                        <Button Content="Cancelar" Command="{Binding CancelarFichaCommand}" Padding="12,2" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding ResultadoFicha}" TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,10" />
+
+                    <!-- Sacar una pieza -->
+                    <StackPanel Visibility="{Binding EnSacar, Converter={StaticResource BoolAVisibilidad}}">
+                        <TextBlock Text="Sacar una pieza" FontWeight="SemiBold" FontSize="14" Margin="0,4,0,6" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Text="Almacén:" VerticalAlignment="Center" Margin="0,0,6,4" />
+                            <ComboBox Grid.Row="0" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="0,0,0,4"
+                                      ItemsSource="{Binding AlmacenesSacar}" SelectedItem="{Binding AlmacenSacar}" />
+
+                            <TextBlock Grid.Row="1" Text="Producto:" VerticalAlignment="Center" Margin="0,0,6,4" />
+                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,4">
+                                <TextBox Width="140" Text="{Binding DonanteTexto, UpdateSourceTrigger=PropertyChanged}"
+                                         escaner:LectorCodigoBarras.AceptaCodigoBarras="True"
+                                         ToolTip="El producto del que sale la pieza: referencia o código de barras, y pulse Intro">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Return" Command="{Binding BuscarDonanteCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                                <TextBlock Text="{Binding NombreDonante}" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="2" Text="Nº de serie:" VerticalAlignment="Center" Margin="0,0,6,4" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,0,0,4"
+                                     Text="{Binding NumeroSerie, UpdateSourceTrigger=PropertyChanged}" escaner:LectorCodigoBarras.AceptaCodigoBarras="True"
+                                     ToolTip="Léalo o tecléelo (la API lo pide si el producto lleva número de serie)" />
+
+                            <TextBlock Grid.Row="3" Text="Hueco (opcional):" VerticalAlignment="Center" Margin="0,0,6,4"
+                                       Visibility="{Binding ConHuecoDonante, Converter={StaticResource BoolAVisibilidad}}" />
+                            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,4"
+                                        Visibility="{Binding ConHuecoDonante, Converter={StaticResource BoolAVisibilidad}}"
+                                        ToolTip="De dónde sale la unidad en Algete; si no lo dice, la API propone uno">
+                                <TextBox Width="45" Text="{Binding PasilloDonante, UpdateSourceTrigger=PropertyChanged}" ToolTip="Pasillo" Margin="0,0,4,0" />
+                                <TextBox Width="45" Text="{Binding FilaDonante, UpdateSourceTrigger=PropertyChanged}" ToolTip="Fila" Margin="0,0,4,0" />
+                                <TextBox Width="45" Text="{Binding ColumnaDonante, UpdateSourceTrigger=PropertyChanged}" ToolTip="Columna" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="4" Text="Pieza:" VerticalAlignment="Center" Margin="0,0,6,4" />
+                            <StackPanel Grid.Row="4" Grid.Column="1" Margin="0,0,0,4">
+                                <TextBox Width="140" HorizontalAlignment="Left" Text="{Binding PiezaTexto, UpdateSourceTrigger=PropertyChanged}"
+                                         escaner:LectorCodigoBarras.AceptaCodigoBarras="True"
+                                         ToolTip="Cualquier producto: referencia o código de barras" />
+                                <ComboBox Margin="0,4,0,0" ItemsSource="{Binding PiezasPropuestas}" SelectedItem="{Binding PiezaPropuesta}" DisplayMemberPath="Texto"
+                                          Visibility="{Binding HayPiezasPropuestas, Converter={StaticResource BoolAVisibilidad}}"
+                                          ToolTip="Las que ya se han sacado otras veces de este producto (se puede sacar cualquier otra)" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="5" Text="Cantidad:" VerticalAlignment="Center" Margin="0,0,6,4" />
+                            <TextBox Grid.Row="5" Grid.Column="1" Width="60" HorizontalAlignment="Left" Margin="0,0,0,4"
+                                     Text="{Binding CantidadTexto, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <TextBlock Grid.Row="6" Text="Pedido (opcional):" VerticalAlignment="Center" Margin="0,0,6,4" />
+                            <TextBox Grid.Row="6" Grid.Column="1" Width="100" HorizontalAlignment="Left" Margin="0,0,0,4"
+                                     Text="{Binding PedidoTexto, UpdateSourceTrigger=PropertyChanged}" ToolTip="El pedido para el que se saca la pieza" />
+
+                            <TextBlock Grid.Row="7" Text="Dónde se deja:" VerticalAlignment="Center" Margin="0,0,6,4" />
+                            <TextBox Grid.Row="7" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,0,0,4"
+                                     Text="{Binding HuecoDestino, UpdateSourceTrigger=PropertyChanged}" escaner:LectorCodigoBarras.AceptaCodigoBarras="True"
+                                     ToolTip="Opcional: el hueco de la zona de incompletos donde se deja la unidad (por ejemplo 050001002)" />
+
+                            <TextBlock Grid.Row="8" Text="Comentario:" VerticalAlignment="Center" Margin="0,0,6,4" />
+                            <TextBox Grid.Row="8" Grid.Column="1" Margin="0,0,0,4" Text="{Binding ComentarioSacar, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
+                            <Button Content="Comprobar" Command="{Binding ComprobarSacarCommand}" Padding="12,2" Margin="0,0,6,0"
+                                    ToolTip="La API lo comprueba, propone el hueco y dice lo que apuntará. No guarda nada." />
+                            <Button Content="Confirmar" Command="{Binding ConfirmarSacarCommand}" Padding="12,2" Margin="0,0,6,0" FontWeight="SemiBold"
+                                    ToolTip="Saca la pieza tal como se ha comprobado e imprime la etiqueta «INCOMPLETO»" ToolTipService.ShowOnDisabled="True" />
+                            <Button Content="Cancelar" Command="{Binding CancelarSacarCommand}" Padding="12,2" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ResultadoSacar}" TextWrapping="Wrap" Foreground="Gray" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <TextBlock Grid.Row="3" Text="{Binding Mensaje}" TextWrapping="Wrap" Margin="0,8,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HayError}" Value="True">
+                            <Setter Property="Foreground" Value="#B00020" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Grid>
+</UserControl>

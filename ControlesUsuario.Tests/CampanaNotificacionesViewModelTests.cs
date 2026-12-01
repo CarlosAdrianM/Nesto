@@ -687,6 +687,24 @@ namespace ControlesUsuario.Tests
         }
 
         [TestMethod]
+        public void ParametrosProductoIncompleto_LlevaLaFicha_YSinIdSoloAbre()
+        {
+            // Nesto#653 (NestoAPI#902): el aviso a Compras abre «Unidades incompletas» con esa ficha
+            ParametrosNavegacion p = CampanaNotificacionesViewModel.ParametrosProductoIncompleto(new NotificacionBuzon
+            {
+                Datos = new Dictionary<string, string> { ["tipo"] = NotificacionBuzon.TIPO_PRODUCTO_INCOMPLETO, ["id"] = "7" }
+            });
+            Assert.AreEqual(7, p.GetValue<int>(NotificacionBuzon.PARAMETRO_PRODUCTO_INCOMPLETO_ID));
+
+            ParametrosNavegacion sinId = CampanaNotificacionesViewModel.ParametrosProductoIncompleto(new NotificacionBuzon
+            {
+                Datos = new Dictionary<string, string> { ["tipo"] = NotificacionBuzon.TIPO_PRODUCTO_INCOMPLETO }
+            });
+            Assert.AreEqual(0, sinId.Count);
+            Assert.AreEqual(0, CampanaNotificacionesViewModel.ParametrosProductoIncompleto(null).Count);
+        }
+
+        [TestMethod]
         public void ParametrosRecogidaSolicitada_SinEmpresaNiId_PoneLa1YNoInventaElId()
         {
             ParametrosNavegacion p = CampanaNotificacionesViewModel.ParametrosRecogidaSolicitada(new NotificacionBuzon

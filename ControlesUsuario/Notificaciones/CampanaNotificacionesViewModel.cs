@@ -642,6 +642,13 @@ namespace ControlesUsuario.Notificaciones
                 _navegacion.RequestNavigate(REGION_PRINCIPAL, NotificacionBuzon.VISTA_ENVIOS_PROVEEDOR_POR_ASIGNAR, ParametrosCompraSeguimientoPorAsignar(item.Notificacion));
                 return;
             }
+            // Nesto#653 (NestoAPI#902): el aviso de una unidad incompleta (a Compras) abre «Unidades incompletas» con esa ficha
+            if (item.Notificacion.Tipo == NotificacionBuzon.TIPO_PRODUCTO_INCOMPLETO && _navegacion != null)
+            {
+                PanelAbierto = false;
+                _navegacion.RequestNavigate(REGION_PRINCIPAL, NotificacionBuzon.VISTA_PRODUCTOS_INCOMPLETOS, ParametrosProductoIncompleto(item.Notificacion));
+                return;
+            }
             // NestoAPI#880 (corte 2): el aviso de bultos pendientes de entregas incompletas abre su lista
             if (item.Notificacion.Tipo == NotificacionBuzon.TIPO_BULTOS_PENDIENTES_REPARTO && _navegacion != null)
             {
@@ -732,6 +739,18 @@ namespace ControlesUsuario.Notificaciones
             if (id.HasValue && id.Value > 0)
             {
                 parametros.Add(NotificacionBuzon.PARAMETRO_AUTORIZACION_PEDIDO_ID, id.Value);
+            }
+            return parametros;
+        }
+
+        /// <summary>Nesto#653: la ficha del aviso (Datos["id"]), para que la pantalla la deje elegida. Sin id (o no numérico), vacío: solo se abre.</summary>
+        internal static ParametrosNavegacion ParametrosProductoIncompleto(NotificacionBuzon notificacion)
+        {
+            var parametros = new ParametrosNavegacion();
+            int? id = notificacion?.DatoEntero("id");
+            if (id.HasValue && id.Value > 0)
+            {
+                parametros.Add(NotificacionBuzon.PARAMETRO_PRODUCTO_INCOMPLETO_ID, id.Value);
             }
             return parametros;
         }

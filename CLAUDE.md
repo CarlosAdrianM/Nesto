@@ -327,6 +327,25 @@ WPF control for customer selection with:
   existencias releídas. 409: se releen las existencias, el ensayo deja de valer y se pide comprobar otra vez (clave nueva).
 - Tests: Producto.Tests `AlmacenesFicticiosTests.cs` (servicio y ViewModel: lista, existencias, sin permiso, 400/403/404/409, doble clic).
 
+### Unidades incompletas y «Sacar una pieza» (Nesto#653, gemela de NestoAPI#902, 01/12/26)
+- Sacar una pieza de un producto (el cable 43415 de un Depiblend 40252) sin que sea un inventario: la unidad pasa al almacén de incompletos
+  (INC) y deja de contar como disponible. Contrato en NestoAPI `docs/claude/inventario-stock.md` («Productos incompletos»).
+- Dónde: Productos › Almacén › «Unidades incompletas» (cinta) y menú lateral Almacén y envíos › Almacén. Botón para Almacén, Compras, Tiendas,
+  Dirección e Informática (`ProductosIncompletosViewModel.PuedeUsarProductosIncompletos`); qué ve y qué puede hacer cada uno lo dice la API
+  (Compras solo consulta, las tiendas lo suyo): Nesto no repite permisos ni validaciones y enseña sus mensajes tal cual.
+  Módulo Producto: `ProductosIncompletosView` + `ProductosIncompletosViewModel`, `IServicioProductosIncompletos` (errores como
+  `ProductosIncompletosApiException`, `HaCambiado` = 409).
+- Listado: «Solo las vivas», almacén y producto; columnas producto, nº de serie, «Le falta» (pieza y cantidad), días, pedido, valor PVP, dónde,
+  estado; total de unidades y valor inmovilizado. Sobre una ficha viva: «Completar» (hueco de la PIEZA, opcional y solo en Algete),
+  «Dar de baja» (motivo) — los dos con «Comprobar» (ensayo) y «Confirmar» — y «Reimprimir etiqueta».
+- «Sacar una pieza»: almacén (las tiendas, el suyo por AlmacénPedidoVta), donante por referencia o código de barras (Intro: lo busca y
+  propone `PiezasSacadas`), nº de serie, hueco del donante (Algete, opcional), pieza (cualquiera), cantidad, pedido, dónde se deja
+  (HuecoDestino) y comentario. «Comprobar» sin Clave; «Confirmar» con la Clave creada en el ensayo (doble clic o reintento tras fallo de red
+  = la misma ficha); tocar cualquier campo invalida el ensayo. Hecho: «Hecha la ficha N (INCN).» + `Mensaje` + `Etiqueta.Mensaje`.
+- Campana `ProductoIncompleto` (a Compras): abre la ventana con `Datos.id` elegido (si no entra en los filtros, la lee sola con GET {id}).
+- Tests: Producto.Tests `ProductosIncompletosTests.cs` (servicio y ViewModel: normal, sin permiso, 409, doble clic, reintento con la misma
+  clave); ControlesUsuario.Tests `ParametrosProductoIncompleto`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

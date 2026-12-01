@@ -54,6 +54,9 @@
                 <!-- Nesto#651 (NestoAPI#894): lo que tiene cada almacén ficticio y meter o sacar contra el almacén propio (sustituye a Nesto viejo) -->
                 <RibbonButton Label="Almacenes ficticios" ToolTip="Lo que tiene cada almacén ficticio (de vendedores, PRV, AMZ…) y entregar o recoger contra su almacén"
                               LargeImageSource="Images/Diarios.png" Command="{Binding AbrirAlmacenesFicticiosCommand}" />
+                <!-- Nesto#653 (NestoAPI#902): unidades de las que se ha sacado una pieza, y «Sacar una pieza» sin que sea un inventario -->
+                <RibbonButton Label="Unidades incompletas" ToolTip="Las unidades a las que les falta una pieza (completar, dar de baja, etiqueta) y «Sacar una pieza»"
+                              LargeImageSource="Images/Diarios.png" Command="{Binding AbrirProductosIncompletosCommand}" />
             </RibbonGroup>
             <!-- Nesto#529 (NestoAPI#631): solo Compras y Dirección ven las propuestas de stock -->
             <!-- Nesto#636: el grupo también para Informática (los envíos por asignar); Propuestas solo para Dirección (17/11/26); Cambiar estado, Compras y Dirección -->
