@@ -184,6 +184,23 @@ namespace ControlesUsuario.Tests
         }
 
         [TestMethod]
+        public async Task SiLaResuelveOtro_ElAvisoAutorizacionPedidoCerradaLaQuitaDeLaLista()
+        {
+            // Nesto#657 (01/12/26): la API guarda «AutorizacionPedidoCerrada» en la campana de los demás que podían autorizarla y eso
+            // manda «hayNotificacionesNuevas»: con esa señal se vuelve a leer y la que ya no está pendiente desaparece del aviso
+            Devuelve(Solicitud(8, "15191", 100M, HOY, @"NUEVAVISION\Paloma", puedeAutorizar: true, puedeAnular: false));
+            var vm = Crear();
+            await vm.Activar();
+            Assert.IsTrue(vm.HayPendientes);
+
+            Devuelve(Solicitud(8, "15191", 100M, HOY, @"NUEVAVISION\Paloma", puedeAutorizar: false, puedeAnular: false, estado: "Autorizada"));
+            avisos.HayNotificacionesNuevas += Raise.WithEmpty();
+
+            Assert.IsFalse(vm.HayPendientes);
+            Assert.AreEqual(0, vm.Solicitudes.Count);
+        }
+
+        [TestMethod]
         public async Task ActivarDosVeces_NoSeSuscribeDosVeces()
         {
             Devuelve();

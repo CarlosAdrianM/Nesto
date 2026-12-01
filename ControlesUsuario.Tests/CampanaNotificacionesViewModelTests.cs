@@ -440,6 +440,38 @@ namespace ControlesUsuario.Tests
         }
 
         [TestMethod]
+        public async Task PulsarAutorizacionPedidoCerrada_ConElPedidoCreado_AbreEsePedidoSinPreguntar()
+        {
+            // Nesto#657 (01/12/26): la ha autorizado OTRO y la API manda el pedido creado (AutorizacionesPedido.CerradaParaLosDemas)
+            await PulsarAutorizacionPedido(new Dictionary<string, string>
+            {
+                ["tipo"] = "AutorizacionPedidoCerrada", ["id"] = "7", ["estado"] = "Autorizada", ["empresa"] = "3", ["pedido"] = "931200"
+            });
+
+            Assert.IsFalse(vm.PanelAbierto);
+            A.CallTo(() => abridorPedidos.Abrir("3", 931200)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(A<string>._, A<string>._)).MustNotHaveHappened();
+            A.CallTo(() => navegacion.RequestNavigate(A<string>._, A<string>._, A<ParametrosNavegacion>._)).MustNotHaveHappened();
+        }
+
+        [DataTestMethod]
+        [DataRow("Denegada")]
+        [DataRow("Anulada")]
+        public async Task PulsarAutorizacionPedidoCerrada_SinPedido_AbreLaVentanaDeAutorizacionesEnEsaSolicitud(string estado)
+        {
+            ParametrosNavegacion parametros = null;
+            A.CallTo(() => navegacion.RequestNavigate("MainRegion", "AutorizacionesPedidoView", A<ParametrosNavegacion>._))
+                .Invokes((string _, string _, ParametrosNavegacion p) => parametros = p);
+
+            await PulsarAutorizacionPedido(new Dictionary<string, string> { ["tipo"] = "AutorizacionPedidoCerrada", ["id"] = "8", ["estado"] = estado, ["empresa"] = "1" });
+
+            Assert.IsFalse(vm.PanelAbierto);
+            Assert.AreEqual(8, parametros.GetValue<int>("id"));
+            A.CallTo(() => abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
+            Assert.IsFalse(vm.Notificaciones[0].Desplegada, "No se queda solo desplegada, como un tipo desconocido");
+        }
+
+        [TestMethod]
         public async Task PulsarLaConsultaDeReembolso_AbreElDialogoParaContestar_EnEsePedido()
         {
             // Nesto#568 (NestoAPI#734): Administración contesta en el diálogo, no se abre el pedido suelto

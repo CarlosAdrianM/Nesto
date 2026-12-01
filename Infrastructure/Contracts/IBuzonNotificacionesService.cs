@@ -142,6 +142,13 @@ namespace Nesto.Infrastructure.Contracts
         /// si se autorizó, Datos["pedido"] con el pedido creado.
         /// </summary>
         public const string TIPO_AUTORIZACION_PEDIDO_RESUELTA = "AutorizacionPedidoResuelta";
+        /// <summary>
+        /// Nesto#657 (AutorizacionesPedido.TIPO_CERRADA de la API, 01/12/26): a los DEMÁS que podían autorizar una solicitud, cuando otro la
+        /// autoriza o la deniega o quien la pidió la anula («… ya lo ha autorizado Carlos: es el pedido 931200.»). Trae Datos["id"],
+        /// Datos["estado"], Datos["empresa"] y, si se creó el pedido, Datos["pedido"]: con pedido se abre el pedido; sin él, la ventana
+        /// <see cref="VISTA_AUTORIZACIONES_PEDIDO"/> en esa solicitud.
+        /// </summary>
+        public const string TIPO_AUTORIZACION_PEDIDO_CERRADA = "AutorizacionPedidoCerrada";
         public const string ESTADO_AUTORIZACION_PEDIDO_AUTORIZADA = "Autorizada";
         public const string ESTADO_AUTORIZACION_PEDIDO_DENEGADA = "Denegada";
         /// <summary>Novedades 1258: la ventana (módulo Cliente) «Autorizaciones de pedidos».</summary>

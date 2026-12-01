@@ -669,6 +669,24 @@ namespace ControlesUsuario.Notificaciones
                 _navegacion.RequestNavigate(REGION_PRINCIPAL, NotificacionBuzon.VISTA_AUTORIZACIONES_PEDIDO, ParametrosAutorizacionPedido(item.Notificacion));
                 return;
             }
+            // Nesto#657 (01/12/26): la solicitud la ha resuelto OTRO. Si se creó el pedido, se abre ese pedido (sin preguntar: no es suyo,
+            // solo se informa); si no (denegada o anulada), la ventana «Autorizaciones de pedidos» en esa solicitud.
+            if (item.Notificacion.Tipo == NotificacionBuzon.TIPO_AUTORIZACION_PEDIDO_CERRADA)
+            {
+                if (item.Notificacion.DatoEntero("pedido") is int pedidoCerrada && pedidoCerrada > 0 && _abridorPedidos != null)
+                {
+                    PanelAbierto = false;
+                    string empresaCerrada = item.Notificacion.Dato("empresa");
+                    _abridorPedidos.Abrir(string.IsNullOrWhiteSpace(empresaCerrada) ? EMPRESA_POR_DEFECTO : empresaCerrada.Trim(), pedidoCerrada);
+                    return;
+                }
+                if (_navegacion != null)
+                {
+                    PanelAbierto = false;
+                    _navegacion.RequestNavigate(REGION_PRINCIPAL, NotificacionBuzon.VISTA_AUTORIZACIONES_PEDIDO, ParametrosAutorizacionPedido(item.Notificacion));
+                    return;
+                }
+            }
             // NestoAPI#555: cualquier aviso que hable de un pedido (el picking con importe, el NIF incorrecto...)
             // abre ese pedido. Va detrás de los tipos con destino propio.
             int? pedido = item.Notificacion.DatoEntero("pedido");
