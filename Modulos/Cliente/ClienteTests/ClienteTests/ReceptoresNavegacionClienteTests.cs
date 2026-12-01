@@ -65,6 +65,32 @@ namespace ClienteTests
             A.CallTo(() => _servicio.LeerClienteCrear(A<string>._, A<string>._, A<string>._)).MustNotHaveHappened();
         }
 
+        /// <summary>Sugerencia 1538: el selector de clientes sin resultados abre el alta con lo buscado en su campo.</summary>
+        [TestMethod]
+        public void CrearCliente_AlLlegarDesdeUnaBusquedaSinResultados_RellenaTelefonoCorreoONombre()
+        {
+            _vm.AlLlegar(ControlesUsuario.AltaClienteDesdeBusqueda.Parametros("631932693"));
+            Assert.AreEqual("631932693", _vm.ClienteTelefono);
+            Assert.IsNull(_vm.ClienteNombre);
+
+            var otra = new CrearClienteViewModel(A.Fake<IServicioNavegacion>(), A.Fake<IConfiguracion>(), _servicio, new WeakReferenceMessenger(), A.Fake<IServicioDialogos>());
+            otra.AlLlegar(ControlesUsuario.AltaClienteDesdeBusqueda.Parametros("ana@peluqueria.es"));
+            Assert.AreEqual("ana@peluqueria.es", System.Linq.Enumerable.First(otra.PersonasContacto).CorreoElectronico);
+
+            var tercera = new CrearClienteViewModel(A.Fake<IServicioNavegacion>(), A.Fake<IConfiguracion>(), _servicio, new WeakReferenceMessenger(), A.Fake<IServicioDialogos>());
+            tercera.AlLlegar(ControlesUsuario.AltaClienteDesdeBusqueda.Parametros("Peluquería Ana"));
+            Assert.AreEqual("Peluquería Ana", tercera.ClienteNombre);
+            A.CallTo(() => _servicio.LeerClienteCrear(A<string>._, A<string>._, A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public void CrearCliente_AlLlegarDesdeUnaBusqueda_NoPisaLoQueYaEstabaEscrito()
+        {
+            _vm.ClienteTelefono = "916280000";
+            _vm.AlLlegar(ControlesUsuario.AltaClienteDesdeBusqueda.Parametros("631932693"));
+            Assert.AreEqual("916280000", _vm.ClienteTelefono);
+        }
+
         [TestMethod]
         public void CrearCliente_AlLlegarSinParametros_NoTocaNada()
         {

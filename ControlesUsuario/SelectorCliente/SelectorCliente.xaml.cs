@@ -135,6 +135,8 @@ namespace ControlesUsuario
                     vm.Configuracion = Configuracion;
                 }
             };
+            // Sugerencia 1538: el cliente dado de alta desde «Dar de alta un cliente nuevo» queda elegido, como si se hubiera tecleado su número
+            vm.ClienteDadoDeAlta += AlDarDeAltaCliente;
             vm.listaClientes.HayQueCargarDatos += () => {
                 // Por aquí entra cuando buscamos un cliente en el selector directamente
                 vm.cargarCliente(Empresa, txtFiltro.Text, null);
@@ -157,7 +159,46 @@ namespace ControlesUsuario
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
-        
+
+        /// <summary>
+        /// Sugerencia 1538: el alta pedida desde este selector ha creado el cliente. Si es de la misma empresa, se elige (Cliente y
+        /// Contacto, que van por binding a la pantalla; el temporizador de siempre lo carga). Si el selector ya no está habilitado (la
+        /// pantalla ya tiene cliente), no se toca.
+        /// </summary>
+        private void AlDarDeAltaCliente(string empresa, string cliente, string contacto)
+        {
+            if (string.IsNullOrWhiteSpace(cliente) || !IsEnabled)
+            {
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(empresa) && !string.IsNullOrWhiteSpace(Empresa) && empresa.Trim() != Empresa.Trim())
+            {
+                return;
+            }
+            Cliente = cliente.Trim();
+            Contacto = contacto?.Trim();
+        }
+
+        /// <summary>
+        /// Sugerencia 1538: si la búsqueda no encuentra a nadie, se ofrece «Dar de alta un cliente nuevo» (con lo escrito en su campo).
+        /// Por defecto False: solo el mensaje. Hoy solo lo pone el selector del pedido nuevo (detalle del pedido).
+        /// </summary>
+        public bool OfrecerAltaCliente
+        {
+            get { return (bool)GetValue(OfrecerAltaClienteProperty); }
+            set { SetValue(OfrecerAltaClienteProperty, value); }
+        }
+
+        public static readonly DependencyProperty OfrecerAltaClienteProperty =
+            DependencyProperty.Register(nameof(OfrecerAltaCliente), typeof(bool), typeof(SelectorCliente),
+              new FrameworkPropertyMetadata(false, (d, e) =>
+              {
+                  if (d is SelectorCliente selector && selector.DataContext is SelectorClienteViewModel vmSelector)
+                  {
+                      vmSelector.OfrecerAltaCliente = (bool)e.NewValue;
+                  }
+              }));
+
         
 
         #region "Campos de la Vista"

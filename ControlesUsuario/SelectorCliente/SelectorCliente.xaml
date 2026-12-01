@@ -66,8 +66,18 @@
                 </TextBlock>
             </DockPanel>
             <controles:BarraFiltro Grid.Row="1" x:Name="txtFiltro" ListaItems="{Binding listaClientes}" ItemSeleccionado="{Binding listaClientes.ElementoSeleccionado}" KeyUp="txtFiltro_KeyUp"></controles:BarraFiltro>
-            <StackPanel Grid.Row="2" Name="pnlCargando" Visibility="{Binding visibilidadCargando, Converter={StaticResource BoolToVisibilityConverter}}">
-                <TextBlock Text="Descargando Clientes del Servidor..." FontWeight="Light" FontSize="10" Foreground="Blue"></TextBlock>
+            <StackPanel Grid.Row="2">
+                <StackPanel Name="pnlCargando" Visibility="{Binding visibilidadCargando, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="Buscando clientes en el servidor..." FontWeight="Light" FontSize="10" Foreground="Blue"></TextBlock>
+                </StackPanel>
+                <!-- Sugerencia 1538: la búsqueda no ha encontrado a nadie; se dice (antes no decía nada) y, donde la pantalla lo ofrece, el alta -->
+                <StackPanel x:Name="pnlNoEncontrado" Margin="0,2,0,2" Visibility="{Binding HayNoEncontrado, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="{Binding TextoNoEncontrado}" TextWrapping="Wrap" Foreground="DarkRed"/>
+                    <Button Content="Dar de alta un cliente nuevo" HorizontalAlignment="Left" Margin="0,3,0,0" Padding="6,1"
+                            Command="{Binding DarDeAltaClienteCommand}"
+                            ToolTip="Abre «Crear Cliente» con lo que ha escrito; al crearlo, queda elegido aquí"
+                            Visibility="{Binding PuedeDarDeAlta, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                </StackPanel>
             </StackPanel>
             <!-- Sugerencia 1331: con MostrarNombreYDireccion = False (detalle del pedido, que los pinta en grande fuera) no se ven aquí -->
             <Grid Grid.Row="3" x:Name="pnlNombreYDireccion">

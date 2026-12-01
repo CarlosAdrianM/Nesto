@@ -1238,6 +1238,55 @@ namespace Nesto.Modulos.Cliente
                 ClienteNombre = parametros.GetValue<object>("nombreParameter").ToString();
                 await GoToDatosGenerales();
             }
+
+            RellenarAltaDesdeBusqueda(parametros);
+        }
+
+        /// <summary>
+        /// Sugerencia 1538: «Dar de alta un cliente nuevo» desde el selector de clientes que no ha encontrado a nadie trae lo buscado
+        /// (teléfono, correo o nombre: <see cref="ControlesUsuario.AltaClienteDesdeBusqueda"/>). Solo en un alta (la pestaña se
+        /// reutiliza: si está modificando un cliente no se toca) y solo en los campos vacíos (no pisa lo que ya estuviera escribiendo).
+        /// </summary>
+        internal void RellenarAltaDesdeBusqueda(ParametrosNavegacion parametros)
+        {
+            if (parametros == null || EsUnaModificacion)
+            {
+                return;
+            }
+            string telefono = parametros.GetValue<object>(ControlesUsuario.AltaClienteDesdeBusqueda.PARAMETRO_TELEFONO)?.ToString();
+            string correo = parametros.GetValue<object>(ControlesUsuario.AltaClienteDesdeBusqueda.PARAMETRO_CORREO)?.ToString();
+            string nombre = parametros.GetValue<object>(ControlesUsuario.AltaClienteDesdeBusqueda.PARAMETRO_NOMBRE)?.ToString();
+            if (!string.IsNullOrWhiteSpace(telefono) && string.IsNullOrWhiteSpace(ClienteTelefono))
+            {
+                ClienteTelefono = telefono.Trim();
+            }
+            if (!string.IsNullOrWhiteSpace(nombre) && string.IsNullOrWhiteSpace(ClienteNombre))
+            {
+                ClienteNombre = nombre.Trim();
+            }
+            if (!string.IsNullOrWhiteSpace(correo))
+            {
+                if (PersonasContacto == null)
+                {
+                    PersonasContacto = new ObservableCollection<PersonaContactoDTO>();
+                }
+                PersonaContactoDTO primera = PersonasContacto.FirstOrDefault();
+                if (primera == null)
+                {
+                    PersonasContacto.Add(new PersonaContactoDTO { CorreoElectronico = correo.Trim() });
+                }
+                else if (string.IsNullOrWhiteSpace(primera.CorreoElectronico))
+                {
+                    // Se sustituye (no se cambia la propiedad): PersonaContactoDTO no avisa de sus cambios y la rejilla no lo vería
+                    PersonasContacto[0] = new PersonaContactoDTO
+                    {
+                        Numero = primera.Numero,
+                        Nombre = primera.Nombre,
+                        CorreoElectronico = correo.Trim(),
+                        FacturacionElectronica = primera.FacturacionElectronica
+                    };
+                }
+            }
         }
 
         /// <summary>

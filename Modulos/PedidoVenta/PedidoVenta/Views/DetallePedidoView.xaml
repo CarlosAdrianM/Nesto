@@ -275,8 +275,10 @@
                                         </Hyperlink>
                                     </TextBlock>
                                     <TextBlock Text="Cliente: "></TextBlock>
+                                    <!-- Sugerencia 1538: en el pedido nuevo, si no encuentra a nadie, ofrece «Dar de alta un cliente nuevo» -->
                                     <controles:SelectorCliente Name="txtSelectorCliente"
                                                                Empresa="1"
+                                                               OfrecerAltaCliente="True"
                                                                MostrarNombreYDireccion="False"
                                                                Contacto="{Binding DataContext.pedido.contacto, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                Cliente="{Binding DataContext.pedido.cliente, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=UserControl}}"
