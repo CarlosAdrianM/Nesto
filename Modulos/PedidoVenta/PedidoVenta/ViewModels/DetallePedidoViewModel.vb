@@ -4419,6 +4419,7 @@ Public Class DetallePedidoViewModel
                     _servirPendienteAlCargar, Nothing)
             End If
             OnPropertyChanged(NameOf(EsModoFacturacionTodoAhora))
+            NotificarAvisoTodoAhora() ' Carlos 01/12/26: solo mientras siga elegido «Todo ahora»
             _peticionesModosFacturacion.Programar() ' NestoAPI#688: la casilla solo se enseña con «Todo ahora»
         End If
 
@@ -4683,6 +4684,55 @@ Public Class DetallePedidoViewModel
             Return Not String.IsNullOrWhiteSpace(AvisoModoFacturacion)
         End Get
     End Property
+
+    Private _avisoTodoAhoraApi As String
+    ''' <summary>
+    ''' Carlos 01/12/26 (pedidos 931412, 931784, 931867): lo que dice la API (OpcionesModos, Facturacion.AvisoTodoAhora) de un pedido
+    ''' que pasa a «Todo ahora» con el albarán ya hecho: qué se factura ahora y qué cuando pase por el picking. Solo se enseña
+    ''' mientras «Todo ahora» siga elegido.
+    ''' </summary>
+    Public ReadOnly Property AvisoTodoAhora As String
+        Get
+            Return If(EsModoFacturacionTodoAhora AndAlso Not String.IsNullOrWhiteSpace(_avisoTodoAhoraApi), _avisoTodoAhoraApi, Nothing)
+        End Get
+    End Property
+
+    Public ReadOnly Property HayAvisoTodoAhora As Boolean
+        Get
+            Return Not String.IsNullOrWhiteSpace(AvisoTodoAhora)
+        End Get
+    End Property
+
+    Friend Sub PonerAvisoTodoAhora(texto As String)
+        _avisoTodoAhoraApi = texto
+        NotificarAvisoTodoAhora()
+    End Sub
+
+    Private Sub NotificarAvisoTodoAhora()
+        OnPropertyChanged(NameOf(AvisoTodoAhora))
+        OnPropertyChanged(NameOf(HayAvisoTodoAhora))
+    End Sub
+
+    ''' <summary>
+    ''' Nesto#658 (pedido 931867): por qué no se puede elegir cada modo de facturación deshabilitado («Por entregas» con plazos
+    ''' distintos de la ficha), visible bajo el combo y no solo en el tooltip de la opción. Nothing si se pueden elegir todos.
+    ''' </summary>
+    Public ReadOnly Property TextoModosFacturacionNoPermitidos As String
+        Get
+            Return _selectorModosFacturacion.TextoMotivosNoPermitidos()
+        End Get
+    End Property
+
+    Public ReadOnly Property HayModosFacturacionNoPermitidos As Boolean
+        Get
+            Return Not String.IsNullOrWhiteSpace(TextoModosFacturacionNoPermitidos)
+        End Get
+    End Property
+
+    Private Sub NotificarModosFacturacionNoPermitidos()
+        OnPropertyChanged(NameOf(TextoModosFacturacionNoPermitidos))
+        OnPropertyChanged(NameOf(HayModosFacturacionNoPermitidos))
+    End Sub
 
     ''' <summary>NestoAPI#542: el pedido es una nota de entrega creada sola con lo pendiente de otro pedido.</summary>
     Public ReadOnly Property HayPedidoOrigen As Boolean
@@ -5140,6 +5190,8 @@ Public Class DetallePedidoViewModel
         _modoFacturacionElegidoEnEstaEdicion = False
         AvisoModoFacturacion = Nothing
         _selectorModosFacturacion.Aplicar(Nothing)
+        NotificarModosFacturacionNoPermitidos() ' Nesto#658
+        PonerAvisoTodoAhora(Nothing) ' Carlos 01/12/26
         FacturacionVisible = True
         _modoFacturacionAlCargar = pedido?.ModoFacturacion
         _servirPendienteAlCargar = pedido?.Model?.servirPendienteAlHaberStock
@@ -5200,6 +5252,7 @@ Public Class DetallePedidoViewModel
         ActualizarModoActualSelector() ' Sugerencia 1340: el 6 y su explicación dependen de la respuesta
         AplicarModosFacturacionPermitidos(opciones?.Facturacion)
         FacturacionVisible = If(opciones?.Facturacion Is Nothing, True, opciones.Facturacion.Visible)
+        PonerAvisoTodoAhora(TryCast(opciones?.Facturacion, OpcionesFacturacionDTO)?.AvisoTodoAhora) ' Carlos 01/12/26
         ServirPendienteAlHaberStock.Aplicar(opciones?.ServirPendienteAlHaberStock)
     End Sub
 
@@ -5212,6 +5265,7 @@ Public Class DetallePedidoViewModel
     ''' </summary>
     Friend Sub AplicarModosFacturacionPermitidos(sugerencia As ModoFacturacionSugeridoDTO)
         _selectorModosFacturacion.Aplicar(sugerencia)
+        NotificarModosFacturacionNoPermitidos() ' Nesto#658: el motivo, visible bajo el combo
         If sugerencia Is Nothing OrElse pedido Is Nothing OrElse Not ModosFacturacion.EsValido(sugerencia.Modo) Then
             Return
         End If

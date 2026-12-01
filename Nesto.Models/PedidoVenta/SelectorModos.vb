@@ -71,6 +71,19 @@ Public Class SelectorModos
         Return Opciones.Any(Function(o) o.Codigo = modo AndAlso o.Habilitado)
     End Function
 
+    ''' <summary>
+    ''' Nesto#658 (pedido 931867): por qué no se puede elegir cada modo deshabilitado (el que se ve en el combo), para enseñarlo
+    ''' debajo del combo y no solo en el tooltip de la opción: «“Por entregas” no se puede elegir: los plazos de pago no son los
+    ''' de la ficha…». Uno por línea; Nothing si todos se pueden elegir o la API no dice por qué.
+    ''' </summary>
+    Public Function TextoMotivosNoPermitidos() As String
+        Dim lineas As List(Of String) = Opciones.
+            Where(Function(o) o.Visible AndAlso Not o.Habilitado AndAlso Not String.IsNullOrWhiteSpace(o.MotivoNoPermitido)).
+            Select(Function(o) $"«{o.Nombre}» no se puede elegir: {o.MotivoNoPermitido.Trim()}").
+            ToList()
+        Return If(lineas.Any(), String.Join(Environment.NewLine, lineas), Nothing)
+    End Function
+
     ''' <summary>Por qué no vale un modo, según la API (Nothing si no lo dice).</summary>
     Public Shared Function MotivoDe(sugerencia As ISugerenciaModos, modo As Byte) As String
         Return sugerencia?.MotivoDe(modo)

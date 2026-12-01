@@ -548,7 +548,8 @@
                             <!-- Nesto#476: modo de servicio en vez de la casilla «Servir junto». La validación al
                                  salir de «Todo junto» la dispara el ViewModel al cambiar pedido.ModoServicio. -->
                             <StackPanel Orientation="Horizontal" Margin="0,2">
-                                <TextBlock Text="Servir:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBlock Text="Servir:" VerticalAlignment="Center" Margin="0,0,4,0"
+                                           ToolTip="Cómo se SIRVE el pedido (qué sale del almacén y cuándo). No decide cuándo se factura: eso es «Facturación»."/>
                                 <!-- Nesto#484 / NestoAPI#518: mismas opciones que la plantilla; los modos sin sentido
                                      para el pedido salen deshabilitados con su motivo. -->
                                 <ComboBox ItemsSource="{Binding OpcionesModoServicio}"
@@ -557,7 +558,7 @@
                                           SelectedValue="{Binding pedido.ModoServicio, Mode=TwoWay}"
                                           IsEnabled="{Binding PuedeElegirModoServicio}"
                                           MinWidth="230"
-                                          ToolTip="Cómo se sirve el pedido cuando no hay stock de todo">
+                                          ToolTip="Cómo se SIRVE el pedido cuando no hay stock de todo (antes, la casilla «Servir junto»). No cambia cuándo se factura: eso lo decide «Facturación».">
                                     <ComboBox.ItemContainerStyle>
                                         <Style TargetType="ComboBoxItem">
                                             <Setter Property="IsEnabled" Value="{Binding Habilitado}"/>
@@ -569,6 +570,9 @@
                                     </ComboBox.ItemContainerStyle>
                                 </ComboBox>
                             </StackPanel>
+                            <!-- Nesto#658 (pedido 931867): «Servir junto» se confundía con el modo de facturación. -->
+                            <TextBlock Text="Cómo sale del almacén. No cambia cuándo se factura." Margin="3,0,3,2"
+                                       FontSize="11" Foreground="#555555" TextWrapping="Wrap"/>
                             <!-- Nesto#484: aviso cuando el modo se cambia solo porque el elegido dejó de tener sentido. -->
                             <TextBlock Text="{Binding AvisoModoServicio}" TextWrapping="Wrap" Margin="3,0,3,4"
                                        FontWeight="SemiBold" Foreground="DarkOrange"
@@ -583,14 +587,15 @@
                             <!-- NestoAPI#688: con «Todo junto» la API dice que la facturación no se enseña. -->
                             <StackPanel Orientation="Horizontal" Margin="0,2"
                                         Visibility="{Binding FacturacionVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock Text="Facturación:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBlock Text="Facturación:" VerticalAlignment="Center" Margin="0,0,4,0"
+                                           ToolTip="Cuándo se FACTURA el pedido. No cambia cómo se sirve: eso es «Servir»."/>
                                 <ComboBox ItemsSource="{Binding OpcionesModoFacturacion}"
                                           DisplayMemberPath="Nombre"
                                           SelectedValuePath="Codigo"
                                           SelectedValue="{Binding pedido.ModoFacturacion, Mode=TwoWay}"
                                           IsEnabled="{Binding PuedeElegirModoFacturacion}"
                                           MinWidth="230"
-                                          ToolTip="Cuándo se factura el pedido (antes, la casilla «Mantener junto»)">
+                                          ToolTip="Cuándo se FACTURA el pedido (antes, la casilla «Mantener junto»). «Al completar el pedido» no deja facturar hasta que esté todo en albarán, aunque se haya servido una parte.">
                                     <ComboBox.ItemContainerStyle>
                                         <Style TargetType="ComboBoxItem">
                                             <Setter Property="IsEnabled" Value="{Binding Habilitado}"/>
@@ -600,9 +605,21 @@
                                     </ComboBox.ItemContainerStyle>
                                 </ComboBox>
                             </StackPanel>
+                            <!-- Nesto#658: qué decide este combo (no el de «Servir») y por qué no se puede elegir un modo, a la vista -->
+                            <StackPanel Visibility="{Binding FacturacionVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="Cuándo se factura. No cambia cómo se sirve." Margin="3,0,3,2"
+                                           FontSize="11" Foreground="#555555" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding TextoModosFacturacionNoPermitidos}" TextWrapping="Wrap" Margin="3,0,3,4"
+                                           Foreground="#7A3A00" ToolTip="{Binding TextoModosFacturacionNoPermitidos}"
+                                           Visibility="{Binding HayModosFacturacionNoPermitidos, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            </StackPanel>
                             <TextBlock Text="{Binding AvisoModoFacturacion}" TextWrapping="Wrap" Margin="3,0,3,4"
                                        FontWeight="SemiBold" Foreground="DarkOrange"
                                        Visibility="{Binding HayAvisoModoFacturacion, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <!-- Carlos 01/12/26 (pedidos 931412, 931784, 931867): «Todo ahora» con el albarán ya hecho -->
+                            <TextBlock Text="{Binding AvisoTodoAhora}" TextWrapping="Wrap" Margin="3,0,3,4"
+                                       FontWeight="SemiBold" Foreground="DarkOrange"
+                                       Visibility="{Binding HayAvisoTodoAhora, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                             <TextBlock Text="{Binding AvisoPortesTodoAhora}" TextWrapping="Wrap" Margin="3,0,3,4"
                                        FontStyle="Italic" Foreground="#555555"
                                        Visibility="{Binding EsModoFacturacionTodoAhora, Converter={StaticResource BooleanToVisibilityConverter}}"/>

@@ -41,6 +41,13 @@ Public Class OpcionesFacturacionDTO
     ''' <summary>Por qué no se enseña (tooltip). Nothing si se enseña.</summary>
     Public Property MotivoOculta As String
 
+    ''' <summary>
+    ''' Carlos 01/12/26 (pedidos 931412, 931784, 931867): con «Todo ahora» elegido en un pedido que YA tiene albarán y líneas
+    ''' pendientes sin picking, qué se factura ahora y qué después (OpcionesFacturacionPedidoDTO.AvisoTodoAhora de la API).
+    ''' Nothing si no aplica o la API es anterior.
+    ''' </summary>
+    Public Property AvisoTodoAhora As String
+
     ''' <summary>Nothing si no hay sugerencia; si no, la misma con el combo visible.</summary>
     Public Shared Function Desde(sugerencia As ModoFacturacionSugeridoDTO) As OpcionesFacturacionDTO
         If sugerencia Is Nothing Then
