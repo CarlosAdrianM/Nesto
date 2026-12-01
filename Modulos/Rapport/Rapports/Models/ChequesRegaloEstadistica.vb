@@ -145,17 +145,7 @@ Public Class ChequeRegaloPendiente
 
     Public ReadOnly Property TextoUltimoContacto As String
         Get
-            If Not DiasDesdeUltimoContacto.HasValue Then
-                Return "Sin contacto reciente"
-            End If
-            Select Case DiasDesdeUltimoContacto.Value
-                Case 0
-                    Return "Hablasteis hoy"
-                Case 1
-                    Return "Hablasteis ayer"
-                Case Else
-                    Return $"Hablasteis hace {DiasDesdeUltimoContacto.Value} días"
-            End Select
+            Return TextosContactoCliente.UltimoContacto(DiasDesdeUltimoContacto)
         End Get
     End Property
 

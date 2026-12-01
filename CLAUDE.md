@@ -298,6 +298,17 @@ WPF control for customer selection with:
   no puede llevar ancla); el globo espera a que la línea se vea. Fila en NestoAPI `Scripts/Novedades_1_10_71_0_Globos.sql`.
 - Tests: ViewModels.Tests (`RiesgoImpagosRemesaTests`, región «Qué hacer»), ControlesUsuario.Tests (`GlobosTests`).
 
+### Rapports: pestaña «Cupones» con los cupones de evento sin gastar (sugerencia 1539, Paloma, OK de Carlos 01/12/26)
+- Tercera pestaña del panel de abajo de «Lista de Rapports», calcada de «Cheques regalo»: `GET api/Cupones/Resumen` y `GET api/Cupones/Pendientes`
+  (sin `desde` ni `origen`: todos; contrato en NestoAPI `docs/claude/eventos-cupones.md`, «Cupones pendientes por vendedor»). Permisos: los decide la API.
+- `RapportService.CargarResumenCupones` / `CargarCuponesPendientes` devuelven Nothing con 403, 404 (API anterior: `api/Cupones/{codigo}` contesta 404)
+  o error; el ViewModel deja la pestaña vacía con `TextoAvisoCupones` («Los cupones no están disponibles en este momento.»), sin ventana de error.
+- A diferencia del cheque la pestaña sale siempre; carga perezosa: resumen y pendientes la primera vez que se abre (`MostrandoCupones`), y luego al
+  cambiar de vendedor (desplegable o fila del resumen, el total no) y al volver a la pantalla. Modelos en `Models/CuponesEstadistica.vb`
+  (`CuponPendiente.TextoVigencia`, `CaducaPronto` ≤ 7 días con fondo suave, el que `AunNoVale` atenuado con «Vale desde el dd/MM»).
+- Llamar / WhatsApp crean el rapport como en los cheques (`WhatsAppClienteAsync` común); `TextosContactoCliente.UltimoContacto` común a los dos.
+- Tests: RapportsTests `CuponesRapportsTests` (ViewModel y servicio: normal, vacío, 403/404/500).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

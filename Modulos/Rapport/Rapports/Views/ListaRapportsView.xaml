@@ -190,7 +190,7 @@
                                 <controles:SelectorSubgrupoProducto GrupoSubgrupoSeleccionado="{Binding GrupoSubgrupoSeleccionado}"></controles:SelectorSubgrupoProducto>
                             </StackPanel>
                             
-                            <!-- NestoAPI#593: «Clientes para contactar» y, si hay campaña, «Cheques regalo» (mismo desplegable de vendedor) -->
+                            <!-- NestoAPI#593: «Clientes para contactar» y, si hay campaña, «Cheques regalo»; sugerencia 1539: «Cupones» (mismo desplegable de vendedor) -->
                             <TabControl Grid.Row="2" Grid.RowSpan="2" Margin="0,4,0,0" BorderThickness="0,1,0,0">
                                 <TabItem Header="Clientes para contactar">
                                     <DockPanel>
@@ -368,6 +368,117 @@
                                                                     <Button Content="WhatsApp" Padding="6,1"
                                                                             ToolTip="Abre WhatsApp con su móvil (si tiene) y un rapport de WhatsApp de este cliente"
                                                                             Command="{Binding DataContext.WhatsAppChequeCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                                            CommandParameter="{Binding}"/>
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                        </StackPanel>
+                                    </xctk:BusyIndicator>
+                                </TabItem>
+                                <!-- Sugerencia 1539 (Paloma): los clientes con un cupón de masterclass/evento sin gastar, como «Cheques regalo» -->
+                                <TabItem Header="Cupones" IsSelected="{Binding MostrandoCupones, Mode=TwoWay}">
+                                    <xctk:BusyIndicator IsBusy="{Binding IsLoadingCupones}" BusyContent="Cargando cupones...">
+                                        <StackPanel Width="460">
+                                            <TextBlock Text="{Binding TextoAvisoCupones}" TextWrapping="Wrap" Margin="0,6,0,4"
+                                                       Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
+                                                       Visibility="{Binding HayAvisoCupones, Converter={StaticResource BoolToVis}}"/>
+                                            <DataGrid ItemsSource="{Binding ResumenCupones.FilasConTotal}"
+                                                      SelectedItem="{Binding ResumenCuponesVendedorSeleccionado, Mode=TwoWay}"
+                                                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                                                      SelectionMode="Single" MaxHeight="170" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0"
+                                                      ToolTip="Pincha en un vendedor para ver sus cupones sin gastar">
+                                                <DataGrid.RowStyle>
+                                                    <Style TargetType="DataGridRow">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding EsTotal}" Value="True">
+                                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </DataGrid.RowStyle>
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Vendedor" Binding="{Binding Nombre}" Width="*"/>
+                                                    <DataGridTextColumn Header="Emitidos" Binding="{Binding Emitidos}" Width="Auto"/>
+                                                    <DataGridTextColumn Header="Usados" Binding="{Binding Usados}" Width="Auto">
+                                                        <DataGridTextColumn.HeaderStyle>
+                                                            <Style TargetType="DataGridColumnHeader">
+                                                                <Setter Property="ToolTip" Value="En un pedido o ya servidos"/>
+                                                            </Style>
+                                                        </DataGridTextColumn.HeaderStyle>
+                                                    </DataGridTextColumn>
+                                                    <DataGridTextColumn Header="Pendientes" Binding="{Binding Pendientes}" Width="Auto" FontWeight="Bold">
+                                                        <DataGridTextColumn.HeaderStyle>
+                                                            <Style TargetType="DataGridColumnHeader">
+                                                                <Setter Property="ToolTip" Value="Sin gastar, también los que aún no valen"/>
+                                                            </Style>
+                                                        </DataGridTextColumn.HeaderStyle>
+                                                    </DataGridTextColumn>
+                                                    <DataGridTextColumn Header="Importe pend." Binding="{Binding ImportePendiente, StringFormat={}{0:N2} €, ConverterCulture=es-ES}" Width="Auto">
+                                                        <DataGridTextColumn.HeaderStyle>
+                                                            <Style TargetType="DataGridColumnHeader">
+                                                                <Setter Property="ToolTip" Value="Importe de los cupones pendientes, IVA incluido"/>
+                                                            </Style>
+                                                        </DataGridTextColumn.HeaderStyle>
+                                                    </DataGridTextColumn>
+                                                    <DataGridTextColumn Header="Caducados" Binding="{Binding Caducados}" Width="Auto"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <TextBlock Text="{Binding TextoCuponesPendientes}" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                                            <ListView ItemsSource="{Binding ListaCuponesPendientes}" MaxHeight="330"
+                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="2,4" Width="420">
+                                                            <Grid.Style>
+                                                                <Style TargetType="Grid">
+                                                                    <Style.Triggers>
+                                                                        <!-- El que aún no vale, en gris -->
+                                                                        <DataTrigger Binding="{Binding AunNoVale}" Value="True">
+                                                                            <Setter Property="Opacity" Value="0.55"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Grid.Style>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel Grid.Column="0">
+                                                                <TextBlock Text="{Binding TextoCliente}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                                                <controles:ListaTelefonos Etiqueta="Tel.: " Telefonos="{Binding Telefono}" Margin="0,2,0,0"/>
+                                                                <TextBlock Text="{Binding TextoImporte}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding TextoEvento}"
+                                                                           Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}">
+                                                                    <Run Text="{Binding TextoEvento, Mode=OneWay}"/>
+                                                                    <Run Text=" · "/>
+                                                                    <Run Text="{Binding TextoUltimoContacto, Mode=OneWay}"/>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                                <Border CornerRadius="3" Padding="4,1" Margin="0,0,0,3" HorizontalAlignment="Right">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="Border">
+                                                                            <Style.Triggers>
+                                                                                <!-- Quedan 7 días o menos: resaltado suave -->
+                                                                                <DataTrigger Binding="{Binding CaducaPronto}" Value="True">
+                                                                                    <Setter Property="Background" Value="#FFF3E0"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <TextBlock Text="{Binding TextoVigencia}" FontWeight="SemiBold"/>
+                                                                </Border>
+                                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                                    <Button Content="Llamar" Padding="6,1" Margin="0,0,3,0"
+                                                                            ToolTip="Abre un rapport de teléfono de este cliente"
+                                                                            Command="{Binding DataContext.LlamarCuponCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                                            CommandParameter="{Binding}"/>
+                                                                    <Button Content="WhatsApp" Padding="6,1"
+                                                                            ToolTip="Abre WhatsApp con su móvil (si tiene) y un rapport de WhatsApp de este cliente"
+                                                                            Command="{Binding DataContext.WhatsAppCuponCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
                                                                             CommandParameter="{Binding}"/>
                                                                 </StackPanel>
                                                             </StackPanel>

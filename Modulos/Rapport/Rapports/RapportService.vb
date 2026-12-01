@@ -598,6 +598,45 @@ Public Class RapportService
         End Using
     End Function
 
+    ''' <summary>
+    ''' Sugerencia 1539: GET api/Cupones/Resumen (todos los cupones de la empresa, filtrados por lo que puede ver el usuario).
+    ''' Nothing si la API publicada aún no lo tiene (404), si no deja (403) o si falla: la pestaña «Cupones» lo dice y ya.
+    ''' </summary>
+    Public Async Function CargarResumenCupones() As Task(Of ResumenCupones) Implements IRapportService.CargarResumenCupones
+        Try
+            Using client = _clienteApiFactory.Crear()
+                Dim response As HttpResponseMessage = Await client.GetAsync($"Cupones/Resumen?empresa={Constantes.Empresas.EMPRESA_DEFECTO}")
+                If Not response.IsSuccessStatusCode Then
+                    Return Nothing
+                End If
+                Dim respuesta As String = Await response.Content.ReadAsStringAsync()
+                Return If(String.IsNullOrWhiteSpace(respuesta), Nothing, JsonConvert.DeserializeObject(Of ResumenCupones)(respuesta))
+            End Using
+        Catch ex As Exception
+            Return Nothing
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' Sugerencia 1539: GET api/Cupones/Pendientes?vendedor= (los cupones sin gastar de ese vendedor, el que caduca antes
+    ''' primero). Lista vacía si no hay ninguno; Nothing si la API no lo tiene (404), no deja (403) o falla.
+    ''' </summary>
+    Public Async Function CargarCuponesPendientes(vendedor As String) As Task(Of List(Of CuponPendiente)) Implements IRapportService.CargarCuponesPendientes
+        Try
+            Using client = _clienteApiFactory.Crear()
+                Dim response As HttpResponseMessage = Await client.GetAsync($"Cupones/Pendientes?empresa={Constantes.Empresas.EMPRESA_DEFECTO}&vendedor={Uri.EscapeDataString(If(vendedor, String.Empty).Trim())}")
+                If Not response.IsSuccessStatusCode Then
+                    Return Nothing
+                End If
+                Dim respuesta As String = Await response.Content.ReadAsStringAsync()
+                Dim lista = If(String.IsNullOrWhiteSpace(respuesta), Nothing, JsonConvert.DeserializeObject(Of List(Of CuponPendiente))(respuesta))
+                Return If(lista, New List(Of CuponPendiente))
+            End Using
+        Catch ex As Exception
+            Return Nothing
+        End Try
+    End Function
+
     ''' <summary>NestoAPI#593: el PDF de la factura que generó el cheque (GET api/Facturas, como el extracto de cliente).</summary>
     Public Async Function DescargarFacturaPdf(empresa As String, numeroFactura As String) As Task(Of Byte()) Implements IRapportService.DescargarFacturaPdf
         Using client = _clienteApiFactory.Crear()

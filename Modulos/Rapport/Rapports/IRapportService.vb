@@ -31,6 +31,9 @@ Public Interface IRapportService
     ' NestoAPI#593: estadística del cheque regalo. Resumen: Nothing si no hay campaña o la API no lo tiene.
     Function CargarResumenChequesRegalo() As Task(Of ResumenChequesRegalo)
     Function CargarChequesRegaloPendientes(vendedor As String) As Task(Of List(Of ChequeRegaloPendiente))
+    ' Sugerencia 1539: los cupones de evento sin gastar. Nothing si la API no lo tiene (404), no deja (403) o falla.
+    Function CargarResumenCupones() As Task(Of ResumenCupones)
+    Function CargarCuponesPendientes(vendedor As String) As Task(Of List(Of CuponPendiente))
     Function DescargarFacturaPdf(empresa As String, numeroFactura As String) As Task(Of Byte())
     Function CopiarSeguimientos(empresa As String, clienteOrigen As String, contactoOrigen As String, clienteDestino As String, contactoDestino As String, eliminarOrigen As Boolean) As Task(Of Integer)
 End Interface

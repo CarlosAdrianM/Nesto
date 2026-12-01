@@ -70,6 +70,8 @@ Public Class ListaRapportsViewModel
         AbrirFacturaChequeCommand = New RelayCommand(Of ChequeRegaloPendiente)(AddressOf OnAbrirFacturaCheque, Function(c) c IsNot Nothing AndAlso c.TieneFactura)
         LlamarChequeCommand = New RelayCommand(Of ChequeRegaloPendiente)(AddressOf OnLlamarCheque, Function(c) c IsNot Nothing)
         WhatsAppChequeCommand = New RelayCommand(Of ChequeRegaloPendiente)(AddressOf OnWhatsAppCheque, Function(c) c IsNot Nothing)
+        LlamarCuponCommand = New RelayCommand(Of CuponPendiente)(AddressOf OnLlamarCupon, Function(c) c IsNot Nothing)
+        WhatsAppCuponCommand = New RelayCommand(Of CuponPendiente)(AddressOf OnWhatsAppCupon, Function(c) c IsNot Nothing)
 
         listaTiposRapports = servicio.CargarListaTipos()
         listaEstadosRapport = servicio.CargarListaEstados()
@@ -434,6 +436,10 @@ Public Class ListaRapportsViewModel
                 If _chequesPendientesCargados Then
                     ActualizarChequesPendientes()
                 End If
+                ' Sugerencia 1539: y los cupones pendientes (si ya se han mirado).
+                If _cuponesPendientesCargados Then
+                    Dim unusedCupones = CargarCuponesPendientesAsync()
+                End If
             End If
         End Set
     End Property
@@ -609,7 +615,12 @@ Public Class ListaRapportsViewModel
         If cheque Is Nothing Then
             Return
         End If
-        Dim enlace As String = TelefonoHelper.EnlaceWhatsApp(cheque.Movil)
+        Await WhatsAppClienteAsync(cheque.Cliente, cheque.Contacto, cheque.Movil)
+    End Function
+
+    ''' <summary>Cheques y cupones (sugerencia 1539): abre el chat de WhatsApp con el móvil (si hay) y un rapport nuevo de tipo WhatsApp.</summary>
+    Private Async Function WhatsAppClienteAsync(cliente As String, contacto As String, movil As String) As Task
+        Dim enlace As String = TelefonoHelper.EnlaceWhatsApp(movil)
         If enlace IsNot Nothing Then
             Try
                 AbrirConElSistema.Invoke(enlace)
@@ -617,11 +628,184 @@ Public Class ListaRapportsViewModel
                 _dialogService.ShowError($"No se ha podido abrir WhatsApp: {ex.Message}")
             End Try
         End If
-        Await CrearRapportAsync(cheque.Cliente?.Trim(), cheque.Contacto?.Trim(), TIPO_RAPPORT_WHATSAPP)
+        Await CrearRapportAsync(cliente?.Trim(), contacto?.Trim(), TIPO_RAPPORT_WHATSAPP)
     End Function
 
     Public Const TIPO_RAPPORT_TELEFONO As String = "T"
     Public Const TIPO_RAPPORT_WHATSAPP As String = "W"
+#End Region
+
+#Region "Cupones (sugerencia 1539)"
+    ' Calca la pestaña «Cheques regalo»: resumen por vendedor (lo que deja ver la API) y los pendientes del vendedor del
+    ' desplegable. A diferencia del cheque, la pestaña sale siempre (no depende de una campaña) y todo se pide la primera vez
+    ' que se abre. Con 403, 404 (una API anterior) o un error, la pestaña se queda vacía con un aviso sobrio, sin ventanas de error.
+    Public Const TEXTO_CUPONES_NO_DISPONIBLES As String = "Los cupones no están disponibles en este momento."
+
+    Private _resumenCupones As ResumenCupones
+    Public Property ResumenCupones As ResumenCupones
+        Get
+            Return _resumenCupones
+        End Get
+        Set(value As ResumenCupones)
+            Dim unused = SetProperty(_resumenCupones, value)
+        End Set
+    End Property
+
+    Private _resumenCuponesNoDisponible As Boolean
+    Private _cuponesPendientesNoDisponibles As Boolean
+
+    ''' <summary>El aviso sobrio de la pestaña cuando la API no da los cupones (403, 404 o error); vacío si todo ha ido bien.</summary>
+    Public ReadOnly Property TextoAvisoCupones As String
+        Get
+            Return If(_resumenCuponesNoDisponible OrElse _cuponesPendientesNoDisponibles, TEXTO_CUPONES_NO_DISPONIBLES, String.Empty)
+        End Get
+    End Property
+
+    Public ReadOnly Property HayAvisoCupones As Boolean
+        Get
+            Return Not String.IsNullOrEmpty(TextoAvisoCupones)
+        End Get
+    End Property
+
+    Private _resumenCuponesVendedorSeleccionado As ResumenCuponesVendedor
+    ''' <summary>Al elegir una fila del resumen, la lista de pendientes (y la de clientes para contactar) pasa a ese vendedor.</summary>
+    Public Property ResumenCuponesVendedorSeleccionado As ResumenCuponesVendedor
+        Get
+            Return _resumenCuponesVendedorSeleccionado
+        End Get
+        Set(value As ResumenCuponesVendedor)
+            If SetProperty(_resumenCuponesVendedorSeleccionado, value) AndAlso value IsNot Nothing AndAlso Not value.EsTotal AndAlso
+                    Not String.IsNullOrWhiteSpace(value.Vendedor) Then
+                VendedorSugerencias = value.Vendedor
+            End If
+        End Set
+    End Property
+
+    Private _listaCuponesPendientes As New ObservableCollection(Of CuponPendiente)
+    Public Property ListaCuponesPendientes As ObservableCollection(Of CuponPendiente)
+        Get
+            Return _listaCuponesPendientes
+        End Get
+        Set(value As ObservableCollection(Of CuponPendiente))
+            If SetProperty(_listaCuponesPendientes, value) Then
+                OnPropertyChanged(NameOf(TextoCuponesPendientes))
+            End If
+        End Set
+    End Property
+
+    Public ReadOnly Property TextoCuponesPendientes As String
+        Get
+            Dim n As Integer = If(_listaCuponesPendientes?.Count, 0)
+            Dim deQuien As String = If(String.IsNullOrWhiteSpace(VendedorSugerencias), String.Empty, $" de {VendedorSugerencias.Trim()}")
+            Return If(n = 0, $"Ningún cupón sin gastar{deQuien}", If(n = 1, $"1 cupón sin gastar{deQuien}", $"{n} cupones sin gastar{deQuien}"))
+        End Get
+    End Property
+
+    Private _isLoadingCupones As Boolean
+    Public Property IsLoadingCupones As Boolean
+        Get
+            Return _isLoadingCupones
+        End Get
+        Set(value As Boolean)
+            Dim unused = SetProperty(_isLoadingCupones, value)
+        End Set
+    End Property
+
+    Private _mostrandoCupones As Boolean
+    ''' <summary>La pestaña «Cupones» está elegida: la primera vez se cargan el resumen y los pendientes del vendedor.</summary>
+    Public Property MostrandoCupones As Boolean
+        Get
+            Return _mostrandoCupones
+        End Get
+        Set(value As Boolean)
+            If SetProperty(_mostrandoCupones, value) AndAlso value AndAlso Not _cuponesPendientesCargados Then
+                Dim unused = CargarCuponesAsync()
+            End If
+        End Set
+    End Property
+
+    Private _cuponesPendientesCargados As Boolean
+    Private _cargaCuponesPendientes As Integer
+
+    Public Property LlamarCuponCommand As RelayCommand(Of CuponPendiente)
+    Public Property WhatsAppCuponCommand As RelayCommand(Of CuponPendiente)
+
+    Private Sub NotificarAvisoCupones()
+        OnPropertyChanged(NameOf(TextoAvisoCupones))
+        OnPropertyChanged(NameOf(HayAvisoCupones))
+    End Sub
+
+    ''' <summary>El resumen y los pendientes a la vez. Nunca lanza: lo que falle deja la pestaña vacía con el aviso.</summary>
+    Public Async Function CargarCuponesAsync() As Task
+        Dim cargaResumen As Task = CargarResumenCuponesAsync()
+        Await CargarCuponesPendientesAsync()
+        Await cargaResumen
+    End Function
+
+    Public Async Function CargarResumenCuponesAsync() As Task
+        Dim resumen As ResumenCupones = Nothing
+        Try
+            resumen = Await servicio.CargarResumenCupones()
+        Catch
+            resumen = Nothing
+        End Try
+        ResumenCupones = resumen
+        _resumenCuponesNoDisponible = resumen Is Nothing
+        NotificarAvisoCupones()
+    End Function
+
+    ''' <summary>
+    ''' Los cupones sin gastar del vendedor elegido en el desplegable, el que caduca antes primero (lo ordena la API). Si se
+    ''' cambia de vendedor con una carga en marcha, solo se pinta la última.
+    ''' </summary>
+    Public Async Function CargarCuponesPendientesAsync() As Task
+        _cargaCuponesPendientes += 1
+        Dim estaCarga As Integer = _cargaCuponesPendientes
+        _cuponesPendientesCargados = True
+        IsLoadingCupones = True
+        Try
+            Dim lista As List(Of CuponPendiente) = Nothing
+            Try
+                lista = Await servicio.CargarCuponesPendientes(VendedorSugerencias)
+            Catch
+                lista = Nothing
+            End Try
+            If estaCarga <> _cargaCuponesPendientes Then
+                Return
+            End If
+            _cuponesPendientesNoDisponibles = lista Is Nothing
+            ListaCuponesPendientes = New ObservableCollection(Of CuponPendiente)(If(lista, New List(Of CuponPendiente)))
+            NotificarAvisoCupones()
+        Finally
+            If estaCarga = _cargaCuponesPendientes Then
+                IsLoadingCupones = False
+            End If
+        End Try
+    End Function
+
+    Private Async Sub OnLlamarCupon(cupon As CuponPendiente)
+        Await LlamarCuponAsync(cupon)
+    End Sub
+
+    ''' <summary>Como en los cheques: abre un rapport nuevo de tipo Teléfono de ese cliente.</summary>
+    Public Async Function LlamarCuponAsync(cupon As CuponPendiente) As Task
+        If cupon Is Nothing Then
+            Return
+        End If
+        Await CrearRapportAsync(cupon.Cliente?.Trim(), cupon.Contacto?.Trim(), TIPO_RAPPORT_TELEFONO)
+    End Function
+
+    Private Async Sub OnWhatsAppCupon(cupon As CuponPendiente)
+        Await WhatsAppCuponAsync(cupon)
+    End Sub
+
+    ''' <summary>Como en los cheques: WhatsApp con su móvil (si tiene) y un rapport nuevo de tipo WhatsApp.</summary>
+    Public Async Function WhatsAppCuponAsync(cupon As CuponPendiente) As Task
+        If cupon Is Nothing Then
+            Return
+        End If
+        Await WhatsAppClienteAsync(cupon.Cliente, cupon.Contacto, cupon.Movil)
+    End Function
 #End Region
 
     Private _listaEstadosRapport As List(Of idShortDescripcion)
@@ -1253,6 +1437,10 @@ Public Class ListaRapportsViewModel
         Await cargaCheques
         If _chequesPendientesCargados Then
             ActualizarChequesPendientes()
+        End If
+        ' Sugerencia 1539: los cupones solo si ya se han mirado (carga perezosa, al abrir su pestaña).
+        If _cuponesPendientesCargados Then
+            Await CargarCuponesAsync()
         End If
     End Sub
 
