@@ -23,6 +23,9 @@ namespace ControlesUsuario.Tests
         [DataRow("View", null, null)]
         [DataRow("SelectorCliente", "PedidoVenta", "PedidoVenta")]
         [DataRow(null, null, null)]
+        // Nesto 1.10.71.0: un diálogo no acaba en «View»; sin Globo.Pantalla en su raíz no pediría globos
+        [DataRow("FacturarFinDeMesDialog", null, null)]
+        [DataRow("FacturarFinDeMesDialog", "FacturarFinDeMes", "FacturarFinDeMes")]
         public void ClavePantalla(string tipo, string puesta, string esperada)
         {
             Assert.AreEqual(esperada, PantallasNesto.Clave(tipo, puesta));

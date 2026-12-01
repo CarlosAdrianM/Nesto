@@ -3,8 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:dialogos="clr-namespace:ControlesUsuario.Dialogs;assembly=ControlesUsuario"
              xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
+             xmlns:globos="clr-namespace:ControlesUsuario.Globos;assembly=ControlesUsuario"
              dialogos:DialogoNesto.SinBloquear="True"
+             globos:Globo.Pantalla="FacturarFinDeMes"
              Background="White">
+    <!-- Globos de la 1.10.71.0: el tipo no acaba en «View», así que la pantalla de sus globos se pone a mano (Globo.Pantalla).
+         Anclas: la lista de grupos (FacturarFinDeMes.Lista) y los filtros de 60 días / sin completar (FacturarFinDeMes.Filtros);
+         los botones de cada fila viven en un DataTemplate y no pueden llevar ancla. -->
     <!-- NestoAPI#727 y sugerencia 1522 (Alfredo, Facturación, 30/11/26): vista previa del fin de mes de las empresas 1 y 3 antes
          de facturar. No bloquea Nesto: «Abrir pedido» abre el pedido en su pestaña y, al volver, «Actualizar». Facturación
          (01/12/26): la forma y los plazos de pago de un grupo se cambian aquí mismo; pedidos «Al completar» sin completar,
@@ -72,7 +77,7 @@
         </StackPanel>
 
         <!-- 1. Fecha de corte, filtros y acciones generales -->
-        <WrapPanel Grid.Row="1" Margin="0,0,0,6">
+        <WrapPanel Grid.Row="1" Margin="0,0,0,6" globos:Globo.Ancla="FacturarFinDeMes.Filtros">
             <TextBlock Text="Fecha de corte:" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <DatePicker SelectedDate="{Binding FechaCorte}" DisplayDateEnd="{Binding FechaMaxima, Mode=OneWay}" Width="120"
                         IsEnabled="{Binding Libre}" Margin="0,0,8,0"/>
@@ -160,7 +165,7 @@
         </DockPanel>
 
         <!-- 5. Los grupos (una factura cada uno); al seleccionar, sus pedidos y albaranes -->
-        <DataGrid Grid.Row="5" ItemsSource="{Binding GruposVisibles}" SelectedItem="{Binding GrupoSeleccionado}"
+        <DataGrid Grid.Row="5" globos:Globo.Ancla="FacturarFinDeMes.Lista" ItemsSource="{Binding GruposVisibles}" SelectedItem="{Binding GrupoSeleccionado}"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                   SelectionMode="Single" RowDetailsVisibilityMode="VisibleWhenSelected" IsEnabled="{Binding Libre}"
                   EnableRowVirtualization="True">

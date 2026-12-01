@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:Nesto.Modulos.PedidoVenta"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:globos="clr-namespace:ControlesUsuario.Globos;assembly=ControlesUsuario"
              mc:Ignorable="d" d:DesignWidth="900"
              d:DataContext="{d:DesignInstance Type=local:DetallePedidoViewModel}">
     <!-- Nesto#631 (prueba): la botonera de DetallePedidoView con WPF-UI (lepoco), la misma librería y versión que el panel
@@ -63,7 +64,9 @@
 
             <!-- «Más»: Documentos · Facturación · Notas. El menú es un popup: no hereda recursos ni DataContext de la botonera,
                  así que el código le fusiona los recursos y aquí toma el DataContext del botón que lo abre. -->
-            <ui:DropDownButton x:Name="BotonMas" Content="Más" Icon="{ui:SymbolIcon MoreHorizontal24}" Margin="0,0,4,4"
+            <!-- Globo de la 1.10.71.0 (DetallePedido.Mas): lo nuevo del menú. La botonera no es una pantalla: el globo lo pide
+                 DetallePedidoView, que la contiene. -->
+            <ui:DropDownButton x:Name="BotonMas" globos:Globo.Ancla="DetallePedido.Mas" Content="Más" Icon="{ui:SymbolIcon MoreHorizontal24}" Margin="0,0,4,4"
                                ToolTip="Más acciones del pedido">
                 <ui:DropDownButton.Flyout>
                     <ContextMenu x:Name="MenuMas" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
