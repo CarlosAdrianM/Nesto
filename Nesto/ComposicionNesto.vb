@@ -172,6 +172,9 @@ Public NotInheritable Class ComposicionNesto
 
         ' Nesto#477: buzón de notificaciones (campana de la cinta)
         registro.Singleton(Of IBuzonNotificacionesService)(Function(r) New BuzonNotificacionesService(r.Resolver(Of IClienteApiFactory)()))
+        ' Nesto#657 (sugerencia 1523): el aviso de pedidos pendientes de autorización encima de la lista de pedidos
+        registro.Singleton(Of ControlesUsuario.Notificaciones.IServicioAutorizacionesPendientes)(
+            Function(r) New ControlesUsuario.Notificaciones.ServicioAutorizacionesPendientes(r.Resolver(Of IClienteApiFactory)()))
         ' NestoAPI#536: la campana (Nesto#477) recibe al momento, por SignalR, el aviso de notificaciones nuevas.
         ' La conexión se arranca en OnInitialized (tras tener token) salvo que el parámetro AvisosTiempoReal
         ' sea "NO": entonces no se conecta nunca y se comporta como el antiguo AvisosEnTiempoRealNulo.

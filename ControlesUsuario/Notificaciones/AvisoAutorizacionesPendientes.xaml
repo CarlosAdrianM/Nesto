@@ -1,0 +1,55 @@
+<UserControl x:Class="ControlesUsuario.Notificaciones.AvisoAutorizacionesPendientes"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:notificaciones="clr-namespace:ControlesUsuario.Notificaciones"
+             d:DataContext="{d:DesignInstance Type=notificaciones:AvisoAutorizacionesPendientesViewModel}"
+             mc:Ignorable="d"
+             d:DesignWidth="320">
+    <!-- Nesto#657 (sugerencia 1523): los pedidos mandados a autorizar no son pedidos; van en este aviso, no en la lista ni en sus recuentos.
+         El DataContext es el AvisoAutorizacionesPendientesViewModel de la pantalla; Loaded/Unloaded lo activan y desactivan. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisibilidad"/>
+    </UserControl.Resources>
+    <Border Background="#FFF8E1" BorderBrush="#FFB300" BorderThickness="1" CornerRadius="5" Padding="6,4" Margin="3"
+            Visibility="{Binding HayPendientes, Converter={StaticResource BoolAVisibilidad}}">
+        <StackPanel>
+            <TextBlock Text="{Binding Titular}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#5D4037"/>
+            <!-- Una sola: el botón abre esa solicitud -->
+            <Button Content="Ver la solicitud" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="6,1"
+                    Command="{Binding AbrirCommand}" CommandParameter="{Binding Unica}"
+                    ToolTip="Abre esta solicitud en «Autorizaciones de pedidos»">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HayVarias}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <!-- Varias: lista corta desplegable con cliente, importe, quién la pidió y desde cuándo -->
+            <Expander Header="Ver cuáles" Margin="0,4,0,0" IsExpanded="{Binding Desplegado, Mode=TwoWay}"
+                      Visibility="{Binding HayVarias, Converter={StaticResource BoolAVisibilidad}}">
+                <ItemsControl ItemsSource="{Binding Solicitudes}" Margin="0,2,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,2" LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Content="Ver" Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        Command="{Binding DataContext.AbrirCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip="Abre esta solicitud en «Autorizaciones de pedidos»"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding TextoLinea}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding TextoQuien}" FontSize="10" Foreground="Gray"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Expander>
+        </StackPanel>
+    </Border>
+</UserControl>

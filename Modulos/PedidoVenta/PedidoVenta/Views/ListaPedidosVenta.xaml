@@ -6,7 +6,8 @@
              xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
              xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario" 
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors" 
-             xmlns:pedidoventa="clr-namespace:Nesto.Modulos.PedidoVenta" 
+             xmlns:pedidoventa="clr-namespace:Nesto.Modulos.PedidoVenta"
+             xmlns:notificaciones="clr-namespace:ControlesUsuario.Notificaciones;assembly=ControlesUsuario"
              d:DataContext="{d:DesignInstance Type=pedidoventa:ListaPedidosVentaViewModel}"
              mc:Ignorable="d" 
              d:DesignHeight="300" d:DesignWidth="300">
@@ -44,6 +45,9 @@
                         Command="{Binding CancelarCreacionCommand}"
                         Visibility="{Binding EstaCreandoPedido, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                 <controles:BarraFiltro Name="txtFiltro" ListaItems="{Binding ListaPedidos}"></controles:BarraFiltro>
+                <!-- Nesto#657 (sugerencia 1523): los pedidos pendientes de autorización van en un aviso encima de la lista, no en ella
+                     (no son pedidos: sin número ni estado, y fuera de los recuentos). Solo se ve si hay alguno. -->
+                <notificaciones:AvisoAutorizacionesPendientes DataContext="{Binding AvisoAutorizaciones}"/>
             </StackPanel>
             <!-- Sugerencia 1341 (Sancho, 19/11/26): con poco ancho, «Modificar con plantilla» quedaba a la derecha, fuera de la
                  vista, y había que desplazar una barra. Sin desplazamiento horizontal: cada ficha mide lo que mide la lista, los

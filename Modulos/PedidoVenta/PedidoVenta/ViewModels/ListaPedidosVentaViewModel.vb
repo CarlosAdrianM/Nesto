@@ -1,6 +1,7 @@
 ﻿Imports System.Collections.ObjectModel
 Imports System.ComponentModel.DataAnnotations
 Imports ControlesUsuario.Dialogs
+Imports ControlesUsuario.Notificaciones
 Imports Nesto.Infrastructure.Contracts
 Imports Nesto.Infrastructure.Events
 Imports Nesto.Models
@@ -28,11 +29,15 @@ Public Class ListaPedidosVentaViewModel
     Public Event PedidoCreadoConfirmado(numeroPedido As Integer)
     Public Event PedidoCreacionCancelada()
 
-    Public Sub New(configuracion As IConfiguracion, servicio As IPedidoVentaService, messenger As IMessenger, dialogService As IServicioDialogos, navegacion As IServicioNavegacion)
+    Public Sub New(configuracion As IConfiguracion, servicio As IPedidoVentaService, messenger As IMessenger, dialogService As IServicioDialogos, navegacion As IServicioNavegacion,
+                   Optional servicioAutorizacionesPendientes As IServicioAutorizacionesPendientes = Nothing,
+                   Optional avisosEnTiempoReal As IAvisosEnTiempoReal = Nothing)
         Me.configuracion = configuracion
         Me.servicio = servicio
         Me.dialogService = dialogService
         Me.navegacion = navegacion
+        ' Nesto#657 (sugerencia 1523): el aviso de los pedidos pendientes de autorización, encima de la lista (no dentro: no son pedidos)
+        AvisoAutorizaciones = New AvisoAutorizacionesPendientesViewModel(servicioAutorizacionesPendientes, navegacion, configuracion, avisosEnTiempoReal)
 
         cmdCargarListaPedidos = New RelayCommand(AddressOf OnCargarListaPedidos)
         CrearPedidoCommand = New RelayCommand(AddressOf OnCrearPedido)
@@ -73,6 +78,12 @@ Public Class ListaPedidosVentaViewModel
     End Sub
 
 #Region "Propiedades"
+    ''' <summary>
+    ''' Nesto#657 (sugerencia 1523, Carlos 01/12/26): las solicitudes de autorización pendientes que ve el usuario. Van en un aviso
+    ''' aparte, NO en ListaPedidos: no tienen número ni estado y no cuentan en ningún total ni recuento de la lista.
+    ''' </summary>
+    Public ReadOnly Property AvisoAutorizaciones As AvisoAutorizacionesPendientesViewModel
+
     Private _empresaSeleccionada As String = "1  "
     Public Property empresaSeleccionada As String
         Get
