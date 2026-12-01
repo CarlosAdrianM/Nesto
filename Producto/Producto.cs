@@ -102,6 +102,11 @@ namespace Nesto.Modulos.Producto
             registro.Vista<MuestrasView>(ProductoMenuBarViewModel.VISTA_MUESTRAS);
             registro.Transitorio<Nesto.Modules.Producto.ViewModels.MuestrasViewModel>();
             registro.Singleton<IServicioMuestras, ServicioMuestras>();
+
+            // Nesto#651 (gemela de NestoAPI#894): los almacenes ficticios y meter o sacar contra el almacén propio (deja Nesto viejo)
+            registro.Vista<AlmacenesFicticiosView>(ProductoMenuBarViewModel.VISTA_ALMACENES_FICTICIOS);
+            registro.Transitorio<Nesto.Modules.Producto.ViewModels.AlmacenesFicticiosViewModel>();
+            registro.Singleton<IServicioAlmacenesFicticios, ServicioAlmacenesFicticios>();
         }
 
         public void Inicializar(IResolutorNesto resolutor)

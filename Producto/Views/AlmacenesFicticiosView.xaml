@@ -1,0 +1,171 @@
+<UserControl x:Class="Nesto.Modules.Producto.Views.AlmacenesFicticiosView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:viewmodels="clr-namespace:Nesto.Modules.Producto.ViewModels"
+             xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
+             xmlns:escaner="clr-namespace:ControlesUsuario.EscanerRemoto;assembly=ControlesUsuario"
+             d:DataContext="{d:DesignInstance Type=viewmodels:AlmacenesFicticiosViewModel}"
+             mc:Ignorable="d" d:DesignHeight="650" d:DesignWidth="1200"
+             Background="White">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisibilidad" />
+        <controles:BindingProxy x:Key="Proxy" Data="{Binding}" />
+    </UserControl.Resources>
+    <!-- Nesto#651 (gemela de NestoAPI#894): los almacenes ficticios y meter o sacar contra el almacén propio -->
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="{Binding Titulo}" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Ayuda}" TextWrapping="Wrap" Foreground="Gray" Margin="0,4,0,8" />
+        </StackPanel>
+
+        <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+            <TextBlock Text="Almacén ficticio:" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <ComboBox Width="340" ItemsSource="{Binding Almacenes}" SelectedItem="{Binding AlmacenSeleccionado}" DisplayMemberPath="Texto"
+                      IsEnabled="{Binding PuedeCambiarAlmacen}" Margin="0,0,10,0"
+                      ToolTip="Con productos puestos en un traspaso, «Cancelar» antes de cambiar de almacén" ToolTipService.ShowOnDisabled="True" />
+            <Button Content="Actualizar" Command="{Binding CargarCommand}" Padding="12,2" Margin="0,0,16,0" />
+            <Button Content="{Binding TextoEntregar}" Command="{Binding EntregarCommand}" Padding="12,2" Margin="0,0,6,0"
+                    ToolTip="{Binding AyudaTraspaso}" ToolTipService.ShowOnDisabled="True" />
+            <Button Content="{Binding TextoRecoger}" Command="{Binding RecogerCommand}" Padding="12,2" Margin="0,0,10,0"
+                    ToolTip="{Binding AyudaTraspaso}" ToolTipService.ShowOnDisabled="True" />
+            <TextBlock Text="{Binding AyudaTraspaso}" VerticalAlignment="Center" Foreground="Gray" TextWrapping="Wrap" MaxWidth="420" />
+        </WrapPanel>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Lo que tiene el almacén elegido -->
+            <DockPanel Grid.Column="0" Visibility="{Binding HayAlmacen, Converter={StaticResource BoolAVisibilidad}}">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+                    <TextBlock Text="Buscar:" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Width="220" Text="{Binding FiltroExistencias, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Referencia, nombre o familia" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding TextoTotales}" Margin="0,4,0,0" />
+                <DataGrid ItemsSource="{Binding ExistenciasFiltradas}" AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
+                          Background="White" RowBackground="White" AlternatingRowBackground="#F7F7F7">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Producto" Binding="{Binding Producto}" />
+                        <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" />
+                        <DataGridTextColumn Header="Familia" Binding="{Binding NombreFamilia}" />
+                        <DataGridTextColumn Header="Unidades" Binding="{Binding Unidades}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="HorizontalAlignment" Value="Right" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="White" />
+
+            <!-- El traspaso que se prepara (entregar o recoger) y, después, lo que queda -->
+            <DockPanel Grid.Column="2" Margin="6,0,0,0">
+                <StackPanel DockPanel.Dock="Top" Visibility="{Binding EnOperacion, Converter={StaticResource BoolAVisibilidad}}">
+                    <TextBlock Text="{Binding TextoOperacion}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <WrapPanel Margin="0,0,0,6">
+                        <TextBlock Text="Producto:" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <TextBox Width="180" Text="{Binding ProductoTexto, UpdateSourceTrigger=PropertyChanged}"
+                                 escaner:LectorCodigoBarras.AceptaCodigoBarras="True"
+                                 ToolTip="Escriba la referencia o lea el código de barras y pulse Intro" Margin="0,0,10,0">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding AnadirLineaCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <TextBlock Text="Cantidad:" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <TextBox Width="60" Text="{Binding CantidadTexto, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,0">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding AnadirLineaCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Content="Añadir" Command="{Binding AnadirLineaCommand}" Padding="12,2" />
+                    </WrapPanel>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom">
+                    <StackPanel Visibility="{Binding EnOperacion, Converter={StaticResource BoolAVisibilidad}}">
+                        <DockPanel Margin="0,6,0,6">
+                            <TextBlock DockPanel.Dock="Left" Text="Comentario:" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <TextBox Text="{Binding Comentario, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button Content="Comprobar" Command="{Binding ComprobarCommand}" Padding="12,2" Margin="0,0,6,0"
+                                    ToolTip="La API comprueba el traspaso, propone los huecos y dice lo que quedará. No guarda nada." />
+                            <Button Content="Confirmar" Command="{Binding ConfirmarCommand}" Padding="12,2" Margin="0,0,6,0" FontWeight="SemiBold"
+                                    ToolTip="Hace el traspaso tal como se ha comprobado (si cambia algo, hay que volver a comprobar)" ToolTipService.ShowOnDisabled="True" />
+                            <Button Content="Cancelar" Command="{Binding CancelarCommand}" Padding="12,2" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding HaySaldos, Converter={StaticResource BoolAVisibilidad}}">
+                        <TextBlock Text="{Binding TituloSaldos}" FontWeight="SemiBold" Margin="0,4,0,4" />
+                        <DataGrid ItemsSource="{Binding Saldos}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="200"
+                                  CanUserAddRows="False" HeadersVisibility="Column"
+                                  Background="White" RowBackground="White" AlternatingRowBackground="#F7F7F7">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Producto" Binding="{Binding Producto}" />
+                                <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" />
+                                <DataGridTextColumn Header="Unidades" Binding="{Binding Unidades}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </StackPanel>
+
+                <DataGrid ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                          SelectionMode="Single" HeadersVisibility="Column"
+                          Visibility="{Binding EnOperacion, Converter={StaticResource BoolAVisibilidad}}"
+                          Background="White" RowBackground="White" AlternatingRowBackground="#F7F7F7">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Producto" Binding="{Binding Producto}" IsReadOnly="True" />
+                        <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" IsReadOnly="True" Width="*" />
+                        <DataGridTextColumn Header="Cantidad" Binding="{Binding Cantidad, UpdateSourceTrigger=LostFocus}" />
+                        <DataGridTextColumn Header="Pasillo" Binding="{Binding Pasillo, UpdateSourceTrigger=LostFocus}"
+                                            Visibility="{Binding Data.ConHuecos, Source={StaticResource Proxy}, Converter={StaticResource BoolAVisibilidad}}" />
+                        <DataGridTextColumn Header="Fila" Binding="{Binding Fila, UpdateSourceTrigger=LostFocus}"
+                                            Visibility="{Binding Data.ConHuecos, Source={StaticResource Proxy}, Converter={StaticResource BoolAVisibilidad}}" />
+                        <DataGridTextColumn Header="Columna" Binding="{Binding Columna, UpdateSourceTrigger=LostFocus}"
+                                            Visibility="{Binding Data.ConHuecos, Source={StaticResource Proxy}, Converter={StaticResource BoolAVisibilidad}}" />
+                        <DataGridCheckBoxColumn Header="Propuesto" Binding="{Binding HuecoPropuesto, Mode=OneWay}" IsReadOnly="True"
+                                                Visibility="{Binding Data.ConHuecos, Source={StaticResource Proxy}, Converter={StaticResource BoolAVisibilidad}}" />
+                        <DataGridTextColumn Header="Pend. ubicar" Binding="{Binding PendienteDeUbicar, Mode=OneWay}" IsReadOnly="True" />
+                        <DataGridTemplateColumn Header="">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Quitar" Padding="8,0" CommandParameter="{Binding}"
+                                            Command="{Binding Data.QuitarLineaCommand, Source={StaticResource Proxy}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Grid>
+
+        <TextBlock Grid.Row="3" Text="{Binding Mensaje}" TextWrapping="Wrap" Margin="0,8,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HayError}" Value="True">
+                            <Setter Property="Foreground" Value="#B00020" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Grid>
+</UserControl>

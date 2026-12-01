@@ -309,6 +309,24 @@ WPF control for customer selection with:
 - Llamar / WhatsApp crean el rapport como en los cheques (`WhatsAppClienteAsync` común); `TextosContactoCliente.UltimoContacto` común a los dos.
 - Tests: RapportsTests `CuponesRapportsTests` (ViewModel y servicio: normal, vacío, 403/404/500).
 
+### Almacenes ficticios: consulta y meter/sacar contra el almacén propio (Nesto#651, gemela de NestoAPI#894, 01/12/26)
+- Para dejar «Altas y bajas de almacén ficticio» de Nesto viejo (capar esa pantalla cuando esto esté en producción). Contrato en NestoAPI
+  `docs/claude/inventario-stock.md` («Almacenes ficticios de vendedores»).
+- Dónde: Productos › Almacén › «Almacenes ficticios» (cinta) y menú lateral Almacén y envíos › Almacén. El botón no tiene permiso: la API decide
+  qué almacenes ve cada uno (cada vendedor el suyo, el jefe de equipo los de su equipo, Almacén/Tiendas/Dirección/Informática todos).
+  Módulo Producto: `AlmacenesFicticiosView` + `AlmacenesFicticiosViewModel`, `IServicioAlmacenesFicticios` (errores como
+  `AlmacenesFicticiosApiException` con el `message` de {error:{code,message}} SIN el código delante y `Estado`; `HaCambiado` = 409).
+- Nesto NO repite la regla: «Entregar» (propio → ficticio) y «Recoger» (ficticio → propio) se habilitan con `PuedeTraspasar` y van contra
+  `AlmacenContra`; si no puede, `MotivoNoPuedeTraspasar` en la ayuda y al lado. Consultar (existencias con buscador) siempre que la API deje.
+- Líneas: referencia o código de barras con `IServicioProducto.BuscarProducto` (el de ProductoBehavior) y, si el código es de varios,
+  `ElectorProductoCodigoBarras` (Nesto#647); la casilla acepta el escáner remoto; el mismo producto suma. Con líneas no se cambia de almacén.
+- «Comprobar» = `ensayo=true` sin Clave: huecos propuestos (al entregar contra ALG, columnas Pasillo/Fila/Columna editables; «1» → «001»),
+  «Pend. ubicar» y «Lo que quedará». Tocar cantidad, hueco o comentario invalida el ensayo. «Confirmar» (con confirmación) solo con un ensayo
+  vigente: manda los huecos vistos y una `Clave` (guid) creada en el ensayo; `EstaOcupado` antes de preguntar (doble clic) y, si falla la red,
+  el reintento lleva la MISMA clave. Hecho: «Hecho el traspaso N.» + `Mensaje` de la API (lo pendiente de ubicar), «Lo que queda en X» y
+  existencias releídas. 409: se releen las existencias, el ensayo deja de valer y se pide comprobar otra vez (clave nueva).
+- Tests: Producto.Tests `AlmacenesFicticiosTests.cs` (servicio y ViewModel: lista, existencias, sin permiso, 400/403/404/409, doble clic).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

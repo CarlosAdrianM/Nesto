@@ -37,6 +37,7 @@ namespace Nesto.Modules.Producto
             AbrirEnviosProveedorPorAsignarCommand = new RelayCommand(OnAbrirEnviosProveedorPorAsignar, CanAbrirEnviosProveedorPorAsignar);
             AbrirEnviosInternosCommand = new RelayCommand(OnAbrirEnviosInternos, CanAbrirEnviosInternos);
             AbrirMuestrasCommand = new RelayCommand(OnAbrirMuestras, CanAbrirMuestras);
+            AbrirAlmacenesFicticiosCommand = new RelayCommand(OnAbrirAlmacenesFicticios);
 
             if (Diferencias != null && CanAbrirRecibirReposicion())
             {
@@ -51,6 +52,17 @@ namespace Nesto.Modules.Producto
         public const string VISTA_RECORRIDO_ALMACEN = "RecorridoAlmacenView";
         public const string VISTA_MUESTRAS = "MuestrasView";
         public const string VISTA_FECHAS_INVENTARIO = "FechasInventarioView";
+        public const string VISTA_ALMACENES_FICTICIOS = "AlmacenesFicticiosView";
+
+        /// <summary>
+        /// Nesto#651 (gemela de NestoAPI#894): lo que tiene cada almacén ficticio y meter o sacar contra el almacén propio. La abre
+        /// cualquiera: la API decide qué almacenes ve cada uno (cada vendedor el suyo) y quién puede traspasar.
+        /// </summary>
+        public ICommand AbrirAlmacenesFicticiosCommand { get; private set; }
+        private void OnAbrirAlmacenesFicticios()
+        {
+            Navegacion.RequestNavigate("MainRegion", VISTA_ALMACENES_FICTICIOS);
+        }
 
         /// <summary>
         /// NestoAPI#883 (corte 1): la fecha del inventario de cada almacén y las reposiciones que lo tocan («Quitar» o «Mantener»). Junto al
