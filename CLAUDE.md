@@ -229,6 +229,28 @@ WPF control for customer selection with:
 - Informes › «Ventas» es un `RibbonSplitButton` (sugerencia 1533): clic = el oficial; la flecha, `separarUnionLaser=true` con las mismas
   fechas y otro fichero temporal. `LectorCinta` convierte el desplegable y cada entrada de su flecha en botones del panel lateral.
 
+### Lista de pedidos: aviso de los pedidos pendientes de autorización (Nesto#657, sugerencia 1523, Carlos 01/12/26)
+- Decisión de Carlos: la solicitud de autorización NO es un pedido (no tiene número ni estado) y NO va en `ListaPedidos` ni en sus
+  recuentos/totales: va en un aviso encima de la lista (`AvisoAutorizacionesPendientes` + `AvisoAutorizacionesPendientesViewModel` en
+  `ControlesUsuario/Notificaciones`, expuesto como `ListaPedidosVentaViewModel.AvisoAutorizaciones`). Solo se ve con alguna Pendiente.
+- Datos: `GET api/PedidosVenta/Autorizaciones?pendientes=true&mias=false` (`IServicioAutorizacionesPendientes`, Singleton en
+  ComposicionNesto): las suyas y las que puede autorizar. `PuedeAutorizar` (NestoAPI#909) → «pendiente de que usted lo autorice»;
+  si no, «pendiente de que se lo autoricen» (con una API sin los campos, por el solicitante). La API solo lista los últimos 30 días
+  (`ReglasAutorizacionPedido.DIAS_LISTADO`): una pendiente más antigua no sale.
+- «Ver la solicitud» / «Ver» navega como la campana: `MainRegion`, `AutorizacionesPedidoView`, `Datos["id"]`. Se lee al cargarse el
+  control y con `IAvisosEnTiempoReal.HayNotificacionesNuevas` (se suscribe en Loaded y se quita en Unloaded); sin temporizadores. Si la
+  API falla, sin aviso. Si la resuelve OTRO autorizador, los demás no reciben notificación: su aviso se corrige al volver a la lista.
+
+### Selector de clientes sin resultados y alta desde el pedido nuevo (sugerencia 1538, 01/12/26)
+- `SelectorClienteViewModel`: sin resultados (lista vacía o error de la búsqueda) → `TextoNoEncontrado` («No se ha encontrado ningún
+  cliente con «X».») y se vacían los `FiltrosPuestos` (la «píldora» parecía un cliente elegido). Indicador `cargando` en todo
+  `cargarCliente`. Constructor con `IServicioNavegacion`/`IMessenger` opcionales.
+- `SelectorCliente.OfrecerAltaCliente` (False por defecto; hoy solo el selector del pedido nuevo de `DetallePedidoView`): «Dar de alta
+  un cliente nuevo» → `CrearClienteView` con `AltaClienteDesdeBusqueda.Parametros` (9 cifras → `telefonoAltaParameter`; con @ →
+  `correoAltaParameter`; si no, `nombreAltaParameter`; un número que no es teléfono no se pasa). `CrearClienteViewModel.AlLlegar`
+  solo rellena campos vacíos y no si es una modificación. Al llegar `ClienteCreadoMensaje` (solo si se pidió el alta desde ese selector),
+  el control pone Cliente/Contacto si es la misma empresa y sigue habilitado. El menú «Crear Cliente» no tiene permiso: lo ve todo el mundo.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
