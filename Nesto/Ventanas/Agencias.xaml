@@ -664,6 +664,12 @@
                                 Command="{Binding AnularRecogidaCommand}"
                                 Visibility="{Binding PuedeAnularRecogidas, Converter={StaticResource BoolToVisAvisos}}"
                                 ToolTip="Anula la recogida de la nota de recogida de esta parada del reparto propio (ya no hace falta): la parada sale del reparto. Si ya figura como recogida porque se marcó «Recogido» por error, también se puede anular (solo Almacén y Dirección). Se le pedirá el motivo."/>
+                        <!-- Sugerencia 1560: un envío del reparto propio que se entregó sin cerrarlo en la parada (quién puede lo decide la API) -->
+                        <Button DockPanel.Dock="Left" MinWidth="120" Margin="3" Padding="6,2"
+                                Content="Dar por entregado…"
+                                Command="{Binding DarPorEntregadoRepartoCommand}"
+                                Visibility="{Binding MostrarDarPorEntregadoReparto, Converter={StaticResource BoolToVisAvisos}}"
+                                ToolTip="El envío del reparto propio ya se entregó (o se recogió) pero nadie lo cerró en la parada: lo da por entregado con la fecha y el motivo que diga, y deja de salir en Retrasados y en el manifiesto."/>
                         <Button DockPanel.Dock="Left" MinWidth="120" Margin="3" Padding="6,2"
                                 Content="Recogidas no recogidas"
                                 Command="{Binding AbrirRecogidasNoRecogidasCommand}"
@@ -958,6 +964,10 @@
                                 ToolTip="Copia al portapapeles el nº de envío del envío seleccionado (también puede pinchar en una celda y pulsar Ctrl+C)"/>
                         <Button Content="Actualizar estado" MinWidth="120" Margin="3" Command="{Binding cmdActualizarSeguimiento}"
                                 ToolTip="Consulta a la agencia y actualiza el estado del envío seleccionado; si ya está entregado, desaparece de la lista"/>
+                        <!-- Sugerencia 1560: solo los envíos del reparto propio en reparto; quién puede lo decide la API -->
+                        <Button Content="Dar por entregado…" MinWidth="120" Margin="3" Command="{Binding DarPorEntregadoRepartoCommand}"
+                                Visibility="{Binding MostrarDarPorEntregadoReparto, Converter={StaticResource BoolToVisAvisos}}"
+                                ToolTip="El envío del reparto propio ya se entregó (o se recogió) pero nadie lo cerró en la parada: lo da por entregado con la fecha y el motivo que diga, y deja de salir aquí y en el manifiesto"/>
                     </StackPanel>
                     <!-- Nesto#625 (NestoAPI#726): gestión en tránsito (CTT). Cada botón se activa según GET …/Gestiones. -->
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="3,0,3,0">

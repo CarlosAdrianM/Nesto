@@ -317,6 +317,8 @@ Public NotInheritable Class ComposicionNesto
         ' 02/12/26: motivo obligatorio y confirmación con casilla (descartar una reposición en preparación)
         registro.RegistrarDialogo(Of MotivoObligatorioDialog, MotivoObligatorioDialogViewModel)(MotivoObligatorioDialogViewModel.NOMBRE)
         registro.RegistrarDialogo(Of ConfirmacionCasillaDialog, ConfirmacionCasillaDialogViewModel)(ConfirmacionCasillaDialogViewModel.NOMBRE)
+        ' Sugerencia 1560 (02/12/26): dar por entregado desde la oficina un envío del reparto propio (Agencias › Retrasados y Tramitados)
+        registro.RegistrarDialogo(Of DarPorEntregadoDialog, DarPorEntregadoDialogViewModel)(DarPorEntregadoDialogViewModel.NOMBRE)
         registro.RegistrarDialogo(Of CorreccionVideoProductoView, CorreccionVideoProductoViewModel)
         registro.RegistrarDialogo(Of ActualizarControlesStockPopupView, ActualizarControlesStockPopupViewModel)
         ' Carlos 08/06/26: Nesto#368 - Selector cuando un código de barras corresponde a varios productos (API devuelve 409)

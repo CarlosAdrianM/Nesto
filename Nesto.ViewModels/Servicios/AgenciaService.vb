@@ -1100,6 +1100,11 @@ Public Class AgenciaService
         Return New ControlesUsuario.Services.ServicioRecogidasReparto(_clienteApiFactory).Anular(pedido, motivo)
     End Function
 
+    ''' <summary>Sugerencia 1560 (02/12/26): la llamada vive en ControlesUsuario (ServicioEntregaOficinaReparto); aquí solo se delega.</summary>
+    Public Function DarPorEntregadoReparto(envioId As Integer, peticion As ControlesUsuario.Services.PeticionDarPorEntregadoReparto) As Task(Of ControlesUsuario.Services.EstadoEnvioRepartoModel) Implements IAgenciaService.DarPorEntregadoReparto
+        Return New ControlesUsuario.Services.ServicioEntregaOficinaReparto(_clienteApiFactory).DarPorEntregado(envioId, peticion)
+    End Function
+
     ' ===== NestoAPI#699 (corte 2): devueltos, «volver a enviar» y «abonar» =====
 
     ' Sugerencia 1356: las llamadas viven en ControlesUsuario.Services.ServicioEnviosDevueltos (las usa también el detalle del

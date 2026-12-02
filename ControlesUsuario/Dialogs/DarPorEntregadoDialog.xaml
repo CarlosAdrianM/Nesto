@@ -1,0 +1,37 @@
+<UserControl x:Class="ControlesUsuario.Dialogs.DarPorEntregadoDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="460" MaxWidth="620" Background="White">
+    <!-- Sugerencia 1560 (02/12/26): dar por entregado desde la oficina un envío del reparto propio que nadie cerró en la parada. Fecha de
+         entrega (hoy por defecto, solo hacia atrás) y motivo obligatorio. «Cancelar» es el botón por defecto (Esc cancela); el cuadro del
+         motivo admite varias líneas: Tab lleva a los botones. -->
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="{Binding Message}" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,14"/>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+            <Label Content="_Fecha de entrega:" Target="{Binding ElementName=FechaEntrega}" Padding="0,0,8,0" VerticalAlignment="Center"/>
+            <DatePicker x:Name="FechaEntrega" SelectedDate="{Binding Fecha, Mode=TwoWay}" Width="140"
+                        DisplayDateEnd="{Binding Hoy}" DisplayDateStart="{Binding FechaMinima}"/>
+        </StackPanel>
+
+        <Label Grid.Row="2" Content="_Motivo (obligatorio, hasta 500 caracteres):" Target="{Binding ElementName=TextoMotivo}" Padding="0,0,0,4"/>
+        <TextBox Grid.Row="3" x:Name="TextoMotivo" Padding="5" FontSize="13" MinHeight="60"
+                 Text="{Binding Motivo, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 MaxLength="{Binding LongitudMaxima, Mode=OneTime}" TextWrapping="Wrap" AcceptsReturn="True" SpellCheck.IsEnabled="True"/>
+        <TextBlock Grid.Row="4" Text="{Binding Aviso}" TextWrapping="Wrap" Foreground="DarkRed" Margin="0,4,0,0"/>
+
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Dar por entregado" Command="{Binding AceptarCommand}" MinWidth="120" Padding="10,2" Margin="0,0,10,0"/>
+            <Button Content="Cancelar" Command="{Binding CancelarCommand}" MinWidth="90" Padding="10,2" IsDefault="True" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -152,6 +152,7 @@ Public Class AgenciasViewModel
         VerFotosBultosAriadnaCommand = New RelayCommand(AddressOf OnVerFotosBultosAriadna, AddressOf CanVerFotosBultosAriadna)
         VerPruebaEntregaCommand = New RelayCommand(AddressOf OnVerPruebaEntrega, AddressOf CanVerPruebaEntrega) ' Nesto#571
         AnularEnvioRepartoPropioCommand = New RelayCommand(AddressOf OnAnularEnvioRepartoPropio, AddressOf CanAnularEnvioRepartoPropio) ' Novedades 1162
+        DarPorEntregadoRepartoCommand = New RelayCommand(AddressOf OnDarPorEntregadoReparto, AddressOf CanDarPorEntregadoReparto) ' Sugerencia 1560
         ' Nesto#422: copiar nº de envío, campo bajo el cursor y envío completo (HTML)
         CopiarNumeroEnvioCommand = New RelayCommand(AddressOf OnCopiarNumeroEnvio, AddressOf CanCopiarNumeroEnvio)
         CopiarCampoCommand = New RelayCommand(AddressOf OnCopiarCampo, AddressOf CanCopiarCampo)
@@ -1287,6 +1288,8 @@ Public Class AgenciasViewModel
                 AnularRecogidaCommand?.NotifyCanExecuteChanged() ' Carlos 20/11/26
                 VerPruebaEntregaCommand?.NotifyCanExecuteChanged() ' Nesto#571
                 AnularEnvioRepartoPropioCommand?.NotifyCanExecuteChanged() ' Novedades 1162
+                OnPropertyChanged(NameOf(MostrarDarPorEntregadoReparto)) ' Sugerencia 1560
+                DarPorEntregadoRepartoCommand?.NotifyCanExecuteChanged()
                 NotificarIncidentadoSeleccionado() ' Sugerencia 1552
 
                 ' Nesto#418/#422: el menú contextual de copiar depende del envío seleccionado.
@@ -4505,6 +4508,72 @@ Public Class AgenciasViewModel
             envioActual = listaEnviosTramitados?.FirstOrDefault()
         End If
     End Function
+
+    ' ===== Sugerencia 1560 (Almacén, 02/12/26): «Dar por entregado…» un envío del reparto propio que nadie cerró en la parada =====
+    ' Salían todos los días en Retrasados (y en el manifiesto) envíos ya entregados o recogidos que el repartidor no cerró. «Dar por cerrado»
+    ' sigue prohibido en la 14: esto lo deja ENTREGADO como lo haría el repartidor (POST api/RepartoPropio/Envios/{id}/DarPorEntregado).
+    ' El botón se ve solo en los envíos del reparto propio en reparto (Tramitado o Incidentado); NO se filtra por grupo aquí: lo decide la
+    ' API (403 de usted a quien no sea Almacén, Dirección o Informática), igual que los 409 (reembolso, furgoneta, nota de cobro…).
+
+    Public ReadOnly Property MostrarDarPorEntregadoReparto As Boolean
+        Get
+            Return EsEnvioRepartoEnReparto(envioActual)
+        End Get
+    End Property
+
+    Friend Shared Function EsEnvioRepartoEnReparto(envio As EnviosAgencia) As Boolean
+        Return EsRepartoPropio(envio) AndAlso envio.Numero > 0 AndAlso
+            (envio.Estado = Constantes.Agencias.ESTADO_TRAMITADO_ENVIO OrElse envio.Estado = ESTADO_INCIDENTADO)
+    End Function
+
+    Public Property DarPorEntregadoRepartoCommand As RelayCommand
+    Private Function CanDarPorEntregadoReparto() As Boolean
+        Return Not EstaOcupado AndAlso MostrarDarPorEntregadoReparto
+    End Function
+    Private Async Sub OnDarPorEntregadoReparto()
+        Await DarPorEntregadoRepartoSeleccionado()
+    End Sub
+
+    ''' <summary>Reloj para la fecha por defecto del diálogo (los tests lo fijan).</summary>
+    Friend Property AhoraDarPorEntregado As Func(Of Date) = Function() Date.Now
+
+    ''' <summary>Diálogo (fecha y motivo), llamada con una clave nueva y, si sale bien, la lista de la pestaña al día. Friend para probarlo sin UI.</summary>
+    Friend Async Function DarPorEntregadoRepartoSeleccionado() As Task
+        Dim envio As EnviosAgencia = envioActual
+        If Not EsEnvioRepartoEnReparto(envio) Then
+            Return
+        End If
+        Dim dador As New ControlesUsuario.Services.DadorPorEntregadoReparto(
+            Function(id, peticion) _servicio.DarPorEntregadoReparto(id, peticion), _dialogService,
+            Sub(ex) RegistrarErrorAgenciaEnElmah(ex, "AgenciasViewModel.DarPorEntregadoReparto"), AhoraDarPorEntregado)
+        Dim entregado As ControlesUsuario.Services.EstadoEnvioRepartoModel
+        Try
+            EstaOcupado = True
+            entregado = Await dador.DarPorEntregado(envio.Numero, envio.Pedido, envio.Cliente, envio.Contacto, envio.Nombre, envio.Fecha)
+        Finally
+            EstaOcupado = False
+        End Try
+        If entregado Is Nothing Then
+            Return
+        End If
+        RefrescarTrasDarPorEntregado(envio)
+    End Function
+
+    ''' <summary>Lo entregado deja de estar en reparto: se recarga la lista de la pestaña (Retrasados o Tramitados).</summary>
+    Private Sub RefrescarTrasDarPorEntregado(envio As EnviosAgencia)
+        envio.Estado = CShort(Constantes.Agencias.ESTADO_ENTREGADO_ENVIO)
+        Try
+            If PestannaNombre = Pestannas.RETRASADOS Then
+                CargarRetrasados()
+            ElseIf PestannaNombre = Pestannas.TRAMITADOS AndAlso empresaSeleccionada IsNot Nothing AndAlso agenciaSeleccionada IsNot Nothing Then
+                listaEnviosTramitados = _servicio.CargarListaEnviosTramitados(empresaSeleccionada.Número, agenciaSeleccionada.Numero, fechaFiltro)
+            End If
+        Catch ex As Exception
+            ' Ya está entregado: la lista se pone al día al volver a la pestaña
+        End Try
+        OnPropertyChanged(NameOf(MostrarDarPorEntregadoReparto))
+        DarPorEntregadoRepartoCommand?.NotifyCanExecuteChanged()
+    End Sub
 
     ''' <summary>Carlos 20/11/26: abre la ventana de recogidas solicitadas en la pestaña de las no recogidas (las decide Almacén).</summary>
     Public Property AbrirRecogidasNoRecogidasCommand As RelayCommand

@@ -97,6 +97,10 @@ Public Interface IAgenciaService
     ' Carlos 20/11/26 (NR930553): anula la recogida de una nota que ya está en reparto (POST api/RepartoPropio/Recogidas/{pedido}/Anular
     ' { Motivo }). Lanza ControlesUsuario.Services.ApiRepartoException con el mensaje de la API (404 no es una recogida, 409 ya recogida…).
     Function AnularRecogida(pedido As Integer, motivo As String) As Task(Of ControlesUsuario.Services.AnulacionRecogidaModel)
+    ' Sugerencia 1560 (02/12/26): da por entregado desde la oficina un envío del reparto propio que nadie cerró en la parada (POST
+    ' api/RepartoPropio/Envios/{id}/DarPorEntregado { Motivo, FechaEntrega?, ClaveIdempotencia? }). Lanza ApiRepartoException con el
+    ' mensaje de la API (403, 404, 409 CON_REEMBOLSO / EN_FURGONETA…; ruta que no existe: servidor sin actualizar).
+    Function DarPorEntregadoReparto(envioId As Integer, peticion As ControlesUsuario.Services.PeticionDarPorEntregadoReparto) As Task(Of ControlesUsuario.Services.EstadoEnvioRepartoModel)
     ' NestoAPI#699 (corte 2): los envíos devueltos e incidentados de los últimos 60 días con su decisión (GET api/EnviosAgencias/
     ' Devueltos). Lanza con el motivo del servidor (p. ej. falta el script de la tabla). Sugerencia 1552: solo los que vuelven
     ' (soloVuelven=true: devueltos e incidentados marcados «vuelve»); una API anterior lo ignora y devuelve todos.
