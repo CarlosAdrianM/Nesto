@@ -152,14 +152,15 @@
 
             <!-- NestoAPI#350: balances calculados por el servidor (sustituyen a los del Nesto
                  viejo). Mismo público que Ventas del grupo: dirección. -->
-            <RibbonGroup x:Name="grpContabilidad" Header="Contabilidad" Visibility="{Binding VentasEmpresasVisible}">
-                <RibbonButton Label="Balance Pymes" LargeImageSource="/Icono2_NV_256x256.ico" Command="{Binding BalancePymesCommand}" />
-                <RibbonButton Label="PyG Pymes" LargeImageSource="/Icono2_NV_256x256.ico" Command="{Binding PerdidasGananciasCommand}" />
-                <!-- Carlos 02/12/26: la cuenta de explotación por sedes de NestoAPI, con las mismas fechas (sin «Incluir Global») -->
-                <RibbonButton Label="Explotación por sedes" LargeImageSource="/Icono2_NV_256x256.ico" Command="{Binding ExplotacionSedesCommand}"
+            <RibbonGroup x:Name="grpContabilidad" Header="Contabilidad" Visibility="{Binding GrupoContabilidadVisible}">
+                <RibbonButton Label="Balance Pymes" LargeImageSource="/Icono2_NV_256x256.ico" Command="{Binding BalancePymesCommand}" Visibility="{Binding BalancesVisible}" />
+                <RibbonButton Label="PyG Pymes" LargeImageSource="/Icono2_NV_256x256.ico" Command="{Binding PerdidasGananciasCommand}" Visibility="{Binding BalancesVisible}" />
+                <!-- Carlos 02/12/26: la cuenta de explotación por sedes de NestoAPI, con las mismas fechas (sin «Incluir Global»). Quién la
+                     ve lo dice la API (…/CuentaExplotacionSedes/PuedeVer), no los grupos: el grupo se ve si se ve algún informe suyo -->
+                <RibbonButton Label="Explotación por sedes" LargeImageSource="/Icono2_NV_256x256.ico" Command="{Binding ExplotacionSedesCommand}" Visibility="{Binding ExplotacionSedesVisible}"
                               ToolTip="Cuenta de explotación de Algete, Reina y Alcobendas, con las fechas de las opciones de los informes (a mes cerrado)." />
                 <!-- Agregado de las empresas 1 y 3 (sin eliminar operaciones cruzadas) -->
-                <RibbonCheckBox Label="Incluir Global" IsChecked="{Binding IncluirGlobalEnBalances}" />
+                <RibbonCheckBox Label="Incluir Global" IsChecked="{Binding IncluirGlobalEnBalances}" Visibility="{Binding BalancesVisible}" />
             </RibbonGroup>
 
             <RibbonGroup x:Name="grpFechas" Header="Fechas">

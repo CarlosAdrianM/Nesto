@@ -68,6 +68,9 @@ namespace Nesto.Infrastructure.Services
         public async Task<byte[]> DescargarCuentaExplotacionSedesPdf(DateTime desde, DateTime hasta)
             => await GetBytesConTextoDeErrorAsync(UrlCuentaExplotacionSedesPdf(desde, hasta), MENSAJE_INFORME_NO_ESTA_EN_EL_SERVIDOR).ConfigureAwait(false);
 
+        public async Task<bool> PuedeVerCuentaExplotacionSedes()
+            => await GetAsync<bool>("Informes/CuentaExplotacionSedes/PuedeVer", "si puede ver la cuenta de explotación por sedes").ConfigureAwait(false);
+
         /// <summary>GET api/Informes/CuentaExplotacionSedes/Pdf (separarCursos, el de la API por defecto).</summary>
         public static string UrlCuentaExplotacionSedesPdf(DateTime desde, DateTime hasta)
             => $"Informes/CuentaExplotacionSedes/Pdf?desde={desde:yyyy-MM-dd}&hasta={hasta:yyyy-MM-dd}";

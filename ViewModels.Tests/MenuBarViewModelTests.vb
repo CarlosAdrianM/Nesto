@@ -687,4 +687,57 @@ Public Class MenuBarViewModelTests
 
 #End Region
 
+#Region "Carlos 02/12/26: «Explotación por sedes» visible según la API"
+
+    <TestMethod()>
+    Public Async Function ExplotacionSedes_LaApiDiceQueSi_SeVeElBotonYElGrupo_SinLosBalances() As Task
+        A.CallTo(Function() _configuracion.UsuarioEnGrupo(A(Of String).Ignored)).Returns(False)
+        Dim servicioInformes = A.Fake(Of IInformesService)()
+        A.CallTo(Function() servicioInformes.PuedeVerCuentaExplotacionSedes()).Returns(Task.FromResult(True))
+        Dim vm = CrearViewModelConInformes(servicioInformes)
+
+        Await vm.ComprobarPermisoExplotacionSedesAsync()
+
+        Assert.AreEqual(Visibility.Visible, vm.ExplotacionSedesVisible)
+        Assert.AreEqual(Visibility.Visible, vm.GrupoContabilidadVisible)
+        If vm.VentasEmpresasVisible <> Visibility.Visible Then
+            Assert.AreEqual(Visibility.Collapsed, vm.BalancesVisible, "Los balances siguen con su criterio")
+        End If
+    End Function
+
+    <TestMethod()>
+    Public Async Function ExplotacionSedes_LaApiDiceQueNo_Oculto() As Task
+        Dim servicioInformes = A.Fake(Of IInformesService)()
+        A.CallTo(Function() servicioInformes.PuedeVerCuentaExplotacionSedes()).Returns(Task.FromResult(False))
+        Dim vm = CrearViewModelConInformes(servicioInformes)
+
+        Await vm.ComprobarPermisoExplotacionSedesAsync()
+
+        Assert.AreEqual(Visibility.Collapsed, vm.ExplotacionSedesVisible)
+    End Function
+
+    <TestMethod()>
+    Public Async Function ExplotacionSedes_LaLlamadaFalla_Oculto_SinLanzar() As Task
+        Dim servicioInformes = A.Fake(Of IInformesService)()
+        A.CallTo(Function() servicioInformes.PuedeVerCuentaExplotacionSedes()).ThrowsAsync(New Exception("Error al obtener: NotFound"))
+        Dim vm = CrearViewModelConInformes(servicioInformes)
+        vm.ExplotacionSedesVisible = Visibility.Visible
+
+        Await vm.ComprobarPermisoExplotacionSedesAsync()
+
+        Assert.AreEqual(Visibility.Collapsed, vm.ExplotacionSedesVisible)
+    End Function
+
+    <TestMethod()>
+    Public Sub GrupoContabilidad_ConLosBalances_SeVeAunqueLaApiDigaQueNo()
+        Dim vm = CrearViewModelConInformes(A.Fake(Of IInformesService)())
+        vm.VentasEmpresasVisible = Visibility.Visible
+        vm.ExplotacionSedesVisible = Visibility.Collapsed
+
+        Assert.AreEqual(Visibility.Visible, vm.GrupoContabilidadVisible)
+        Assert.AreEqual(Visibility.Visible, vm.BalancesVisible)
+    End Sub
+
+#End Region
+
 End Class

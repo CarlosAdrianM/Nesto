@@ -30,6 +30,11 @@ namespace Nesto.Infrastructure.Services
         /// que actualizar NestoAPI.
         /// </summary>
         Task<byte[]> DescargarCuentaExplotacionSedesPdf(DateTime desde, DateTime hasta);
+        /// <summary>
+        /// Carlos 02/12/26: si el usuario puede ver la cuenta de explotación por sedes (GET api/Informes/CuentaExplotacionSedes/PuedeVer:
+        /// Dirección, Informática y quien tenga su permiso propio). Lanza si la API no contesta bien.
+        /// </summary>
+        Task<bool> PuedeVerCuentaExplotacionSedes();
         Task<List<ExtractoContableModel>> LeerExtractoContable(string empresa, string cuenta, DateTime fechaDesde, DateTime fechaHasta);
         Task<byte[]> DescargarExtractoContablePdf(string empresa, string cuenta, DateTime fechaDesde, DateTime fechaHasta);
         Task<List<UbicacionesInventarioModel>> LeerUbicacionesInventario(string empresa = "1");

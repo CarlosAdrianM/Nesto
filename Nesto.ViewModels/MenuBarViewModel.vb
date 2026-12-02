@@ -70,6 +70,7 @@ Public Class MenuBarViewModel
 
         InicializarVisibilidad()
         ComprobarSiEsJefeDeVentas()
+        Dim unusedPermisoExplotacion = ComprobarPermisoExplotacionSedesAsync() ' Carlos 02/12/26: nunca lanza
     End Sub
 
     Public Sub RegistrarTipoVista(nombre As String, tipo As Type)
@@ -84,9 +85,55 @@ Public Class MenuBarViewModel
             Return _ventasEmpresasVisible
         End Get
         Set(value As Visibility)
-            SetProperty(_ventasEmpresasVisible, value)
+            If SetProperty(_ventasEmpresasVisible, value) Then
+                OnPropertyChanged(NameOf(BalancesVisible))
+                OnPropertyChanged(NameOf(GrupoContabilidadVisible))
+            End If
         End Set
     End Property
+
+    ''' <summary>
+    ''' Carlos 02/12/26: el botón «Explotación por sedes» lo decide la API (GET api/Informes/CuentaExplotacionSedes/PuedeVer:
+    ''' Dirección, Informática y quien tenga su permiso propio), no los grupos del cliente. Oculto hasta que la API diga que sí y
+    ''' también si la llamada falla.
+    ''' </summary>
+    Private _explotacionSedesVisible As Visibility = Visibility.Collapsed
+    Public Property ExplotacionSedesVisible As Visibility
+        Get
+            Return _explotacionSedesVisible
+        End Get
+        Set(value As Visibility)
+            If SetProperty(_explotacionSedesVisible, value) Then
+                OnPropertyChanged(NameOf(GrupoContabilidadVisible))
+            End If
+        End Set
+    End Property
+
+    ''' <summary>Los balances (y «Incluir Global») siguen con su criterio de siempre; plegados si no se ven, para no dejar hueco.</summary>
+    Public ReadOnly Property BalancesVisible As Visibility
+        Get
+            Return If(VentasEmpresasVisible = Visibility.Visible, Visibility.Visible, Visibility.Collapsed)
+        End Get
+    End Property
+
+    ''' <summary>El grupo «Contabilidad» se ve si se ve alguno de sus informes (los balances o la explotación por sedes).</summary>
+    Public ReadOnly Property GrupoContabilidadVisible As Visibility
+        Get
+            Return If(VentasEmpresasVisible = Visibility.Visible OrElse ExplotacionSedesVisible = Visibility.Visible,
+                      Visibility.Visible, VentasEmpresasVisible)
+        End Get
+    End Property
+
+    ''' <summary>Pregunta a la API si se enseña «Explotación por sedes». Nunca lanza: si falla, oculto.</summary>
+    Friend Async Function ComprobarPermisoExplotacionSedesAsync() As Task
+        Dim puede As Boolean = False
+        Try
+            puede = Await _servicioInformes.PuedeVerCuentaExplotacionSedes()
+        Catch ex As Exception
+            puede = False
+        End Try
+        ExplotacionSedesVisible = If(puede, Visibility.Visible, Visibility.Collapsed)
+    End Function
 
     Private _rapportVisible As Visibility = Visibility.Hidden
     Public Property RapportVisible As Visibility
