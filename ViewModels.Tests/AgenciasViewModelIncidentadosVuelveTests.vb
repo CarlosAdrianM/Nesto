@@ -53,7 +53,7 @@ Public Class AgenciasViewModelIncidentadosVuelveTests
         Await CargarYSeleccionar()
 
         Assert.IsTrue(viewModel.HayDecisionesIncidentados)
-        Assert.AreEqual("Vuelve · Abonar", viewModel.listaIncidentados.First().TextoAlLlegar)
+        Assert.AreEqual("Devolución solicitada · Abonar", viewModel.listaIncidentados.First().TextoAlLlegar)
         Assert.IsTrue(viewModel.listaIncidentados.First().MarcadoVuelve)
         Assert.AreSame(decision, viewModel.IncidentadoSeleccionado)
         Assert.AreEqual(AgenciasViewModel.TEXTO_QUITAR_VUELVE, viewModel.TextoBotonVuelve)
@@ -91,7 +91,7 @@ Public Class AgenciasViewModelIncidentadosVuelveTests
     <TestMethod()>
     Public Async Function Vuelve_SinMarcar_MarcaEnsennaElMensajeYRecarga() As Task
         Await CargarYSeleccionar()
-        Assert.AreEqual("Vuelve al almacén", viewModel.TextoBotonVuelve)
+        Assert.AreEqual("Solicitada devolución a origen", viewModel.TextoBotonVuelve)
         A.CallTo(Function() servicio.MarcarVuelveEnvio(251300)).Returns(Task.FromResult(New EnvioVuelveModel With {
             .Envio = 251300, .Vuelve = True, .Mensaje = "Envío 251300 marcado: vuelve al almacén. Ya sale en Agencias › Devueltos."}))
 
@@ -99,9 +99,20 @@ Public Class AgenciasViewModelIncidentadosVuelveTests
 
         A.CallTo(Function() servicio.MarcarVuelveEnvio(251300)).MustHaveHappenedOnceExactly()
         A.CallTo(Function() servicio.QuitarVuelveEnvio(A(Of Integer).Ignored)).MustNotHaveHappened()
-        A.CallTo(Sub() dialogService.ShowNotification("Vuelve al almacén", "Envío 251300 marcado: vuelve al almacén. Ya sale en Agencias › Devueltos.")).MustHaveHappenedOnceExactly()
+        A.CallTo(Sub() dialogService.ShowNotification("Solicitada devolución a origen", "Envío 251300 marcado: vuelve al almacén. Ya sale en Agencias › Devueltos.")).MustHaveHappenedOnceExactly()
         A.CallTo(Function() servicio.CargarIncidentadosConDecision(A(Of String).Ignored)).MustHaveHappenedTwiceExactly()
         Assert.AreEqual(251300, viewModel.envioActual.Numero, "sigue seleccionado el mismo envío")
+    End Function
+
+    ' Carlos y Aida (02/12/26): la marca se llama «Solicitada devolución a origen»; si la API no trae mensaje, el nuestro
+    <TestMethod()>
+    Public Async Function Vuelve_SinMensajeDeLaApi_ElTextoDeLaDevolucionSolicitada() As Task
+        Await CargarYSeleccionar()
+        A.CallTo(Function() servicio.MarcarVuelveEnvio(251300)).Returns(Task.FromResult(New EnvioVuelveModel With {.Envio = 251300, .Vuelve = True}))
+
+        Await viewModel.MarcarOQuitarVuelveIncidentado()
+
+        A.CallTo(Sub() dialogService.ShowNotification("Solicitada devolución a origen", "Envío 251300 marcado: solicitada la devolución a origen.")).MustHaveHappenedOnceExactly()
     End Function
 
     <TestMethod()>

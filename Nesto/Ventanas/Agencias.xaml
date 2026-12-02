@@ -878,7 +878,7 @@
                             <DataGridTextColumn Header="Agencia" Binding="{Binding NombreAgencia}" Width="Auto"/>
                             <DataGridTextColumn Header="Estado" Binding="{Binding TextoEstado}" Width="Auto"/>
                             <!-- Sugerencia 1552: el incidentado que Logística ha marcado «vuelve», quién y cuándo -->
-                            <DataGridTextColumn Header="Vuelve" Binding="{Binding TextoVuelve}" Width="Auto">
+                            <DataGridTextColumn Header="Devolución solicitada" Binding="{Binding TextoVuelve}" Width="Auto">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="#1565C0"/>

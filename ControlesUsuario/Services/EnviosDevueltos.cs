@@ -80,7 +80,7 @@ namespace ControlesUsuario.Services
         public DateTime? FechaVuelve { get; set; }
         public string UsuarioVuelve { get; set; }
 
-        /// <summary>Sugerencia 1552: «Vuelve (marcado por Aida el 02/12)»; vacío si no está marcado.</summary>
+        /// <summary>Sugerencia 1552: «Devolución solicitada (por Aida el 02/12)»; vacío si no está marcado.</summary>
         public string TextoVuelve
         {
             get
@@ -91,7 +91,7 @@ namespace ControlesUsuario.Services
                 }
                 string quien = string.IsNullOrWhiteSpace(UsuarioVuelve) ? string.Empty : $" por {UsuarioVuelve.Trim()}";
                 string cuando = FechaVuelve.HasValue ? $" el {FechaVuelve.Value:dd/MM}" : string.Empty;
-                return string.IsNullOrEmpty(quien + cuando) ? "Vuelve" : $"Vuelve (marcado{quien}{cuando})";
+                return string.IsNullOrEmpty(quien + cuando) ? "Devolución solicitada" : $"Devolución solicitada ({(quien + cuando).TrimStart()})";
             }
         }
 
@@ -122,7 +122,8 @@ namespace ControlesUsuario.Services
         }
 
         /// <summary>
-        /// Sugerencia 1552: la columna «Al llegar» de la pestaña Incidentados: «Vuelve · Abonar», «Vuelve · sin decidir», «Abonar»…
+        /// Sugerencia 1552: la columna «Al llegar» de la pestaña Incidentados: «Devolución solicitada · Abonar», «Devolución solicitada · sin
+        /// decidir», «Abonar»…
         /// Vacía si no está marcado ni decidido.
         /// </summary>
         public string TextoIncidentadoAlLlegar
@@ -134,7 +135,7 @@ namespace ControlesUsuario.Services
                 {
                     return alLlegar;
                 }
-                return string.IsNullOrEmpty(alLlegar) ? "Vuelve · sin decidir" : $"Vuelve · {alLlegar}";
+                return string.IsNullOrEmpty(alLlegar) ? "Devolución solicitada · sin decidir" : $"Devolución solicitada · {alLlegar}";
             }
         }
 
@@ -148,7 +149,7 @@ namespace ControlesUsuario.Services
                 {
                     string quien = string.IsNullOrWhiteSpace(UsuarioVuelve) ? string.Empty : $" por {UsuarioVuelve.Trim()}";
                     string cuando = FechaVuelve.HasValue ? $" el {FechaVuelve.Value:dd/MM/yyyy HH:mm}" : string.Empty;
-                    partes.Add($"Vuelve al almacén: marcado{quien}{cuando}.");
+                    partes.Add($"Solicitada la devolución a origen: marcado{quien}{cuando}.");
                 }
                 if (!SinDecidir)
                 {
@@ -376,7 +377,7 @@ namespace ControlesUsuario.Services
     public class ServicioEnviosDevueltos : IServicioEnviosDevueltos
     {
         public const string MENSAJE_SIN_PERMISO = "No tiene permiso para decidir sobre los envíos devueltos: lo deciden quien hizo el pedido, su vendedor, Almacén, Administración o Dirección. Pídaselo a alguno de ellos.";
-        public const string MENSAJE_SIN_PERMISO_VUELVE = "No tiene permiso para marcar que un envío vuelve: lo hacen quien hizo el pedido, su vendedor, Almacén, Administración o Dirección.";
+        public const string MENSAJE_SIN_PERMISO_VUELVE = "No tiene permiso para marcar la devolución a origen de un envío: lo hacen quien hizo el pedido, su vendedor, Almacén, Administración o Dirección.";
 
         /// <summary>Lo que dice Web API en un 401/403 genérico (sin motivo propio): entonces se enseña <see cref="MENSAJE_SIN_PERMISO"/>.</summary>
         private const string AUTORIZACION_DENEGADA = "Authorization has been denied";

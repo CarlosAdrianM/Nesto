@@ -5216,21 +5216,22 @@ Public Class AgenciasViewModel
         End Get
     End Property
 
-    ' VB toma las comillas tipográficas por comillas de cadena: van con ChrW.
-    Friend Const TEXTO_QUITAR_VUELVE As String = "Quitar " & ChrW(&H201C) & "vuelve" & ChrW(&H201D)
+    ' Carlos y Aida (Logística), 02/12/26: la marca se llama «Solicitada devolución a origen» (en el contrato sigue siendo «Vuelve»).
+    Friend Const TEXTO_MARCAR_VUELVE As String = "Solicitada devolución a origen"
+    Friend Const TEXTO_QUITAR_VUELVE As String = "Quitar la devolución solicitada"
 
-    ''' <summary>«Vuelve al almacén» o, si ya está marcado, «Quitar “vuelve”».</summary>
+    ''' <summary>«Solicitada devolución a origen» o, si ya está marcado, «Quitar la devolución solicitada».</summary>
     Public ReadOnly Property TextoBotonVuelve As String
         Get
-            Return If(IncidentadoSeleccionado IsNot Nothing AndAlso IncidentadoSeleccionado.Vuelve, TEXTO_QUITAR_VUELVE, "Vuelve al almacén")
+            Return If(IncidentadoSeleccionado IsNot Nothing AndAlso IncidentadoSeleccionado.Vuelve, TEXTO_QUITAR_VUELVE, TEXTO_MARCAR_VUELVE)
         End Get
     End Property
 
     Public ReadOnly Property AyudaBotonVuelve As String
         Get
             Return If(IncidentadoSeleccionado IsNot Nothing AndAlso IncidentadoSeleccionado.Vuelve,
-                      "Quita la marca: deja de salir en Devueltos mientras la agencia no lo devuelva. Lo apuntado para cuando llegue se mantiene.",
-                      "La agencia nos trae este envío de vuelta: pasa a salir en Devueltos, donde Almacén verá qué hacer cuando llegue.")
+                      "Quita la devolución solicitada: deja de salir en Devueltos mientras la agencia no lo devuelva. Lo apuntado para cuando llegue se mantiene.",
+                      "Se ha solicitado a la agencia la devolución a origen de este envío: pasa a salir en Devueltos, donde Almacén verá qué hacer cuando llegue.")
         End Get
     End Property
 
@@ -5319,7 +5320,7 @@ Public Class AgenciasViewModel
         Await AbonarIncidentadoSeleccionado()
     End Sub
 
-    ''' <summary>«Vuelve al almacén» (POST …/Vuelve) o «Quitar “vuelve”» (DELETE): enseña el Mensaje de la API y refresca la lista.</summary>
+    ''' <summary>«Solicitada devolución a origen» (POST …/Vuelve) o «Quitar la devolución solicitada» (DELETE): enseña el Mensaje de la API y refresca la lista.</summary>
     Friend Async Function MarcarOQuitarVuelveIncidentado() As Task
         Dim incidentado As EnvioDevueltoModel = IncidentadoSeleccionado
         If incidentado Is Nothing Then
@@ -5327,7 +5328,7 @@ Public Class AgenciasViewModel
         End If
         Dim numero As Integer = incidentado.Numero
         Dim quitar As Boolean = incidentado.Vuelve
-        Dim titulo As String = If(quitar, TEXTO_QUITAR_VUELVE, "Vuelve al almacén")
+        Dim titulo As String = If(quitar, TEXTO_QUITAR_VUELVE, TEXTO_MARCAR_VUELVE)
         Dim respuesta As EnvioVuelveModel = Nothing
         Dim excepcion As Exception = Nothing
         Try
@@ -5347,7 +5348,7 @@ Public Class AgenciasViewModel
             Return
         End If
         _dialogService.ShowNotification(titulo, If(String.IsNullOrWhiteSpace(respuesta?.Mensaje),
-            If(quitar, $"Quitada la marca «vuelve» del envío {numero}.", $"Envío {numero} marcado: vuelve al almacén."), respuesta.Mensaje))
+            If(quitar, $"Quitada la devolución solicitada del envío {numero}.", $"Envío {numero} marcado: solicitada la devolución a origen."), respuesta.Mensaje))
         Await CargarIncidentados(numero)
     End Function
 

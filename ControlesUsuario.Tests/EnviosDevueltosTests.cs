@@ -130,8 +130,9 @@ namespace ControlesUsuario.Tests
         {
             var d = new EnvioDevueltoModel { Vuelve = true, UsuarioVuelve = "Aida ", FechaVuelve = new DateTime(2026, 12, 2, 10, 30, 0) };
 
-            Assert.AreEqual("Vuelve (marcado por Aida el 02/12)", d.TextoVuelve);
-            Assert.AreEqual("Vuelve", new EnvioDevueltoModel { Vuelve = true }.TextoVuelve);
+            Assert.AreEqual("Devolución solicitada (por Aida el 02/12)", d.TextoVuelve);
+            Assert.AreEqual("Devolución solicitada", new EnvioDevueltoModel { Vuelve = true }.TextoVuelve);
+            Assert.AreEqual("Devolución solicitada (el 02/12)", new EnvioDevueltoModel { Vuelve = true, FechaVuelve = new DateTime(2026, 12, 2) }.TextoVuelve);
             Assert.AreEqual(string.Empty, new EnvioDevueltoModel().TextoVuelve);
         }
 
@@ -146,8 +147,8 @@ namespace ControlesUsuario.Tests
         [TestMethod]
         public void TextoIncidentadoAlLlegar_JuntaVuelveYDecision()
         {
-            Assert.AreEqual("Vuelve · Abonar", new EnvioDevueltoModel { Vuelve = true, Decision = EnvioDevueltoModel.ABONAR }.TextoIncidentadoAlLlegar);
-            Assert.AreEqual("Vuelve · sin decidir", new EnvioDevueltoModel { Vuelve = true }.TextoIncidentadoAlLlegar);
+            Assert.AreEqual("Devolución solicitada · Abonar", new EnvioDevueltoModel { Vuelve = true, Decision = EnvioDevueltoModel.ABONAR }.TextoIncidentadoAlLlegar);
+            Assert.AreEqual("Devolución solicitada · sin decidir", new EnvioDevueltoModel { Vuelve = true }.TextoIncidentadoAlLlegar);
             Assert.AreEqual("Volver a enviar: envío 251400",
                 new EnvioDevueltoModel { Decision = EnvioDevueltoModel.REENVIAR, EnvioNuevo = 251400 }.TextoIncidentadoAlLlegar);
             Assert.AreEqual(string.Empty, new EnvioDevueltoModel().TextoIncidentadoAlLlegar);
@@ -162,7 +163,7 @@ namespace ControlesUsuario.Tests
                 Decision = EnvioDevueltoModel.ABONAR, UsuarioDecision = "Carlos", FechaDecision = new DateTime(2026, 12, 2, 11, 0, 0)
             };
 
-            StringAssert.Contains(d.DetalleAlLlegar, "Vuelve al almacén: marcado por Aida el 02/12/2026 10:30.");
+            StringAssert.Contains(d.DetalleAlLlegar, "Solicitada la devolución a origen: marcado por Aida el 02/12/2026 10:30.");
             StringAssert.Contains(d.DetalleAlLlegar, "Al llegar: Abonar (apuntado por Carlos el 02/12/2026 11:00).");
             Assert.IsNull(new EnvioDevueltoModel().DetalleAlLlegar);
         }
