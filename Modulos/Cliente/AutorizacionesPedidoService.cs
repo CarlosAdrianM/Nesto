@@ -50,8 +50,25 @@ namespace Nesto.Modulos.Cliente
         public List<string> Destinatarios { get; set; } = new List<string>();
         /// <summary>Solo en el GET de una: el borrador tal cual se mandó.</summary>
         public PedidoVentaDTO Pedido { get; set; }
+        /// <summary>
+        /// Incidencia 1556 (02/12/26): en una Pendiente, la ya autorizada de la que parece la misma petición (mismo cliente y
+        /// mismas líneas, poco antes). Null si no lo parece o con una API anterior.
+        /// </summary>
+        public PosibleDuplicadaModel PosibleDuplicadaDe { get; set; }
+        /// <summary>Incidencia 1556: el aviso tal cual lo da la API («Parece la misma petición que la de las 12:51…»).</summary>
+        public string TextoPosibleDuplicada { get; set; }
 
         public bool EstaPendiente => string.Equals(Estado?.Trim(), ESTADO_PENDIENTE, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Incidencia 1556: la solicitud ya autorizada de la que otra parece la misma petición (PosibleDuplicadaDTO).</summary>
+    public class PosibleDuplicadaModel
+    {
+        public int Id { get; set; }
+        public DateTime FechaSolicitud { get; set; }
+        /// <summary>El pedido que se creó al autorizarla.</summary>
+        public int PedidoCreado { get; set; }
+        public decimal Importe { get; set; }
     }
 
     /// <summary>Novedades 1258: la respuesta de POST …/{id}/Autorizar: el número del pedido creado.</summary>
@@ -75,6 +92,11 @@ namespace Nesto.Modulos.Cliente
         /// <summary>GET {id}: la solicitud con el borrador (<see cref="AutorizacionPedidoModel.Pedido"/>).</summary>
         Task<AutorizacionPedidoModel> LeerUna(int id);
         Task<ResultadoAutorizarPedido> Autorizar(int id, string comentario);
+        /// <summary>
+        /// Incidencia 1556: como <see cref="Autorizar(int, string)"/>; con <paramref name="confirmarDuplicada"/> autoriza aunque parezca
+        /// la misma petición que otra ya autorizada (sin él, la API contesta 409 AUTORIZACION_POSIBLE_DUPLICADA).
+        /// </summary>
+        Task<ResultadoAutorizarPedido> Autorizar(int id, string comentario, bool confirmarDuplicada);
         Task<AutorizacionPedidoModel> Denegar(int id, string motivo);
         Task<AutorizacionPedidoModel> Anular(int id);
     }
@@ -83,6 +105,8 @@ namespace Nesto.Modulos.Cliente
     {
         public const string RUTA = "PedidosVenta/Autorizaciones";
         public const string CODIGO_YA_SOLICITADA = "YA_SOLICITADA";
+        /// <summary>Incidencia 1556: 409 de Autorizar cuando parece la misma petición que otra ya autorizada.</summary>
+        public const string CODIGO_POSIBLE_DUPLICADA = "AUTORIZACION_POSIBLE_DUPLICADA";
         public const string MENSAJE_SIN_PERMISO = "No tiene permiso para ver o contestar esta autorización.";
 
         private readonly IClienteApiFactory _clienteApiFactory;
@@ -110,8 +134,27 @@ namespace Nesto.Modulos.Cliente
             => Enviar<AutorizacionPedidoModel>(HttpMethod.Get, $"{RUTA}/{id}", null);
 
         public Task<ResultadoAutorizarPedido> Autorizar(int id, string comentario)
-            => Enviar<ResultadoAutorizarPedido>(HttpMethod.Post, $"{RUTA}/{id}/Autorizar",
-                JsonConvert.SerializeObject(new { Comentario = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim() }));
+            => Autorizar(id, comentario, false);
+
+        public Task<ResultadoAutorizarPedido> Autorizar(int id, string comentario, bool confirmarDuplicada)
+            => Enviar<ResultadoAutorizarPedido>(HttpMethod.Post, $"{RUTA}/{id}/Autorizar", CuerpoAutorizar(comentario, confirmarDuplicada));
+
+        /// <summary>
+        /// PURA. El cuerpo de Autorizar: { Comentario } como siempre y, solo al confirmar una posible duplicada (incidencia 1556),
+        /// también ConfirmarDuplicada = true.
+        /// </summary>
+        public static string CuerpoAutorizar(string comentario, bool confirmarDuplicada)
+        {
+            string limpio = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim();
+            return confirmarDuplicada
+                ? JsonConvert.SerializeObject(new { Comentario = limpio, ConfirmarDuplicada = true })
+                : JsonConvert.SerializeObject(new { Comentario = limpio });
+        }
+
+        /// <summary>Incidencia 1556: el 409 de Autorizar que pide confirmar una posible duplicada.</summary>
+        public static bool EsPosibleDuplicada(Exception ex)
+            => ex is ApiRepartoException api && api.CodigoHttp == 409
+               && string.Equals(api.CodigoApi, CODIGO_POSIBLE_DUPLICADA, StringComparison.OrdinalIgnoreCase);
 
         public Task<AutorizacionPedidoModel> Denegar(int id, string motivo)
             => Enviar<AutorizacionPedidoModel>(HttpMethod.Post, $"{RUTA}/{id}/Denegar", JsonConvert.SerializeObject(new { Motivo = motivo?.Trim() }));

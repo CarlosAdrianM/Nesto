@@ -45,6 +45,11 @@
                         <DataTrigger Binding="{Binding EstaPendiente}" Value="False">
                             <Setter Property="Opacity" Value="0.6" />
                         </DataTrigger>
+                        <!-- Incidencia 1556: parece la misma petición que otra ya autorizada -->
+                        <DataTrigger Binding="{Binding EsPosibleDuplicada}" Value="True">
+                            <Setter Property="Background" Value="#FFFFF4E5" />
+                            <Setter Property="ToolTip" Value="{Binding TextoPosibleDuplicada}" />
+                        </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </DataGrid.RowStyle>
@@ -54,6 +59,14 @@
                 <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="1.5*" />
                 <DataGridTextColumn Header="Importe" Binding="{Binding TextoImporte}" />
                 <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" />
+                <DataGridTextColumn Header="Aviso" Binding="{Binding TextoColumnaDuplicada}">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="#FF9A5B00" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
                 <DataGridTextColumn Header="Motivos" Binding="{Binding TextoMotivos}" Width="3*">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
@@ -75,6 +88,24 @@
                 </TextBlock>
                 <TextBlock Margin="0,4,0,0" Text="{Binding Seleccionada.TextoResolucion}" TextWrapping="Wrap" FontWeight="SemiBold"
                            Visibility="{Binding Seleccionada.HayResolucion, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}" />
+
+                <!-- Incidencia 1556: banda de aviso si parece la misma petición que otra ya autorizada (el texto, el de la API) -->
+                <Border Margin="0,8,0,0" Padding="10,6" Background="#FFFFF4E5" BorderBrush="#FFE0A030" BorderThickness="1" CornerRadius="3"
+                        Visibility="{Binding Seleccionada.EsPosibleDuplicada, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="{Binding Seleccionada.TextoAbrirPedidoDuplicado}" Padding="10,2" Margin="8,0,0,0"
+                                    Command="{Binding AbrirPedidoDuplicadoCommand}"
+                                    Visibility="{Binding Seleccionada.HayPedidoDuplicado, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}"
+                                    ToolTip="Abre el pedido que ya se creó al autorizar la otra petición, para compararlos" />
+                            <Button Content="Denegar: es duplicada" Padding="10,2" Margin="8,0,0,0" Command="{Binding DenegarCommand}"
+                                    Visibility="{Binding PuedeAutorizar, Converter={StaticResource BoolAVisibilidad}}"
+                                    ToolTip="Deniega con el motivo ya escrito («Duplicada: es el pedido …»); puede cambiarlo antes de aceptar" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Seleccionada.TextoPosibleDuplicada}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                   Foreground="#FF7A4800" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
 
                 <DataGrid ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                           IsReadOnly="True" Margin="0,8,0,0" MaxHeight="260">

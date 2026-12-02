@@ -50,6 +50,40 @@ namespace Nesto.Modulos.Cliente
         public string TextoFecha => Solicitud.FechaSolicitud.HasValue ? Solicitud.FechaSolicitud.Value.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture) : string.Empty;
         public string TextoMotivos => string.Join(" · ", (Solicitud.Motivos ?? new List<string>()).Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim()));
         public bool HayResolucion => !EstaPendiente;
+
+        /// <summary>
+        /// Incidencia 1556: pendiente que parece la misma petición que otra ya autorizada (la API lo dice con PosibleDuplicadaDe).
+        /// Con una API anterior no llega y es false: todo como antes.
+        /// </summary>
+        public bool EsPosibleDuplicada => EstaPendiente && Solicitud.PosibleDuplicadaDe != null;
+        /// <summary>El pedido que ya se creó con la autorizada (null si no es posible duplicada o no se sabe).</summary>
+        public int? PedidoDuplicado => EsPosibleDuplicada && Solicitud.PosibleDuplicadaDe.PedidoCreado > 0 ? Solicitud.PosibleDuplicadaDe.PedidoCreado : (int?)null;
+        /// <summary>El aviso de la API tal cual (o uno equivalente si no lo trae).</summary>
+        public string TextoPosibleDuplicada
+        {
+            get
+            {
+                if (!EsPosibleDuplicada)
+                {
+                    return null;
+                }
+                if (!string.IsNullOrWhiteSpace(Solicitud.TextoPosibleDuplicada))
+                {
+                    return Solicitud.TextoPosibleDuplicada.Trim();
+                }
+                return PedidoDuplicado.HasValue
+                    ? $"Parece la misma petición que otra que ya se autorizó y es el pedido {PedidoDuplicado.Value}. Si la autoriza, saldrá el pedido dos veces."
+                    : "Parece la misma petición que otra que ya se autorizó. Si la autoriza, saldrá el pedido dos veces.";
+            }
+        }
+        /// <summary>La columna de la lista: «¿Duplicada? Pedido 931878».</summary>
+        public string TextoColumnaDuplicada => !EsPosibleDuplicada ? null
+            : PedidoDuplicado.HasValue ? $"¿Duplicada? Pedido {PedidoDuplicado.Value}" : "¿Duplicada?";
+        public bool HayPedidoDuplicado => PedidoDuplicado.HasValue;
+        public string TextoAbrirPedidoDuplicado => PedidoDuplicado.HasValue ? $"Abrir el pedido {PedidoDuplicado.Value}" : null;
+        /// <summary>El motivo ya escrito para «Denegar»: «Duplicada: es el pedido 931878».</summary>
+        public string MotivoDenegarDuplicada => !EsPosibleDuplicada ? null
+            : PedidoDuplicado.HasValue ? $"Duplicada: es el pedido {PedidoDuplicado.Value}" : "Duplicada";
         /// <summary>«Denegada por Carlos el 19/11/2026 10:15: no es cliente de la promoción.» (null si sigue pendiente).</summary>
         public string TextoResolucion
         {
@@ -154,6 +188,10 @@ namespace Nesto.Modulos.Cliente
         public const string TITULO_DENEGAR = "Denegar la autorización";
         public const string TITULO_ANULAR = "Anular mi solicitud";
         public const string MENSAJE_MOTIVO_VACIO = "Escriba el motivo por el que deniega la autorización.";
+        public const string TITULO_POSIBLE_DUPLICADA = "¿Es la misma petición?";
+        public const string TEXTO_AUTORIZAR_DE_TODOS_MODOS = "Autorizar de todos modos";
+        public const string TEXTO_NO_AUTORIZAR = "No autorizar";
+        public const string MENSAJE_NO_AUTORIZADA_DUPLICADA = "No se ha autorizado. Si es la misma petición, puede denegarla: «Denegar» ya trae el motivo escrito.";
         public const int LONGITUD_MAXIMA_TEXTO = 500;
         public static readonly string MENSAJE_TEXTO_LARGO = $"El texto no puede pasar de {LONGITUD_MAXIMA_TEXTO} caracteres.";
 
@@ -177,6 +215,7 @@ namespace Nesto.Modulos.Cliente
             DenegarCommand = new AsyncRelayCommand(DenegarAsync, () => !EstaOcupado && PuedeAutorizarSeleccionada);
             AnularCommand = new AsyncRelayCommand(AnularAsync, () => !EstaOcupado && PuedeAnularSeleccionada);
             AbrirPedidoCreadoCommand = new RelayCommand(AbrirPedidoCreado, () => Seleccionada?.Solicitud.PedidoCreado > 0);
+            AbrirPedidoDuplicadoCommand = new RelayCommand(AbrirPedidoDuplicado, () => Seleccionada?.PedidoDuplicado.HasValue == true && _abridorPedidos != null);
         }
 
         public string Titulo => "Autorizaciones de pedidos";
@@ -281,6 +320,8 @@ namespace Nesto.Modulos.Cliente
         public IAsyncRelayCommand DenegarCommand { get; }
         public IAsyncRelayCommand AnularCommand { get; }
         public IRelayCommand AbrirPedidoCreadoCommand { get; }
+        /// <summary>Incidencia 1556: «Abrir el pedido N», el que ya se creó con la autorizada de la que esta parece duplicada.</summary>
+        public IRelayCommand AbrirPedidoDuplicadoCommand { get; }
 
         /// <summary>Cada vez que se llega (el menú o la campana) se vuelve a leer; con Datos["id"] de la campana, se deja elegida.</summary>
         public void AlLlegar(ParametrosNavegacion parametros)
@@ -405,6 +446,17 @@ namespace Nesto.Modulos.Cliente
             {
                 return;
             }
+            // Incidencia 1556: si la lista ya dice que parece la misma petición que otra autorizada, se pregunta antes de nada
+            bool confirmadaDuplicada = false;
+            if (fila.EsPosibleDuplicada)
+            {
+                if (!ConfirmarPosibleDuplicada(fila.TextoPosibleDuplicada))
+                {
+                    Mensaje = MENSAJE_NO_AUTORIZADA_DUPLICADA;
+                    return;
+                }
+                confirmadaDuplicada = true;
+            }
             string comentario = PedirTexto(TITULO_AUTORIZAR,
                 $"Se creará el pedido de {fila.Cliente} tal cual lo mandó {fila.Vendedor}. Si quiere, escriba un comentario (puede dejarlo en blanco).", false);
             if (comentario == null)
@@ -413,9 +465,27 @@ namespace Nesto.Modulos.Cliente
             }
             EstaOcupado = true;
             ResultadoAutorizarPedido resultado = null;
+            string mensajeTrasCargar = null;
             try
             {
-                resultado = await _servicio.Autorizar(fila.Id, comentario).ConfigureAwait(true);
+                try
+                {
+                    resultado = confirmadaDuplicada
+                        ? await _servicio.Autorizar(fila.Id, comentario, true).ConfigureAwait(true)
+                        : await _servicio.Autorizar(fila.Id, comentario).ConfigureAwait(true);
+                }
+                catch (Exception ex) when (!confirmadaDuplicada && ServicioAutorizacionesPedido.EsPosibleDuplicada(ex))
+                {
+                    // La lista no lo decía (se pidió otra entretanto): lo dice la API con el 409; se pregunta con su texto
+                    if (!ConfirmarPosibleDuplicada(ex.Message))
+                    {
+                        mensajeTrasCargar = MENSAJE_NO_AUTORIZADA_DUPLICADA;
+                    }
+                    else
+                    {
+                        resultado = await _servicio.Autorizar(fila.Id, comentario, true).ConfigureAwait(true);
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -428,6 +498,10 @@ namespace Nesto.Modulos.Cliente
             if (resultado == null)
             {
                 await CargarAsync().ConfigureAwait(true);
+                if (mensajeTrasCargar != null)
+                {
+                    Mensaje = mensajeTrasCargar; // tras leer otra vez: la lista ya trae el aviso de la posible duplicada
+                }
                 return;
             }
             await CargarAsync().ConfigureAwait(true);
@@ -451,7 +525,9 @@ namespace Nesto.Modulos.Cliente
             {
                 return;
             }
-            string motivo = PedirTexto(TITULO_DENEGAR, $"¿Por qué deniega la autorización del pedido de {fila.Cliente}? Le llegará a {fila.Vendedor}.", true);
+            // Incidencia 1556: con una posible duplicada, el motivo ya viene escrito («Duplicada: es el pedido N»)
+            string motivo = PedirTexto(TITULO_DENEGAR, $"¿Por qué deniega la autorización del pedido de {fila.Cliente}? Le llegará a {fila.Vendedor}.", true,
+                fila.MotivoDenegarDuplicada);
             if (motivo == null)
             {
                 return;
@@ -498,11 +574,11 @@ namespace Nesto.Modulos.Cliente
         }
 
         /// <summary>Pide un texto (null si cancela). Obligatorio: vacío no vale. Más de 500, tampoco.</summary>
-        private string PedirTexto(string titulo, string pregunta, bool obligatorio)
+        private string PedirTexto(string titulo, string pregunta, bool obligatorio, string textoInicial = null)
         {
             while (true)
             {
-                string texto = _dialogos.GetText(titulo, pregunta);
+                string texto = textoInicial == null ? _dialogos.GetText(titulo, pregunta) : _dialogos.GetText(titulo, pregunta, textoInicial);
                 if (texto == null)
                 {
                     return null;
@@ -519,6 +595,22 @@ namespace Nesto.Modulos.Cliente
                     continue;
                 }
                 return texto;
+            }
+        }
+
+        /// <summary>
+        /// Incidencia 1556: «¿Es la misma petición?» con el texto de la API y dos botones; por defecto «No autorizar». True solo con
+        /// «Autorizar de todos modos».
+        /// </summary>
+        private bool ConfirmarPosibleDuplicada(string texto)
+            => ConfirmacionConBotones.Preguntar(_dialogos, TITULO_POSIBLE_DUPLICADA, texto, TEXTO_AUTORIZAR_DE_TODOS_MODOS, TEXTO_NO_AUTORIZAR, porDefectoNo: true);
+
+        private void AbrirPedidoDuplicado()
+        {
+            FilaAutorizacionPedido fila = Seleccionada;
+            if (fila?.PedidoDuplicado.HasValue == true)
+            {
+                _abridorPedidos?.Abrir(fila.Empresa, fila.PedidoDuplicado.Value);
             }
         }
 
@@ -564,6 +656,7 @@ namespace Nesto.Modulos.Cliente
             DenegarCommand?.NotifyCanExecuteChanged();
             AnularCommand?.NotifyCanExecuteChanged();
             AbrirPedidoCreadoCommand?.NotifyCanExecuteChanged();
+            AbrirPedidoDuplicadoCommand?.NotifyCanExecuteChanged();
         }
     }
 }
