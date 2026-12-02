@@ -99,6 +99,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 new ReglaAyuntamientoAlgete(),
                 new ReglaAyuntamientoAlcobendas(),
                 new ReglaAyuntamientoMadrid(dialogServiceReglas),
+                new ReglaSubvencionComunidadMadrid(_bancosService),
                 new ReglaMiraviaComision(),
                 new ReglaInteresesAplazamientoConfirming(dialogServiceReglas),
                 new ReglaComisionRemesaRecibos(_bancosService),

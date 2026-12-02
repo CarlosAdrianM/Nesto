@@ -592,6 +592,29 @@ namespace Nesto.Modulos.Cajas.Services
             }
         }
 
+        public async Task<SubvencionExpedienteDTO> LeerSubvencionExpediente(string empresa, string expediente, decimal importe)
+        {
+            using HttpClient client = CrearCliente();
+            client.BaseAddress = new Uri(_configuracion.servidorAPI);
+
+            if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+            {
+                throw new UnauthorizedAccessException("No se pudo configurar la autorización");
+            }
+
+            string importeFormateado = importe.ToString(CultureInfo.InvariantCulture);
+            string urlConsulta = $"Bancos/SubvencionExpediente?empresa={Uri.EscapeDataString(empresa?.Trim() ?? string.Empty)}" +
+                $"&expediente={Uri.EscapeDataString(expediente ?? string.Empty)}&importe={importeFormateado}";
+
+            HttpResponseMessage response = await client.GetAsync(urlConsulta);
+            string resultado = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new ErrorApiCajasException(ErroresApiCajas.Mensaje($"No se ha podido leer el expediente de subvención {expediente}", resultado));
+            }
+            return JsonConvert.DeserializeObject<SubvencionExpedienteDTO>(resultado);
+        }
+
         public async Task<decimal> SaldoBancoFinal(string entidad, string oficina, string cuenta, DateTime fecha)
         {
             using HttpClient client = CrearCliente();

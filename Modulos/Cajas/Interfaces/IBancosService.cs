@@ -26,6 +26,8 @@ namespace Nesto.Modulos.Cajas.Interfaces
         Task<string> LeerProveedorPorNif(string nifProveedor); // cuando exista el servicio de proveedores tendrá que devolver ProveedorDTO
         Task<string> LeerProveedorPorNombre(string nombreProveedor); // cuando exista el servicio de proveedores tendrá que devolver ProveedorDTO
         Task<ExtractoProveedorDTO> PagoPendienteUnico(string proveedor, decimal importe); // devuelve nº orden de ExtractoProveedor
+        /// <summary>GET api/Bancos/SubvencionExpediente: datos para contabilizar el cobro de una subvención de curso de la Comunidad de Madrid.</summary>
+        Task<SubvencionExpedienteDTO> LeerSubvencionExpediente(string empresa, string expediente, decimal importe);
 
         // Cuando exista un servicio de extracto de proveedor hay que mover estos
         Task<List<ExtractoProveedorDTO>> LeerExtractoProveedorAsiento(string empresa, int asiento);
