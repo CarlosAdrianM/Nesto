@@ -166,6 +166,8 @@ Public Class RemesasViewModel
         _respuestaRiesgo = Nothing
         ResumenRiesgo = Nothing
         ResumenAcciones = Nothing
+        PuedeApuntarGestion = False
+        HayColumnaGestion = False
         Try
             estaOcupado = True
             Await InicializarFechaSeleccionAsync()
@@ -218,6 +220,9 @@ Public Class RemesasViewModel
             HayAcciones = RiesgoImpagosRemesa.HayAcciones(respuesta)
             HayImporteEnRiesgo = RiesgoImpagosRemesa.HayImporteEnRiesgo(respuesta)
             AyudaAcciones = If(HayAcciones, RiesgoImpagosRemesa.ComponerAyudaAcciones(respuesta), Nothing)
+            ' 02/12/26: apuntar la gestión solo si la API manda con qué (con una API anterior, como antes).
+            PuedeApuntarGestion = RiesgoImpagosRemesa.HayOpcionesGestion(respuesta?.OpcionesGestion)
+            HayColumnaGestion = PuedeApuntarGestion OrElse lista.Any(Function(c) c.Gestion IsNot Nothing)
             _respuestaRiesgo = respuesta
             RecalcularResumenRiesgo()
         Catch
@@ -311,6 +316,95 @@ Public Class RemesasViewModel
             Dim unused = SetProperty(_hayRiesgo, value)
         End Set
     End Property
+
+    ' NestoAPI#896 (Carlos, 02/12/26): apuntar la gestión realmente hecha con cada recibo y su resultado, para que el
+    ' modelo no aprenda mal cuando una llamada evita la devolución. Se apunta también en los de control (si alguien llamó
+    ' igualmente, se quiere saber).
+    Private _puedeApuntarGestion As Boolean
+    ''' <summary>True si la API manda con qué apuntar (OpcionesGestion): se ofrece «Apuntar gestión».</summary>
+    Public Property PuedeApuntarGestion As Boolean
+        Get
+            Return _puedeApuntarGestion
+        End Get
+        Private Set(value As Boolean)
+            If SetProperty(_puedeApuntarGestion, value) Then
+                ApuntarGestionCommand?.NotifyCanExecuteChanged()
+            End If
+        End Set
+    End Property
+
+    Private _hayColumnaGestion As Boolean
+    ''' <summary>True si se enseña la columna «Gestión» (se puede apuntar o algún recibo ya tiene gestiones).</summary>
+    Public Property HayColumnaGestion As Boolean
+        Get
+            Return _hayColumnaGestion
+        End Get
+        Private Set(value As Boolean)
+            Dim unused = SetProperty(_hayColumnaGestion, value)
+        End Set
+    End Property
+
+    Private _apuntarGestionCommand As RelayCommand(Of Object)
+    ''' <summary>Parámetro: la fila (EfectoCandidatoModel), la del botón de la fila o la seleccionada en la rejilla.</summary>
+    Public ReadOnly Property ApuntarGestionCommand As RelayCommand(Of Object)
+        Get
+            If _apuntarGestionCommand Is Nothing Then
+                _apuntarGestionCommand = New RelayCommand(Of Object)(
+                    Async Sub(fila) Await ApuntarGestionAsync(TryCast(fila, EfectoCandidatoModel)),
+                    Function(fila) PuedeApuntarGestion AndAlso TypeOf fila Is EfectoCandidatoModel)
+            End If
+            Return _apuntarGestionCommand
+        End Get
+    End Property
+
+    Public Async Function ApuntarGestionAsync(candidato As EfectoCandidatoModel) As Task
+        Dim respuesta = _respuestaRiesgo
+        If candidato Is Nothing OrElse Not PuedeApuntarGestion OrElse respuesta Is Nothing Then
+            Return
+        End If
+        Dim opciones = respuesta.OpcionesGestion
+        Dim recibosCliente = RiesgoImpagosRemesa.RecibosDelCliente(ListaCandidatos, candidato)
+        Dim parametros As New ParametrosDialogo From {
+            {ApuntarGestionImpagoDialogViewModel.PARAMETRO_OPCIONES, opciones},
+            {ApuntarGestionImpagoDialogViewModel.PARAMETRO_CANDIDATO, candidato},
+            {ApuntarGestionImpagoDialogViewModel.PARAMETRO_RECIBOS_CLIENTE, recibosCliente}
+        }
+        Dim resultado As ResultadoDialogo
+        Try
+            resultado = Await dialogService.ShowDialogAsync(ApuntarGestionImpagoDialogViewModel.NOMBRE, parametros)
+        Catch ex As Exception
+            mensajeError = $"No se ha podido abrir el diálogo para apuntar la gestión: {ex.Message}"
+            Return
+        End Try
+        If resultado Is Nothing OrElse resultado.Result <> ResultadoBoton.OK Then
+            Return
+        End If
+
+        Dim canal As String = Nothing
+        Dim codigoResultado As String = Nothing
+        Dim nota As String = Nothing
+        Dim todos As Boolean = False
+        Dim unused1 = resultado.Parameters.TryGetValue(ApuntarGestionImpagoDialogViewModel.PARAMETRO_CANAL, canal)
+        Dim unused2 = resultado.Parameters.TryGetValue(ApuntarGestionImpagoDialogViewModel.PARAMETRO_RESULTADO, codigoResultado)
+        Dim unused3 = resultado.Parameters.TryGetValue(ApuntarGestionImpagoDialogViewModel.PARAMETRO_NOTA, nota)
+        Dim unused4 = resultado.Parameters.TryGetValue(ApuntarGestionImpagoDialogViewModel.PARAMETRO_TODOS, todos)
+        Dim recibos = If(todos, recibosCliente, New List(Of EfectoCandidatoModel) From {candidato})
+        Dim peticion = RiesgoImpagosRemesa.ConstruirPeticion(empresaActual, respuesta.VersionModelo, canal, codigoResultado, nota, recibos)
+
+        Try
+            estaOcupado = True
+            Dim creadas = Await _remesasService.ApuntarGestionImpago(peticion)
+            ' Solo las filas afectadas, sin recargar la lista (no se pierden las marcas).
+            Dim actualizados = RiesgoImpagosRemesa.AplicarGestionesCreadas(ListaCandidatos, creadas, opciones)
+            HayColumnaGestion = True
+            mensajeError = If(actualizados = 1, "Gestión apuntada en 1 recibo.", $"Gestión apuntada en {actualizados} recibos.")
+        Catch ex As Exception
+            ' 400/403/503: el texto de la API, de usted, tal cual.
+            dialogService.ShowError(ex.Message)
+        Finally
+            estaOcupado = False
+        End Try
+    End Function
 
     Private Sub CandidatoCambiado(sender As Object, e As ComponentModel.PropertyChangedEventArgs)
         If e.PropertyName = NameOf(EfectoCandidatoModel.Seleccionado) Then

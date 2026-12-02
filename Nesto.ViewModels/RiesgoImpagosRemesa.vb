@@ -40,6 +40,11 @@ Public NotInheritable Class RiesgoImpagosRemesa
                 porClave.TryGetValue(Clave(empresa, candidato.Cliente, candidato.Documento, candidato.Efecto), riesgo)
             End If
             Aplicar(candidato, riesgo)
+            ' 02/12/26: grupo de control y última gestión. Con una API anterior, False y vacío.
+            candidato.GrupoControl = If(riesgo?.GrupoControl, False)
+            candidato.NombreCliente = Limpio(riesgo?.Nombre)
+            Dim numero As Integer = If(riesgo?.Gestiones, If(riesgo?.Gestion Is Nothing, 0, 1))
+            AplicarGestion(candidato, riesgo?.Gestion, numero, respuesta?.OpcionesGestion)
         Next
     End Sub
 
@@ -113,6 +118,11 @@ Public NotInheritable Class RiesgoImpagosRemesa
             Dim esperadas = Math.Round(conProbabilidad.Sum(Function(c) c.ProbabilidadDevolucion.Value), 1, MidpointRounding.AwayFromZero)
             frase &= $" Devoluciones esperadas: {esperadas.ToString("0.0", Cultura)}."
         End If
+        ' 02/12/26: los recibos del grupo de control (el número lo da la API, Total.Control).
+        Dim control = If(respuesta.Total?.Control, 0)
+        If control > 0 Then
+            frase &= $" {control} de control (no se gestionan)."
+        End If
         Return frase
     End Function
 
@@ -129,10 +139,206 @@ Public NotInheritable Class RiesgoImpagosRemesa
         If u.ImporteGrande.HasValue AndAlso u.LlamarImporteGrandeDesde.HasValue Then
             llamar &= $", o recibos de más de {u.ImporteGrande.Value.ToString("#,##0.##", Cultura)} € con {Porcentaje(u.LlamarImporteGrandeDesde.Value)} o más"
         End If
-        Return inicio & Environment.NewLine & llamar & "." & Environment.NewLine &
+        Dim ayuda = inicio & Environment.NewLine & llamar & "." & Environment.NewLine &
             $"WhatsApp con confirmación de lectura: del {Porcentaje(u.WhatsAppDesde.Value)} al {Porcentaje(u.LlamarDesde.Value)}." & Environment.NewLine &
             "Los demás: solo el correo de siempre, que se envía a todos."
+        ' 02/12/26: el grupo de control, si la API lo manda.
+        If u.ControlPorcentaje.HasValue AndAlso u.ControlPorcentaje.Value > 0 Then
+            ayuda &= Environment.NewLine & $"Grupo de control: el {u.ControlPorcentaje.Value} % de los recibos que tocaría llamar o escribir se deja solo con el correo, para medir si la gestión evita devoluciones."
+        End If
+        Return ayuda
     End Function
+
+#Region "Gestiones (02/12/26)"
+
+    ' NestoAPI#896 (Carlos, 02/12/26): apuntar la gestión hecha con cada recibo y su resultado, para que el modelo no
+    ' aprenda mal cuando una llamada evita la devolución. Los canales y resultados los manda la API (OpcionesGestion):
+    ' aquí no se copia ningún texto ni código.
+
+    ''' <summary>True si la API manda con qué apuntar (al menos un canal y un resultado). Si no, no se ofrece apuntar.</summary>
+    Public Shared Function HayOpcionesGestion(opciones As OpcionesGestionImpagoModel) As Boolean
+        Return opciones IsNot Nothing AndAlso
+            If(opciones.Canales, New List(Of OpcionCanalGestionImpagoModel)).Any(Function(c) c IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(c.Codigo)) AndAlso
+            If(opciones.Resultados, New List(Of OpcionResultadoGestionImpagoModel)).Any(Function(r) r IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(r.Codigo))
+    End Function
+
+    ''' <summary>Los canales que se pueden elegir (los que traen código), en el orden de la API.</summary>
+    Public Shared Function CanalesValidos(opciones As OpcionesGestionImpagoModel) As List(Of OpcionCanalGestionImpagoModel)
+        Return If(opciones?.Canales, New List(Of OpcionCanalGestionImpagoModel)).
+            Where(Function(c) c IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(c.Codigo)).ToList()
+    End Function
+
+    ''' <summary>
+    ''' Los resultados que admite ese canal, en el orden de la API. Un resultado sin lista de canales vale para todos.
+    ''' Sin canal, ninguno.
+    ''' </summary>
+    Public Shared Function ResultadosDelCanal(opciones As OpcionesGestionImpagoModel, canal As String) As List(Of OpcionResultadoGestionImpagoModel)
+        If String.IsNullOrWhiteSpace(canal) Then
+            Return New List(Of OpcionResultadoGestionImpagoModel)()
+        End If
+        Return If(opciones?.Resultados, New List(Of OpcionResultadoGestionImpagoModel)).
+            Where(Function(r) r IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(r.Codigo) AndAlso
+                (r.Canales Is Nothing OrElse Not r.Canales.Any(Function(c) Not String.IsNullOrWhiteSpace(c)) OrElse
+                 r.Canales.Any(Function(c) MismoCodigo(c, canal)))).ToList()
+    End Function
+
+    ''' <summary>
+    ''' El canal que sale elegido: el que corresponde a la acción recomendada (Llamar → el canal «Llamada»,
+    ''' WhatsApp → «WhatsApp», buscando por código o texto) y, si no hay, el primero.
+    ''' </summary>
+    Public Shared Function CanalPorDefecto(opciones As OpcionesGestionImpagoModel, accion As String) As String
+        Dim canales = CanalesValidos(opciones)
+        If Not canales.Any() Then
+            Return Nothing
+        End If
+        Dim buscado As String = Nothing
+        If String.Equals(accion?.Trim(), ACCION_LLAMAR, StringComparison.OrdinalIgnoreCase) Then
+            buscado = "Llamada"
+        ElseIf String.Equals(accion?.Trim(), ACCION_WHATSAPP, StringComparison.OrdinalIgnoreCase) Then
+            buscado = "WhatsApp"
+        End If
+        Dim elegido = If(buscado Is Nothing, Nothing,
+            canales.FirstOrDefault(Function(c) MismoCodigo(c.Codigo, buscado) OrElse MismoCodigo(c.Texto, buscado)))
+        Return If(elegido, canales.First()).Codigo
+    End Function
+
+    ''' <summary>True si con ese resultado la nota vale: obligatoria = no en blanco; nunca más de <paramref name="longitudMaxima"/>.</summary>
+    Public Shared Function NotaValida(resultado As OpcionResultadoGestionImpagoModel, nota As String, Optional longitudMaxima As Integer = LONGITUD_NOTA) As Boolean
+        Dim texto = If(nota, String.Empty).Trim()
+        If texto.Length > longitudMaxima Then
+            Return False
+        End If
+        Return Not (resultado IsNot Nothing AndAlso resultado.NotaObligatoria AndAlso texto.Length = 0)
+    End Function
+
+    Public Const LONGITUD_NOTA As Integer = 500
+
+    ''' <summary>Los candidatos del mismo cliente que <paramref name="candidato"/> (él incluido), en el orden de la lista.</summary>
+    Public Shared Function RecibosDelCliente(candidatos As IEnumerable(Of EfectoCandidatoModel), candidato As EfectoCandidatoModel) As List(Of EfectoCandidatoModel)
+        If candidato Is Nothing Then
+            Return New List(Of EfectoCandidatoModel)()
+        End If
+        Dim cliente = If(candidato.Cliente, String.Empty).Trim()
+        Dim lista = If(candidatos, Enumerable.Empty(Of EfectoCandidatoModel)()).
+            Where(Function(c) c IsNot Nothing AndAlso String.Equals(If(c.Cliente, String.Empty).Trim(), cliente, StringComparison.OrdinalIgnoreCase)).ToList()
+        If Not lista.Contains(candidato) Then
+            lista.Insert(0, candidato)
+        End If
+        Return lista
+    End Function
+
+    ''' <summary>El cuerpo del POST api/Remesas/ModeloImpagados/Gestiones con esos recibos.</summary>
+    Public Shared Function ConstruirPeticion(empresa As String, versionModelo As String, canal As String, resultado As String, nota As String,
+                                             recibos As IEnumerable(Of EfectoCandidatoModel)) As ApuntarGestionImpagoModel
+        Return New ApuntarGestionImpagoModel With {
+            .Empresa = empresa?.Trim(),
+            .Canal = canal,
+            .Resultado = resultado,
+            .Nota = Limpio(nota),
+            .VersionModelo = versionModelo,
+            .Efectos = If(recibos, Enumerable.Empty(Of EfectoCandidatoModel)()).Where(Function(c) c IsNot Nothing).
+                Select(Function(c) New EfectoGestionImpagoModel With {
+                    .NumOrden = c.Id,
+                    .Cliente = c.Cliente?.Trim(),
+                    .Contacto = c.Contacto?.Trim(),
+                    .Documento = c.Documento?.Trim(),
+                    .Efecto = c.Efecto?.Trim(),
+                    .Importe = c.ImportePendiente,
+                    .Probabilidad = c.ProbabilidadDevolucion,
+                    .AccionRecomendada = c.Accion,
+                    .GrupoControl = c.GrupoControl
+                }).ToList()
+        }
+    End Function
+
+    ''' <summary>
+    ''' Tras un POST correcto: pone en cada recibo su gestión recién creada (casa por Nº de orden) y suma una a su
+    ''' cuenta, sin recargar la lista. Devuelve cuántos recibos se han actualizado.
+    ''' </summary>
+    Public Shared Function AplicarGestionesCreadas(candidatos As IEnumerable(Of EfectoCandidatoModel), creadas As IEnumerable(Of GestionImpagoModel),
+                                                   opciones As OpcionesGestionImpagoModel) As Integer
+        Dim lista = If(candidatos, Enumerable.Empty(Of EfectoCandidatoModel)()).Where(Function(c) c IsNot Nothing).ToList()
+        Dim actualizados = 0
+        For Each creada In If(creadas, Enumerable.Empty(Of GestionImpagoModel)()).Where(Function(g) g IsNot Nothing)
+            Dim candidato = lista.FirstOrDefault(Function(c) c.Id = creada.NumOrden)
+            If candidato Is Nothing Then
+                Continue For
+            End If
+            AplicarGestion(candidato, creada, candidato.NumeroGestiones + 1, opciones)
+            actualizados += 1
+        Next
+        Return actualizados
+    End Function
+
+    ''' <summary>Pone la gestión del recibo y compone el texto de la columna y su tooltip.</summary>
+    Public Shared Sub AplicarGestion(candidato As EfectoCandidatoModel, gestion As GestionImpagoModel, numero As Integer, opciones As OpcionesGestionImpagoModel)
+        If candidato Is Nothing Then
+            Return
+        End If
+        candidato.Gestion = gestion
+        candidato.NumeroGestiones = If(gestion Is Nothing, Math.Max(numero, 0), Math.Max(numero, 1))
+        candidato.TextoGestion = ComponerTextoGestion(gestion, opciones)
+        candidato.AyudaGestion = ComponerAyudaGestion(gestion, candidato.NumeroGestiones)
+    End Sub
+
+    ''' <summary>«Llamada · No contesta · 02/12 10:15 · Ana»; Nothing sin gestión. Los textos, los de la API.</summary>
+    Public Shared Function ComponerTextoGestion(gestion As GestionImpagoModel, opciones As OpcionesGestionImpagoModel) As String
+        If gestion Is Nothing Then
+            Return Nothing
+        End If
+        Dim partes As New List(Of String)
+        Dim canal = CanalesValidos(opciones).FirstOrDefault(Function(c) MismoCodigo(c.Codigo, gestion.Canal))
+        Dim textoCanal = If(Limpio(canal?.Texto), Limpio(gestion.Canal))
+        If textoCanal IsNot Nothing Then
+            partes.Add(textoCanal)
+        End If
+        Dim textoResultado = Limpio(gestion.TextoResultado)
+        If textoResultado Is Nothing Then
+            Dim resultado = If(opciones?.Resultados, New List(Of OpcionResultadoGestionImpagoModel)).
+                FirstOrDefault(Function(r) r IsNot Nothing AndAlso MismoCodigo(r.Codigo, gestion.Resultado))
+            textoResultado = If(Limpio(resultado?.Texto), Limpio(gestion.Resultado))
+        End If
+        If textoResultado IsNot Nothing Then
+            partes.Add(textoResultado)
+        End If
+        If gestion.Fecha <> Date.MinValue Then
+            partes.Add(gestion.Fecha.ToString("dd/MM HH:mm", Cultura))
+        End If
+        Dim usuario = UsuarioCorto(gestion.Usuario)
+        If usuario IsNot Nothing Then
+            partes.Add(usuario)
+        End If
+        Return If(partes.Any(), String.Join(" · ", partes), Nothing)
+    End Function
+
+    ''' <summary>El tooltip: la nota y, si hay más de una gestión, «N gestiones». Nothing si no hay nada que decir.</summary>
+    Public Shared Function ComponerAyudaGestion(gestion As GestionImpagoModel, numero As Integer) As String
+        Dim lineas As New List(Of String)
+        Dim nota = Limpio(gestion?.Nota)
+        If nota IsNot Nothing Then
+            lineas.Add(nota)
+        End If
+        If numero > 1 Then
+            lineas.Add($"{numero} gestiones")
+        End If
+        Return If(lineas.Any(), String.Join(Environment.NewLine, lineas), Nothing)
+    End Function
+
+    ' «NUEVAVISION\Ana» → «Ana»: en la columna basta con el nombre.
+    Private Shared Function UsuarioCorto(usuario As String) As String
+        Dim texto = Limpio(usuario)
+        If texto Is Nothing Then
+            Return Nothing
+        End If
+        Dim barra = texto.LastIndexOf("\"c)
+        Return If(barra >= 0 AndAlso barra < texto.Length - 1, texto.Substring(barra + 1), texto)
+    End Function
+
+    Private Shared Function MismoCodigo(a As String, b As String) As Boolean
+        Return String.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase)
+    End Function
+
+#End Region
 
     Private Shared Function Porcentaje(valor As Double) As String
         Return (valor * 100).ToString("0.#", Cultura) & " %"

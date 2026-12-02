@@ -299,6 +299,32 @@ Public Class RemesasService
         End Using
     End Function
 
+    ' NestoAPI#896 (02/12/26): apuntar la gestión hecha con los recibos. A diferencia de la lectura del riesgo, aquí
+    ' el error SÍ se enseña: 400/403/503 traen un texto de usted, que va tal cual en la excepción.
+    Public Async Function ApuntarGestionImpago(gestion As ApuntarGestionImpagoModel) As Task(Of List(Of GestionImpagoModel)) Implements IRemesasService.ApuntarGestionImpago
+        Using client As HttpClient = _clienteApiFactory.Crear()
+            If Not Await _servicioAutenticacion.ConfigurarAutorizacion(client) Then
+                Throw New UnauthorizedAccessException("No se pudo configurar la autorización")
+            End If
+
+            Dim contenido As HttpContent = New StringContent(JsonConvert.SerializeObject(gestion), Text.Encoding.UTF8, "application/json")
+            Dim response = Await client.PostAsync("Remesas/ModeloImpagados/Gestiones", contenido)
+            Dim body As String = Await response.Content.ReadAsStringAsync()
+            If Not response.IsSuccessStatusCode Then
+                Dim mensaje = ExtraerMensajeError(body)
+                ' Un texto suelto en JSON («"..."») se enseña sin las comillas.
+                If mensaje IsNot Nothing AndAlso mensaje.Trim().StartsWith("""") Then
+                    Try
+                        mensaje = JsonConvert.DeserializeObject(Of String)(mensaje)
+                    Catch
+                    End Try
+                End If
+                Throw New Exception(If(String.IsNullOrWhiteSpace(mensaje), $"No se ha podido apuntar la gestión ({CInt(response.StatusCode)}).", mensaje))
+            End If
+            Return If(JsonConvert.DeserializeObject(Of List(Of GestionImpagoModel))(body), New List(Of GestionImpagoModel)())
+        End Using
+    End Function
+
     ' Los errores de Web API llegan como {"Message":"..."}: extraer el texto legible.
     Private Shared Function ExtraerMensajeError(body As String) As String
         Try

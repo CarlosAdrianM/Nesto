@@ -340,6 +340,8 @@ Public NotInheritable Class ComposicionNesto
         registro.RegistrarDialogo(Of FacturaeDialog, FacturaeDialogViewModel)(FacturaeDialogViewModel.NOMBRE)
         ' Sugerencia 1429: «Devolver exceso a Algete» desde «Enviar reposición» (POST api/Reposiciones/Exceso)
         registro.RegistrarDialogo(Of ExcesoReposicionDialog, ExcesoReposicionDialogViewModel)(ExcesoReposicionDialogViewModel.NOMBRE)
+        ' NestoAPI#896 (02/12/26): apuntar la gestión hecha con un recibo candidato a remesa (Remesas → Cartera viva)
+        registro.RegistrarDialogo(Of ApuntarGestionImpagoDialog, ApuntarGestionImpagoDialogViewModel)(ApuntarGestionImpagoDialogViewModel.NOMBRE)
 
         ' Nesto#490 (4C.5): lo que Unity construía sin registrar y se pide por su tipo concreto
         ' La campana de la ventana principal (la recibe MainWindow por constructor)

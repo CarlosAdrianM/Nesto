@@ -57,6 +57,11 @@
                                 <Button Content="Marcar _todos" Command="{Binding MarcarTodosCommand}" Padding="8,2" Margin="10,0,0,0"
                                         ToolTip="Marca todos los efectos que el servidor propone (los retenidos en gris se marcan uno a uno)"/>
                                 <Button Content="_Desmarcar todos" Command="{Binding DesmarcarTodosCommand}" Padding="8,2" Margin="5,0,0,0"/>
+                                <!-- NestoAPI#896 (02/12/26): apuntar la gestión del recibo seleccionado (Alt+G). Solo si la API manda con qué. -->
+                                <Button Content="Apuntar _gestión…" Command="{Binding ApuntarGestionCommand}"
+                                        CommandParameter="{Binding SelectedItem, ElementName=gridCandidatos}" Padding="8,2" Margin="10,0,0,0"
+                                        Visibility="{Binding PuedeApuntarGestion, Converter={StaticResource BoolAVisible}}"
+                                        ToolTip="Apuntar qué se ha hecho con el recibo seleccionado (llamada, WhatsApp...) y qué ha dicho el cliente"/>
                                 <TextBlock Text="Banco:" VerticalAlignment="Center" Margin="15,0,5,0"/>
                                 <!-- Nesto#425: combo con el nombre del banco (guarda el código en BancoRemesa) -->
                                 <controles:SelectorBanco Width="180" VerticalAlignment="Center"
@@ -212,6 +217,12 @@
                                                         </TextBlock.Style>
                                                     </TextBlock>
                                                     <TextBlock Text="{Binding TextoAccion}" VerticalAlignment="Center"/>
+                                                    <!-- 02/12/26: recibo del grupo de control (el texto de la acción ya lo explica) -->
+                                                    <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="2" Padding="3,0" Margin="6,0,0,0"
+                                                            VerticalAlignment="Center"
+                                                            Visibility="{Binding GrupoControl, Converter={StaticResource BoolAVisible}}">
+                                                        <TextBlock Text="Control" FontSize="10" Foreground="DimGray"/>
+                                                    </Border>
                                                 </StackPanel>
                                                 <TextBlock Text="{Binding MotivoAccion}" FontSize="10" Foreground="DimGray" TextWrapping="Wrap" MaxWidth="260">
                                                     <TextBlock.Style>
@@ -237,6 +248,28 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
+                                <!-- NestoAPI#896 (02/12/26): la última gestión apuntada con el recibo (tooltip: la nota y cuántas hay)
+                                     y el botón para apuntar otra. Solo si la API manda con qué apuntar o ya hay alguna. -->
+                                <DataGridTemplateColumn Header="Gestión" SortMemberPath="TextoGestion" IsReadOnly="True"
+                                                        Visibility="{Binding Data.HayColumnaGestion, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolAVisible}}">
+                                    <DataGridTemplateColumn.CellStyle>
+                                        <Style TargetType="DataGridCell">
+                                            <Setter Property="ToolTip" Value="{Binding AyudaGestion}"/>
+                                        </Style>
+                                    </DataGridTemplateColumn.CellStyle>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="2,0">
+                                                <Button Content="Apuntar…" Padding="4,0" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                        Command="{Binding Data.ApuntarGestionCommand, Source={StaticResource ViewModelProxy}}"
+                                                        CommandParameter="{Binding}"
+                                                        Visibility="{Binding Data.PuedeApuntarGestion, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolAVisible}}"
+                                                        ToolTip="Apuntar qué se ha hecho con este recibo y qué ha dicho el cliente"/>
+                                                <TextBlock Text="{Binding TextoGestion}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Motivo" Binding="{Binding Motivo}" Width="*" IsReadOnly="True"/>
                             </DataGrid.Columns>
                             <DataGrid.RowStyle>

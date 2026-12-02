@@ -46,4 +46,7 @@ Public Interface IRemesasService
     ' LeerEfectosCandidatos). Nothing con cualquier respuesta que no sea 200 (403 para quien no es
     ' de Dirección ni de Informática, 503 sin la tabla): entonces no se enseña nada ni se avisa.
     Function LeerRiesgoCandidatos(empresa As String, hasta As Date?) As Task(Of CandidatosRiesgoImpagosModel)
+    ' NestoAPI#896 (02/12/26): apunta la gestión hecha con uno o varios recibos (canal, resultado, nota) y devuelve
+    ' las gestiones creadas, una por recibo. Con 400/403/503 lanza Exception con el texto de la API (de usted).
+    Function ApuntarGestionImpago(gestion As ApuntarGestionImpagoModel) As Task(Of List(Of GestionImpagoModel))
 End Interface

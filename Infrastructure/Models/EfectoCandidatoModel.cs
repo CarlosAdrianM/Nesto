@@ -215,6 +215,98 @@ namespace Nesto.Infrastructure.Models
             }
         }
 
+        // NestoAPI#896 (Carlos, 02/12/26): la gestión hecha con el recibo (para que el modelo no aprenda mal cuando una
+        // llamada evita la devolución) y el grupo de control. Con una API anterior no viene nada y todo queda vacío.
+        private bool _grupoControl;
+        /// <summary>True = recibo del grupo de control (solo el correo, para medir si las llamadas sirven).</summary>
+        public bool GrupoControl
+        {
+            get => _grupoControl;
+            set
+            {
+                if (_grupoControl != value)
+                {
+                    _grupoControl = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GrupoControl)));
+                }
+            }
+        }
+
+        private string _nombreCliente;
+        /// <summary>El nombre del cliente que manda la API del riesgo (Nombre); null sin dato.</summary>
+        public string NombreCliente
+        {
+            get => _nombreCliente;
+            set
+            {
+                if (_nombreCliente != value)
+                {
+                    _nombreCliente = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NombreCliente)));
+                }
+            }
+        }
+
+        private GestionImpagoModel _gestion;
+        /// <summary>La última gestión apuntada con el recibo; null si no hay.</summary>
+        public GestionImpagoModel Gestion
+        {
+            get => _gestion;
+            set
+            {
+                if (_gestion != value)
+                {
+                    _gestion = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Gestion)));
+                }
+            }
+        }
+
+        private int _numeroGestiones;
+        /// <summary>Cuántas gestiones hay apuntadas con el recibo.</summary>
+        public int NumeroGestiones
+        {
+            get => _numeroGestiones;
+            set
+            {
+                if (_numeroGestiones != value)
+                {
+                    _numeroGestiones = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NumeroGestiones)));
+                }
+            }
+        }
+
+        private string _textoGestion;
+        /// <summary>La columna «Gestión»: «Llamada · No contesta · 02/12 10:15 · Ana»; null si no hay.</summary>
+        public string TextoGestion
+        {
+            get => _textoGestion;
+            set
+            {
+                if (_textoGestion != value)
+                {
+                    _textoGestion = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TextoGestion)));
+                }
+            }
+        }
+
+        private string _ayudaGestion;
+        /// <summary>Tooltip de la columna «Gestión»: la nota y, si hay más de una, «N gestiones»; null si no hay nada.</summary>
+        public string AyudaGestion
+        {
+            get => _ayudaGestion;
+            set
+            {
+                if (_ayudaGestion != value)
+                {
+                    _ayudaGestion = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AyudaGestion)));
+                }
+            }
+        }
+
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
@@ -233,6 +325,8 @@ namespace Nesto.Infrastructure.Models
         public List<EfectoRiesgoImpagoModel> Efectos { get; set; } = new List<EfectoRiesgoImpagoModel>();
         /// <summary>01/12/26: los límites de cada acción; null con una API anterior.</summary>
         public UmbralesRiesgoImpagosModel Umbrales { get; set; }
+        /// <summary>02/12/26: los canales y resultados con los que se apunta una gestión; null con una API anterior (no se ofrece apuntar).</summary>
+        public OpcionesGestionImpagoModel OpcionesGestion { get; set; }
     }
 
     public class TotalRiesgoImpagosModel
@@ -245,6 +339,8 @@ namespace Nesto.Infrastructure.Models
         public int? Llamadas { get; set; }
         public int? WhatsApps { get; set; }
         public decimal? ImporteEnRiesgoLlamadas { get; set; }
+        // 02/12/26: recibos del grupo de control; null con una API anterior.
+        public int? Control { get; set; }
     }
 
     /// <summary>NestoAPI#896 (01/12/26): desde qué probabilidad se aconseja llamar o mandar un WhatsApp.</summary>
@@ -254,6 +350,8 @@ namespace Nesto.Infrastructure.Models
         public double? WhatsAppDesde { get; set; }
         public decimal? ImporteGrande { get; set; }
         public double? LlamarImporteGrandeDesde { get; set; }
+        /// <summary>02/12/26: el porcentaje de recibos que van al grupo de control; null con una API anterior.</summary>
+        public int? ControlPorcentaje { get; set; }
     }
 
     public class TramoRiesgoImpagosModel
@@ -286,6 +384,77 @@ namespace Nesto.Infrastructure.Models
         public string TextoAccion { get; set; }
         public string MotivoAccion { get; set; }
         public decimal? ImporteEnRiesgo { get; set; }
+        // 02/12/26 (aditivos; false/null con una API anterior)
+        public bool GrupoControl { get; set; }
+        /// <summary>Lo que se habría aconsejado si no fuera de control («Llamar» o «WhatsApp»); null si no lo es.</summary>
+        public string AccionSinControl { get; set; }
+        /// <summary>La última gestión apuntada; null si no hay.</summary>
+        public GestionImpagoModel Gestion { get; set; }
+        /// <summary>Cuántas gestiones hay apuntadas; null con una API anterior.</summary>
+        public int? Gestiones { get; set; }
+    }
+
+    /// <summary>
+    /// NestoAPI#896 (02/12/26): una gestión apuntada con un recibo (la última, en Candidatos; las creadas, en la
+    /// respuesta del POST api/Remesas/ModeloImpagados/Gestiones, que además trae su NumOrden).
+    /// </summary>
+    public class GestionImpagoModel
+    {
+        public int Id { get; set; }
+        public int NumOrden { get; set; }
+        public DateTime Fecha { get; set; }
+        public string Usuario { get; set; }
+        public string Canal { get; set; }
+        public string Resultado { get; set; }
+        public string TextoResultado { get; set; }
+        public string Nota { get; set; }
+    }
+
+    /// <summary>NestoAPI#896 (02/12/26): lo que se puede apuntar. La pantalla pinta lo que venga, sin copiar textos ni códigos.</summary>
+    public class OpcionesGestionImpagoModel
+    {
+        public List<OpcionCanalGestionImpagoModel> Canales { get; set; } = new List<OpcionCanalGestionImpagoModel>();
+        public List<OpcionResultadoGestionImpagoModel> Resultados { get; set; } = new List<OpcionResultadoGestionImpagoModel>();
+    }
+
+    public class OpcionCanalGestionImpagoModel
+    {
+        public string Codigo { get; set; }
+        public string Texto { get; set; }
+    }
+
+    public class OpcionResultadoGestionImpagoModel
+    {
+        public string Codigo { get; set; }
+        public string Texto { get; set; }
+        /// <summary>Los códigos de canal con los que se puede elegir este resultado.</summary>
+        public List<string> Canales { get; set; } = new List<string>();
+        public bool NotaObligatoria { get; set; }
+    }
+
+    /// <summary>NestoAPI#896 (02/12/26): cuerpo del POST api/Remesas/ModeloImpagados/Gestiones.</summary>
+    public class ApuntarGestionImpagoModel
+    {
+        public string Empresa { get; set; }
+        public string Canal { get; set; }
+        public string Resultado { get; set; }
+        public string Nota { get; set; }
+        public string VersionModelo { get; set; }
+        public List<EfectoGestionImpagoModel> Efectos { get; set; } = new List<EfectoGestionImpagoModel>();
+    }
+
+    public class EfectoGestionImpagoModel
+    {
+        public int NumOrden { get; set; }
+        public string Cliente { get; set; }
+        public string Contacto { get; set; }
+        public string Documento { get; set; }
+        public string Efecto { get; set; }
+        public decimal Importe { get; set; }
+        public double? Probabilidad { get; set; }
+        /// <summary>La acción que se enseñaba (Accion de Candidatos).</summary>
+        public string AccionRecomendada { get; set; }
+        public bool GrupoControl { get; set; }
     }
 
     /// <summary>Respuesta del POST api/Remesas (NestoAPI#332).</summary>

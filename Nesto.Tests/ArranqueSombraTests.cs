@@ -806,6 +806,7 @@ namespace Nesto.Tests
             "EnviarPorCorreoDialog | EnviarPorCorreoDialog | EnviarPorCorreoDialogViewModel", // Nesto#563
             "FacturaeDialog | FacturaeDialog | FacturaeDialogViewModel", // Nesto#652 (Facturae para FACe)
             "ExcesoReposicionDialog | ExcesoReposicionDialog | ExcesoReposicionDialogViewModel", // Sugerencia 1429 (devolver exceso a Algete)
+            "ApuntarGestionImpagoDialog | ApuntarGestionImpagoDialog | ApuntarGestionImpagoDialogViewModel", // NestoAPI#896 (gestión de un recibo)
             "ElegirEventoCursoDialog | ElegirEventoCursoDialog | ElegirEventoCursoDialogViewModel",
             "ElegirPedidoPendienteDialog | ElegirPedidoPendienteDialog | ElegirPedidoPendienteDialogViewModel",
             "ComprobacionesInventarioDialog | ComprobacionesInventarioDialog | ComprobacionesInventarioDialogViewModel", // Nesto#597
