@@ -23,10 +23,23 @@ namespace PlantillaVentaTests
     [TestClass]
     public class FechaEntregaSigueLaMinimaPlantillaTests
     {
-        private static readonly DateTime VIERNES = new DateTime(2026, 11, 27);
-        private static readonly DateTime LUNES = new DateTime(2026, 11, 30);
-        private static readonly DateTime MARTES = new DateTime(2026, 12, 1);
-        private static readonly DateTime JUEVES = new DateTime(2026, 12, 3);
+        // 02/12/26: fechas relativas a hoy y SIEMPRE futuras. El estado de la plantilla empieza con la fecha de entrega en
+        // Date.Today; con fechas fijas (27/11-03/12/26), en cuanto pasaban dejaban de ser posteriores a esa fecha inicial y el
+        // test del borrador fallaba según el día en que se ejecutase. Los nombres siguen siendo los días de la semana de verdad.
+        private static readonly DateTime VIERNES = PrimerViernesDentroDeUnaSemana();
+        private static readonly DateTime LUNES = VIERNES.AddDays(3);
+        private static readonly DateTime MARTES = VIERNES.AddDays(4);
+        private static readonly DateTime JUEVES = VIERNES.AddDays(6);
+
+        private static DateTime PrimerViernesDentroDeUnaSemana()
+        {
+            DateTime dia = DateTime.Today.AddDays(7);
+            while (dia.DayOfWeek != DayOfWeek.Friday)
+            {
+                dia = dia.AddDays(1);
+            }
+            return dia;
+        }
 
         private IPlantillaVentaService _servicio;
         private IServicioDialogos _dialogos;
