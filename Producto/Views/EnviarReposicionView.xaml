@@ -44,6 +44,11 @@
                 <Button Content="Imprimir" Command="{Binding ImprimirCommand}" Padding="12,2" Margin="12,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding HayReposicion, Converter={StaticResource BooleanToVisibilityConverter}}"
                         ToolTip="Abre un PDF con la reposición para prepararla a mano: ubicación (si la hay), referencia, código de barras, descripción, cantidad y una casilla para marcar" />
+                <!-- 02/12/26 (Carlos): descartar la reposición en preparación (p. ej. la tienda la deja para otro día). Arriba y discreto, lejos
+                     de «Terminar y mandar a Algete»; pide el motivo y, si está a medio preparar, una confirmación con casilla -->
+                <Button Content="Descartar esta reposición…" Command="{Binding DescartarCommand}" Padding="12,2" Margin="12,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding MostrarDescartar, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        ToolTip="Borra la reposición en preparación sin mandar nada a Algete (se le pedirá el motivo). Si ya ha leído algo, se le pedirá que lo confirme expresamente." />
                 <!-- Sugerencia 581: una reposición aparte con solo lo que piden mandar (la del calendario no cambia) -->
                 <!-- Sugerencia 581 (Carlos, 13/10/26): solo los días con viaje, con la de hoy rellena y enviada, y hasta que se marca
                      que el repartidor se la ha llevado; si no, se ve desactivado y dice por qué (al lado y en el tooltip) -->

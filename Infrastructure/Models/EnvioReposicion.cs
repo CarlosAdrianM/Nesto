@@ -40,6 +40,54 @@ namespace Nesto.Infrastructure.Models
         public string Usuario { get; set; }
         public List<LineaReposicionEnPreparacion> Lineas { get; set; } = new List<LineaReposicionEnPreparacion>();
         public int Unidades => (Lineas ?? new List<LineaReposicionEnPreparacion>()).Sum(l => l.Cantidad);
+        /// <summary>
+        /// 02/12/26 (Carlos): si quien la mira la puede descartar (la tienda que la prepara, Almacén, Dirección, Informática). Null con
+        /// una API anterior: no se ofrece descartarla.
+        /// </summary>
+        public bool? PuedeDescartar { get; set; }
+        /// <summary>02/12/26: lo que la API ve a medio preparar (líneas ya bajadas a 0). Lo leído en la pantalla no lo sabe la API.</summary>
+        public bool AMedias { get; set; }
+        /// <summary>02/12/26: «1 de 169 líneas ya está bajada a 0.» Null si no está a medias.</summary>
+        public string ResumenAMedias { get; set; }
+    }
+
+    /// <summary>
+    /// 02/12/26 (Carlos): la respuesta 200 de DELETE api/Reposiciones/EnPreparacion (descartar la reposición en preparación).
+    /// Espejo de ResultadoDescartarReposicionDTO de NestoAPI.
+    /// </summary>
+    public class ResultadoDescartarReposicion
+    {
+        public string Empresa { get; set; }
+        public string Origen { get; set; }
+        public string Destino { get; set; }
+        public int LineasBorradas { get; set; }
+        public int Unidades { get; set; }
+        public bool AMedias { get; set; }
+        public string ResumenAMedias { get; set; }
+        public int CabecerasCerradas { get; set; }
+        /// <summary>«Reposición de Alcobendas a Algete descartada: 169 líneas, 412 unidades.»</summary>
+        public string Mensaje { get; set; }
+    }
+
+    /// <summary>
+    /// 02/12/26: el cuerpo del 409 REPOSICION_A_MEDIAS de DELETE api/Reposiciones/EnPreparacion (no se ha borrado nada). Espejo de
+    /// ConflictoReposicionAMediasDTO de NestoAPI.
+    /// </summary>
+    public class ConflictoReposicionAMedias
+    {
+        public const string CODIGO = "REPOSICION_A_MEDIAS";
+
+        public string Codigo { get; set; }
+        public string Message { get; set; }
+        public string Mensaje { get; set; }
+        public string Resumen { get; set; }
+        public string Origen { get; set; }
+        public string Destino { get; set; }
+        public int Lineas { get; set; }
+        public int Unidades { get; set; }
+        public int LineasBajadas { get; set; }
+        public int ProductosLeidos { get; set; }
+        public int UnidadesLeidas { get; set; }
     }
 
     public class LineaCrearReposicion
@@ -365,5 +413,26 @@ namespace Nesto.Infrastructure.Models
 
         /// <summary>NestoAPI#577: 403, el usuario no puede hacer eso (p. ej. rellenar la reposición a mano).</summary>
         public bool EsSinPermiso => Codigo == 403;
+    }
+
+    /// <summary>
+    /// 02/12/26: el 409 REPOSICION_A_MEDIAS al descartar: la reposición está a medio preparar y hay que confirmarlo expresamente
+    /// (repetir con confirmarAMedias=true). No se ha borrado nada.
+    /// </summary>
+    public class ReposicionAMediasException : EnvioReposicionException
+    {
+        public ReposicionAMediasException(ConflictoReposicionAMedias conflicto)
+            : base(TextoDe(conflicto), 409)
+        {
+            Conflicto = conflicto ?? new ConflictoReposicionAMedias { Codigo = ConflictoReposicionAMedias.CODIGO };
+        }
+
+        public ConflictoReposicionAMedias Conflicto { get; }
+
+        private static string TextoDe(ConflictoReposicionAMedias conflicto)
+        {
+            string texto = !string.IsNullOrWhiteSpace(conflicto?.Message) ? conflicto.Message : conflicto?.Mensaje;
+            return string.IsNullOrWhiteSpace(texto) ? "Esta reposición está a medio preparar. Confírmelo expresamente." : texto.Trim();
+        }
     }
 }

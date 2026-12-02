@@ -792,6 +792,8 @@ namespace Nesto.Tests
             "InputTextDialog | InputTextDialog | InputTextDialogViewModel",
             "InputDateDialog | InputDateDialog | InputDateDialogViewModel",
             "ConfirmacionEscribiendoDialog | ConfirmacionEscribiendoDialog | ConfirmacionEscribiendoDialogViewModel", // Inventario (25/11/26)
+            "MotivoObligatorioDialog | MotivoObligatorioDialog | MotivoObligatorioDialogViewModel", // 02/12/26 (descartar una reposición)
+            "ConfirmacionCasillaDialog | ConfirmacionCasillaDialog | ConfirmacionCasillaDialogViewModel", // 02/12/26 (descartar una reposición)
             "CorreccionVideoProductoView | CorreccionVideoProductoView | CorreccionVideoProductoViewModel",
             "ActualizarControlesStockPopupView | ActualizarControlesStockPopupView | ActualizarControlesStockPopupViewModel",
             "SelectorProductoDuplicadoDialog | SelectorProductoDuplicadoDialog | SelectorProductoDuplicadoDialogViewModel",

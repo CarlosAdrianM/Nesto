@@ -97,6 +97,15 @@ namespace Nesto.Infrastructure.Services
         /// <exception cref="EnvioReposicionException">400 sin filtro o con demasiadas líneas, 403 sin permiso, 409 otra en
         /// preparación o inventario en curso: con el motivo de la API.</exception>
         Task<ResultadoExcesoReposicion> CalcularExceso(PeticionExcesoReposicion peticion, bool ensayo);
+        /// <summary>
+        /// 02/12/26 (Carlos): descarta la reposición que el origen tiene en preparación (DELETE api/Reposiciones/EnPreparacion), con
+        /// motivo obligatorio. Manda lo que la pantalla lleva leído (la API no lo sabe): si hay algo, está a medias.
+        /// </summary>
+        /// <exception cref="ReposicionAMediasException">409 REPOSICION_A_MEDIAS: está a medio preparar y no se ha confirmado (no se
+        /// ha borrado nada).</exception>
+        /// <exception cref="EnvioReposicionException">400 sin motivo, 403 sin permiso, 404 no hay ninguna, 409 ha cambiado…: con el
+        /// texto de la API.</exception>
+        Task<ResultadoDescartarReposicion> Descartar(string empresa, string origen, string motivo, bool confirmarAMedias, int productosLeidos, int unidadesLeidas);
     }
 
     public class ServicioEnvioReposiciones : IServicioEnvioReposiciones
@@ -277,6 +286,52 @@ namespace Nesto.Infrastructure.Services
             => Enviar<ResultadoExcesoReposicion>(HttpMethod.Post, UrlExceso(ensayo), peticion);
 
         public static string UrlExceso(bool ensayo) => "Reposiciones/Exceso?ensayo=" + (ensayo ? "true" : "false");
+
+        /// <summary>
+        /// «Reposiciones/EnPreparacion?origen=ALC&amp;empresa=1&amp;motivo=…&amp;confirmarAMedias=false&amp;productosLeidos=12&amp;unidadesLeidas=37»
+        /// (los DELETE de la API llevan todo en la query string).
+        /// </summary>
+        public static string UrlDescartar(string empresa, string origen, string motivo, bool confirmarAMedias, int productosLeidos, int unidadesLeidas)
+            => "Reposiciones/EnPreparacion" + Consulta(empresa, origen)
+               + "&motivo=" + Uri.EscapeDataString(motivo?.Trim() ?? string.Empty)
+               + "&confirmarAMedias=" + (confirmarAMedias ? "true" : "false")
+               + "&productosLeidos=" + Math.Max(0, productosLeidos).ToString(System.Globalization.CultureInfo.InvariantCulture)
+               + "&unidadesLeidas=" + Math.Max(0, unidadesLeidas).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        public async Task<ResultadoDescartarReposicion> Descartar(string empresa, string origen, string motivo, bool confirmarAMedias,
+            int productosLeidos, int unidadesLeidas)
+        {
+            using (HttpClient client = _clienteApiFactory.Crear())
+            {
+                HttpResponseMessage response = await client.DeleteAsync(UrlDescartar(empresa, origen, motivo, confirmarAMedias, productosLeidos, unidadesLeidas))
+                    .ConfigureAwait(false);
+                if (response.StatusCode == HttpStatusCode.Conflict)
+                {
+                    string json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    ConflictoReposicionAMedias conflicto = LeerConflictoAMedias(json);
+                    if (conflicto != null)
+                    {
+                        throw new ReposicionAMediasException(conflicto);
+                    }
+                    throw new EnvioReposicionException(ServicioEtiquetasHueco.Motivo(json, 409), 409);
+                }
+                return await Leer<ResultadoDescartarReposicion>(response).ConfigureAwait(false) ?? new ResultadoDescartarReposicion();
+            }
+        }
+
+        /// <summary>El cuerpo del 409 si es el de REPOSICION_A_MEDIAS; null si es otro 409 (p. ej. «ha cambiado mientras tanto»).</summary>
+        internal static ConflictoReposicionAMedias LeerConflictoAMedias(string json)
+        {
+            try
+            {
+                ConflictoReposicionAMedias conflicto = JsonConvert.DeserializeObject<ConflictoReposicionAMedias>(json);
+                return string.Equals(conflicto?.Codigo?.Trim(), ConflictoReposicionAMedias.CODIGO, StringComparison.OrdinalIgnoreCase) ? conflicto : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
 
         private async Task<T> Enviar<T>(HttpMethod metodo, string url, object cuerpo) where T : class, new()
         {

@@ -318,6 +318,7 @@ namespace Nesto.Modules.Producto.ViewModels
             ImprimirEtiquetasLineaCommand = new AsyncRelayCommand<LineaEnviarReposicion>(ImprimirEtiquetasLineaAsync,
                 l => l != null && !string.IsNullOrWhiteSpace(l.Producto) && HayReposicion && !EstaOcupado);
             ImprimirEtiquetasSinCodigoCommand = new AsyncRelayCommand(ImprimirEtiquetasSinCodigoAsync, () => HayLineasSinEtiquetas && !EstaOcupado);
+            DescartarCommand = new AsyncRelayCommand(DescartarAsync, () => MostrarDescartar && !EstaOcupado);
         }
 
         /// <summary>NestoAPI#577: con qué se crea la reposición (Nesto, Ariadna o el proceso automático).</summary>
@@ -1189,6 +1190,7 @@ namespace Nesto.Modules.Producto.ViewModels
             {
                 _origenValido = false;
                 _origenReimprimir = false;
+                LeerDescarte(null);
                 AvisoAutomatica = null;
                 PonerEnviadas(null);
                 string almacen = (await _configuracion.leerParametro(Empresa, Parametros.Claves.AlmacenPedidoVta).ConfigureAwait(true))?.Trim();
@@ -1217,6 +1219,8 @@ namespace Nesto.Modules.Producto.ViewModels
                 await LeerAvisosAutomatica().ConfigureAwait(true);
                 await LeerEnviadas().ConfigureAwait(true);
                 ReposicionEnPreparacion reposicion = await _servicio.LeerEnPreparacion(Empresa, Almacen).ConfigureAwait(true);
+                // 02/12/26: solo el GET dice si se puede descartar (sin el dato, API anterior: sin botón)
+                LeerDescarte(reposicion);
                 Ensenar(reposicion);
                 if (HayReposicion && EnModoPuntual)
                 {
@@ -1605,6 +1609,174 @@ namespace Nesto.Modules.Producto.ViewModels
                 // NestoAPI#685: ya sale en las enviadas sin recibir
                 await LeerEnviadas().ConfigureAwait(true);
             }
+        }
+
+        // ---------------------------------------------------------------- 02/12/26 (Carlos): descartar la reposición en preparación
+
+        // Caso del 02/12/26: una reposición especial de Alcobendas a Algete que la tienda dejó para otro día; mientras existió no se
+        // pudo hacer la puntual («Primero envía la de hoy.») y hubo que borrarla con un script. Decisión de Carlos: un botón para la
+        // tienda que la prepara, Almacén y Dirección (lo dice la API en PuedeDescartar), «pero comprobar si está a medias; en ese caso
+        // que lo confirmen bien». Lo leído al preparar solo lo sabe esta pantalla (_leidasPorLinea): se manda a la API.
+
+        internal const string TITULO_DESCARTAR = "Descartar reposición";
+        internal const string TEXTO_BOTON_DESCARTAR = "Descartar";
+        internal const string TEXTO_BOTON_DESCARTAR_A_MEDIAS = "Descartar de todos modos";
+        internal const string TEXTO_CASILLA_A_MEDIAS = "Sí, quiero descartarla aunque esté a medio preparar";
+        internal const int LARGO_MOTIVO_DESCARTE = 500;
+
+        private bool _puedeDescartar;
+        private bool _aMediasServidor;
+        private string _resumenAMediasServidor;
+
+        /// <summary>«Descartar esta reposición…» abre el diálogo (motivo y, si está a medias, la confirmación con casilla).</summary>
+        public IAsyncRelayCommand DescartarCommand { get; }
+
+        /// <summary>Se ve con una reposición en preparación en la tienda y si la API dice que el usuario la puede descartar.</summary>
+        public bool MostrarDescartar => _origenValido && HayReposicion && _puedeDescartar && !EnModoPuntual;
+
+        /// <summary>Lo que dice el GET: PuedeDescartar (null, API anterior: no) y lo que la API ve a medias.</summary>
+        private void LeerDescarte(ReposicionEnPreparacion reposicion)
+        {
+            _puedeDescartar = reposicion?.PuedeDescartar == true;
+            _aMediasServidor = reposicion?.AMedias == true;
+            _resumenAMediasServidor = string.IsNullOrWhiteSpace(reposicion?.ResumenAMedias) ? null : reposicion.ResumenAMedias.Trim();
+        }
+
+        /// <summary>Los productos con algo leído en esta pantalla (lo que no sabe la API).</summary>
+        internal int ProductosLeidos => Lineas.Count(l => l.SeLee && l.Leidas > 0);
+
+        /// <summary>Las unidades leídas en esta pantalla.</summary>
+        internal int UnidadesLeidas => Lineas.Where(l => l.SeLee).Sum(l => l.Leidas);
+
+        /// <summary>Líneas bajadas a 0 (las ve también la API).</summary>
+        private int LineasBajadasACero => Lineas.Count(l => l.Cantidad == 0);
+
+        /// <summary>A medio preparar: lleva algo leído, hay alguna línea bajada a 0 o la API lo dice.</summary>
+        internal bool EstaAMedias => ProductosLeidos > 0 || UnidadesLeidas > 0 || LineasBajadasACero > 0 || _aMediasServidor;
+
+        /// <summary>«Se va a descartar la reposición de ALC a ALG: 12 productos, 37 unidades. …»</summary>
+        internal string TextoDescartar()
+            => $"Se va a descartar la reposición en preparación de {Almacen} a {Destino}: {Productos} " +
+               $"{(Productos == 1 ? "producto" : "productos")}, {Unidades} {(Unidades == 1 ? "unidad" : "unidades")}. " +
+               "Se borran sus líneas (no sale nada de la tienda) y podrá hacer la reposición puntual." + Environment.NewLine + Environment.NewLine +
+               "¿Por qué la descarta? El motivo queda apuntado.";
+
+        /// <summary>
+        /// La segunda confirmación antes de llamar, si la pantalla ya sabe que está a medias: «Esta reposición está a medio preparar: lleva
+        /// leídos 12 productos (37 unidades). Si la descarta, se pierde lo leído.»
+        /// </summary>
+        internal string TextoAMediasLocal()
+        {
+            var partes = new List<string>();
+            int productos = ProductosLeidos;
+            int unidades = UnidadesLeidas;
+            if (productos > 0)
+            {
+                partes.Add($"lleva {(productos == 1 ? "leído 1 producto" : $"leídos {productos} productos")} " +
+                    $"({(unidades == 1 ? "1 unidad" : $"{unidades} unidades")})");
+            }
+            int bajadas = LineasBajadasACero;
+            if (bajadas > 0)
+            {
+                partes.Add(bajadas == 1 ? "tiene 1 línea ya bajada a 0" : $"tiene {bajadas} líneas ya bajadas a 0");
+            }
+            if (partes.Count == 0 && _resumenAMediasServidor != null)
+            {
+                partes.Add(char.ToLowerInvariant(_resumenAMediasServidor[0]) + _resumenAMediasServidor.Substring(1).TrimEnd('.'));
+            }
+            string queTiene = partes.Count == 0 ? "ya se ha empezado a preparar" : string.Join(" y ", partes);
+            string pierde = productos > 0 ? "se pierde lo leído" : "se pierde lo ya preparado";
+            return $"Esta reposición está a medio preparar: {queTiene}. Si la descarta, {pierde}.";
+        }
+
+        /// <summary>La confirmación con casilla («Descartar de todos modos» solo se activa marcándola). True si la confirma.</summary>
+        private async Task<bool> ConfirmarAMediasAsync(string texto)
+        {
+            ResultadoDialogo resultado = await _dialogos.ShowDialogAsync(ControlesUsuario.Dialogs.ConfirmacionCasillaDialogViewModel.NOMBRE, new ParametrosDialogo
+            {
+                { ControlesUsuario.Dialogs.ConfirmacionCasillaDialogViewModel.PARAMETRO_TITULO, TITULO_DESCARTAR },
+                { ControlesUsuario.Dialogs.ConfirmacionCasillaDialogViewModel.PARAMETRO_MENSAJE, texto },
+                { ControlesUsuario.Dialogs.ConfirmacionCasillaDialogViewModel.PARAMETRO_TEXTO_CASILLA, TEXTO_CASILLA_A_MEDIAS },
+                { ControlesUsuario.Dialogs.ConfirmacionCasillaDialogViewModel.PARAMETRO_TEXTO_ACEPTAR, TEXTO_BOTON_DESCARTAR_A_MEDIAS }
+            }).ConfigureAwait(true);
+            return resultado?.Result == ResultadoBoton.OK;
+        }
+
+        internal async Task DescartarAsync()
+        {
+            if (!MostrarDescartar)
+            {
+                return;
+            }
+            ResultadoDialogo pedido = await _dialogos.ShowDialogAsync(ControlesUsuario.Dialogs.MotivoObligatorioDialogViewModel.NOMBRE, new ParametrosDialogo
+            {
+                { ControlesUsuario.Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_TITULO, TITULO_DESCARTAR },
+                { ControlesUsuario.Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_MENSAJE, TextoDescartar() },
+                { ControlesUsuario.Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_TEXTO_ACEPTAR, TEXTO_BOTON_DESCARTAR },
+                { ControlesUsuario.Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_LONGITUD_MAXIMA, LARGO_MOTIVO_DESCARTE }
+            }).ConfigureAwait(true);
+            if (pedido?.Result != ResultadoBoton.OK)
+            {
+                return;
+            }
+            string motivo = pedido.Parameters?.GetValue<string>(ControlesUsuario.Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_MOTIVO)?.Trim();
+            if (!ControlesUsuario.Dialogs.MotivoObligatorioDialogViewModel.MotivoValido(motivo, LARGO_MOTIVO_DESCARTE))
+            {
+                // El diálogo no deja aceptar sin motivo; por si acaso, no se llama sin él
+                return;
+            }
+            bool confirmarAMedias = false;
+            if (EstaAMedias)
+            {
+                if (!await ConfirmarAMediasAsync(TextoAMediasLocal()).ConfigureAwait(true))
+                {
+                    return;
+                }
+                confirmarAMedias = true;
+            }
+            int productosLeidos = ProductosLeidos;
+            int unidadesLeidas = UnidadesLeidas;
+
+            Mensaje = null;
+            ResultadoDescartarReposicion descartada = null;
+            ReposicionAMediasException aMedias = null;
+            await Ocupado(async () =>
+            {
+                try
+                {
+                    descartada = await _servicio.Descartar(Empresa, Almacen, motivo, confirmarAMedias, productosLeidos, unidadesLeidas).ConfigureAwait(true);
+                }
+                catch (ReposicionAMediasException ex) when (!confirmarAMedias)
+                {
+                    // La API sabe algo que la pantalla no (p. ej. una línea bajada a 0 desde Ariadna): no ha borrado nada
+                    aMedias = ex;
+                }
+            }).ConfigureAwait(true);
+            if (aMedias != null)
+            {
+                if (!await ConfirmarAMediasAsync(aMedias.Message).ConfigureAwait(true))
+                {
+                    return;
+                }
+                await Ocupado(async () =>
+                {
+                    descartada = await _servicio.Descartar(Empresa, Almacen, motivo, true, productosLeidos, unidadesLeidas).ConfigureAwait(true);
+                }).ConfigureAwait(true);
+            }
+            if (descartada == null)
+            {
+                return; // el error ya se ha enseñado (Ocupado)
+            }
+
+            string texto = string.IsNullOrWhiteSpace(descartada.Mensaje)
+                ? $"Reposición de {Almacen} a {Destino} descartada."
+                : descartada.Mensaje.Trim();
+            // Lo leído de esa reposición ya no vale; la pantalla se rehace (y con ella el estado de la puntual, que ya queda libre)
+            _leidasPorLinea.Clear();
+            Ensenar(null);
+            await CargarAsync().ConfigureAwait(true);
+            Mensaje = texto;
+            _dialogos.ShowNotification(TITULO_DESCARTAR, texto);
         }
 
         // ---------------------------------------------------------------- NestoAPI#762: el origen etiqueta lo que no tiene código
@@ -2271,6 +2443,8 @@ namespace Nesto.Modules.Producto.ViewModels
             ReimprimirBultosPorNumeroCommand?.NotifyCanExecuteChanged();
             ImprimirEtiquetasLineaCommand?.NotifyCanExecuteChanged();
             ImprimirEtiquetasSinCodigoCommand?.NotifyCanExecuteChanged();
+            OnPropertyChanged(nameof(MostrarDescartar));
+            DescartarCommand?.NotifyCanExecuteChanged();
         }
 
         /// <summary>Los errores al escribir (preparar, cambiar, terminar) salen además en un diálogo, con el texto del servidor.</summary>

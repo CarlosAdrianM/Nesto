@@ -1,0 +1,24 @@
+<UserControl x:Class="ControlesUsuario.Dialogs.ConfirmacionCasillaDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="440" MaxWidth="600" Background="White">
+    <!-- 02/12/26 (descartar una reposición a medio preparar): el botón de hacerlo solo se activa marcando la casilla. «Cancelar» es el
+         botón por defecto (Intro y Esc cancelan); con el teclado: Espacio marca la casilla y Tab lleva al botón. -->
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="{Binding Message}" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" Foreground="DarkRed" Margin="0,0,0,14"/>
+        <CheckBox Grid.Row="1" x:Name="CasillaConfirmacion" IsChecked="{Binding Confirmado, Mode=TwoWay}" VerticalContentAlignment="Center">
+            <TextBlock Text="{Binding TextoCasilla}" TextWrapping="Wrap"/>
+        </CheckBox>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="{Binding TextoAceptar}" Command="{Binding AceptarCommand}" MinWidth="90" Padding="10,2" Margin="0,0,10,0"/>
+            <Button Content="Cancelar" Command="{Binding CancelarCommand}" MinWidth="90" Padding="10,2" IsDefault="True" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

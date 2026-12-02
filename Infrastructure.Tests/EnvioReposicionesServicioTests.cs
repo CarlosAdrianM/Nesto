@@ -468,5 +468,84 @@ namespace Infrastructure.Tests
 
             Assert.AreEqual("La reposición 80893 no está pendiente de recibir en ALC.", ex.Message);
         }
+
+        // ---------------------------------------------------------------- 02/12/26: descartar la reposición en preparación
+
+        [TestMethod]
+        public async Task LeerEnPreparacion_LeePuedeDescartarYAMedias()
+        {
+            var handler = new HandlerFalso
+            {
+                Respuesta = "{\"Origen\":\"ALC\",\"Destino\":\"ALG\",\"Lineas\":[],\"PuedeDescartar\":true,\"AMedias\":true," +
+                            "\"ResumenAMedias\":\"1 de 169 líneas ya está bajada a 0.\"}"
+            };
+
+            ReposicionEnPreparacion reposicion = await new ServicioEnvioReposiciones(new FactoriaFalsa(handler)).LeerEnPreparacion("1", "ALC");
+
+            Assert.AreEqual(true, reposicion.PuedeDescartar);
+            Assert.IsTrue(reposicion.AMedias);
+            Assert.AreEqual("1 de 169 líneas ya está bajada a 0.", reposicion.ResumenAMedias);
+        }
+
+        [TestMethod]
+        public async Task Descartar_MandaMotivoYLoLeidoEnLaConsulta_YLeeElResultado()
+        {
+            var handler = new HandlerFalso
+            {
+                Respuesta = "{\"Empresa\":\"1\",\"Origen\":\"ALC\",\"Destino\":\"ALG\",\"LineasBorradas\":169,\"Unidades\":412,\"AMedias\":true," +
+                            "\"CabecerasCerradas\":1,\"Mensaje\":\"Reposición de Alcobendas a Algete descartada: 169 líneas, 412 unidades.\"}"
+            };
+
+            ResultadoDescartarReposicion resultado = await new ServicioEnvioReposiciones(new FactoriaFalsa(handler))
+                .Descartar("1", "ALC", "La tienda la deja para otro día", true, 12, 37);
+
+            Assert.AreEqual("DELETE /api/Reposiciones/EnPreparacion?origen=ALC&empresa=1&motivo=La%20tienda%20la%20deja%20para%20otro%20d%C3%ADa" +
+                "&confirmarAMedias=true&productosLeidos=12&unidadesLeidas=37", handler.Urls[0]);
+            Assert.AreEqual(169, resultado.LineasBorradas);
+            Assert.AreEqual("Reposición de Alcobendas a Algete descartada: 169 líneas, 412 unidades.", resultado.Mensaje);
+        }
+
+        [TestMethod]
+        public async Task Descartar_409AMedias_LanzaReposicionAMediasConSuTexto()
+        {
+            var handler = new HandlerFalso
+            {
+                Codigo = HttpStatusCode.Conflict,
+                Respuesta = "{\"Codigo\":\"REPOSICION_A_MEDIAS\",\"Message\":\"Esta reposición está a medio preparar: tiene 12 de 169 productos ya leídos (37 unidades). " +
+                            "Si la descarta, se pierde lo leído. Confírmelo expresamente.\",\"Resumen\":\"Tiene 12 de 169 productos ya leídos (37 unidades).\"," +
+                            "\"Lineas\":169,\"Unidades\":412,\"LineasBajadas\":0,\"ProductosLeidos\":12,\"UnidadesLeidas\":37}"
+            };
+
+            ReposicionAMediasException ex = await Assert.ThrowsExceptionAsync<ReposicionAMediasException>(() =>
+                new ServicioEnvioReposiciones(new FactoriaFalsa(handler)).Descartar("1", "ALC", "otro día", false, 12, 37));
+
+            StringAssert.StartsWith(ex.Message, "Esta reposición está a medio preparar: tiene 12 de 169");
+            Assert.AreEqual(12, ex.Conflicto.ProductosLeidos);
+            Assert.AreEqual(409, ex.Codigo);
+        }
+
+        [TestMethod]
+        public async Task Descartar_Otro409_LanzaConSuTexto()
+        {
+            var handler = new HandlerFalso { Codigo = HttpStatusCode.Conflict, Respuesta = "{\"Message\":\"La reposición ha cambiado mientras tanto: vuelva a cargarla.\"}" };
+
+            EnvioReposicionException ex = await Assert.ThrowsExceptionAsync<EnvioReposicionException>(() =>
+                new ServicioEnvioReposiciones(new FactoriaFalsa(handler)).Descartar("1", "ALC", "otro día", false, 0, 0));
+
+            Assert.IsNotInstanceOfType(ex, typeof(ReposicionAMediasException));
+            Assert.AreEqual("La reposición ha cambiado mientras tanto: vuelva a cargarla.", ex.Message);
+        }
+
+        [TestMethod]
+        public async Task Descartar_403_EsSinPermisoConSuTexto()
+        {
+            var handler = new HandlerFalso { Codigo = HttpStatusCode.Forbidden, Respuesta = "{\"Message\":\"Usted no puede descartar la reposición de Alcobendas.\"}" };
+
+            EnvioReposicionException ex = await Assert.ThrowsExceptionAsync<EnvioReposicionException>(() =>
+                new ServicioEnvioReposiciones(new FactoriaFalsa(handler)).Descartar("1", "ALC", "otro día", false, 0, 0));
+
+            Assert.IsTrue(ex.EsSinPermiso);
+            Assert.AreEqual("Usted no puede descartar la reposición de Alcobendas.", ex.Message);
+        }
     }
 }
