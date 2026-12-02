@@ -375,7 +375,7 @@ namespace Nesto.Modulos.OfertasCombinadas.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception(await GetErrorMessage(response));
+                throw new Exception(await GetErrorMessageOfertaProducto(response));
             }
             string contenido = await response.Content.ReadAsStringAsync();
             return JsonConvert.DeserializeObject<OfertaProductoModel>(contenido);
@@ -390,10 +390,63 @@ namespace Nesto.Modulos.OfertasCombinadas.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception(await GetErrorMessage(response));
+                throw new Exception(await GetErrorMessageOfertaProducto(response));
             }
             string contenido = await response.Content.ReadAsStringAsync();
             return JsonConvert.DeserializeObject<OfertaProductoModel>(contenido);
+        }
+
+        /// <summary>
+        /// NestoAPI#589 (02/12/26): ¿puede este usuario cambiar la casilla «Acumulable con precio especial»?
+        /// Solo Compras y Dirección. Lanza si la llamada falla (incluido el 404 de una API que aún no lo tiene):
+        /// el ViewModel deja entonces la casilla habilitada, como antes.
+        /// </summary>
+        public async Task<bool> PuedeMarcarAcumulable()
+        {
+            using HttpClient client = await CrearClienteAutenticado();
+
+            HttpResponseMessage response = await client.GetAsync("OfertasPermitidasProducto/PuedeMarcarAcumulable");
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new Exception(await GetErrorMessage(response));
+            }
+            string contenido = await response.Content.ReadAsStringAsync();
+            return JsonConvert.DeserializeObject<bool>(contenido);
+        }
+
+        /// <summary>
+        /// El 403 de «solo Compras o Dirección» viene como texto plano: se enseña tal cual, sin el «Error: »
+        /// ni las comillas si llegara serializado como cadena JSON.
+        /// </summary>
+        private static async Task<string> GetErrorMessageOfertaProducto(HttpResponseMessage response)
+        {
+            if (response.StatusCode != System.Net.HttpStatusCode.Forbidden)
+            {
+                return await GetErrorMessage(response);
+            }
+            string texto = (await response.Content.ReadAsStringAsync())?.Trim();
+            return TextoPlanoDeError(texto);
+        }
+
+        internal static string TextoPlanoDeError(string texto)
+        {
+            if (string.IsNullOrEmpty(texto)) return texto;
+            if (texto.StartsWith("\"") && texto.EndsWith("\""))
+            {
+                try { return JsonConvert.DeserializeObject<string>(texto); } catch { return texto; }
+            }
+            if (texto.StartsWith("{"))
+            {
+                try
+                {
+                    JObject json = JsonConvert.DeserializeObject<JObject>(texto);
+                    string mensaje = (string)(json?["Message"] ?? json?["message"]);
+                    if (!string.IsNullOrWhiteSpace(mensaje)) return mensaje;
+                }
+                catch { }
+            }
+            return texto;
         }
 
         public async Task DeleteOfertaProducto(int nOrden)

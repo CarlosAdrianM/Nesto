@@ -33,6 +33,8 @@ namespace Nesto.Modulos.OfertasCombinadas.Interfaces
         Task<OfertaProductoModel> CreateOfertaProducto(OfertaProductoModel oferta);
         Task<OfertaProductoModel> UpdateOfertaProducto(int nOrden, OfertaProductoModel oferta);
         Task DeleteOfertaProducto(int nOrden);
+        // NestoAPI#589 (02/12/26): solo Compras y Dirección cambian «Acumulable con precio especial».
+        Task<bool> PuedeMarcarAcumulable();
 
         Task<List<OfertaPermitidaFamiliaModel>> GetOfertasPermitidasFamilia(string empresa);
         Task<OfertaPermitidaFamiliaModel> CreateOfertaPermitidaFamilia(OfertaPermitidaFamiliaCreateModel oferta);

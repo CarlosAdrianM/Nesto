@@ -1565,7 +1565,9 @@
                                             <Setter Property="HorizontalAlignment" Value="Center"/>
                                             <Setter Property="VerticalAlignment" Value="Center"/>
                                             <Setter Property="IsEnabled" Value="{Binding PuedeAcumularPrecioEspecial}"/>
-                                            <Setter Property="ToolTip" Value="El N+M se admite aunque el producto vaya a su precio especial (lo normal es que exija el precio de ficha). Suele ser una promoción puntual: póngale fecha «Hasta». No se puede marcar en una oferta denegada."/>
+                                            <!-- NestoAPI#589 (02/12/26): sin permiso (solo Compras y Dirección) se ve deshabilitada y el tooltip lo dice -->
+                                            <Setter Property="ToolTip" Value="{Binding TooltipAcumulable}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
                                         </Style>
                                     </DataGridCheckBoxColumn.ElementStyle>
                                     <DataGridCheckBoxColumn.EditingElementStyle>
@@ -1573,6 +1575,8 @@
                                             <Setter Property="HorizontalAlignment" Value="Center"/>
                                             <Setter Property="VerticalAlignment" Value="Center"/>
                                             <Setter Property="IsEnabled" Value="{Binding PuedeAcumularPrecioEspecial}"/>
+                                            <Setter Property="ToolTip" Value="{Binding TooltipAcumulable}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
                                         </Style>
                                     </DataGridCheckBoxColumn.EditingElementStyle>
                                 </DataGridCheckBoxColumn>

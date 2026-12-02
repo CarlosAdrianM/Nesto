@@ -1,4 +1,4 @@
-using ControlesUsuario.Dialogs;
+﻿using ControlesUsuario.Dialogs;
 using ControlesUsuario.Services;
 using FakeItEasy;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -49,6 +49,8 @@ namespace Nesto.Modulos.OfertasCombinadasTests
                 .Returns(Task.FromResult(new List<ResumenCampanaModel>()));
             A.CallTo(() => _service.GetOfertasProducto(A<bool>._))
                 .Returns(Task.FromResult(new List<OfertaProductoModel>()));
+            A.CallTo(() => _service.PuedeMarcarAcumulable())
+                .Returns(Task.FromResult(true));
         }
 
         private OfertasCombinadasViewModel CrearViewModel()
@@ -431,6 +433,134 @@ namespace Nesto.Modulos.OfertasCombinadasTests
 
             A.CallTo(() => _dialogService.ShowError(mensaje)).MustHaveHappenedOnceExactly();
             Assert.IsTrue(oferta.HaCambiado);
+        }
+
+        #endregion
+
+        #region Solo Compras y Dirección cambian «Acumulable con precio especial» (NestoAPI#589, 02/12/26)
+
+        private void ConUnaOfertaAcumulableEnElServidor()
+        {
+            A.CallTo(() => _service.GetOfertasProducto(A<bool>._))
+                .Returns(Task.FromResult(new List<OfertaProductoModel>
+                {
+                    new OfertaProductoModel { NOrden = 800, Producto = "45929", CantidadConPrecio = 6, CantidadRegalo = 1,
+                                              AcumulaPrecioEspecial = true, Vigente = true }
+                }));
+        }
+
+        [TestMethod]
+        public async Task Abrir_SinPermiso_LaCasillaSeVePeroDeshabilitadaConSuTooltip()
+        {
+            ConUnaOfertaAcumulableEnElServidor();
+            A.CallTo(() => _service.PuedeMarcarAcumulable()).Returns(Task.FromResult(false));
+
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+
+            OfertaProductoWrapper oferta = vm.OfertasProducto.Single();
+            Assert.IsFalse(vm.PuedeMarcarAcumulable);
+            Assert.IsTrue(oferta.AcumulaPrecioEspecial, "El valor guardado se sigue viendo");
+            Assert.IsFalse(oferta.PuedeAcumularPrecioEspecial);
+            Assert.AreEqual("Solo Compras o Dirección pueden cambiarla.", oferta.TooltipAcumulable);
+        }
+
+        [TestMethod]
+        public async Task Abrir_ConPermiso_LaCasillaQuedaHabilitada()
+        {
+            ConUnaOfertaAcumulableEnElServidor();
+
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+
+            OfertaProductoWrapper oferta = vm.OfertasProducto.Single();
+            Assert.IsTrue(vm.PuedeMarcarAcumulable);
+            Assert.IsTrue(oferta.PuedeAcumularPrecioEspecial);
+            Assert.AreEqual(OfertaProductoWrapper.TOOLTIP_ACUMULABLE, oferta.TooltipAcumulable);
+        }
+
+        // API vieja (404) o fallo de red: la pantalla sigue como hoy, con la casilla habilitada y sin avisos.
+        [TestMethod]
+        public async Task Abrir_SiLaConsultaDelPermisoFalla_LaCasillaQuedaHabilitadaSinAvisar()
+        {
+            ConUnaOfertaAcumulableEnElServidor();
+            A.CallTo(() => _service.PuedeMarcarAcumulable()).ThrowsAsync(new Exception("Error: 404"));
+
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+
+            Assert.IsTrue(vm.PuedeMarcarAcumulable);
+            Assert.IsTrue(vm.OfertasProducto.Single().PuedeAcumularPrecioEspecial);
+            A.CallTo(() => _dialogService.ShowError(A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task Abrir_SePreguntaElPermisoUnaSolaVez()
+        {
+            A.CallTo(() => _service.PuedeMarcarAcumulable()).Returns(Task.FromResult(false));
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+
+            vm.CargarCommand.Execute(null);
+            await Task.Delay(80);
+            vm.IncluirOfertasProductoCaducadas = true;
+            await Task.Delay(80);
+
+            A.CallTo(() => _service.PuedeMarcarAcumulable()).MustHaveHappenedOnceExactly();
+            Assert.IsTrue(vm.OfertasProducto.All(o => !o.PuedeAcumularPrecioEspecial));
+        }
+
+        [TestMethod]
+        public async Task NuevaOferta_SinPermiso_SaleConLaCasillaDeshabilitada()
+        {
+            A.CallTo(() => _service.PuedeMarcarAcumulable()).Returns(Task.FromResult(false));
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+
+            vm.NuevaOfertaProductoCommand.Execute(null);
+
+            OfertaProductoWrapper nueva = vm.OfertasProducto.Single();
+            Assert.IsFalse(nueva.PuedeAcumularPrecioEspecial);
+            Assert.IsFalse(nueva.AcumulaPrecioEspecial);
+        }
+
+        // Si aun así llega el 403 (p. ej. con la API vieja en el cliente y la nueva en el servidor), su texto tal cual.
+        [TestMethod]
+        public async Task Guardar_403DeLaApi_SeEnsenaSuTextoTalCualYLaFilaSigueSinGuardar()
+        {
+            const string mensaje = "Solo Compras o Dirección pueden marcar una oferta como acumulable con el precio especial.";
+            A.CallTo(() => _service.UpdateOfertaProducto(A<int>._, A<OfertaProductoModel>._))
+                .ThrowsAsync(new Exception(mensaje));
+            var vm = CrearViewModel();
+            var oferta = new OfertaProductoWrapper(new OfertaProductoModel
+            {
+                NOrden = 800, Producto = "45929", CantidadConPrecio = 6, CantidadRegalo = 1, FechaHasta = new DateTime(2026, 12, 16)
+            });
+            oferta.AcumulaPrecioEspecial = true;
+
+            vm.GuardarOfertaProductoCommand.Execute(oferta);
+            await Task.Delay(50);
+
+            A.CallTo(() => _dialogService.ShowError(mensaje)).MustHaveHappenedOnceExactly();
+            Assert.IsTrue(oferta.HaCambiado);
+        }
+
+        [TestMethod]
+        public void TextoDel403_TextoPlano_SeQuedaTalCual()
+        {
+            const string mensaje = "Solo Compras o Dirección pueden marcar una oferta como acumulable con el precio especial.";
+
+            Assert.AreEqual(mensaje, Nesto.Modulos.OfertasCombinadas.Services.OfertasCombinadasService.TextoPlanoDeError(mensaje));
+        }
+
+        [TestMethod]
+        public void TextoDel403_ComoCadenaJsonOObjetoConMessage_SeQuitanLasComillas()
+        {
+            const string mensaje = "Solo Compras o Dirección pueden marcar una oferta como acumulable con el precio especial.";
+
+            Assert.AreEqual(mensaje, Nesto.Modulos.OfertasCombinadas.Services.OfertasCombinadasService.TextoPlanoDeError(JsonConvert.SerializeObject(mensaje)));
+            Assert.AreEqual(mensaje, Nesto.Modulos.OfertasCombinadas.Services.OfertasCombinadasService.TextoPlanoDeError(
+                JsonConvert.SerializeObject(new { Message = mensaje })));
         }
 
         #endregion

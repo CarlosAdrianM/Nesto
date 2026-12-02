@@ -88,6 +88,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
 
         private async Task CargarDatosIniciales()
         {
+            await ConsultarPermisoAcumulable();
             await OnCargar(mostrarConfirmacion: false);
             await CargarSubgrupos();
         }
@@ -1160,6 +1161,37 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             }
         }
 
+        private bool _puedeMarcarAcumulable = true;
+        /// <summary>
+        /// NestoAPI#589 (02/12/26): la casilla «Acumulable con precio especial» solo la cambian Compras y Dirección.
+        /// Se pregunta una vez al abrir la pantalla. Si la llamada falla o la API aún no tiene el endpoint (404),
+        /// se queda en true, como antes; si aun así el usuario no tiene permiso, el 403 de la API se enseña al guardar.
+        /// </summary>
+        public bool PuedeMarcarAcumulable
+        {
+            get => _puedeMarcarAcumulable;
+            private set
+            {
+                if (!SetProperty(ref _puedeMarcarAcumulable, value)) return;
+                foreach (var oferta in OfertasProducto)
+                {
+                    oferta.UsuarioPuedeMarcarAcumulable = value;
+                }
+            }
+        }
+
+        internal async Task ConsultarPermisoAcumulable()
+        {
+            try
+            {
+                PuedeMarcarAcumulable = await _service.PuedeMarcarAcumulable();
+            }
+            catch
+            {
+                PuedeMarcarAcumulable = true;
+            }
+        }
+
         private async Task CargarOfertasProducto()
         {
             OfertasProducto.Clear();
@@ -1168,7 +1200,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
                 // «Ver también las caducadas» es una petición explícita de esta pestaña: manda sobre «Solo activas».
                 .Where(o => !SoloActivas || IncluirOfertasProductoCaducadas || EstaVigente(o.FechaDesde, o.FechaHasta, DateTime.Today)))
             {
-                OfertasProducto.Add(new OfertaProductoWrapper(item));
+                OfertasProducto.Add(new OfertaProductoWrapper(item) { UsuarioPuedeMarcarAcumulable = PuedeMarcarAcumulable });
             }
         }
 
@@ -1176,7 +1208,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         // origino esta pestana.
         private void OnNuevaOfertaProducto()
         {
-            var nuevo = new OfertaProductoWrapper { CantidadConPrecio = 6, CantidadRegalo = 2 };
+            var nuevo = new OfertaProductoWrapper { CantidadConPrecio = 6, CantidadRegalo = 2, UsuarioPuedeMarcarAcumulable = PuedeMarcarAcumulable };
             OfertasProducto.Add(nuevo);
             NuevaOfertaProductoCreada?.Invoke(nuevo);
         }
@@ -2607,8 +2639,32 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             }
         }
 
-        /// <summary>Para la View: la casilla se desactiva mientras «Denegar» esté marcado.</summary>
-        public bool PuedeAcumularPrecioEspecial => !Denegar;
+        internal const string TOOLTIP_ACUMULABLE =
+            "El N+M se admite aunque el producto vaya a su precio especial (lo normal es que exija el precio de ficha). " +
+            "Suele ser una promoción puntual: póngale fecha «Hasta». No se puede marcar en una oferta denegada.";
+        internal const string TOOLTIP_ACUMULABLE_SIN_PERMISO = "Solo Compras o Dirección pueden cambiarla.";
+
+        private bool _usuarioPuedeMarcarAcumulable = true;
+        /// <summary>
+        /// NestoAPI#589 (02/12/26): solo Compras y Dirección cambian la casilla. Lo pone el ViewModel con lo que
+        /// diga GET OfertasPermitidasProducto/PuedeMarcarAcumulable; por defecto true (API vieja o sin respuesta).
+        /// Solo desactiva la casilla en la View: el valor que llega del servidor se enseña igual.
+        /// </summary>
+        public bool UsuarioPuedeMarcarAcumulable
+        {
+            get => _usuarioPuedeMarcarAcumulable;
+            set
+            {
+                if (!SetProperty(ref _usuarioPuedeMarcarAcumulable, value)) return;
+                OnPropertyChanged(nameof(PuedeAcumularPrecioEspecial));
+                OnPropertyChanged(nameof(TooltipAcumulable));
+            }
+        }
+
+        /// <summary>Para la View: la casilla se desactiva con «Denegar» marcado o si el usuario no tiene permiso.</summary>
+        public bool PuedeAcumularPrecioEspecial => !Denegar && UsuarioPuedeMarcarAcumulable;
+
+        public string TooltipAcumulable => UsuarioPuedeMarcarAcumulable ? TOOLTIP_ACUMULABLE : TOOLTIP_ACUMULABLE_SIN_PERMISO;
 
         private string _filtroProducto;
         public string FiltroProducto
