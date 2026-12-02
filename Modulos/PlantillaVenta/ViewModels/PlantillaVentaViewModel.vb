@@ -4829,23 +4829,37 @@ Public Class PlantillaVentaViewModel
             Dim unused = SetProperty(_cargarCorreoYMovilTarjeta, value)
         End Set
     End Property
+    ' Sugerencia 1554: mismo núcleo que el detalle del pedido (ContactoCobroTarjeta). Solo se rellena lo vacío o lo que se rellenó
+    ' solo antes (otro cliente o contacto): lo tecleado o lo que trae el borrador no se pisa.
+    Private _correoCobroRellenado As String
+    Private _movilCobroRellenado As String
+
     Private Async Sub OnCargarCorreoYMovilTarjeta()
-        Dim telefono As New Telefono(clienteSeleccionado.telefono)
-        CobroTarjetaMovil = telefono.MovilUnico
-        Dim cliente = Await servicio.CargarCliente(clienteSeleccionado.empresa, clienteSeleccionado.cliente, direccionEntregaSeleccionada.contacto)
-        Dim personasContacto = New List(Of PersonasContactoCliente)
-        For Each persona In cliente.PersonasContacto
-            personasContacto.Add(New PersonasContactoCliente With {
-                .Cargo = IIf(persona.FacturacionElectronica, 22, 14),
-                .CorreoElectrónico = persona.CorreoElectronico
-                                 })
-        Next
-        Dim correo As New CorreoCliente(personasContacto)
-        CobroTarjetaCorreo = correo.CorreoUnicoFacturaElectronica
-        If String.IsNullOrEmpty(CobroTarjetaCorreo) Then
-            CobroTarjetaCorreo = correo.CorreoAgencia
-        End If
+        Try
+            Await RellenarCorreoYMovilTarjetaAsync()
+        Catch ex As Exception
+            ' Es una ayuda: si no se puede leer la ficha, los campos se quedan como estaban
+        End Try
     End Sub
+
+    Friend Async Function RellenarCorreoYMovilTarjetaAsync() As Task
+        If clienteSeleccionado Is Nothing OrElse
+            Not ContactoCobroTarjeta.HayQueRellenar(CobroTarjetaCorreo, _correoCobroRellenado, CobroTarjetaMovil, _movilCobroRellenado) Then
+            Return
+        End If
+        Dim movil As String = ContactoCobroTarjeta.Movil(clienteSeleccionado.telefono)
+        Dim contacto As String = If(direccionEntregaSeleccionada?.contacto, clienteSeleccionado.contacto)
+        Dim cliente = Await servicio.CargarCliente(clienteSeleccionado.empresa, clienteSeleccionado.cliente, contacto)
+        Dim personas As New List(Of PersonaContactoCorreo)
+        If cliente?.PersonasContacto IsNot Nothing Then
+            For Each persona In cliente.PersonasContacto
+                personas.Add(New PersonaContactoCorreo(If(persona.FacturacionElectronica, 22S, 14S), persona.CorreoElectronico))
+            Next
+        End If
+        Dim correo As String = ContactoCobroTarjeta.Correo(personas)
+        CobroTarjetaCorreo = ContactoCobroTarjeta.Aplicar(CobroTarjetaCorreo, _correoCobroRellenado, correo)
+        CobroTarjetaMovil = ContactoCobroTarjeta.Aplicar(CobroTarjetaMovil, _movilCobroRellenado, movil)
+    End Function
 
     Private _cmdCargarFormasVenta As RelayCommand(Of Object)
     Public Property cmdCargarFormasVenta As RelayCommand(Of Object)

@@ -237,8 +237,10 @@ Public Class DetallePedidoViewModel
             Return _cobroTarjetaCorreo
         End Get
         Set(value As String)
-            Dim unused = SetProperty(_cobroTarjetaCorreo, value)
-            EnviarCobroTarjetaCommand.NotifyCanExecuteChanged()
+            If Not SetProperty(_cobroTarjetaCorreo, value) Then
+                Return
+            End If
+            EnviarCobroTarjetaCommand?.NotifyCanExecuteChanged()
         End Set
     End Property
 
@@ -264,8 +266,10 @@ Public Class DetallePedidoViewModel
             Return _cobroTarjetaMovil
         End Get
         Set(value As String)
-            Dim unused = SetProperty(_cobroTarjetaMovil, value)
-            EnviarCobroTarjetaCommand.NotifyCanExecuteChanged()
+            If Not SetProperty(_cobroTarjetaMovil, value) Then
+                Return
+            End If
+            EnviarCobroTarjetaCommand?.NotifyCanExecuteChanged()
         End Set
     End Property
 
@@ -790,6 +794,7 @@ Public Class DetallePedidoViewModel
                 Dim unusedBultos = BultosPedido?.Cargar(_pedido.empresa, _pedido.numero) ' Nesto#522: sin esperar, no lanza
                 Dim unusedRetencionFalta = CargarRetencionPorFaltaAsync() ' NestoAPI#858: sin esperar, no lanza
                 Dim unusedPagoAPlazos = CargarPagoAPlazosAsync() ' Nesto#640: sin esperar, no lanza
+                Dim unusedContactoCobro = RellenarContactoCobroTarjetaAsync() ' Sugerencia 1554: sin esperar, no lanza
                 AddHandler _pedido.IvaCambiado, AddressOf OnIvaCambiado
                 AddHandler _pedido.PeriodoFacturacionCambiado, AddressOf OnPeriodoFacturacionCambiado
                 AddHandler _pedido.PropertyChanged, AddressOf OnPedidoPropertyChanged ' Carlos 09/12/25: Issue #245
@@ -2880,6 +2885,44 @@ Public Class DetallePedidoViewModel
         Await EnvioPorWhatsApp.EnviarFactura(pedido.empresa?.Trim(), lineaActual.Factura?.Trim())
     End Function
 
+    ' Sugerencia 1554 (María José, aprobada por Carlos 02/12/26): el correo y el móvil del cobro con tarjeta salen ya rellenos con
+    ' los de la ficha del cliente (su contacto), editables. Solo se rellena lo vacío o lo que se rellenó solo antes (de otro cliente
+    ' o contacto): lo tecleado no se pisa. Una sola llamada por ficha (no se repite con la misma) y solo si hay algo que rellenar.
+    Private _versionContactoCobro As Integer
+    Private _fichaContactoCobro As String
+    Private _correoCobroRellenado As String
+    Private _movilCobroRellenado As String
+
+    Friend Async Function RellenarContactoCobroTarjetaAsync() As Task
+        _versionContactoCobro += 1
+        Dim version As Integer = _versionContactoCobro
+        Dim empresa As String = pedido?.empresa?.Trim()
+        Dim cliente As String = pedido?.cliente?.Trim()
+        Dim contacto As String = pedido?.contacto?.Trim()
+        If servicio Is Nothing OrElse String.IsNullOrWhiteSpace(cliente) Then
+            Return
+        End If
+        Dim ficha As String = $"{empresa}|{cliente}|{contacto}"
+        If ficha = _fichaContactoCobro Then
+            Return
+        End If
+        If Not ContactoCobroTarjeta.HayQueRellenar(CobroTarjetaCorreo, _correoCobroRellenado, CobroTarjetaMovil, _movilCobroRellenado) Then
+            Return
+        End If
+        Dim datos As DatosContactoCobroTarjeta = Nothing
+        Try
+            datos = Await servicio.LeerContactoCobroTarjeta(empresa, cliente, contacto)
+        Catch ex As Exception
+            datos = Nothing
+        End Try
+        If version <> _versionContactoCobro OrElse datos Is Nothing Then
+            Return
+        End If
+        CobroTarjetaCorreo = ContactoCobroTarjeta.Aplicar(CobroTarjetaCorreo, _correoCobroRellenado, ContactoCobroTarjeta.Correo(datos.Personas))
+        CobroTarjetaMovil = ContactoCobroTarjeta.Aplicar(CobroTarjetaMovil, _movilCobroRellenado, ContactoCobroTarjeta.Movil(datos.Telefono))
+        _fichaContactoCobro = ficha
+    End Function
+
     Private _enviarCobroTarjetaCommand As RelayCommand
     Public Property EnviarCobroTarjetaCommand As RelayCommand
         Get
@@ -4404,6 +4447,11 @@ Public Class DetallePedidoViewModel
         If e.PropertyName = NameOf(pedido.cliente) Then
             Dim unusedCheque = CargarChequeRegaloAsync()
             Dim unusedCupon = CargarCuponAsync() ' Nesto#518
+        End If
+
+        ' Sugerencia 1554: otro cliente o contacto, otro móvil y correo para el cobro con tarjeta (sin pisar lo tecleado)
+        If e.PropertyName = NameOf(pedido.cliente) OrElse e.PropertyName = NameOf(pedido.contacto) Then
+            Dim unusedContactoCobro = RellenarContactoCobroTarjetaAsync()
         End If
 
         ' Nesto#484: cambian las líneas (cantidades, productos, altas y bajas) o su almacén: los modos permitidos

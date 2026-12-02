@@ -447,6 +447,60 @@ namespace PlantillaVentaTests
             Assert.AreEqual("612345678", vm.Estado.CobroTarjetaMovil);
         }
 
+        // Sugerencia 1554: mismo núcleo que el detalle del pedido; solo se rellena lo vacío (ni lo tecleado ni lo del borrador).
+        private static PlantillaVentaViewModel VmConFicha(string telefono, string correo, bool facturaElectronica)
+        {
+            IPlantillaVentaService servicio = A.Fake<IPlantillaVentaService>();
+            IConfiguracion configuracion = A.Fake<IConfiguracion>();
+            A.CallTo(() => configuracion.LeerParametroSync(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.AlmacenRuta)).Returns("ALG");
+            A.CallTo(() => servicio.CargarProductosBonificablesIds()).Returns(Task.FromResult(new HashSet<string>()));
+            A.CallTo(() => servicio.CargarCliente("1", "15191", "0")).Returns(Task.FromResult(new Nesto.Modulos.Cliente.ClienteCrear
+            {
+                PersonasContacto = new List<Nesto.Modulos.Cliente.PersonaContactoDTO>
+                {
+                    new Nesto.Modulos.Cliente.PersonaContactoDTO { CorreoElectronico = "tienda@cliente.es" },
+                    new Nesto.Modulos.Cliente.PersonaContactoDTO { CorreoElectronico = correo, FacturacionElectronica = facturaElectronica }
+                }
+            }));
+            var vm = new PlantillaVentaViewModel(A.Fake<IAbridorPedidos>(), A.Fake<IServicioNavegacion>(), configuracion, servicio, new WeakReferenceMessenger(),
+                A.Fake<IServicioDialogos>(), A.Fake<IPedidoVentaService>(), A.Fake<IBorradorPlantillaVentaService>(), A.Fake<IServicioAutenticacion>());
+            vm._clienteSeleccionado = new ClienteJson { empresa = "1", cliente = "15191", contacto = "0", telefono = telefono };
+            return vm;
+        }
+
+        [TestMethod]
+        public async Task RellenarCorreoYMovilTarjeta_CamposVacios_ConLaFicha()
+        {
+            var vm = VmConFicha("916281914 / 612 34 56 78", "facturas@cliente.es", facturaElectronica: true);
+
+            await vm.RellenarCorreoYMovilTarjetaAsync();
+
+            Assert.AreEqual("facturas@cliente.es", vm.CobroTarjetaCorreo);
+            Assert.AreEqual("612345678", vm.CobroTarjetaMovil);
+        }
+
+        [TestMethod]
+        public async Task RellenarCorreoYMovilTarjeta_SinFacturaElectronica_ElPrimeroConCorreo()
+        {
+            var vm = VmConFicha("612345678", "otra@cliente.es", facturaElectronica: false);
+
+            await vm.RellenarCorreoYMovilTarjetaAsync();
+
+            Assert.AreEqual("tienda@cliente.es", vm.CobroTarjetaCorreo);
+        }
+
+        [TestMethod]
+        public async Task RellenarCorreoYMovilTarjeta_LoQueYaHay_NoSePisa()
+        {
+            var vm = VmConFicha("612345678", "facturas@cliente.es", facturaElectronica: true);
+            vm.CobroTarjetaCorreo = "del.borrador@cliente.es";
+
+            await vm.RellenarCorreoYMovilTarjetaAsync();
+
+            Assert.AreEqual("del.borrador@cliente.es", vm.CobroTarjetaCorreo);
+            Assert.AreEqual("612345678", vm.CobroTarjetaMovil);
+        }
+
         #endregion
 
         #region Borrador FechaEntrega Tests

@@ -279,6 +279,42 @@ Public Class PedidoVentaService
         End Try
     End Function
 
+    ' Sugerencia 1554: la ficha para proponer el móvil y el correo del cobro con tarjeta. Cargo 22 si es de factura electrónica, como
+    ' hace la plantilla con la misma respuesta; el resto, 14 (lo que importa para elegir es el 22).
+    Public Async Function LeerContactoCobroTarjeta(empresa As String, cliente As String, contacto As String) As Task(Of DatosContactoCobroTarjeta) Implements IPedidoVentaService.LeerContactoCobroTarjeta
+        If String.IsNullOrWhiteSpace(cliente) Then
+            Return Nothing
+        End If
+        Try
+            Using client As HttpClient = _clienteApiFactory.Crear()
+                Dim url As String = "Clientes/GetClienteCrear?empresa=" & Uri.EscapeDataString(If(empresa?.Trim(), String.Empty)) &
+                    "&cliente=" & Uri.EscapeDataString(cliente.Trim()) & "&contacto=" & Uri.EscapeDataString(If(contacto?.Trim(), String.Empty))
+                Dim response As HttpResponseMessage = Await client.GetAsync(url)
+                If Not response.IsSuccessStatusCode Then
+                    Return Nothing
+                End If
+                Dim ficha As JObject = JObject.Parse(Await response.Content.ReadAsStringAsync())
+                Dim telefono As JToken = ficha.GetValue("Telefono", StringComparison.OrdinalIgnoreCase)
+                Dim datos As New DatosContactoCobroTarjeta With {
+                    .Telefono = If(telefono IsNot Nothing AndAlso telefono.Type = JTokenType.String, telefono.Value(Of String)(), Nothing)
+                }
+                Dim personas = TryCast(ficha.GetValue("PersonasContacto", StringComparison.OrdinalIgnoreCase), JArray)
+                If personas IsNot Nothing Then
+                    For Each persona As JObject In personas.OfType(Of JObject)()
+                        Dim factura As JToken = persona.GetValue("FacturacionElectronica", StringComparison.OrdinalIgnoreCase)
+                        Dim correo As JToken = persona.GetValue("CorreoElectronico", StringComparison.OrdinalIgnoreCase)
+                        Dim facturaElectronica As Boolean = factura IsNot Nothing AndAlso factura.Type = JTokenType.Boolean AndAlso factura.Value(Of Boolean)()
+                        datos.Personas.Add(New PersonaContactoCorreo(If(facturaElectronica, 22S, 14S),
+                            If(correo IsNot Nothing AndAlso correo.Type = JTokenType.String, correo.Value(Of String)(), Nothing)))
+                    Next
+                End If
+                Return datos
+            End Using
+        Catch ex As Exception
+            Return Nothing
+        End Try
+    End Function
+
     ' Nesto#562 (NestoAPI#723): P.O. en una factura ya emitida. Solo Administración, Dirección e Informática (403 si no).
     Public Async Function PonerSuPedidoFactura(empresa As String, numeroFactura As String, suPedido As String) As Task(Of SuPedidoFacturaModel) Implements IPedidoVentaService.PonerSuPedidoFactura
         Using client As HttpClient = _clienteApiFactory.Crear()

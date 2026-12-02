@@ -186,6 +186,9 @@ Public Interface IPedidoVentaService
     ''' <summary>Nesto#562 (NestoAPI#723): si el cliente exige el P.O. («Su pedido») en todos sus pedidos (lo lee de la ficha,
     ''' GET Clientes). Es una ayuda para resaltar el campo: si algo falla, devuelve False y el servidor sigue mandando.</summary>
     Function LeerSuPedidoObligatorio(empresa As String, cliente As String) As Task(Of Boolean)
+    ''' <summary>Sugerencia 1554: el teléfono y los correos (con su cargo) de la ficha del cliente y contacto, para proponer el móvil y
+    ''' el correo del cobro con tarjeta (GET Clientes/GetClienteCrear, la misma que usa la plantilla). Nothing si algo falla; nunca lanza.</summary>
+    Function LeerContactoCobroTarjeta(empresa As String, cliente As String, contacto As String) As Task(Of DatosContactoCobroTarjeta)
     ''' <summary>Nesto#588 (NestoAPI#764): la fecha de entrega mínima de la API (GET PedidosVenta/FechaAjustada) con el código postal
     ''' de entrega: los pedidos de ruta interna con día de reparto dan el próximo día de su ruta. Lanza si la API falla.</summary>
     Function CalcularFechaEntregaAjustada(fecha As Date, ruta As String, almacen As String, codigoPostal As String) As Task(Of Date)
