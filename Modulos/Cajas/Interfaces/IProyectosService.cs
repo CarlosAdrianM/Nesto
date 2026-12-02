@@ -28,5 +28,12 @@ namespace Nesto.Modulos.Cajas.Interfaces
         Task<FicheroProyecto> CuentaExplotacionExcel(int id);
         /// <summary>Por ids o, si no se dan, por producto (todos los proyectos de ese curso).</summary>
         Task<ComparativaProyectosModel> Comparativa(IEnumerable<int>? ids, string? producto, string empresa);
+
+        // Cursos subvencionados (Carlos 02/12/26): horas ejecutadas y su ingreso proporcional
+        Task<EjecucionesProyectoModel> LeerEjecuciones(int id);
+        /// <summary>Con Ensayo = true no contabiliza nada; los 409 (PROYECTO_CERRADO, SIN_PRESUPUESTO_U_HORAS, HORAS_DE_MAS, EJECUCION_REPETIDA) llevan su código.</summary>
+        Task<ResultadoEjecucionProyectoModel> ContabilizarEjecucion(int id, PeticionEjecucionProyecto peticion);
+        /// <summary>Registra un apunte de ingreso ya contabilizado a mano como horas ejecutadas, sin contabilizar nada.</summary>
+        Task<ResultadoEjecucionProyectoModel> AdoptarEjecucion(int id, PeticionAdoptarEjecucion peticion);
     }
 }

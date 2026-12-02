@@ -47,6 +47,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
             Titulo = "Proyectos";
             Apuntes = new ApuntesProyectosViewModel(servicio, dialogos, _empresa, hoy);
             Cuenta = new CuentaExplotacionProyectoViewModel(servicio, dialogos, guardador, _empresa, abrir);
+            Ejecuciones = new EjecucionesProyectoViewModel(servicio, dialogos);
+            Ejecuciones.Cambiado += (s, e) => _ = BuscarAsync();
             TiposFiltro = new List<OpcionTipoProyecto> { new OpcionTipoProyecto(null, "Todos") };
             TiposFiltro.AddRange(ReglasPantallaProyectos.Tipos);
             _tipoFiltro = TiposFiltro[0];
@@ -60,12 +62,17 @@ namespace Nesto.Modulos.Cajas.ViewModels
             ReabrirCommand = new AsyncRelayCommand(ReabrirAsync, () => ProyectoSeleccionado != null && ProyectoSeleccionado.EstaCerrado && !EstaOcupado);
             BorrarCommand = new AsyncRelayCommand(BorrarAsync, () => ProyectoSeleccionado != null && !EstaOcupado);
             VerCuentaCommand = new AsyncRelayCommand(VerCuentaAsync, () => ProyectoSeleccionado != null);
+            ContabilizarHorasCommand = new AsyncRelayCommand(ContabilizarHorasAsync,
+                () => ProyectoSeleccionado != null && !ProyectoSeleccionado.EstaCerrado && !EstaOcupado);
+            AdoptarApunteCommand = new RelayCommand<ApunteProyectoModel?>(AdoptarApunte, a => a != null);
         }
 
         public string Titulo { get; }
 
         public ApuntesProyectosViewModel Apuntes { get; }
         public CuentaExplotacionProyectoViewModel Cuenta { get; }
+        /// <summary>Las horas ejecutadas del proyecto elegido (cursos subvencionados, Carlos 02/12/26).</summary>
+        public EjecucionesProyectoViewModel Ejecuciones { get; }
 
         private int _pestanaSeleccionada;
         public int PestanaSeleccionada
@@ -127,6 +134,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 if (SetProperty(ref _proyectoSeleccionado, value))
                 {
                     NotificarComandos();
+                    _ = Ejecuciones.CargarAsync(value);
                 }
             }
         }
@@ -370,8 +378,73 @@ namespace Nesto.Modulos.Cajas.ViewModels
             await Cuenta.ElegirAsync(proyecto);
         }
 
+        // ---------- Horas de los cursos subvencionados (Carlos 02/12/26) ----------
+
+        public IAsyncRelayCommand ContabilizarHorasCommand { get; }
+
+        /// <summary>
+        /// «Contabilizar horas…»: el diálogo con el ensayo y el asiento. Sin presupuesto de ingresos o sin horas totales se dice
+        /// aquí mismo (la API también lo diría, SIN_PRESUPUESTO_U_HORAS). Al cerrar, siempre se refresca.
+        /// </summary>
+        public async Task ContabilizarHorasAsync()
+        {
+            ProyectoModel? proyecto = ProyectoSeleccionado;
+            if (proyecto == null)
+            {
+                return;
+            }
+            if (!proyecto.TieneHoras || !proyecto.PresupuestoIngresos.HasValue || proyecto.PresupuestoIngresos.Value <= 0)
+            {
+                _dialogos.ShowError($"Para contabilizar horas, el proyecto {proyecto.CodigoYNombre} tiene que tener presupuesto de ingresos y horas totales: pulse «Editar» y póngalos.");
+                return;
+            }
+            var parametros = new ParametrosDialogo { { ContabilizarHorasProyectoDialogViewModel.PARAMETRO_PROYECTO, proyecto } };
+            if (Ejecuciones.Datos != null && Ejecuciones.Datos.ProyectoId == proyecto.Id)
+            {
+                parametros.Add(ContabilizarHorasProyectoDialogViewModel.PARAMETRO_EJECUCIONES, Ejecuciones.Datos);
+            }
+            try
+            {
+                await _dialogos.ShowDialogAsync(ContabilizarHorasProyectoDialogViewModel.NOMBRE, parametros);
+            }
+            catch (Exception ex)
+            {
+                _dialogos.ShowError(ex.Message);
+            }
+            await BuscarAsync();
+        }
+
+        public IRelayCommand<ApunteProyectoModel?> AdoptarApunteCommand { get; }
+
+        /// <summary>
+        /// Desde «Apuntes por imputar»: lleva el nº de orden del apunte al formulario de adoptar de la pestaña «Proyectos». Si el
+        /// apunte está imputado a un solo proyecto, se elige ese; si no, se queda el elegido y se pide comprobarlo.
+        /// </summary>
+        public void AdoptarApunte(ApunteProyectoModel? apunte)
+        {
+            if (apunte == null)
+            {
+                return;
+            }
+            List<int> proyectosDelApunte = apunte.Imputaciones?.Where(i => i != null).Select(i => i.ProyectoId).Distinct().ToList() ?? new List<int>();
+            if (proyectosDelApunte.Count == 1)
+            {
+                ProyectoModel? suyo = Proyectos.FirstOrDefault(p => p.Id == proyectosDelApunte[0]);
+                if (suyo != null)
+                {
+                    ProyectoSeleccionado = suyo;
+                }
+            }
+            Ejecuciones.PrepararAdoptar(apunte.NumeroOrden);
+            PestanaSeleccionada = PESTANA_PROYECTOS;
+            Resumen = ProyectoSeleccionado == null || !Ejecuciones.HayProyecto
+                ? $"Elija el curso (con horas totales) al que adoptar el apunte nº {apunte.NumeroOrden} y escriba sus horas."
+                : $"Compruebe que el apunte nº {apunte.NumeroOrden} es del curso {ProyectoSeleccionado.CodigoYNombre} y escriba sus horas.";
+        }
+
         private void NotificarComandos()
         {
+            ContabilizarHorasCommand?.NotifyCanExecuteChanged();
             BuscarCommand.NotifyCanExecuteChanged();
             NuevoCommand.NotifyCanExecuteChanged();
             EditarCommand.NotifyCanExecuteChanged();
@@ -410,6 +483,9 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 _presupuestoIngresos = original.PresupuestoIngresos;
                 _presupuestoGastos = original.PresupuestoGastos;
                 _comentarios = original.Comentarios;
+                _horasTotales = original.HorasTotales;
+                _sesionesTotales = original.SesionesTotales;
+                _delegacion = original.Delegacion?.Trim();
             }
         }
 
@@ -447,8 +523,23 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private string? _comentarios;
         public string? Comentarios { get => _comentarios; set => SetProperty(ref _comentarios, value); }
 
-        public List<string> Motivos() => ReglasPantallaProyectos.MotivosProyectoNoValido(Codigo, Nombre, Tipo?.Codigo, FechaDesde, FechaHasta,
-            PresupuestoIngresos, PresupuestoGastos);
+        // Cursos subvencionados (Carlos 02/12/26)
+        private decimal? _horasTotales;
+        public decimal? HorasTotales { get => _horasTotales; set => SetProperty(ref _horasTotales, value); }
+
+        private int? _sesionesTotales;
+        public int? SesionesTotales { get => _sesionesTotales; set => SetProperty(ref _sesionesTotales, value); }
+
+        private string? _delegacion;
+        public string? Delegacion { get => _delegacion; set => SetProperty(ref _delegacion, value); }
+
+        public List<string> Motivos()
+        {
+            List<string> motivos = ReglasPantallaProyectos.MotivosProyectoNoValido(Codigo, Nombre, Tipo?.Codigo, FechaDesde, FechaHasta,
+                PresupuestoIngresos, PresupuestoGastos);
+            motivos.AddRange(ReglasEjecucionesProyecto.MotivosHorasTotales(HorasTotales, SesionesTotales));
+            return motivos;
+        }
 
         /// <summary>El cuerpo de POST/PUT api/Proyectos (el código, en mayúsculas; lo vacío, null).</summary>
         public ProyectoModel ParaEnviar(string empresa) => new ProyectoModel
@@ -464,7 +555,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
             EventoId = _eventoId,
             PresupuestoIngresos = PresupuestoIngresos,
             PresupuestoGastos = PresupuestoGastos,
-            Comentarios = string.IsNullOrWhiteSpace(Comentarios) ? null : Comentarios.Trim()
+            Comentarios = string.IsNullOrWhiteSpace(Comentarios) ? null : Comentarios.Trim(),
+            HorasTotales = HorasTotales,
+            SesionesTotales = SesionesTotales,
+            Delegacion = string.IsNullOrWhiteSpace(Delegacion) ? null : Delegacion.Trim().ToUpperInvariant()
         };
     }
 }

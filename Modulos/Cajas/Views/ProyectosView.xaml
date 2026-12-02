@@ -24,6 +24,7 @@
                 <Binding Path="EstaOcupado"/>
                 <Binding Path="Apuntes.EstaOcupado"/>
                 <Binding Path="Cuenta.EstaOcupado"/>
+                <Binding Path="Ejecuciones.EstaOcupado"/>
             </MultiBinding>
         </xctk:BusyIndicator.IsBusy>
         <Grid Margin="10">
@@ -47,6 +48,7 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
@@ -91,13 +93,18 @@
                                     <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
                                 <DataGridTextColumn Header="Apuntes" Binding="{Binding NumeroImputaciones}"/>
+                                <DataGridTextColumn Header="Horas ejecutadas" Binding="{Binding TextoEjecutado}" Width="200">
+                                    <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding TextoEjecutado}"/></Style></DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
 
                         <WrapPanel Grid.Row="3" Grid.Column="0" Margin="0,8,0,0">
                             <Button Content="Nuevo" Command="{Binding NuevoCommand}" Padding="12,3" Margin="0,0,6,0"/>
                             <Button Content="Editar" Command="{Binding EditarCommand}" Padding="12,3" Margin="0,0,6,0"/>
-                            <Button Content="Cuenta de explotación" Command="{Binding VerCuentaCommand}" Padding="12,3" Margin="0,0,18,0"/>
+                            <Button Content="Cuenta de explotación" Command="{Binding VerCuentaCommand}" Padding="12,3" Margin="0,0,6,0"/>
+                            <Button Content="Contabilizar horas…" Command="{Binding ContabilizarHorasCommand}" Padding="12,3" Margin="0,0,18,0"
+                                    ToolTip="Cursos subvencionados: contabiliza como ingreso la parte del presupuesto de las horas impartidas"/>
                             <Button Content="Cerrar proyecto" Command="{Binding CerrarCommand}" Padding="12,3" Margin="0,0,6,0"
                                     ToolTip="Cerrado no admite cambios ni imputaciones nuevas"/>
                             <Button Content="Reabrir" Command="{Binding ReabrirCommand}" Padding="12,3" Margin="0,0,18,0"
@@ -106,8 +113,70 @@
                                     ToolTip="Solo un proyecto abierto y sin imputaciones"/>
                         </WrapPanel>
 
+                        <!-- Horas ejecutadas del proyecto elegido (cursos subvencionados, Carlos 02/12/26) -->
+                        <Border Grid.Row="4" Grid.Column="0" DataContext="{Binding Ejecuciones}" Margin="0,10,0,0" Padding="8"
+                                BorderBrush="LightGray" BorderThickness="1" Background="White"
+                                Visibility="{Binding HayProyecto, Converter={StaticResource Visible}}">
+                            <StackPanel>
+                                <TextBlock FontWeight="Bold" TextWrapping="Wrap">
+                                    <Run Text="Horas ejecutadas · "/>
+                                    <Run Text="{Binding Proyecto.CodigoYNombre, Mode=OneWay}"/>
+                                </TextBlock>
+                                <TextBlock Text="{Binding TextoEjecutado}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                <TextBlock Text="{Binding TextoPendiente}" TextWrapping="Wrap" Foreground="DimGray"/>
+                                <TextBlock Text="{Binding Error}" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Visibility="{Binding HayError, Converter={StaticResource Visible}}"/>
+                                <TextBlock Text="Leyendo las horas…" Foreground="DimGray" FontStyle="Italic"
+                                           Visibility="{Binding EstaCargando, Converter={StaticResource Visible}}"/>
+                                <DataGrid ItemsSource="{Binding Ejecuciones}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                                          MaxHeight="170" Margin="0,6,0,0" HeadersVisibility="Column">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=dd/MM/yyyy}"/>
+                                        <DataGridTextColumn Header="Horas" Binding="{Binding Horas, StringFormat={}{0:#\,##0.##}, ConverterCulture=es-ES}">
+                                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Header="Sesiones" Binding="{Binding Sesiones}">
+                                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Header="Importe" Binding="{Binding Importe, StringFormat={}{0:N2} €, ConverterCulture=es-ES}">
+                                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Header="Documento" Binding="{Binding Documento}"/>
+                                        <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="*"/>
+                                        <DataGridTextColumn Header="Asiento" Binding="{Binding Asiento}"/>
+                                        <DataGridTextColumn Header="Origen" Binding="{Binding Origen}"/>
+                                        <DataGridTextColumn Header="Usuario" Binding="{Binding Usuario}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock Text="{Binding TextoTotales}" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                <Expander Header="Adoptar un apunte ya contabilizado…" IsExpanded="{Binding AdoptarAbierto}" Margin="0,6,0,0"
+                                          Foreground="DimGray"
+                                          ToolTip="Para regularizar un ingreso de horas que se contabilizó a mano: lo registra como horas ejecutadas sin contabilizar nada">
+                                    <StackPanel Margin="0,4,0,0">
+                                        <WrapPanel>
+                                            <StackPanel Margin="0,0,10,4">
+                                                <TextBlock Text="Nº de orden del apunte"/>
+                                                <TextBox Text="{Binding NumeroOrdenAdoptar, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="110"
+                                                         ToolTip="También puede elegir el apunte en «Apuntes por imputar» y pulsar «Adoptar como horas de un curso…»"/>
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,10,4">
+                                                <TextBlock Text="Horas"/>
+                                                <TextBox Text="{Binding HorasAdoptar, UpdateSourceTrigger=PropertyChanged, TargetNullValue='', ConverterCulture=es-ES}" Width="70"/>
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,10,4">
+                                                <TextBlock Text="Sesiones (opcional)"/>
+                                                <TextBox Text="{Binding SesionesAdoptar, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="70"/>
+                                            </StackPanel>
+                                            <Button Content="Adoptar" Command="{Binding AdoptarCommand}" Padding="12,2" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding ResultadoAdoptar}" TextWrapping="Wrap" Foreground="Black"/>
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Panel lateral de alta y edición -->
-                        <Border Grid.Row="0" Grid.RowSpan="4" Grid.Column="1" Width="320" Margin="10,0,0,0" Padding="10"
+                        <Border Grid.Row="0" Grid.RowSpan="5" Grid.Column="1" Width="320" Margin="10,0,0,0" Padding="10"
                                 BorderBrush="LightGray" BorderThickness="1" Background="White"
                                 Visibility="{Binding HayEdicion, Converter={StaticResource Visible}}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -132,6 +201,14 @@
                                     <TextBox Text="{Binding PresupuestoIngresos, TargetNullValue='', ConverterCulture=es-ES}"/>
                                     <TextBlock Text="Presupuesto de gastos (opcional)" Style="{StaticResource Etiqueta}"/>
                                     <TextBox Text="{Binding PresupuestoGastos, TargetNullValue='', ConverterCulture=es-ES}"/>
+                                    <TextBlock Text="Horas totales (cursos subvencionados)" Style="{StaticResource Etiqueta}"/>
+                                    <TextBox Text="{Binding HorasTotales, TargetNullValue='', ConverterCulture=es-ES}"
+                                             ToolTip="Con el presupuesto de ingresos, cada mes se contabiliza la parte de las horas impartidas"/>
+                                    <TextBlock Text="Sesiones totales (opcional)" Style="{StaticResource Etiqueta}"/>
+                                    <TextBox Text="{Binding SesionesTotales, TargetNullValue=''}"/>
+                                    <TextBlock Text="Delegación (opcional)" Style="{StaticResource Etiqueta}"/>
+                                    <TextBox Text="{Binding Delegacion, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" MaxLength="3"
+                                             ToolTip="La de los asientos de las horas (por ejemplo, ALG). Vacía: la propone el servidor"/>
                                     <TextBlock Text="Comentarios" Style="{StaticResource Etiqueta}"/>
                                     <TextBox Text="{Binding Comentarios, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
                                              MinHeight="60" MaxLength="1000"/>
@@ -276,6 +353,11 @@
                                             Visibility="{Binding HayAvisosReparto, Converter={StaticResource Visible}}">
                                         <TextBlock Text="{Binding AvisosReparto}" TextWrapping="Wrap"/>
                                     </Border>
+                                    <Button Content="Adoptar como horas de un curso…" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="6,1"
+                                            Foreground="DimGray" Background="White"
+                                            Command="{Binding DataContext.AdoptarApunteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding ApunteEnReparto}"
+                                            ToolTip="Para un ingreso de horas contabilizado a mano: lo lleva a «Adoptar un apunte ya contabilizado» de la pestaña Proyectos"/>
                                     <Button Content="Guardar reparto" Command="{Binding GuardarRepartoCommand}" Padding="14,4" FontWeight="Bold"
                                             HorizontalAlignment="Right" Margin="0,8,0,0"
                                             ToolTip="Sustituye el reparto que tuviera el apunte. Sin ninguna fila, lo quita."/>

@@ -1,0 +1,138 @@
+<UserControl x:Class="Nesto.Modulos.Cajas.Views.ContabilizarHorasProyectoDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:viewmodels="clr-namespace:Nesto.Modulos.Cajas.ViewModels"
+             xmlns:local="clr-namespace:Nesto.Modulos.Cajas.Views"
+             d:DataContext="{d:DesignInstance Type=viewmodels:ContabilizarHorasProyectoDialogViewModel}"
+             mc:Ignorable="d"
+             MinWidth="560" MaxWidth="720"
+             Background="White">
+    <!-- Cursos subvencionados (Carlos 02/12/26): las horas impartidas en el periodo → la parte proporcional del presupuesto de
+         ingresos como ingreso. «Calcular» hace el ensayo; «Contabilizar», solo tras un ensayo con los mismos datos. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleHoras"/>
+        <Style x:Key="EtiquetaHoras" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="DimGray"/>
+            <Setter Property="Margin" Value="0,4,10,4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Cómo va el curso -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" TextWrapping="Wrap"/>
+            <Grid Margin="0,6,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Presupuesto de ingresos:" Style="{StaticResource EtiquetaHoras}"/>
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding TextoPresupuesto}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Horas:" Style="{StaticResource EtiquetaHoras}"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding TextoHoras}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Pendiente:" Style="{StaticResource EtiquetaHoras}"/>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding TextoPendienteCabecera}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </Grid>
+        </StackPanel>
+
+        <!-- Lo que se contabiliza -->
+        <Grid Grid.Row="1" IsEnabled="{Binding Contabilizado, Converter={x:Static local:ProyectosView.Negar}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Fecha del asiento" Style="{StaticResource EtiquetaHoras}"/>
+            <DatePicker Grid.Row="0" Grid.Column="1" SelectedDate="{Binding Fecha}" Width="140" HorizontalAlignment="Left" Margin="0,2"
+                        ToolTip="A primeros de mes se propone el último día del mes anterior (el mes cerrado)"/>
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Horas impartidas" Style="{StaticResource EtiquetaHoras}"/>
+            <TextBox Grid.Row="1" Grid.Column="1" Width="90" HorizontalAlignment="Left" Margin="0,2" TextAlignment="Right"
+                     Text="{Binding Horas, UpdateSourceTrigger=PropertyChanged, TargetNullValue='', ConverterCulture=es-ES}"/>
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Sesiones (opcional)" Style="{StaticResource EtiquetaHoras}"/>
+            <TextBox Grid.Row="2" Grid.Column="1" Width="90" HorizontalAlignment="Left" Margin="0,2" TextAlignment="Right"
+                     Text="{Binding Sesiones, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"/>
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Concepto" Style="{StaticResource EtiquetaHoras}"/>
+            <TextBox Grid.Row="3" Grid.Column="1" Margin="0,2" Text="{Binding Concepto, UpdateSourceTrigger=PropertyChanged}" MaxLength="50"
+                     ToolTip="Vacío: lo propone el servidor (por ejemplo, «IMPP0108 21/10/26 4 sesiones (20 horas)»)"/>
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Documento" Style="{StaticResource EtiquetaHoras}"/>
+            <TextBox Grid.Row="4" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,2"
+                     Text="{Binding Documento, UpdateSourceTrigger=PropertyChanged}" MaxLength="10"
+                     ToolTip="Vacío: lo propone el servidor (por ejemplo, «SUBV_1126»)"/>
+        </Grid>
+        <TextBlock Grid.Row="2" Text="Deje vacíos el concepto y el documento para que los proponga el servidor." Foreground="DimGray"
+                   FontStyle="Italic" Margin="0,4,0,0" TextWrapping="Wrap"/>
+
+        <!-- El ensayo o lo contabilizado -->
+        <Border Grid.Row="3" BorderBrush="LightGray" BorderThickness="1" Padding="10" Margin="0,10,0,0"
+                Visibility="{Binding HayResultado, Converter={StaticResource VisibleHoras}}">
+            <StackPanel>
+                <TextBlock Text="{Binding TituloResultado}" FontWeight="Bold" Margin="0,0,0,4"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Ingreso del periodo:" Style="{StaticResource EtiquetaHoras}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding TextoImporte}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Acumulado:" Style="{StaticResource EtiquetaHoras}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding TextoAcumulado}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Ejecutado:" Style="{StaticResource EtiquetaHoras}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding TextoPorcentaje}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Pendiente:" Style="{StaticResource EtiquetaHoras}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding TextoPendienteResultado}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Asiento:" Style="{StaticResource EtiquetaHoras}" VerticalAlignment="Top"/>
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding TextoAsiento}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </Grid>
+                <Border Background="#FFF8E1" BorderBrush="#FFC107" BorderThickness="1" Padding="6" Margin="0,8,0,0"
+                        Visibility="{Binding HayAvisos, Converter={StaticResource VisibleHoras}}">
+                    <ItemsControl ItemsSource="{Binding Avisos}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Grid.Row="4" Text="{Binding Estado}" FontWeight="Bold" TextWrapping="Wrap" Margin="0,8,0,0"/>
+
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Calcular" Command="{Binding CalcularCommand}" Padding="15,3" IsDefault="True"
+                    ToolTip="Ensayo: enseña el asiento que se hará sin contabilizar nada"/>
+            <Button Content="Contabilizar" Command="{Binding ContabilizarCommand}" Padding="15,3" Margin="8,0,0,0" FontWeight="Bold"
+                    ToolTip="Hace el asiento de verdad (solo tras «Calcular» con estos mismos datos)"/>
+            <Button Content="Cerrar" Command="{Binding CerrarCommand}" IsCancel="True" Padding="15,3" Margin="8,0,0,0"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

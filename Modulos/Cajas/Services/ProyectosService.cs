@@ -36,6 +36,10 @@ namespace Nesto.Modulos.Cajas.Services
         public const string CODIGO_SIN_TABLA = "SIN_TABLA";
         public const string CODIGO_APUNTE_CAMBIADO = "APUNTE_CAMBIADO";
         public const string CODIGO_APUNTE_NO_EXISTE = "APUNTE_NO_EXISTE";
+        public const string CODIGO_PROYECTO_CERRADO = "PROYECTO_CERRADO";
+        public const string CODIGO_SIN_PRESUPUESTO_U_HORAS = "SIN_PRESUPUESTO_U_HORAS";
+        public const string CODIGO_HORAS_DE_MAS = "HORAS_DE_MAS";
+        public const string CODIGO_EJECUCION_REPETIDA = "EJECUCION_REPETIDA";
         internal const string MENSAJE_SIN_TABLA = "Los proyectos todavía no están activados en el servidor.";
         internal const string MENSAJE_SIN_PERMISO = "Solo Administración, Dirección o Informática pueden ver y cambiar los proyectos.";
         internal const string MENSAJE_NO_EXISTE = "Ese proyecto o ese apunte ya no existe.";
@@ -114,6 +118,17 @@ namespace Nesto.Modulos.Cajas.Services
 
         public Task<ComparativaProyectosModel> Comparativa(IEnumerable<int>? ids, string? producto, string empresa)
             => Get<ComparativaProyectosModel>(UrlComparativa(ids, producto, empresa), "No se ha podido sacar la comparativa.");
+
+        public Task<EjecucionesProyectoModel> LeerEjecuciones(int id)
+            => Get<EjecucionesProyectoModel>($"Proyectos/{id}/Ejecuciones", "No se han podido leer las horas ejecutadas del proyecto.");
+
+        public Task<ResultadoEjecucionProyectoModel> ContabilizarEjecucion(int id, PeticionEjecucionProyecto peticion)
+            => Enviar<ResultadoEjecucionProyectoModel>(HttpMethod.Post, $"Proyectos/{id}/Ejecuciones", peticion,
+                peticion?.Ensayo == true ? "No se ha podido calcular el asiento de las horas." : "No se han podido contabilizar las horas.");
+
+        public Task<ResultadoEjecucionProyectoModel> AdoptarEjecucion(int id, PeticionAdoptarEjecucion peticion)
+            => Enviar<ResultadoEjecucionProyectoModel>(HttpMethod.Post, $"Proyectos/{id}/Ejecuciones/Adoptar", peticion,
+                "No se ha podido adoptar el apunte.");
 
         internal static string UrlListar(string empresa, bool soloAbiertos, string? tipo, string? filtro)
         {

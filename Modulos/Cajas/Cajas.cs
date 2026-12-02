@@ -38,6 +38,9 @@ namespace Nesto.Modulos.Cajas
             // Proyectos (NestoAPI#901): cuenta de explotación de cada curso del SEPE, feria o evento
             registro.Vista<ProyectosView>(PROYECTOS_VIEW);
             registro.Transitorio<Interfaces.IProyectosService, Services.ProyectosService>();
+            // Cursos subvencionados (Carlos 02/12/26): contabilizar las horas impartidas como ingreso proporcional
+            registro.RegistrarDialogo<ContabilizarHorasProyectoDialog, ViewModels.ContabilizarHorasProyectoDialogViewModel>(ViewModels.ContabilizarHorasProyectoDialogViewModel.NOMBRE);
+            registro.Transitorio<ViewModels.ContabilizarHorasProyectoDialogViewModel>();
             // Calidad: tablero de KPI (NestoAPI#914), solo lectura
             registro.Vista<TableroKpiView>(TABLERO_KPI_VIEW);
             registro.Transitorio<Interfaces.ITableroKpiService, Services.TableroKpiService>();

@@ -33,6 +33,26 @@ namespace Nesto.Modulos.Cajas.Models
         public decimal Resultado { get; set; }
         public int NumeroImputaciones { get; set; }
 
+        // Cursos subvencionados (Carlos 02/12/26): presupuesto de ingresos (la subvención) y horas totales; cada mes se contabiliza
+        // como ingreso la parte proporcional de las horas impartidas.
+        /// <summary>Horas del curso (editable). Con ellas y el presupuesto de ingresos se pueden contabilizar horas.</summary>
+        public decimal? HorasTotales { get; set; }
+        public int? SesionesTotales { get; set; }
+        /// <summary>Delegación de los asientos de las horas (vacía: la propone la API).</summary>
+        public string? Delegacion { get; set; }
+        /// <summary>Solo lectura (la calcula la API).</summary>
+        public decimal HorasEjecutadas { get; set; }
+        /// <summary>Solo lectura: lo contabilizado (o adoptado) como ingreso por las horas.</summary>
+        public decimal ImporteReconocido { get; set; }
+        /// <summary>Solo lectura, de 0 a 100; null sin horas totales.</summary>
+        public decimal? PorcentajeEjecutado { get; set; }
+
+        /// <summary>«Ejecutado: 20 de 360 h (5,6 %) · reconocido 2.553,00 € de 45.954,00 €»; vacío sin horas totales.</summary>
+        public string TextoEjecutado => ReglasEjecucionesProyecto.TextoEjecutado(HorasTotales, HorasEjecutadas, PorcentajeEjecutado,
+            ImporteReconocido, PresupuestoIngresos);
+
+        public bool TieneHoras => HorasTotales.HasValue && HorasTotales.Value > 0;
+
         public bool EstaCerrado => string.Equals(Estado?.Trim(), ReglasPantallaProyectos.ESTADO_CERRADO, StringComparison.OrdinalIgnoreCase);
 
         public string TipoParaMostrar => ReglasPantallaProyectos.NombreTipo(Tipo);
