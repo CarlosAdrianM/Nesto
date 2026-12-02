@@ -123,6 +123,11 @@ Public Interface IAgenciaService
     ' bulto) o el número de envío (POST api/EnviosAgencias/HaVuelto {Codigo}, el de Ariadna). Lanza con el Message de la API tal
     ' cual (400 sin código, 404 no casa, 409 NO_HA_SALIDO / VARIOS_ENVIOS, 503 sin el script).
     Function MarcarHaVueltoPorLectura(codigo As String) As Task(Of EnvioHaVueltoModel)
+    ' Circuito de devoluciones (NestoAPI, 02/12/26): el envío se abonó por fuera del circuito (POST api/EnviosAgencias/{id}/AbonoHecho
+    ' {Factura, Parcial, Motivo}) y «no procede abonar» (POST …/NoProcedeAbonar {Motivo}). Lanzan ApiRepartoException con el Message
+    ' y el Codigo de la API (400 FACTURA_NO_EXISTE, 409 DECISION_REENVIAR / NO_ES_ABONAR / ABONO_HECHO, 503 SIN_SCRIPT…).
+    Function ApuntarAbonoHechoDevuelto(numeroEnvio As Integer, peticion As AbonoHechoEnvioPeticion) As Task(Of EstadoAbonoEnvioModel)
+    Function NoProcedeAbonarDevuelto(numeroEnvio As Integer, motivo As String) As Task(Of EstadoAbonoEnvioModel)
     ' Nesto#571 (NestoAPI#739), desde el 10/11/26 de cualquier agencia: la prueba de entrega del envío (GET api/EnviosAgencias/
     ' {id}/PruebaEntrega), con el documento (firma, albarán firmado o PDF) dentro. Disponible = False con el motivo si no la hay.
     ' Lanza con el motivo del servidor si falla (403 sin permiso, 404 si no existe).

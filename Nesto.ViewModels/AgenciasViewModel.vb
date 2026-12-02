@@ -142,6 +142,10 @@ Public Class AgenciasViewModel
         CargarDevueltosCommand = New RelayCommand(AddressOf OnCargarDevueltos)
         ' NestoAPI#870: «Ya está aquí» (la caja del devuelto ha vuelto a Algete)
         YaEstaAquiDevueltoCommand = New RelayCommand(AddressOf OnYaEstaAquiDevuelto, AddressOf CanYaEstaAquiDevuelto)
+        ' Circuito de devoluciones (NestoAPI, 02/12/26): abonar escaneando lo que ha vuelto, abono hecho por fuera y «no procede»
+        AbonarEscaneandoDevueltoCommand = New RelayCommand(AddressOf OnAbonarEscaneandoDevuelto, AddressOf CanAbonarEscaneandoDevuelto)
+        AbonoHechoDevueltoCommand = New RelayCommand(AddressOf OnAbonoHechoDevuelto, AddressOf CanAbonarEscaneandoDevuelto)
+        NoProcedeAbonarDevueltoCommand = New RelayCommand(AddressOf OnNoProcedeAbonarDevuelto, AddressOf CanNoProcedeAbonarDevuelto)
         ' Sugerencia 1552: en Incidentados, «vuelve» y lo que se hará al llegar (los mismos Reenviar/Abonar que Devueltos)
         VuelveIncidentadoCommand = New RelayCommand(AddressOf OnVuelveIncidentado, Function() IncidentadoSeleccionado IsNot Nothing)
         ReenviarIncidentadoCommand = New RelayCommand(AddressOf OnReenviarIncidentado, AddressOf CanDecidirIncidentado)
@@ -4921,6 +4925,9 @@ Public Class AgenciasViewModel
                 ReenviarDevueltoCommand?.NotifyCanExecuteChanged()
                 AbonarDevueltoCommand?.NotifyCanExecuteChanged()
                 YaEstaAquiDevueltoCommand?.NotifyCanExecuteChanged()
+                AbonarEscaneandoDevueltoCommand?.NotifyCanExecuteChanged()
+                AbonoHechoDevueltoCommand?.NotifyCanExecuteChanged()
+                NoProcedeAbonarDevueltoCommand?.NotifyCanExecuteChanged()
             End If
         End Set
     End Property
@@ -4968,9 +4975,10 @@ Public Class AgenciasViewModel
             Return
         End If
         Dim excepcion As Exception = Nothing
+        Dim respuesta As EnvioHaVueltoModel = Nothing
         Try
             EstaOcupado = True
-            Dim respuesta As EnvioHaVueltoModel = Await _servicio.MarcarHaVuelto(devuelto.Numero)
+            respuesta = Await _servicio.MarcarHaVuelto(devuelto.Numero)
             _dialogService.ShowNotification("Ya está aquí",
                 If(String.IsNullOrWhiteSpace(respuesta?.Mensaje), $"Queda marcado que la caja del envío {devuelto.Numero} ha vuelto.", respuesta.Mensaje))
         Catch ex As Exception
@@ -4982,6 +4990,7 @@ Public Class AgenciasViewModel
         End Try
         If excepcion Is Nothing Then
             Await CargarDevueltos()
+            Await OfrecerAbonarTrasHaVuelto(respuesta)
         Else
             Await RegistrarErrorAgenciaEnElmah(excepcion, "AgenciasViewModel.YaEstaAquiDevueltoSeleccionado")
         End If
@@ -5127,9 +5136,9 @@ Public Class AgenciasViewModel
             Return
         End If
         ' Una lectura detrás de otra: el lector puede disparar la siguiente antes de que termine la anterior.
+        Dim respuesta As EnvioHaVueltoModel = Nothing
         Await _semaforoLecturaDevuelto.WaitAsync()
         Try
-            Dim respuesta As EnvioHaVueltoModel
             Try
                 respuesta = Await _servicio.MarcarHaVueltoPorLectura(codigo)
             Catch ex As Exception
@@ -5140,6 +5149,7 @@ Public Class AgenciasViewModel
                 If ex.GetType() IsNot GetType(Exception) Then
                     Dim unused = RegistrarErrorAgenciaEnElmah(ex, "AgenciasViewModel.LeerDevuelto")
                 End If
+                respuesta = Nothing
                 Return
             End Try
             LecturaDevueltoConError = False
@@ -5148,6 +5158,156 @@ Public Class AgenciasViewModel
         Finally
             Dim unused = _semaforoLecturaDevuelto.Release()
         End Try
+        ' Circuito de devoluciones: fuera del semáforo (la ventana de abonar es modal y la caja de lectura no debe quedarse bloqueada)
+        Await OfrecerAbonarTrasHaVuelto(respuesta)
+    End Function
+
+    ' ===== Circuito de devoluciones (NestoAPI, Carlos 02/12/26): abonar escaneando lo que ha vuelto =====
+    ' «Abonar lo que ha vuelto…» abre AbonarEnvioDevueltoDialog (ControlesUsuario): se lee lo que viene en la caja y se hace la
+    ' rectificativa solo de eso (ensayo y confirmación). También se ofrece justo después de «ha vuelto» si la caja es para abonar.
+    ' «Abono hecho por fuera…» apunta la rectificativa hecha con Copiar factura; «No procede abonar…», con su motivo. Los permisos
+    ' y la caja los comprueba la API (403/409 con su texto).
+
+    Public Property AbonarEscaneandoDevueltoCommand As RelayCommand
+    Public Property AbonoHechoDevueltoCommand As RelayCommand
+    Public Property NoProcedeAbonarDevueltoCommand As RelayCommand
+
+    Friend Const TITULO_ABONAR_ESCANEANDO As String = "Abonar lo que ha vuelto"
+    Friend Const TITULO_ABONO_HECHO As String = "Abono hecho por fuera"
+    Friend Const TITULO_NO_PROCEDE_ABONAR As String = "No procede abonar"
+    Friend Const LARGO_MOTIVO_ABONO As Integer = 255
+
+    ''' <summary>Con decisión «Abonar» (o sin decidir) y sin abono ni «no procede».</summary>
+    Private Function CanAbonarEscaneandoDevuelto() As Boolean
+        Return DevueltoSeleccionado IsNot Nothing AndAlso DevueltoSeleccionado.SePuedeAbonar
+    End Function
+
+    Private Function CanNoProcedeAbonarDevuelto() As Boolean
+        Return DevueltoSeleccionado IsNot Nothing AndAlso DevueltoSeleccionado.SePuedeDecirQueNoProcede
+    End Function
+
+    Private Async Sub OnAbonarEscaneandoDevuelto()
+        Dim devuelto As EnvioDevueltoModel = DevueltoSeleccionado
+        If devuelto IsNot Nothing Then
+            Await AbrirAbonoEscaneando(devuelto.Numero)
+        End If
+    End Sub
+
+    Private Async Sub OnAbonoHechoDevuelto()
+        Await AbonoHechoDevueltoSeleccionado()
+    End Sub
+
+    Private Async Sub OnNoProcedeAbonarDevuelto()
+        Await NoProcedeAbonarDevueltoSeleccionado()
+    End Sub
+
+    ''' <summary>Abre «Abonar lo que ha vuelto» del envío; si se ha abonado (OK), refresca Devueltos dejándolo seleccionado.</summary>
+    Friend Async Function AbrirAbonoEscaneando(numeroEnvio As Integer) As Task
+        Dim resultado As ResultadoDialogo = Await _dialogService.ShowDialogAsync(AbonarEnvioDevueltoDialogViewModel.NOMBRE,
+            New ParametrosDialogo From {{AbonarEnvioDevueltoDialogViewModel.PARAMETRO_ENVIO, numeroEnvio}})
+        If resultado IsNot Nothing AndAlso resultado.Result = ResultadoBoton.OK Then
+            Await CargarDevueltos(numeroEnvio)
+        End If
+    End Function
+
+    ''' <summary>
+    ''' Tras «ha vuelto» (botón o lectura): si la API dice que la caja es para ABONAR y aún no consta el abono, pregunta si abonar ya
+    ''' escaneando lo que viene en ella. Friend para los tests.
+    ''' </summary>
+    Friend Async Function OfrecerAbonarTrasHaVuelto(respuesta As EnvioHaVueltoModel) As Task
+        If respuesta Is Nothing OrElse respuesta.Envio <= 0 OrElse
+                Not String.Equals(respuesta.QueHacer?.Trim(), EnvioDevueltoModel.ABONAR, StringComparison.OrdinalIgnoreCase) Then
+            Return
+        End If
+        Dim fila As EnvioDevueltoModel = _todosDevueltos?.FirstOrDefault(Function(d) d IsNot Nothing AndAlso d.Numero = respuesta.Envio)
+        If fila IsNot Nothing AndAlso fila.AbonoResuelto Then
+            Return ' ya consta el abono (o que no procede)
+        End If
+        If Not _dialogService.ShowConfirmationAnswer(TITULO_ABONAR_ESCANEANDO,
+                $"La caja del envío {respuesta.Envio} es para ABONAR.{vbCr}{vbCr}¿Abonar ahora escaneando lo que viene en la caja?") Then
+            Return
+        End If
+        Await AbrirAbonoEscaneando(respuesta.Envio)
+    End Function
+
+    ''' <summary>
+    ''' «Abono hecho por fuera…»: el envío ya se abonó con Copiar factura (o en Nesto viejo): pide la rectificativa y si fue parcial, y lo
+    ''' apunta (POST …/AbonoHecho). Sin decidir, la API apunta «Abonar» en el mismo paso. Friend para los tests.
+    ''' </summary>
+    Friend Async Function AbonoHechoDevueltoSeleccionado() As Task
+        Dim devuelto As EnvioDevueltoModel = DevueltoSeleccionado
+        If devuelto Is Nothing OrElse Not devuelto.SePuedeAbonar Then
+            Return
+        End If
+        Dim factura As String = _dialogService.GetText(TITULO_ABONO_HECHO,
+            $"El envío {devuelto.Numero} ya se abonó por fuera (Copiar factura…). Escriba la factura rectificativa con la que se abonó:")
+        If String.IsNullOrWhiteSpace(factura) Then
+            Return
+        End If
+        factura = factura.Trim()
+        Dim parcial As Boolean = _dialogService.ShowConfirmationAnswer(TITULO_ABONO_HECHO,
+            $"¿Con la rectificativa {factura} se abonó solo una PARTE de lo que salió en el envío {devuelto.Numero}?{vbCr}{vbCr}Sí = abono parcial; No = se abonó todo.", True)
+        Dim excepcion As Exception = Nothing
+        Try
+            EstaOcupado = True
+            Dim estado As EstadoAbonoEnvioModel = Await _servicio.ApuntarAbonoHechoDevuelto(devuelto.Numero,
+                New AbonoHechoEnvioPeticion With {.Factura = factura, .Parcial = parcial})
+            EstaOcupado = False
+            _dialogService.ShowNotification(TITULO_ABONO_HECHO,
+                If(String.IsNullOrWhiteSpace(estado?.Mensaje), $"Queda apuntado que el envío {devuelto.Numero} se abonó con la rectificativa {factura}.", estado.Mensaje))
+        Catch ex As Exception
+            excepcion = ex
+            EstaOcupado = False
+            ' 400 FACTURA_NO_EXISTE, 409 DECISION_REENVIAR / ABONO_HECHO, 503 SIN_SCRIPT…: el Message de la API tal cual
+            _dialogService.ShowError($"No se ha podido apuntar el abono del envío {devuelto.Numero}:{vbCr}{ex.Message}")
+        Finally
+            EstaOcupado = False
+        End Try
+        If excepcion Is Nothing Then
+            Await CargarDevueltos(devuelto.Numero)
+        ElseIf TypeOf excepcion IsNot ApiRepartoException Then
+            Await RegistrarErrorAgenciaEnElmah(excepcion, "AgenciasViewModel.AbonoHechoDevueltoSeleccionado")
+        End If
+    End Function
+
+    ''' <summary>«No procede abonar…»: con su motivo (obligatorio), el envío para abonar deja de estar pendiente sin rectificativa. Friend para los tests.</summary>
+    Friend Async Function NoProcedeAbonarDevueltoSeleccionado() As Task
+        Dim devuelto As EnvioDevueltoModel = DevueltoSeleccionado
+        If devuelto Is Nothing OrElse Not devuelto.SePuedeDecirQueNoProcede Then
+            Return
+        End If
+        Dim pedido As ResultadoDialogo = Await _dialogService.ShowDialogAsync(MotivoObligatorioDialogViewModel.NOMBRE, New ParametrosDialogo From {
+            {MotivoObligatorioDialogViewModel.PARAMETRO_TITULO, TITULO_NO_PROCEDE_ABONAR},
+            {MotivoObligatorioDialogViewModel.PARAMETRO_MENSAJE, $"El envío {devuelto.Numero} estaba para abonar. Si no procede abonarlo, diga por qué: deja de estar pendiente en Devueltos sin hacer rectificativa."},
+            {MotivoObligatorioDialogViewModel.PARAMETRO_TEXTO_ACEPTAR, "No procede abonar"},
+            {MotivoObligatorioDialogViewModel.PARAMETRO_LONGITUD_MAXIMA, LARGO_MOTIVO_ABONO}
+        })
+        If pedido Is Nothing OrElse pedido.Result <> ResultadoBoton.OK Then
+            Return
+        End If
+        Dim motivo As String = pedido.Parameters?.GetValue(Of String)(MotivoObligatorioDialogViewModel.PARAMETRO_MOTIVO)?.Trim()
+        If Not MotivoObligatorioDialogViewModel.MotivoValido(motivo, LARGO_MOTIVO_ABONO) Then
+            Return
+        End If
+        Dim excepcion As Exception = Nothing
+        Try
+            EstaOcupado = True
+            Dim estado As EstadoAbonoEnvioModel = Await _servicio.NoProcedeAbonarDevuelto(devuelto.Numero, motivo)
+            EstaOcupado = False
+            _dialogService.ShowNotification(TITULO_NO_PROCEDE_ABONAR,
+                If(String.IsNullOrWhiteSpace(estado?.Mensaje), $"Queda apuntado que no procede abonar el envío {devuelto.Numero}.", estado.Mensaje))
+        Catch ex As Exception
+            excepcion = ex
+            EstaOcupado = False
+            _dialogService.ShowError($"No se ha podido apuntar que no procede abonar el envío {devuelto.Numero}:{vbCr}{ex.Message}")
+        Finally
+            EstaOcupado = False
+        End Try
+        If excepcion Is Nothing Then
+            Await CargarDevueltos(devuelto.Numero)
+        ElseIf TypeOf excepcion IsNot ApiRepartoException Then
+            Await RegistrarErrorAgenciaEnElmah(excepcion, "AgenciasViewModel.NoProcedeAbonarDevueltoSeleccionado")
+        End If
     End Function
 
     ' Sugerencia 1356: el paso de decidir (diálogo, llamada, mensajes) es ControlesUsuario.Services.DecisorEnviosDevueltos, el

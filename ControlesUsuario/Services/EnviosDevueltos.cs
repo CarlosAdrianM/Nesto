@@ -80,6 +80,29 @@ namespace ControlesUsuario.Services
         public DateTime? FechaVuelve { get; set; }
         public string UsuarioVuelve { get; set; }
 
+        // Circuito de devoluciones (NestoAPI, Carlos 02/12/26): el abono consta (rectificativa del circuito o apuntada a mano) o «no
+        // procede». Con una API anterior (o sin el script Issue1552b) no llegan: False y vacías, como antes.
+        public bool AbonoHecho { get; set; }
+        public List<string> FacturasAbono { get; set; } = new List<string>();
+        public List<int> PedidosAbono { get; set; } = new List<int>();
+        public DateTime? FechaAbono { get; set; }
+        public string UsuarioAbono { get; set; }
+        public bool AbonoParcial { get; set; }
+        public bool AbonoNoProcede { get; set; }
+        public string MotivoAbono { get; set; }
+
+        /// <summary>Consta el abono o que no procede: lo de «Abonar» está resuelto.</summary>
+        public bool AbonoResuelto => AbonoHecho || AbonoNoProcede;
+
+        /// <summary>
+        /// Circuito de devoluciones: se puede abonar escaneando lo que ha vuelto (o apuntar el abono hecho por fuera): decisión «Abonar»
+        /// o sin decidir, y sin abono ni «no procede». Los permisos y la caja los mira la API.
+        /// </summary>
+        public bool SePuedeAbonar => (SinDecidir || Decision == ABONAR) && !AbonoResuelto;
+
+        /// <summary>Circuito de devoluciones: «No procede abonar…» solo con la decisión «Abonar» y sin abono ni «no procede».</summary>
+        public bool SePuedeDecirQueNoProcede => Decision == ABONAR && !AbonoResuelto;
+
         /// <summary>Sugerencia 1552: «Devolución solicitada (por Aida el 02/12)»; vacío si no está marcado.</summary>
         public string TextoVuelve
         {
@@ -367,6 +390,20 @@ namespace ControlesUsuario.Services
         Task<EnvioVuelveModel> MarcarVuelve(int numeroEnvio);
         /// <summary>Sugerencia 1552: DELETE api/EnviosAgencias/{id}/Vuelve. Lanza <see cref="ApiRepartoException"/> con el Message de la API.</summary>
         Task<EnvioVuelveModel> QuitarVuelve(int numeroEnvio);
+        /// <summary>
+        /// Circuito de devoluciones: GET api/EnviosAgencias/{id}/LineasParaAbonar: lo que salió en el envío y se puede abonar, por facturas.
+        /// Lanza <see cref="ApiRepartoException"/> con el Message (y el Codigo) de la API.
+        /// </summary>
+        Task<LineasParaAbonarEnvioModel> LeerLineasParaAbonar(int numeroEnvio);
+        /// <summary>
+        /// Circuito de devoluciones: POST api/EnviosAgencias/{id}/Abono: la rectificativa solo de lo que ha vuelto (o, con Ensayo, lo que
+        /// se abonaría). Lanza <see cref="ApiRepartoException"/> con el Message y el Codigo (CAJA_NO_HA_VUELTO, LINEAS_INVALIDAS…).
+        /// </summary>
+        Task<AbonoEnvioResultadoModel> AbonarLoQueHaVuelto(int numeroEnvio, AbonarEnvioPeticion peticion);
+        /// <summary>Circuito de devoluciones: POST api/EnviosAgencias/{id}/AbonoHecho (se abonó por fuera, con su rectificativa).</summary>
+        Task<EstadoAbonoEnvioModel> ApuntarAbonoHecho(int numeroEnvio, AbonoHechoEnvioPeticion peticion);
+        /// <summary>Circuito de devoluciones: POST api/EnviosAgencias/{id}/NoProcedeAbonar { Motivo }.</summary>
+        Task<EstadoAbonoEnvioModel> NoProcedeAbonar(int numeroEnvio, string motivo);
     }
 
     /// <summary>
@@ -467,6 +504,54 @@ namespace ControlesUsuario.Services
                     throw ErroresApiReparto.Excepcion((int)respuesta.StatusCode, cuerpo, MENSAJE_SIN_PERMISO_VUELVE);
                 }
                 return string.IsNullOrWhiteSpace(cuerpo) ? null : JsonConvert.DeserializeObject<EnvioVuelveModel>(cuerpo);
+            }
+        }
+
+        // ===== Circuito de devoluciones (NestoAPI, Carlos 02/12/26) =====
+
+        public const string MENSAJE_SIN_PERMISO_ABONAR = "Solo Almacén, Administración (Logística) o Dirección pueden abonar un envío devuelto o apuntar su abono.";
+
+        public static string RutaLineasParaAbonar(int numeroEnvio) => $"EnviosAgencias/{numeroEnvio}/LineasParaAbonar";
+        public static string RutaAbono(int numeroEnvio) => $"EnviosAgencias/{numeroEnvio}/Abono";
+        public static string RutaAbonoHecho(int numeroEnvio) => $"EnviosAgencias/{numeroEnvio}/AbonoHecho";
+        public static string RutaNoProcedeAbonar(int numeroEnvio) => $"EnviosAgencias/{numeroEnvio}/NoProcedeAbonar";
+
+        public async Task<LineasParaAbonarEnvioModel> LeerLineasParaAbonar(int numeroEnvio)
+        {
+            using (HttpClient client = _clienteApiFactory.Crear())
+            using (HttpResponseMessage respuesta = await client.GetAsync(RutaLineasParaAbonar(numeroEnvio)).ConfigureAwait(false))
+            {
+                string cuerpo = respuesta.Content == null ? string.Empty : await respuesta.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (!respuesta.IsSuccessStatusCode)
+                {
+                    throw ErroresApiReparto.Excepcion((int)respuesta.StatusCode, cuerpo, MENSAJE_SIN_PERMISO_ABONAR);
+                }
+                return string.IsNullOrWhiteSpace(cuerpo) ? null : JsonConvert.DeserializeObject<LineasParaAbonarEnvioModel>(cuerpo);
+            }
+        }
+
+        public Task<AbonoEnvioResultadoModel> AbonarLoQueHaVuelto(int numeroEnvio, AbonarEnvioPeticion peticion)
+            => PostCircuito<AbonoEnvioResultadoModel>(RutaAbono(numeroEnvio), JsonConvert.SerializeObject(peticion ?? new AbonarEnvioPeticion()));
+
+        public Task<EstadoAbonoEnvioModel> ApuntarAbonoHecho(int numeroEnvio, AbonoHechoEnvioPeticion peticion)
+            => PostCircuito<EstadoAbonoEnvioModel>(RutaAbonoHecho(numeroEnvio), JsonConvert.SerializeObject(peticion ?? new AbonoHechoEnvioPeticion()));
+
+        public Task<EstadoAbonoEnvioModel> NoProcedeAbonar(int numeroEnvio, string motivo)
+            => PostCircuito<EstadoAbonoEnvioModel>(RutaNoProcedeAbonar(numeroEnvio), JsonConvert.SerializeObject(new { Motivo = motivo?.Trim() }));
+
+        /// <summary>Los POST del circuito: 400/403/404/409/503 con el { Message, Codigo } de la API tal cual (<see cref="ApiRepartoException"/>).</summary>
+        private async Task<T> PostCircuito<T>(string ruta, string cuerpoPeticion) where T : class
+        {
+            using (HttpClient client = _clienteApiFactory.Crear())
+            using (var contenido = new StringContent(cuerpoPeticion, Encoding.UTF8, "application/json"))
+            using (HttpResponseMessage respuesta = await client.PostAsync(ruta, contenido).ConfigureAwait(false))
+            {
+                string cuerpo = respuesta.Content == null ? string.Empty : await respuesta.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (!respuesta.IsSuccessStatusCode)
+                {
+                    throw ErroresApiReparto.Excepcion((int)respuesta.StatusCode, cuerpo, MENSAJE_SIN_PERMISO_ABONAR);
+                }
+                return string.IsNullOrWhiteSpace(cuerpo) ? null : JsonConvert.DeserializeObject<T>(cuerpo);
             }
         }
 

@@ -24,6 +24,11 @@ Public Class EnvioHaVueltoModel
     Public Property EstadoEnvioNuevo As Short?
     Public Property ReenvioEsperando As Boolean
     Public Property AvisoEnviadoA As String
+    ''' <summary>
+    ''' Circuito de devoluciones (NestoAPI, 02/12/26): qué hacer con la caja que acaba de volver: «Abonar», «Reenviar» o «SinDecidir».
+    ''' Con una API anterior no llega (Nothing).
+    ''' </summary>
+    Public Property QueHacer As String
     ''' <summary>El texto para el usuario (de usted), tal cual.</summary>
     Public Property Mensaje As String
 End Class

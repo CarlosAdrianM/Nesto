@@ -1,0 +1,127 @@
+<UserControl x:Class="ControlesUsuario.Dialogs.AbonarEnvioDevueltoDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="920" MinHeight="420" Background="White">
+    <!-- Circuito de devoluciones (NestoAPI, Carlos 02/12/26): «Abonar lo que ha vuelto». Se lee con la pistola lo que viene en la caja
+         (el cuadro de lectura tiene el foco), cada lectura suma 1 a «Vuelve» de su línea hasta su tope y lo que no casa sale en rojo con
+         un pitido, sin ventanas. «Abonar» enseña primero lo que se abonaría (ensayo de la API) y pide confirmación. Molde: «Copiar
+         factura» por líneas (Nesto#638). -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisible"/>
+        <CollectionViewSource x:Key="LineasPorFactura" Source="{Binding Lineas}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="TextoFactura"/>
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+    </UserControl.Resources>
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="{Binding Cabecera}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,4"/>
+        <TextBlock Grid.Row="1" Text="{Binding Detalle}" TextWrapping="Wrap" Foreground="#555555" Margin="0,0,0,4"/>
+        <ItemsControl Grid.Row="2" ItemsSource="{Binding Avisos}" Visibility="{Binding HayAvisos, Converter={StaticResource BoolAVisible}}" Margin="0,0,0,6">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="#B34700"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,4,0,2">
+            <TextBlock Text="Lea lo que viene en la caja:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
+            <TextBox x:Name="CuadroLectura" Text="{Binding Lectura, UpdateSourceTrigger=PropertyChanged}" Width="240" Padding="2" VerticalAlignment="Center"
+                     ToolTip="Lea el código de barras de cada unidad (o teclee la referencia del producto) y pulse Intro: suma una unidad a su línea.">
+                <TextBox.InputBindings>
+                    <KeyBinding Key="Enter" Command="{Binding LeerCommand}"/>
+                </TextBox.InputBindings>
+            </TextBox>
+            <TextBlock Text="{Binding Contador}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#1565C0" Margin="16,0,0,0"/>
+        </StackPanel>
+        <TextBlock Grid.Row="4" Text="{Binding MensajeLectura}" TextWrapping="Wrap" Margin="0,0,0,6">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="#2E7D32"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding LecturaConError}" Value="True">
+                            <Setter Property="Foreground" Value="#C62828"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <DataGrid Grid.Row="5" x:Name="RejillaLineas" ItemsSource="{Binding Source={StaticResource LineasPorFactura}}" AutoGenerateColumns="False"
+                  CanUserAddRows="False" IsReadOnly="True" MinHeight="160" MaxHeight="420" HeadersVisibility="Column" SelectionMode="Single">
+            <DataGrid.GroupStyle>
+                <GroupStyle>
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#1565C0" Margin="2,6,0,2"/>
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+            </DataGrid.GroupStyle>
+            <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SePuedeAbonar}" Value="False">
+                            <Setter Property="Foreground" Value="Gray"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.RowStyle>
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Producto" Binding="{Binding Producto}" Width="Auto"/>
+                <DataGridTextColumn Header="Descripción" Binding="{Binding Texto}" Width="*"/>
+                <DataGridTextColumn Header="Facturadas" Binding="{Binding Facturadas}" Width="Auto"/>
+                <DataGridTextColumn Header="Ya abonadas" Binding="{Binding YaAbonadas, StringFormat=0.##}" Width="Auto"/>
+                <DataGridTextColumn Header="Abonables" Binding="{Binding Tope}" Width="Auto"/>
+                <DataGridTemplateColumn Header="Vuelve" Width="70">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBox Text="{Binding Vuelve, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding SePuedeAbonar}" TextAlignment="Right"
+                                     FontWeight="Bold" KeyDown="CantidadVuelve_KeyDown"
+                                     ToolTip="Unidades que han vuelto en la caja (como mucho, las abonables). Intro vuelve al cuadro de lectura."/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="No vendible" Width="Auto">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding NoVendible, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SePuedeAbonar}"
+                                      HorizontalAlignment="Center" Click="CasillaNoVendible_Click"
+                                      ToolTip="Vuelve estropeado: queda escrito en el abono para regularizar el stock a mano."/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Base" Binding="{Binding Importe, StringFormat=N2}" Width="Auto"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <StackPanel Grid.Row="6" Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock Text="Motivo (opcional):" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBox Text="{Binding Motivo, UpdateSourceTrigger=PropertyChanged}" Width="480" MaxLength="255" Padding="2"
+                     ToolTip="Queda en el comentario del abono y en la historia del envío."/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="7" Text="{Binding MensajeError}" TextWrapping="Wrap" Foreground="#C62828" FontWeight="SemiBold" Margin="0,8,0,0"
+                   Visibility="{Binding HayError, Converter={StaticResource BoolAVisible}}"/>
+
+        <StackPanel Grid.Row="8" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Abonar…" Command="{Binding AbonarCommand}" MinWidth="110" Padding="8,3" Margin="0,0,10,0"
+                    ToolTip="Primero le enseña lo que se abonaría (base, IVA y total) y le pide confirmación."/>
+            <Button Content="Cerrar" Command="{Binding CerrarCommand}" MinWidth="90" Padding="8,3" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

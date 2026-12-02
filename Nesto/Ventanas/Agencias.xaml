@@ -858,10 +858,24 @@
                                 ToolTip="Crea un envío nuevo del mismo pedido, sin abono, sin picking y sin factura. Podrá corregir la dirección. La etiqueta se imprime cuando llegue la caja."/>
                         <Button Content="No lo quiere: abonar" MinWidth="120" Margin="3" Command="{Binding AbonarDevueltoCommand}"
                                 ToolTip="Lo marca para abonar. El abono se hace con Copiar factura, como siempre."/>
+                        <!-- Circuito de devoluciones (NestoAPI, 02/12/26): la rectificativa solo de lo que ha vuelto, leyendo la caja -->
+                        <Button Content="Abonar lo que ha vuelto…" MinWidth="120" Margin="3" Command="{Binding AbonarEscaneandoDevueltoCommand}"
+                                ToolTip="Abre la ventana para leer con la pistola lo que viene en la caja y hacer la factura rectificativa solo de eso (le enseña antes lo que se abonaría)."/>
                     </StackPanel>
                     <DataGrid cub:CopiarCeldaDataGrid.Activo="True" ItemsSource="{Binding listaDevueltos}" SelectedItem="{Binding DevueltoSeleccionado}" AutoGenerateColumns="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ColumnWidth="*" CanUserAddRows="False" IsReadOnly="True">
+                        <!-- Circuito de devoluciones: lo que se hace con el abono de la fila, con el botón derecho (el clic derecho la selecciona) -->
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Abonar lo que ha vuelto…" Command="{Binding AbonarEscaneandoDevueltoCommand}"/>
+                                <MenuItem Header="Abono hecho por fuera…" Command="{Binding AbonoHechoDevueltoCommand}"
+                                          ToolTip="Ya se abonó con Copiar factura (u otro camino): apunte la rectificativa para que deje de estar pendiente."/>
+                                <MenuItem Header="No procede abonar…" Command="{Binding NoProcedeAbonarDevueltoCommand}"
+                                          ToolTip="Estaba para abonar pero no hay que hacerlo: con el motivo, deja de estar pendiente sin rectificativa."/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
                         <DataGrid.RowStyle>
                             <Style TargetType="DataGridRow">
+                                <EventSetter Event="PreviewMouseRightButtonDown" Handler="FilaDevuelto_PreviewMouseRightButtonDown"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding SinDecidir}" Value="True">
                                         <Setter Property="FontWeight" Value="SemiBold"/>

@@ -811,6 +811,7 @@ namespace Nesto.Tests
             "FacturaeDialog | FacturaeDialog | FacturaeDialogViewModel", // Nesto#652 (Facturae para FACe)
             "ExcesoReposicionDialog | ExcesoReposicionDialog | ExcesoReposicionDialogViewModel", // Sugerencia 1429 (devolver exceso a Algete)
             "ApuntarGestionImpagoDialog | ApuntarGestionImpagoDialog | ApuntarGestionImpagoDialogViewModel", // NestoAPI#896 (gestión de un recibo)
+            "AbonarEnvioDevueltoDialog | AbonarEnvioDevueltoDialog | AbonarEnvioDevueltoDialogViewModel", // Circuito de devoluciones (abonar escaneando)
             "ElegirEventoCursoDialog | ElegirEventoCursoDialog | ElegirEventoCursoDialogViewModel",
             "ElegirPedidoPendienteDialog | ElegirPedidoPendienteDialog | ElegirPedidoPendienteDialogViewModel",
             "ComprobacionesInventarioDialog | ComprobacionesInventarioDialog | ComprobacionesInventarioDialogViewModel", // Nesto#597

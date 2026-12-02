@@ -347,6 +347,8 @@ Public NotInheritable Class ComposicionNesto
         registro.RegistrarDialogo(Of ExcesoReposicionDialog, ExcesoReposicionDialogViewModel)(ExcesoReposicionDialogViewModel.NOMBRE)
         ' NestoAPI#896 (02/12/26): apuntar la gestión hecha con un recibo candidato a remesa (Remesas → Cartera viva)
         registro.RegistrarDialogo(Of ApuntarGestionImpagoDialog, ApuntarGestionImpagoDialogViewModel)(ApuntarGestionImpagoDialogViewModel.NOMBRE)
+        ' Circuito de devoluciones (NestoAPI, 02/12/26): abonar escaneando lo que ha vuelto en la caja de un envío devuelto (Agencias › Devueltos)
+        registro.RegistrarDialogo(Of AbonarEnvioDevueltoDialog, AbonarEnvioDevueltoDialogViewModel)(AbonarEnvioDevueltoDialogViewModel.NOMBRE)
 
         ' Nesto#490 (4C.5): lo que Unity construía sin registrar y se pide por su tipo concreto
         ' La campana de la ventana principal (la recibe MainWindow por constructor)
