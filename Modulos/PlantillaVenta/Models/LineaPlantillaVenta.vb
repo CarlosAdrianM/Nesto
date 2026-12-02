@@ -16,6 +16,7 @@ Public Class LineaPlantillaVenta
             If CambioBloqueadoPorPicking(_cantidad <> value, NameOf(cantidad)) Then Return
             SetProperty(_cantidad, value)
             OnPropertyChanged(NameOf(colorStock))
+            OnPropertyChanged(NameOf(textoColorStock))
             OnPropertyChanged(NameOf(baseImponible))
         End Set
     End Property
@@ -40,6 +41,7 @@ Public Class LineaPlantillaVenta
             End If
             SetProperty(_cantidadOferta, value)
             OnPropertyChanged(NameOf(colorStock))
+            OnPropertyChanged(NameOf(textoColorStock))
             OnPropertyChanged(NameOf(personalizarOfertaVisible))
             OnPropertyChanged(NameOf(personalizarInputsVisible))
             OnPropertyChanged(NameOf(puedeEditarCantidadOferta))
@@ -240,6 +242,7 @@ Public Class LineaPlantillaVenta
         Set(value As Integer)
             SetProperty(_cantidadDisponible, value)
             OnPropertyChanged(NameOf(colorStock))
+            OnPropertyChanged(NameOf(textoColorStock))
             ' Novedad 1215: también dependen del disponible (al cambiar de almacén se quedaban con el de antes)
             OnPropertyChanged(NameOf(textoUnidadesDisponibles))
             OnPropertyChanged(NameOf(esSobrePedido))
@@ -257,6 +260,7 @@ Public Class LineaPlantillaVenta
         Set(value As Boolean)
             SetProperty(_stockActualizado, value)
             OnPropertyChanged(NameOf(colorStock))
+            OnPropertyChanged(NameOf(textoColorStock))
             ' Novedad 1215: también dependen de si el stock está actualizado
             OnPropertyChanged(NameOf(textoUnidadesDisponibles))
             OnPropertyChanged(NameOf(esSobrePedido))
@@ -508,9 +512,31 @@ Public Class LineaPlantillaVenta
             If Not stockActualizado Then
                 Return Brushes.Gray
             End If
-            ' Sugerencia 1555: el criterio es común con la pestaña «Kit» de la ficha de producto. El azul (lo cubría lo pendiente
-            ' de recibir) y el naranja (stock físico comprometido) que había aquí nunca salían: el rojo se comprobaba antes.
-            Return ControlesUsuario.Models.ColorStockDisponible.Calcular(cantidad + cantidadOferta, cantidadDisponible, StockDisponibleTodosLosAlmacenes)
+            ' Sugerencia 1555: el criterio es común con la pestaña «Kit» de la ficha de producto. Carlos (02/12/26) recuperó el azul
+            ' (lo cubre lo pendiente de recibir del proveedor) y el naranja (stock físico comprometido en otros pedidos).
+            Return ControlesUsuario.Models.ColorStockDisponible.Calcular(cantidad + cantidadOferta, cantidadDisponible, StockDisponibleTodosLosAlmacenes,
+                StockFisicoParaColor, cantidadPendienteRecibir)
+        End Get
+    End Property
+
+    ''' <summary>Qué significa el color del stock de la línea (tooltip). Vacío sin el stock leído (gris).</summary>
+    Public ReadOnly Property textoColorStock As String
+        Get
+            If Not stockActualizado Then
+                Return "Gris: todavía no se ha leído el stock de este producto."
+            End If
+            Return ControlesUsuario.Models.ColorStockDisponible.Explicacion(cantidad + cantidadOferta, cantidadDisponible, StockDisponibleTodosLosAlmacenes,
+                StockFisicoParaColor, cantidadPendienteRecibir)
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' El stock físico que cuenta para el naranja: el mayor entre el de mi almacén y el de todos los almacenes (si viene el desglose).
+    ''' </summary>
+    Friend ReadOnly Property StockFisicoParaColor As Integer
+        Get
+            Dim total As Integer = If(stocks Is Nothing OrElse stocks.Count = 0, 0, stocks.Where(Function(s) s IsNot Nothing).Sum(Function(s) s.stock))
+            Return Math.Max(stock, total)
         End Get
     End Property
     Public ReadOnly Property imagenVisible As Visibility

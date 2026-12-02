@@ -1,5 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Nesto.Modulos.PlantillaVenta;
+using System.Collections.Generic;
 using System.Windows.Media;
 
 namespace PlantillaVentaTests
@@ -185,11 +186,9 @@ namespace PlantillaVentaTests
         }
 
         [TestMethod]
-        public void ColorStock_NoSuficienteEnTodosAlmacenes_PeroSuficienteConPendiente_DevuelveRojo()
+        public void ColorStock_NoSuficienteEnTodosAlmacenes_PeroSuficienteConPendiente_DevuelveAzul()
         {
-            // Arrange
-            // NOTA: El codigo actual evalua StockDisponibleTodosLosAlmacenes primero,
-            // por lo que Blue (pendiente) nunca se alcanza si StockDisponibleTodosLosAlmacenes < cantidad
+            // Carlos (02/12/26): se recupera el azul. Antes el rojo se comprobaba primero y nunca salía.
             var linea = new LineaPlantillaVenta
             {
                 stockActualizado = true,
@@ -197,20 +196,17 @@ namespace PlantillaVentaTests
                 cantidadOferta = 0,
                 cantidadDisponible = 5,
                 cantidadPendienteRecibir = 10, // Disponible + Pendiente = 15 >= 10
-                StockDisponibleTodosLosAlmacenes = 5 // Pero esto es < 10, asi que devuelve Rojo
+                StockDisponibleTodosLosAlmacenes = 5
             };
 
-            // Act
-            var color = linea.colorStock;
-
-            // Assert - La logica actual devuelve Rojo porque StockDisponibleTodosLosAlmacenes < cantidad
-            Assert.AreEqual(Brushes.Red, color);
+            Assert.AreEqual(Brushes.Blue, linea.colorStock);
+            StringAssert.StartsWith(linea.textoColorStock, "Azul:");
         }
 
         [TestMethod]
-        public void ColorStock_NoSuficienteEnTodosAlmacenes_DevuelveRojo()
+        public void ColorStock_StockFisicoSuficientePeroComprometido_DevuelveNaranja()
         {
-            // Arrange
+            // Carlos (02/12/26): se recupera el naranja. Antes el rojo se comprobaba primero y nunca salía.
             var linea = new LineaPlantillaVenta
             {
                 stockActualizado = true,
@@ -218,15 +214,86 @@ namespace PlantillaVentaTests
                 cantidadOferta = 0,
                 cantidadDisponible = 2,
                 cantidadPendienteRecibir = 0,
-                stock = 15, // Stock fisico suficiente pero...
-                StockDisponibleTodosLosAlmacenes = 5 // No suficiente en todos los almacenes
+                stock = 15, // Stock fisico suficiente pero comprometido en otros pedidos
+                StockDisponibleTodosLosAlmacenes = 5
             };
 
-            // Act
-            var color = linea.colorStock;
+            Assert.AreEqual(Brushes.DarkOrange, linea.colorStock);
+            StringAssert.StartsWith(linea.textoColorStock, "Naranja:");
+        }
 
-            // Assert - La logica actual devuelve Rojo porque StockDisponibleTodosLosAlmacenes < cantidad
-            Assert.AreEqual(Brushes.Red, color);
+        [TestMethod]
+        public void ColorStock_StockFisicoDeOtrosAlmacenes_CuentaParaElNaranja()
+        {
+            var linea = new LineaPlantillaVenta
+            {
+                stockActualizado = true,
+                cantidad = 10,
+                cantidadDisponible = 0,
+                stock = 3, // en mi almacén no llega...
+                stocks = new List<StockAlmacenDTO>
+                {
+                    new StockAlmacenDTO { almacen = "ALG", stock = 3, cantidadDisponible = 0 },
+                    new StockAlmacenDTO { almacen = "REI", stock = 8, cantidadDisponible = 1 } // ...pero entre todos sí (11)
+                },
+                StockDisponibleTodosLosAlmacenes = 1
+            };
+
+            Assert.AreEqual(Brushes.DarkOrange, linea.colorStock);
+        }
+
+        [TestMethod]
+        public void ColorStock_PendienteYComprometidoALaVez_GanaElAzul_YElTooltipLoDice()
+        {
+            var linea = new LineaPlantillaVenta
+            {
+                stockActualizado = true,
+                cantidad = 10,
+                cantidadDisponible = 2,
+                cantidadPendienteRecibir = 20,
+                stock = 15,
+                StockDisponibleTodosLosAlmacenes = 2
+            };
+
+            Assert.AreEqual(Brushes.Blue, linea.colorStock);
+            StringAssert.Contains(linea.textoColorStock, "comprometido en otros pedidos");
+        }
+
+        [TestMethod]
+        public void ColorStock_NiHayNiEstaPedido_DevuelveRojo()
+        {
+            var linea = new LineaPlantillaVenta
+            {
+                stockActualizado = true,
+                cantidad = 10,
+                cantidadDisponible = 2,
+                cantidadPendienteRecibir = 3, // 5 + 3 = 8 < 10
+                stock = 4,
+                StockDisponibleTodosLosAlmacenes = 5
+            };
+
+            Assert.AreEqual(Brushes.Red, linea.colorStock);
+            StringAssert.StartsWith(linea.textoColorStock, "Rojo:");
+        }
+
+        [TestMethod]
+        public void TextoColorStock_SinStockLeido_DiceGris()
+        {
+            var linea = new LineaPlantillaVenta { stockActualizado = false, cantidad = 1 };
+
+            StringAssert.StartsWith(linea.textoColorStock, "Gris:");
+        }
+
+        [TestMethod]
+        public void TextoColorStock_SeNotificaConElColor()
+        {
+            var linea = new LineaPlantillaVenta();
+            bool notificado = false;
+            linea.PropertyChanged += (s, e) => notificado |= e.PropertyName == nameof(LineaPlantillaVenta.textoColorStock);
+
+            linea.stockActualizado = true;
+
+            Assert.IsTrue(notificado);
         }
 
         [TestMethod]

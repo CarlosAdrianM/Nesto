@@ -678,7 +678,7 @@
                         <TextBlock Text="{Binding TextoKitsMontables}" TextWrapping="Wrap" Margin="0,0,0,5"
                                    Visibility="{Binding HayTextoKitsMontables, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         <DataGrid Name="dgrProductosKit" ItemsSource="{Binding ProductosKit}" CanUserAddRows="False" IsReadOnly="True" AutoGenerateColumns="False" Height="200" MouseDoubleClick="dgrProductosKit_MouseDoubleClick">
-                            <!-- Sugerencia 1555: el color de la plantilla de venta (verde en mi almacén, rosa contando los demás, rojo si no hay) -->
+                            <!-- Sugerencia 1555: el color de la plantilla de venta (verde en mi almacén, rosa contando los demás, naranja si el stock está comprometido, rojo si no hay; su significado, en el tooltip de «Disponible») -->
                             <DataGrid.RowStyle>
                                 <Style TargetType="DataGridRow">
                                     <Setter Property="Foreground" Value="{Binding ColorStock}"/>
@@ -692,7 +692,7 @@
                                 <DataGridTextColumn Header="Disponible" Binding="{Binding Disponible}" Width="*">
                                     <DataGridTextColumn.CellStyle>
                                         <Style TargetType="DataGridCell">
-                                            <Setter Property="ToolTip" Value="{Binding AyudaDisponible}"/>
+                                            <Setter Property="ToolTip" Value="{Binding AyudaDisponibleConColor}"/>
                                         </Style>
                                     </DataGridTextColumn.CellStyle>
                                 </DataGridTextColumn>

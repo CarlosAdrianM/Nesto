@@ -7,7 +7,8 @@ namespace Nesto.Modules.Producto.Models
 {
     /// <summary>
     /// Sugerencia 1555 (Carlos, 02/12/26): en la pestaña «Kit» de la ficha, cuántos kits se pueden montar con lo disponible y de qué
-    /// color va cada componente (el de la plantilla de venta, <see cref="ColorStockDisponible"/>). LA REGLA, pura: Nesto no recalcula
+    /// color va cada componente (el de la plantilla de venta, <see cref="ColorStockDisponible"/>; sin el azul, porque la API de
+    /// disponibles no trae lo pendiente de recibir del proveedor). LA REGLA, pura: Nesto no recalcula
     /// el disponible (lo da la API), solo lo reparte entre las líneas y cuenta.
     /// </summary>
     public static class ReglaDisponibleKit
@@ -29,6 +30,7 @@ namespace Nesto.Modules.Producto.Models
                 {
                     linea.Disponible = null;
                     linea.DisponibleTodosLosAlmacenes = null;
+                    linea.StockFisico = null;
                     linea.AyudaDisponible = null;
                     continue;
                 }
@@ -40,6 +42,12 @@ namespace Nesto.Modules.Producto.Models
                 linea.Disponible = enMiAlmacen;
                 // El de la empresa no suma lo que está viniendo por reposición; el de mi almacén sí: nunca menos que el mío
                 linea.DisponibleTodosLosAlmacenes = Math.Max(disponible.CantidadDisponibleTotal, enMiAlmacen);
+                // El naranja: stock físico (sin restar lo comprometido), el de mi almacén o el de todos, el mayor
+                int fisicoMiAlmacen = almacenes
+                    .Where(a => string.Equals(a?.Almacen?.Trim(), almacen?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    .Select(a => a.Stock)
+                    .FirstOrDefault();
+                linea.StockFisico = Math.Max(fisicoMiAlmacen, almacenes.Where(a => a != null).Sum(a => a.Stock));
                 linea.AyudaDisponible = "Disponible por almacén:" + Environment.NewLine
                     + string.Join(Environment.NewLine, almacenes.Where(a => a != null).Select(a => $"{a.Almacen?.Trim()}: {a.CantidadDisponible}"))
                     + Environment.NewLine + $"Entre todos: {linea.DisponibleTodosLosAlmacenes}";
@@ -61,10 +69,15 @@ namespace Nesto.Modules.Producto.Models
                 if (kitsAMontar <= 0 || !linea.EsComponente || linea.Disponible == null || linea.DisponibleTodosLosAlmacenes == null)
                 {
                     linea.ColorStock = null;
+                    linea.TextoColorStock = null;
                     continue;
                 }
                 int necesario = linea.Cantidad * kitsAMontar;
-                linea.ColorStock = ColorStockDisponible.Calcular(necesario, linea.Disponible.Value, linea.DisponibleTodosLosAlmacenes.Value);
+                // Sin lo pendiente de recibir del proveedor (GET api/Productos/Disponibles no lo trae): aquí no sale el azul
+                linea.ColorStock = ColorStockDisponible.Calcular(necesario, linea.Disponible.Value, linea.DisponibleTodosLosAlmacenes.Value,
+                    linea.StockFisico);
+                linea.TextoColorStock = ColorStockDisponible.Explicacion(necesario, linea.Disponible.Value, linea.DisponibleTodosLosAlmacenes.Value,
+                    linea.StockFisico);
             }
         }
 

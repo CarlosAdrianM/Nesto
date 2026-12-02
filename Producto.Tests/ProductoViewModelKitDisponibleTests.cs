@@ -145,6 +145,39 @@ namespace Producto.Tests
         }
 
         [TestMethod]
+        public async Task Naranja_SiHayStockFisicoComprometido_YNuncaAzulPorqueLaApiNoTraeLoPendiente()
+        {
+            // Carlos (02/12/26): el naranja vuelve. A necesita 2: disponible 0 en todos, pero en ALG hay 3 físicas comprometidas
+            var (vm, disponibles) = CrearViewModel();
+            var a = Componente("A", 2);
+            A.CallTo(() => disponibles.Leer(A<IEnumerable<string>>._)).Returns(new List<DisponibleProducto>
+            {
+                new DisponibleProducto
+                {
+                    Producto = "A", CantidadDisponibleTotal = 0,
+                    Almacenes = new List<DisponibleAlmacen>
+                    {
+                        new DisponibleAlmacen { Almacen = "ALG", Stock = 3, PendienteEntregar = 3, CantidadDisponible = 0 },
+                        new DisponibleAlmacen { Almacen = "REI", Stock = 0, CantidadDisponible = 0 }
+                    }
+                }
+            });
+            vm.ProductosKit = new List<KitContienePerteneceModel> { a };
+
+            await vm.CargarDisponiblesKitAsync();
+
+            Assert.AreEqual(3, a.StockFisico);
+            Assert.AreEqual(Brushes.DarkOrange, a.ColorStock);
+            StringAssert.StartsWith(a.TextoColorStock, "Naranja:");
+            StringAssert.Contains(a.AyudaDisponibleConColor, "Disponible por almacén:", "El tooltip lleva el significado del color y el desglose");
+
+            vm.CantidadKitMontar = 2; // necesita 4 y solo hay 3 físicas: rojo, sin hablar de lo pendiente de recibir
+
+            Assert.AreEqual(Brushes.Red, a.ColorStock);
+            Assert.IsFalse(a.TextoColorStock.Contains("pendiente de recibir"));
+        }
+
+        [TestMethod]
         public async Task CambiarLosKitsAMontar_RecalculaLosColores()
         {
             var (vm, lineas) = await KitCargado(Disponible("A", 4, 2, 0), Disponible("B", 5, 0, 0));
