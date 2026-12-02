@@ -829,6 +829,7 @@ namespace Nesto.Tests
             "ElegirEventoDialog | ElegirEventoDialog | ElegirEventoDialogViewModel",
             "InscribirEventoDialog | InscribirEventoDialog | InscribirEventoDialogViewModel",
             "AnunciarEventoDialog | AnunciarEventoDialog | AnunciarEventoDialogViewModel",
+            "CursoACuponDialog | CursoACuponDialog | CursoACuponDialogViewModel", // Carlos 02/12/26 (pasar el curso a cupón con IVA)
             "NotificacionTelefonoView | NotificacionTelefonoView | NotificacionTelefonoViewModel",
             "NotaCobroDialog | NotaCobroDialog | NotaCobroDialogViewModel", // NestoAPI#786 (nota de cobro)
             "CambioFiscalPedidosDialog | CambioFiscalPedidosDialog | CambioFiscalPedidosDialogViewModel", // NestoAPI#876 (cambio de forma fiscal)
