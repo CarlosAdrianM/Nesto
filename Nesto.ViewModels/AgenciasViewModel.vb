@@ -146,6 +146,7 @@ Public Class AgenciasViewModel
         AbonarEscaneandoDevueltoCommand = New RelayCommand(AddressOf OnAbonarEscaneandoDevuelto, AddressOf CanAbonarEscaneandoDevuelto)
         AbonoHechoDevueltoCommand = New RelayCommand(AddressOf OnAbonoHechoDevuelto, AddressOf CanAbonarEscaneandoDevuelto)
         NoProcedeAbonarDevueltoCommand = New RelayCommand(AddressOf OnNoProcedeAbonarDevuelto, AddressOf CanNoProcedeAbonarDevuelto)
+        CambiarDecisionDevueltoCommand = New RelayCommand(AddressOf OnCambiarDecisionDevuelto, AddressOf CanCambiarDecisionDevuelto)
         ' Sugerencia 1552: en Incidentados, «vuelve» y lo que se hará al llegar (los mismos Reenviar/Abonar que Devueltos)
         VuelveIncidentadoCommand = New RelayCommand(AddressOf OnVuelveIncidentado, Function() IncidentadoSeleccionado IsNot Nothing)
         ReenviarIncidentadoCommand = New RelayCommand(AddressOf OnReenviarIncidentado, AddressOf CanDecidirIncidentado)
@@ -4928,6 +4929,7 @@ Public Class AgenciasViewModel
                 AbonarEscaneandoDevueltoCommand?.NotifyCanExecuteChanged()
                 AbonoHechoDevueltoCommand?.NotifyCanExecuteChanged()
                 NoProcedeAbonarDevueltoCommand?.NotifyCanExecuteChanged()
+                CambiarDecisionDevueltoCommand?.NotifyCanExecuteChanged()
             End If
         End Set
     End Property
@@ -5326,7 +5328,29 @@ Public Class AgenciasViewModel
                                           Function(numero) _servicio.AbonarEnvioDevuelto(numero),
                                           _dialogService,
                                           Sub(ex) RegistrarErrorAgenciaEnElmah(ex, origen),
-                                          Sub(ocupado) EstaOcupado = ocupado)
+                                          Sub(ocupado) EstaOcupado = ocupado,
+                                          Function(numero, peticion) _servicio.CambiarDecisionDevuelto(numero, peticion))
+    End Function
+
+    ' Circuito de devoluciones (NestoAPI, 02/12/26): «Cambiar decisión…» mientras la caja no ha llegado; solo si la API lo dice
+    ' (PuedeCambiarDecision). El paso (diálogos, llamada, mensajes) es DecisorEnviosDevueltos.CambiarDecision.
+    Public Property CambiarDecisionDevueltoCommand As RelayCommand
+
+    Private Function CanCambiarDecisionDevuelto() As Boolean
+        Return DevueltoSeleccionado IsNot Nothing AndAlso DevueltoSeleccionado.PuedeCambiarDecision
+    End Function
+
+    Private Async Sub OnCambiarDecisionDevuelto()
+        Await CambiarDecisionDevueltoSeleccionado()
+    End Sub
+
+    ''' <summary>«Cambiar decisión…» del devuelto seleccionado; si cambia, refresca la lista. Friend para los tests.</summary>
+    Friend Async Function CambiarDecisionDevueltoSeleccionado() As Task
+        Dim devuelto As EnvioDevueltoModel = DevueltoSeleccionado
+        Dim resultado As ResultadoDecisionDevuelto = Await DecisorDevueltos("AgenciasViewModel.CambiarDecisionDevueltoSeleccionado").CambiarDecision(devuelto)
+        If resultado = ResultadoDecisionDevuelto.Decidido Then
+            Await CargarDevueltos(devuelto?.Numero)
+        End If
     End Function
 
     ''' <summary>«El cliente lo sigue queriendo: volver a enviar…». Friend para probar el flujo sin UI.</summary>

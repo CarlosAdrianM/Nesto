@@ -833,7 +833,7 @@
                                 </TextBox.InputBindings>
                             </TextBox>
                             <CheckBox Content="Ver también los resueltos" IsChecked="{Binding VerDevueltosResueltos}" VerticalAlignment="Center" Margin="12,0,3,0"
-                                      ToolTip="Resuelto: la caja ha vuelto, está decidido qué hacer y, si se reenvía, el reenvío ya ha salido."/>
+                                      ToolTip="Resuelto: la caja ha vuelto, está decidido qué hacer y, si se reenvía, el reenvío ya ha salido; si es para abonar, consta el abono (o que no procede)."/>
                             <TextBlock Text="{Binding TextoDevueltosResueltosOcultos}" Foreground="Gray" VerticalAlignment="Center" Margin="3,0"/>
                         </StackPanel>
                         <TextBlock Text="{Binding MensajeLecturaDevuelto}" TextWrapping="Wrap" Margin="3,0,3,3">
@@ -857,10 +857,14 @@
                         <Button Content="El cliente lo sigue queriendo: volver a enviar…" MinWidth="120" Margin="3" Command="{Binding ReenviarDevueltoCommand}"
                                 ToolTip="Crea un envío nuevo del mismo pedido, sin abono, sin picking y sin factura. Podrá corregir la dirección. La etiqueta se imprime cuando llegue la caja."/>
                         <Button Content="No lo quiere: abonar" MinWidth="120" Margin="3" Command="{Binding AbonarDevueltoCommand}"
-                                ToolTip="Lo marca para abonar. El abono se hace con Copiar factura, como siempre."/>
+                                ToolTip="Lo marca para abonar. Cuando llegue la caja, el abono se hace con «Abonar lo que ha vuelto…» leyendo lo que viene en ella."/>
                         <!-- Circuito de devoluciones (NestoAPI, 02/12/26): la rectificativa solo de lo que ha vuelto, leyendo la caja -->
                         <Button Content="Abonar lo que ha vuelto…" MinWidth="120" Margin="3" Command="{Binding AbonarEscaneandoDevueltoCommand}"
                                 ToolTip="Abre la ventana para leer con la pistola lo que viene en la caja y hacer la factura rectificativa solo de eso (le enseña antes lo que se abonaría)."/>
+                        <!-- Circuito de devoluciones: solo se ve si la API deja cambiar lo decidido (la caja no ha llegado y no hay abono) -->
+                        <Button Content="Cambiar decisión…" MinWidth="110" Margin="3" Command="{Binding CambiarDecisionDevueltoCommand}"
+                                Visibility="{Binding DevueltoSeleccionado.PuedeCambiarDecision, Converter={StaticResource BoolToVisAvisos}, FallbackValue=Collapsed}"
+                                ToolTip="Cambia lo que se hará cuando llegue la caja (abonar, volver a enviar o sin decidir), con el motivo. Si deja de volver a enviarse, el reenvío pendiente se anula."/>
                     </StackPanel>
                     <DataGrid cub:CopiarCeldaDataGrid.Activo="True" ItemsSource="{Binding listaDevueltos}" SelectedItem="{Binding DevueltoSeleccionado}" AutoGenerateColumns="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ColumnWidth="*" CanUserAddRows="False" IsReadOnly="True">
                         <!-- Circuito de devoluciones: lo que se hace con el abono de la fila, con el botón derecho (el clic derecho la selecciona) -->
@@ -871,6 +875,8 @@
                                           ToolTip="Ya se abonó con Copiar factura (u otro camino): apunte la rectificativa para que deje de estar pendiente."/>
                                 <MenuItem Header="No procede abonar…" Command="{Binding NoProcedeAbonarDevueltoCommand}"
                                           ToolTip="Estaba para abonar pero no hay que hacerlo: con el motivo, deja de estar pendiente sin rectificativa."/>
+                                <Separator/>
+                                <MenuItem Header="Cambiar decisión…" Command="{Binding CambiarDecisionDevueltoCommand}"/>
                             </ContextMenu>
                         </DataGrid.ContextMenu>
                         <DataGrid.RowStyle>
@@ -914,14 +920,8 @@
                                     <Style TargetType="TextBlock">
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Setter Property="Foreground" Value="#1565C0"/>
-                                        <Setter Property="ToolTip">
-                                            <Setter.Value>
-                                                <TextBlock>
-                                                    <Run Text="{Binding UsuarioDecision, Mode=OneWay}"/>
-                                                    <Run Text="{Binding FechaDecision, Mode=OneWay, StringFormat=g}"/>
-                                                </TextBlock>
-                                            </Setter.Value>
-                                        </Setter>
+                                        <!-- Circuito de devoluciones: quién apuntó la decisión y, si lo hay, el abono (quién, cuándo, con qué, motivo) -->
+                                        <Setter Property="ToolTip" Value="{Binding DetalleDecision}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding SinDecidir}" Value="True">
                                                 <Setter Property="Foreground" Value="Gray"/>

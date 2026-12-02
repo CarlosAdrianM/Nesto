@@ -128,6 +128,9 @@ Public Interface IAgenciaService
     ' y el Codigo de la API (400 FACTURA_NO_EXISTE, 409 DECISION_REENVIAR / NO_ES_ABONAR / ABONO_HECHO, 503 SIN_SCRIPT…).
     Function ApuntarAbonoHechoDevuelto(numeroEnvio As Integer, peticion As AbonoHechoEnvioPeticion) As Task(Of EstadoAbonoEnvioModel)
     Function NoProcedeAbonarDevuelto(numeroEnvio As Integer, motivo As String) As Task(Of EstadoAbonoEnvioModel)
+    ' Circuito de devoluciones: cambiar lo decidido mientras la caja no ha llegado (POST api/EnviosAgencias/{id}/CambiarDecision
+    ' {Decision, Motivo, datos del reenvío}). Lanza ApiRepartoException (409 CAJA_YA_HA_VUELTO / REENVIO_CON_ETIQUETA / ABONO_HECHO…).
+    Function CambiarDecisionDevuelto(numeroEnvio As Integer, peticion As CambiarDecisionEnvioPeticion) As Task(Of CambioDecisionEnvioModel)
     ' Nesto#571 (NestoAPI#739), desde el 10/11/26 de cualquier agencia: la prueba de entrega del envío (GET api/EnviosAgencias/
     ' {id}/PruebaEntrega), con el documento (firma, albarán firmado o PDF) dentro. Disponible = False con el motivo si no la hay.
     ' Lanza con el motivo del servidor si falla (403 sin permiso, 404 si no existe).

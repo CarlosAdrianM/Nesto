@@ -812,6 +812,7 @@ namespace Nesto.Tests
             "ExcesoReposicionDialog | ExcesoReposicionDialog | ExcesoReposicionDialogViewModel", // Sugerencia 1429 (devolver exceso a Algete)
             "ApuntarGestionImpagoDialog | ApuntarGestionImpagoDialog | ApuntarGestionImpagoDialogViewModel", // NestoAPI#896 (gestión de un recibo)
             "AbonarEnvioDevueltoDialog | AbonarEnvioDevueltoDialog | AbonarEnvioDevueltoDialogViewModel", // Circuito de devoluciones (abonar escaneando)
+            "CambiarDecisionEnvioDialog | CambiarDecisionEnvioDialog | CambiarDecisionEnvioDialogViewModel", // Circuito de devoluciones (cambiar decisión)
             "ElegirEventoCursoDialog | ElegirEventoCursoDialog | ElegirEventoCursoDialogViewModel",
             "ElegirPedidoPendienteDialog | ElegirPedidoPendienteDialog | ElegirPedidoPendienteDialogViewModel",
             "ComprobacionesInventarioDialog | ComprobacionesInventarioDialog | ComprobacionesInventarioDialogViewModel", // Nesto#597

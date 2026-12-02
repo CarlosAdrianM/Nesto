@@ -1231,6 +1231,10 @@ Public Class AgenciaService
         Return ServicioDevueltos().NoProcedeAbonar(numeroEnvio, motivo)
     End Function
 
+    Public Function CambiarDecisionDevuelto(numeroEnvio As Integer, peticion As CambiarDecisionEnvioPeticion) As Task(Of CambioDecisionEnvioModel) Implements IAgenciaService.CambiarDecisionDevuelto
+        Return ServicioDevueltos().CambiarDecision(numeroEnvio, peticion)
+    End Function
+
     ' ===== Nesto#571 (NestoAPI#739): prueba de entrega; desde el 10/11/26 de cualquier agencia por el endpoint único =====
 
     Public Function LeerPruebaEntrega(numeroEnvio As Integer) As Task(Of ControlesUsuario.Services.PruebaEntregaEnvio) Implements IAgenciaService.LeerPruebaEntrega

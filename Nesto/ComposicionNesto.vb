@@ -349,6 +349,8 @@ Public NotInheritable Class ComposicionNesto
         registro.RegistrarDialogo(Of ApuntarGestionImpagoDialog, ApuntarGestionImpagoDialogViewModel)(ApuntarGestionImpagoDialogViewModel.NOMBRE)
         ' Circuito de devoluciones (NestoAPI, 02/12/26): abonar escaneando lo que ha vuelto en la caja de un envío devuelto (Agencias › Devueltos)
         registro.RegistrarDialogo(Of AbonarEnvioDevueltoDialog, AbonarEnvioDevueltoDialogViewModel)(AbonarEnvioDevueltoDialogViewModel.NOMBRE)
+        ' Circuito de devoluciones: cambiar lo decidido (Abonar / Volver a enviar / Sin decidir) mientras la caja no ha llegado
+        registro.RegistrarDialogo(Of CambiarDecisionEnvioDialog, CambiarDecisionEnvioDialogViewModel)(CambiarDecisionEnvioDialogViewModel.NOMBRE)
 
         ' Nesto#490 (4C.5): lo que Unity construía sin registrar y se pide por su tipo concreto
         ' La campana de la ventana principal (la recibe MainWindow por constructor)

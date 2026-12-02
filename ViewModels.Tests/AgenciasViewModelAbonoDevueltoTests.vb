@@ -183,6 +183,34 @@ Public Class AgenciasViewModelAbonoDevueltoTests
     End Function
 
     <TestMethod()>
+    Public Sub CambiarDecision_SoloSiLaApiLoDeja()
+        Assert.IsFalse(viewModel.CambiarDecisionDevueltoCommand.CanExecute(Nothing))
+
+        viewModel.DevueltoSeleccionado = New EnvioDevueltoModel With {.Numero = 5, .Decision = EnvioDevueltoModel.ABONAR, .PuedeCambiarDecision = True}
+
+        Assert.IsTrue(viewModel.CambiarDecisionDevueltoCommand.CanExecute(Nothing))
+    End Sub
+
+    <TestMethod()>
+    Public Async Function CambiarDecision_LlamaALaApiYRefresca() As Task
+        devuelto.PuedeCambiarDecision = True
+        devuelto.HaVuelto = False
+        A.CallTo(Function() dialogService.ShowDialogAsync(CambiarDecisionEnvioDialogViewModel.NOMBRE, A(Of ParametrosDialogo).Ignored)).
+            Returns(Task.FromResult(New ResultadoDialogo(ResultadoBoton.OK, New ParametrosDialogo From {
+                {CambiarDecisionEnvioDialogViewModel.PARAMETRO_DECISION, EnvioDevueltoModel.SIN_DECIDIR},
+                {CambiarDecisionEnvioDialogViewModel.PARAMETRO_MOTIVO, "Esperando al cliente"}})))
+        A.CallTo(Function() servicio.CambiarDecisionDevuelto(251300, A(Of CambiarDecisionEnvioPeticion).Ignored)).
+            Returns(Task.FromResult(New CambioDecisionEnvioModel With {.Envio = 251300, .Decision = EnvioDevueltoModel.SIN_DECIDIR, .Mensaje = "Sin decidir."}))
+
+        Await viewModel.CambiarDecisionDevueltoSeleccionado()
+
+        A.CallTo(Function() servicio.CambiarDecisionDevuelto(251300, A(Of CambiarDecisionEnvioPeticion).That.Matches(
+            Function(p) p.Decision = "SinDecidir" AndAlso p.Motivo = "Esperando al cliente"))).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() servicio.CargarListaDevueltos("1  ")).MustHaveHappened()
+        Assert.IsFalse(viewModel.EstaOcupado)
+    End Function
+
+    <TestMethod()>
     Public Async Function NoProcede_Cancelado_NoLlama() As Task
         A.CallTo(Function() dialogService.ShowDialogAsync(MotivoObligatorioDialogViewModel.NOMBRE, A(Of ParametrosDialogo).Ignored)).
             Returns(Task.FromResult(New ResultadoDialogo(ResultadoBoton.Cancel)))

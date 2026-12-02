@@ -103,6 +103,74 @@ namespace ControlesUsuario.Services
         /// <summary>Circuito de devoluciones: «No procede abonar…» solo con la decisión «Abonar» y sin abono ni «no procede».</summary>
         public bool SePuedeDecirQueNoProcede => Decision == ABONAR && !AbonoResuelto;
 
+        /// <summary>
+        /// Circuito de devoluciones: lo calcula la API (ReglasCambioDecision): Abonar o Reenviar (con el reenvío aún pendiente), la caja
+        /// sin volver y sin abono. Con una API anterior (o sin el script) no llega: False, y «Cambiar decisión…» no se ve.
+        /// </summary>
+        public bool PuedeCambiarDecision { get; set; }
+
+        private static readonly System.Globalization.CultureInfo ES = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+
+        /// <summary>
+        /// Circuito de devoluciones: cómo está el abono, corto, para «Qué hacer al llegar»: «Abonado con RC26/0099 (parcial)», «Abonar: no
+        /// procede» o, con la caja ya aquí y sin abono, «Pendiente de abonar». Null si no es para abonar o la caja aún no ha llegado (entonces
+        /// se ve «Abonar», como antes).
+        /// </summary>
+        public string TextoAbono
+        {
+            get
+            {
+                if (AbonoHecho)
+                {
+                    List<string> facturas = (FacturasAbono ?? new List<string>()).Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f.Trim()).ToList();
+                    string con = facturas.Count == 0 ? "Abonado" : $"Abonado con {string.Join(", ", facturas)}";
+                    return AbonoParcial ? con + " (parcial)" : con;
+                }
+                if (AbonoNoProcede)
+                {
+                    return "Abonar: no procede";
+                }
+                if (Decision == ABONAR && HaVuelto)
+                {
+                    return "Pendiente de abonar";
+                }
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// El tooltip de «Qué hacer al llegar»: quién apuntó la decisión y cuándo y, si lo hay, quién abonó (o dijo que no procede), cuándo,
+        /// con qué y por qué.
+        /// </summary>
+        public string DetalleDecision
+        {
+            get
+            {
+                var partes = new List<string>();
+                if (!SinDecidir)
+                {
+                    string quien = string.IsNullOrWhiteSpace(UsuarioDecision) ? string.Empty : $" por {UsuarioDecision.Trim()}";
+                    string cuando = FechaDecision.HasValue ? $" el {FechaDecision.Value.ToString("dd/MM/yyyy HH:mm", ES)}" : string.Empty;
+                    partes.Add($"Decisión apuntada{quien}{cuando}.");
+                }
+                if (AbonoHecho || AbonoNoProcede)
+                {
+                    string quien = string.IsNullOrWhiteSpace(UsuarioAbono) ? string.Empty : $" por {UsuarioAbono.Trim()}";
+                    string cuando = FechaAbono.HasValue ? $" el {FechaAbono.Value.ToString("dd/MM/yyyy HH:mm", ES)}" : string.Empty;
+                    partes.Add(AbonoHecho ? $"{TextoAbono}{quien}{cuando}." : $"No procede abonar (apuntado{quien}{cuando}).");
+                    if (!string.IsNullOrWhiteSpace(MotivoAbono))
+                    {
+                        partes.Add($"Motivo: {MotivoAbono.Trim()}");
+                    }
+                }
+                else if (Decision == ABONAR)
+                {
+                    partes.Add(HaVuelto ? "La caja ha vuelto y todavía no consta el abono." : "Se abonará cuando vuelva la caja.");
+                }
+                return partes.Count == 0 ? null : string.Join("\n", partes);
+            }
+        }
+
         /// <summary>Sugerencia 1552: «Devolución solicitada (por Aida el 02/12)»; vacío si no está marcado.</summary>
         public string TextoVuelve
         {
@@ -303,7 +371,7 @@ namespace ControlesUsuario.Services
                 }
                 if (Decision == ABONAR)
                 {
-                    return "Abonar";
+                    return TextoAbono ?? "Abonar"; // circuito de devoluciones: el estado del abono
                 }
                 if (Decision == REENVIAR)
                 {
@@ -404,6 +472,11 @@ namespace ControlesUsuario.Services
         Task<EstadoAbonoEnvioModel> ApuntarAbonoHecho(int numeroEnvio, AbonoHechoEnvioPeticion peticion);
         /// <summary>Circuito de devoluciones: POST api/EnviosAgencias/{id}/NoProcedeAbonar { Motivo }.</summary>
         Task<EstadoAbonoEnvioModel> NoProcedeAbonar(int numeroEnvio, string motivo);
+        /// <summary>
+        /// Circuito de devoluciones: POST api/EnviosAgencias/{id}/CambiarDecision {Decision, Motivo y, con Reenviar, los datos del reenvío}.
+        /// Lanza <see cref="ApiRepartoException"/> con el Message y el Codigo (CAJA_YA_HA_VUELTO, REENVIO_CON_ETIQUETA, ABONO_HECHO…).
+        /// </summary>
+        Task<CambioDecisionEnvioModel> CambiarDecision(int numeroEnvio, CambiarDecisionEnvioPeticion peticion);
     }
 
     /// <summary>
@@ -539,6 +612,11 @@ namespace ControlesUsuario.Services
         public Task<EstadoAbonoEnvioModel> NoProcedeAbonar(int numeroEnvio, string motivo)
             => PostCircuito<EstadoAbonoEnvioModel>(RutaNoProcedeAbonar(numeroEnvio), JsonConvert.SerializeObject(new { Motivo = motivo?.Trim() }));
 
+        public static string RutaCambiarDecision(int numeroEnvio) => $"EnviosAgencias/{numeroEnvio}/CambiarDecision";
+
+        public Task<CambioDecisionEnvioModel> CambiarDecision(int numeroEnvio, CambiarDecisionEnvioPeticion peticion)
+            => PostCircuito<CambioDecisionEnvioModel>(RutaCambiarDecision(numeroEnvio), JsonConvert.SerializeObject(peticion ?? new CambiarDecisionEnvioPeticion()));
+
         /// <summary>Los POST del circuito: 400/403/404/409/503 con el { Message, Codigo } de la API tal cual (<see cref="ApiRepartoException"/>).</summary>
         private async Task<T> PostCircuito<T>(string ruta, string cuerpoPeticion) where T : class
         {
@@ -597,22 +675,109 @@ namespace ControlesUsuario.Services
         private readonly IServicioDialogos _dialogos;
         private readonly Action<Exception> _registrarError;
         private readonly Action<bool> _ocupado;
+        private readonly Func<int, CambiarDecisionEnvioPeticion, Task<CambioDecisionEnvioModel>> _cambiarDecision;
 
         /// <param name="registrarError">Para ELMAH (opcional): el error no se calla, también se le enseña al usuario.</param>
         /// <param name="ocupado">La pantalla está ocupada mientras se llama a la API (no mientras se ve el diálogo).</param>
+        /// <param name="cambiarDecision">Circuito de devoluciones: POST …/CambiarDecision (opcional: sin él, «Cambiar decisión…» no hace nada).</param>
         public DecisorEnviosDevueltos(Func<int, ReenvioEnvioPeticion, Task<DecisionReenvioModel>> reenviar, Func<int, Task<DecisionReenvioModel>> abonar,
-            IServicioDialogos dialogos, Action<Exception> registrarError = null, Action<bool> ocupado = null)
+            IServicioDialogos dialogos, Action<Exception> registrarError = null, Action<bool> ocupado = null,
+            Func<int, CambiarDecisionEnvioPeticion, Task<CambioDecisionEnvioModel>> cambiarDecision = null)
         {
             _reenviar = reenviar ?? throw new ArgumentNullException(nameof(reenviar));
             _abonar = abonar ?? throw new ArgumentNullException(nameof(abonar));
             _dialogos = dialogos ?? throw new ArgumentNullException(nameof(dialogos));
             _registrarError = registrarError;
             _ocupado = ocupado;
+            _cambiarDecision = cambiarDecision;
         }
 
         public DecisorEnviosDevueltos(IServicioEnviosDevueltos servicio, IServicioDialogos dialogos, Action<Exception> registrarError = null, Action<bool> ocupado = null)
-            : this((servicio ?? throw new ArgumentNullException(nameof(servicio))).Reenviar, servicio.Abonar, dialogos, registrarError, ocupado)
+            : this((servicio ?? throw new ArgumentNullException(nameof(servicio))).Reenviar, servicio.Abonar, dialogos, registrarError, ocupado, servicio.CambiarDecision)
         {
+        }
+
+        public const string TITULO_CAMBIAR_DECISION = "Cambiar decisión";
+
+        /// <summary>
+        /// Circuito de devoluciones (NestoAPI, 02/12/26): «Cambiar decisión…» mientras la caja no ha llegado (solo si la API dice
+        /// <see cref="EnvioDevueltoModel.PuedeCambiarDecision"/>): pide la decisión nueva y el motivo (obligatorio) y, para «Volver a enviar»,
+        /// los datos del reenvío con el diálogo de siempre. Enseña el Mensaje y los Avisos de la API o, si no deja (409 REENVIO_CON_ETIQUETA,
+        /// CAJA_YA_HA_VUELTO…), su texto tal cual.
+        /// </summary>
+        public async Task<ResultadoDecisionDevuelto> CambiarDecision(EnvioDevueltoModel devuelto)
+        {
+            if (devuelto == null || !devuelto.PuedeCambiarDecision || _cambiarDecision == null)
+            {
+                return ResultadoDecisionDevuelto.SinCambios;
+            }
+            ResultadoDialogo eleccion = await _dialogos.ShowDialogAsync(CambiarDecisionEnvioDialogViewModel.NOMBRE, new ParametrosDialogo
+            {
+                { CambiarDecisionEnvioDialogViewModel.PARAMETRO_ENVIO, devuelto.Numero },
+                { CambiarDecisionEnvioDialogViewModel.PARAMETRO_DECISION_ACTUAL, devuelto.Decision },
+                { CambiarDecisionEnvioDialogViewModel.PARAMETRO_TEXTO_DECISION_ACTUAL, devuelto.TextoDecision }
+            });
+            if (eleccion == null || eleccion.Result != ResultadoBoton.OK)
+            {
+                return ResultadoDecisionDevuelto.SinCambios;
+            }
+            string decision = eleccion.Parameters?.GetValue<string>(CambiarDecisionEnvioDialogViewModel.PARAMETRO_DECISION);
+            string motivo = eleccion.Parameters?.GetValue<string>(CambiarDecisionEnvioDialogViewModel.PARAMETRO_MOTIVO)?.Trim();
+            if (string.IsNullOrWhiteSpace(decision) || string.IsNullOrWhiteSpace(motivo))
+            {
+                return ResultadoDecisionDevuelto.SinCambios;
+            }
+            var peticion = new CambiarDecisionEnvioPeticion { Decision = decision, Motivo = motivo };
+            if (decision == EnvioDevueltoModel.REENVIAR)
+            {
+                // Los datos del reenvío, con el diálogo de siempre («Volver a enviar»)
+                ResultadoDialogo datos = await _dialogos.ShowDialogAsync(ReenviarEnvioDialogViewModel.NOMBRE, ParametrosReenvio(devuelto));
+                if (datos == null || datos.Result != ResultadoBoton.OK)
+                {
+                    return ResultadoDecisionDevuelto.SinCambios;
+                }
+                ReenvioEnvioPeticion reenvio = PeticionReenvio(datos.Parameters);
+                peticion.Direccion = reenvio.Direccion;
+                peticion.CodPostal = reenvio.CodPostal;
+                peticion.Poblacion = reenvio.Poblacion;
+                peticion.Provincia = reenvio.Provincia;
+                peticion.Telefono = reenvio.Telefono;
+                peticion.Movil = reenvio.Movil;
+                peticion.Observaciones = reenvio.Observaciones;
+                peticion.IncluirPortes = reenvio.IncluirPortes;
+            }
+            try
+            {
+                _ocupado?.Invoke(true);
+                CambioDecisionEnvioModel cambio = await _cambiarDecision(devuelto.Numero, peticion);
+                _ocupado?.Invoke(false);
+                _dialogos.ShowNotification(TITULO_CAMBIAR_DECISION, TextoResultadoCambio(devuelto, cambio));
+                return ResultadoDecisionDevuelto.Decidido;
+            }
+            catch (Exception ex)
+            {
+                _ocupado?.Invoke(false);
+                Registrar(ex);
+                _dialogos.ShowError($"No se ha podido cambiar lo decidido del envío {devuelto.Numero}:\r{ex.Message}");
+                return ResultadoDecisionDevuelto.Error;
+            }
+        }
+
+        /// <summary>El Mensaje de la API (o uno propio) y sus Avisos, uno por línea.</summary>
+        public static string TextoResultadoCambio(EnvioDevueltoModel devuelto, CambioDecisionEnvioModel cambio)
+        {
+            string mensaje = cambio?.Mensaje;
+            if (string.IsNullOrWhiteSpace(mensaje))
+            {
+                mensaje = cambio?.SinCambios == true
+                    ? $"El envío {devuelto?.Numero} ya estaba así: no se ha cambiado nada."
+                    : $"Cambiado lo decidido del envío {devuelto?.Numero}.";
+            }
+            if (cambio?.Avisos != null && cambio.Avisos.Any(a => !string.IsNullOrWhiteSpace(a)))
+            {
+                mensaje += "\r\r" + string.Join("\r", cambio.Avisos.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()));
+            }
+            return mensaje;
         }
 
         public static ParametrosDialogo ParametrosReenvio(EnvioDevueltoModel devuelto)
@@ -723,9 +888,9 @@ namespace ControlesUsuario.Services
 
         private void Registrar(Exception ex)
         {
-            if (ex is UnauthorizedAccessException)
+            if (ex is UnauthorizedAccessException || (ex is ApiRepartoException api && api.CodigoHttp > 0 && api.CodigoHttp < 500))
             {
-                return; // sin permiso: no es un error del sistema
+                return; // sin permiso o la API dice que no (409…): no es un error del sistema
             }
             try
             {
