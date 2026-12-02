@@ -4370,6 +4370,10 @@ Public Class PlantillaVentaViewModel
                     arg.aplicarDescuento = datosPrecio.aplicarDescuento
                     arg.descuento = LineaPlantillaVenta.DescuentoTrasRecalcular(
                         arg.descuento, descuentoProductoAnterior, datosPrecio.descuento, datosPrecio.aplicarDescuento)
+                    ' 02/12/26: de dónde sale el descuento (Outlet, campaña); solo de pantalla. Sin el campo (API anterior), nada.
+                    If TypeOf arg Is LineaPlantillaVenta Then
+                        DirectCast(arg, LineaPlantillaVenta).motivoDescuento = datosPrecio.MotivoDescuento
+                    End If
                 Else
                     dialogService.ShowError("Se ha producido un error al cargar el precio y los descuentos especiales")
                 End If

@@ -111,6 +111,31 @@ Public Class LineaPedidoVentaWrapper
             OnPropertyChanged(NameOf(Total))
         End Set
     End Property
+    Private _motivoDescuento As String
+    ''' <summary>
+    ''' 02/12/26: de dónde sale el descuento del producto cuando no es el normal («Descuento por Outlet», «Descuento de la campaña
+    ''' …»). Lo pone ProductoBehavior al añadir la línea (GET api/Productos); solo de pantalla: no se guarda y en una línea de un
+    ''' pedido ya guardado no aparece.
+    ''' </summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property MotivoDescuento As String
+        Get
+            Return _motivoDescuento
+        End Get
+        Set(value As String)
+            If SetProperty(_motivoDescuento, If(String.IsNullOrWhiteSpace(value), Nothing, value.Trim())) Then
+                OnPropertyChanged(NameOf(AyudaMotivoDescuento))
+            End If
+        End Set
+    End Property
+
+    <Newtonsoft.Json.JsonIgnore>
+    Public ReadOnly Property AyudaMotivoDescuento As String
+        Get
+            Return ControlesUsuario.Models.ProductoDTO.AyudaMotivoDescuento(MotivoDescuento)
+        End Get
+    End Property
+
     Public ReadOnly Property BaseImponible As Decimal
         Get
             Return Model.BaseImponible

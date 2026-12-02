@@ -54,6 +54,13 @@ Public Class PrecioProductoDTO
     Public Property descuento As Decimal
     Public Property aplicarDescuento As Boolean
     Public Property motivo As String
+    ''' <summary>
+    ''' 02/12/26: de dónde sale el descuento cuando no es el normal del cliente o la familia («Descuento por Outlet», «Descuento de
+    ''' la campaña …»); null en lo demás o con una API anterior. En PascalCase en la API aunque el resto vaya en minúscula.
+    ''' </summary>
+    Public Property MotivoDescuento As String
+    ''' <summary>«Outlet», «Campana» o null.</summary>
+    Public Property OrigenDescuento As String
 End Class
 Public Class StockProductoDTO
     Public Property stock() As Integer

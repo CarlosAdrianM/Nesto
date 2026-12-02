@@ -50,5 +50,18 @@ namespace ControlesUsuario.Models
         /// Cantidad disponible (Stock - CantidadReservada).
         /// </summary>
         public int CantidadDisponible { get; set; }
+
+        /// <summary>
+        /// De dónde sale el descuento cuando no es el normal del cliente o la familia: «Descuento por Outlet», «Descuento de la
+        /// campaña …» (NestoAPI ReglaMotivoDescuento, 02/12/26). Null en lo demás o con una API anterior. Solo de pantalla.
+        /// </summary>
+        public string MotivoDescuento { get; set; }
+
+        /// <summary>«Outlet», «Campana» o null: el código estable de <see cref="MotivoDescuento"/>.</summary>
+        public string OrigenDescuento { get; set; }
+
+        /// <summary>El tooltip del descuento con motivo: que el vendedor sepa de dónde sale y que no es un error.</summary>
+        public static string AyudaMotivoDescuento(string motivo)
+            => string.IsNullOrWhiteSpace(motivo) ? null : $"{motivo.Trim()}: lo aplica el sistema solo, no es un error ni hay que quitarlo.";
     }
 }

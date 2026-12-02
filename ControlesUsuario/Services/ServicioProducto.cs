@@ -190,7 +190,10 @@ namespace ControlesUsuario.Services
                                 Iva = productoApi.iva,
                                 Stock = productoApi.Stock,
                                 CantidadReservada = productoApi.CantidadReservada,
-                                CantidadDisponible = productoApi.CantidadDisponible
+                                CantidadDisponible = productoApi.CantidadDisponible,
+                                // 02/12/26: de dónde sale el descuento (Outlet, campaña); null con una API anterior
+                                MotivoDescuento = string.IsNullOrWhiteSpace(productoApi.MotivoDescuento) ? null : productoApi.MotivoDescuento.Trim(),
+                                OrigenDescuento = productoApi.OrigenDescuento
                             };
                         }
                         else
@@ -233,6 +236,9 @@ namespace ControlesUsuario.Services
             public int CantidadDisponible { get; set; }
             public decimal descuento { get; set; }
             public string iva { get; set; }
+            // En PascalCase en la API aunque el resto vaya en minúscula
+            public string MotivoDescuento { get; set; }
+            public string OrigenDescuento { get; set; }
         }
     }
 }

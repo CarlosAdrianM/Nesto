@@ -448,6 +448,8 @@ namespace ControlesUsuario.Behaviors
                     SetPropertyIfChanged(dataContext, "PrecioUnitario", producto.Precio);
                     SetProperty(dataContext, "AplicarDescuento", producto.AplicarDescuento);
                     SetPropertyIfChanged(dataContext, "DescuentoProducto", producto.Descuento);
+                    // 02/12/26: de dónde sale ese descuento (Outlet, campaña); solo de pantalla. Siempre, para que un null borre el de antes.
+                    SetProperty(dataContext, "MotivoDescuento", producto.MotivoDescuento);
                     SetPropertyIfChanged(dataContext, "iva", producto.Iva);
                 }
                 else

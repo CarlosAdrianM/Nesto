@@ -512,9 +512,23 @@
                                     <DataGridTemplateColumn Header="% Dto.">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding descuento, Converter={StaticResource porcentajeConverter}}"
-                                                           HorizontalAlignment="Right"
-                                                           IsEnabled="{Binding aplicarDescuento}"/>
+                                                <!-- 02/12/26: de dónde sale el descuento (Outlet, campaña), en pequeño debajo y en el tooltip -->
+                                                <StackPanel HorizontalAlignment="Right" ToolTip="{Binding ayudaMotivoDescuento}">
+                                                    <TextBlock Text="{Binding descuento, Converter={StaticResource porcentajeConverter}}"
+                                                               HorizontalAlignment="Right"
+                                                               IsEnabled="{Binding aplicarDescuento}"/>
+                                                    <TextBlock Text="{Binding motivoDescuento}" FontSize="10" Foreground="#1565C0" HorizontalAlignment="Right">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding motivoDescuento}" Value="{x:Null}">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                         <DataGridTemplateColumn.CellEditingTemplate>

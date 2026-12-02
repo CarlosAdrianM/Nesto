@@ -296,6 +296,31 @@ Public Class LineaPlantillaVenta
     End Function
     Public Property descuentoProducto As Decimal
 
+    Private _motivoDescuento As String
+    ''' <summary>
+    ''' 02/12/26: de dónde sale el descuento calculado cuando no es el normal («Descuento por Outlet», «Descuento de la campaña
+    ''' …»), para que el vendedor no pida que se lo quiten. Lo trae GET PlantillaVentas/CargarPrecio; solo de pantalla (no se
+    ''' guarda ni viaja a la API).
+    ''' </summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property motivoDescuento As String
+        Get
+            Return _motivoDescuento
+        End Get
+        Set(value As String)
+            If SetProperty(_motivoDescuento, If(String.IsNullOrWhiteSpace(value), Nothing, value.Trim())) Then
+                OnPropertyChanged(NameOf(ayudaMotivoDescuento))
+            End If
+        End Set
+    End Property
+
+    <Newtonsoft.Json.JsonIgnore>
+    Public ReadOnly Property ayudaMotivoDescuento As String
+        Get
+            Return ControlesUsuario.Models.ProductoDTO.AyudaMotivoDescuento(motivoDescuento)
+        End Get
+    End Property
+
     ''' <summary>
     ''' El descuento que debe quedar en la línea cuando el servidor recalcula el descuento del
     ''' producto. Regla: un descuento que ERA el calculado sigue al calculado (si las rebajas se

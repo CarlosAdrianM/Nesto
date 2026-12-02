@@ -476,13 +476,27 @@
                                         </Style>
                                     </DataGridTemplateColumn.CellStyle>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Descuento Producto" Width="3*" Binding="{Binding DescuentoProducto, Converter={StaticResource porcentajeConverter}}" IsReadOnly="True" >
-                                    <DataGridTextColumn.CellStyle>
-                                        <Style>
-                                            <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
-                                        </Style>
-                                    </DataGridTextColumn.CellStyle>
-                                </DataGridTextColumn>
+                                <!-- 02/12/26: de dónde sale el descuento del producto (Outlet, campaña), en pequeño debajo y en el tooltip; solo de pantalla -->
+                                <DataGridTemplateColumn Header="Descuento Producto" Width="3*" IsReadOnly="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel HorizontalAlignment="Right" ToolTip="{Binding AyudaMotivoDescuento}">
+                                                <TextBlock Text="{Binding DescuentoProducto, Converter={StaticResource porcentajeConverter}}" HorizontalAlignment="Right"/>
+                                                <TextBlock Text="{Binding MotivoDescuento}" FontSize="10" Foreground="#1565C0" HorizontalAlignment="Right">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding MotivoDescuento}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridCheckBoxColumn Header="Aplicar Dto." Width="Auto" Binding="{Binding AplicarDescuento, UpdateSourceTrigger=PropertyChanged}"/>
                                 <DataGridTextColumn Header="Almacén" Width="Auto" Binding="{Binding Almacen}"/>
                             </DataGrid.Columns>
@@ -1122,18 +1136,32 @@
                                         </Style>
                                     </DataGridTemplateColumn.CellStyle>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Descuento Producto" Width="3*" Binding="{Binding DescuentoProducto, Converter={StaticResource porcentajeConverter}}" IsReadOnly="True" >
-                                    <DataGridTextColumn.CellStyle>
+                                <!-- 02/12/26: de dónde sale el descuento del producto (Outlet, campaña), en pequeño debajo y en el tooltip; solo de pantalla -->
+                                <DataGridTemplateColumn Header="Descuento Producto" Width="3*" IsReadOnly="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel HorizontalAlignment="Right" ToolTip="{Binding AyudaMotivoDescuento}">
+                                                <TextBlock Text="{Binding DescuentoProducto, Converter={StaticResource porcentajeConverter}}" HorizontalAlignment="Right"/>
+                                                <TextBlock Text="{Binding MotivoDescuento}" FontSize="10" Foreground="#1565C0" HorizontalAlignment="Right">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding MotivoDescuento}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellStyle>
                                         <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaNumericaDeshabilitadaParaTexto}">
                                             <Setter Property="HorizontalAlignment" Value="Stretch"/>
-                                            <Style.Resources>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="HorizontalAlignment" Value="Right"/>
-                                                </Style>
-                                            </Style.Resources>
                                         </Style>
-                                    </DataGridTextColumn.CellStyle>
-                                </DataGridTextColumn>
+                                    </DataGridTemplateColumn.CellStyle>
+                                </DataGridTemplateColumn>
                                 <DataGridCheckBoxColumn Header="Aplicar Dto." Binding="{Binding AplicarDescuento, UpdateSourceTrigger=PropertyChanged}" CellStyle="{StaticResource CeldaDeshabilitadaParaTexto}"/>
                                 <!-- Issue #51: Columna de fecha de entrega individual por línea -->
                                 <DataGridTemplateColumn Header="Fecha Entrega" Width="3*"
