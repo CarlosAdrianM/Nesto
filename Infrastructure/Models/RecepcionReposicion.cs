@@ -103,6 +103,20 @@ namespace Nesto.Infrastructure.Models
         public int Bultos { get; set; }
 
         /// <summary>
+        /// NestoAPI#645 (02/12/26): la reposición se quedó sin caja física (todo su contenido llegó en la caja de otra y se movió
+        /// a esta con «Contarlo en la …»): se puede terminar sin leer su etiqueta. <see cref="ExigeEtiqueta"/> sigue a true.
+        /// False con una API anterior.
+        /// </summary>
+        public bool SinCajaFisica { get; set; }
+        /// <summary>
+        /// NestoAPI#645: «Esta reposición no tiene caja propia: todo su contenido llegó en la caja de la reposición 81011. Se puede
+        /// terminar sin leer su etiqueta.». Null si no es el caso.
+        /// </summary>
+        public string TextoSinCajaFisica { get; set; }
+        /// <summary>NestoAPI#645: con <see cref="SinCajaFisica"/>, las reposiciones en cuya caja llegó («81011»). Null si no.</summary>
+        public List<string> ContenidoEnReposiciones { get; set; }
+
+        /// <summary>
         /// NestoAPI#673: se puede dar de alta solo lo leído y dejar el resto pendiente. False con una API anterior: entonces no se
         /// ofrece (una API anterior no conoce <see cref="TerminarRecepcionReposicion.Parcial"/> y la terminaría entera).
         /// </summary>
@@ -197,6 +211,11 @@ namespace Nesto.Infrastructure.Models
         /// <summary>A quién se ha informado de las diferencias (quien creó el traspaso).</summary>
         public string AvisadoA { get; set; }
         public List<string> Avisos { get; set; } = new List<string>();
+        /// <summary>
+        /// NestoAPI#645 (02/12/26): se ha terminado sin leer su etiqueta porque no tenía caja física («Terminada sin leer su
+        /// etiqueta: …» va en <see cref="Avisos"/>). False con una API anterior.
+        /// </summary>
+        public bool SinCajaFisica { get; set; }
         /// <summary>Nesto#515 (NestoAPI#600): «Lo recibido ya aparece en Ubicar». Ya va dentro de <see cref="Mensaje"/>.</summary>
         public string AvisoUbicar { get; set; }
         /// <summary>

@@ -552,7 +552,22 @@ namespace Nesto.Modules.Producto.ViewModels
         /// La reposición abierta exige leer la etiqueta de un bulto (las enviadas con bultos) y todavía no se ha leído ninguna:
         /// hasta entonces no se pueden leer productos.
         /// </summary>
-        public bool EsperandoEtiqueta => Seleccionada != null && _recepcion?.ExigeEtiqueta == true && CodigosBulto.Count == 0;
+        public bool EsperandoEtiqueta => Seleccionada != null && _recepcion?.ExigeEtiqueta == true && !SinCajaFisica && CodigosBulto.Count == 0;
+
+        /// <summary>
+        /// NestoAPI#645 (02/12/26): la reposición abierta no tiene caja física (todo su contenido llegó en la caja de otra y se
+        /// movió a esta): no se pide la etiqueta del bulto y se puede terminar sin códigos de bulto. Es lo que dijo el último GET
+        /// de la reposición (al abrirla o al volver a abrirla tras mover lecturas); false con una API anterior.
+        /// </summary>
+        public bool SinCajaFisica => Seleccionada != null && _recepcion?.SinCajaFisica == true;
+
+        internal const string TEXTO_SIN_CAJA_FISICA_POR_DEFECTO =
+            "Esta reposición no tiene caja propia: su contenido llegó en la caja de otra reposición. Se puede terminar sin leer su etiqueta.";
+
+        /// <summary>La banda informativa de <see cref="SinCajaFisica"/>, con el texto del servidor tal cual. Null si no es el caso.</summary>
+        public string TextoSinCajaFisica => !SinCajaFisica
+            ? null
+            : string.IsNullOrWhiteSpace(_recepcion.TextoSinCajaFisica) ? TEXTO_SIN_CAJA_FISICA_POR_DEFECTO : _recepcion.TextoSinCajaFisica.Trim();
 
         /// <summary>Se pueden leer (o teclear) productos: hay una reposición abierta y, si la exige, ya se ha leído la etiqueta.</summary>
         public bool PuedeLeerProductos => Seleccionada != null && !EsperandoEtiqueta;
@@ -580,6 +595,8 @@ namespace Nesto.Modules.Producto.ViewModels
             OnPropertyChanged(nameof(EsperandoEtiqueta));
             OnPropertyChanged(nameof(PuedeLeerProductos));
             OnPropertyChanged(nameof(TextoBultos));
+            OnPropertyChanged(nameof(SinCajaFisica));
+            OnPropertyChanged(nameof(TextoSinCajaFisica));
             RefrescarSoloEscaneando();
         }
 
@@ -1865,7 +1882,8 @@ namespace Nesto.Modules.Producto.ViewModels
                 Lecturas = Lineas.Where(l => l.Leido > 0)
                     .Select(l => new LecturaRecepcionReposicion { Producto = l.Producto, Cantidad = l.Leido })
                     .ToList(),
-                // Nesto#530: las etiquetas de los bultos leídas (la API las exige en las reposiciones enviadas con bultos)
+                // Nesto#530: las etiquetas de los bultos leídas (la API las exige en las reposiciones enviadas con bultos, salvo
+                // NestoAPI#645 en la que se quedó sin caja física: entonces puede ir vacía)
                 CodigosBulto = CodigosBulto.ToList()
             };
             bool terminada = false;

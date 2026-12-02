@@ -236,6 +236,12 @@
                     </WrapPanel>
                 </StackPanel>
             </Border>
+            <!-- NestoAPI#645 (02/12/26): la reposición se quedó sin caja física; se termina sin leer su etiqueta. Informativa,
+                 sin botones ni colores fijos -->
+            <Border BorderThickness="1" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" Padding="8" Margin="0,8,0,0"
+                    Visibility="{Binding SinCajaFisica, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="{Binding TextoSinCajaFisica}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            </Border>
             <!-- NestoAPI#645 corte 2: lo leído es de otra reposición pendiente del mismo origen. Banda en la pantalla (no un
                  diálogo): el lector sigue leyendo y los botones no le quitan el foco. Varios seguidos, de uno en uno con «y N más» -->
             <Border BorderThickness="1" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" Padding="8" Margin="0,8,0,0"
