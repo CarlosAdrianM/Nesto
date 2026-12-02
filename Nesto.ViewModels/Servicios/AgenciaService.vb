@@ -1180,15 +1180,26 @@ Public Class AgenciaService
     ''' HaVuelto, sin cuerpo; idempotente). Lanza con el «Message» de la API tal cual (404/409/503).
     ''' </summary>
     Public Function MarcarHaVuelto(numeroEnvio As Integer) As Task(Of EnvioHaVueltoModel) Implements IAgenciaService.MarcarHaVuelto
-        Return PostHaVuelto(RutaHaVuelto(numeroEnvio), String.Empty)
+        Return PostHaVuelto(RutaHaVueltoImprimiendoEtiqueta(numeroEnvio), String.Empty)
+    End Function
+
+    ''' <summary>
+    ''' Circuito de devoluciones (NestoAPI, 02/12/26): «ha vuelto» pidiendo que, si la caja es de un reenvío que espera su etiqueta, la API
+    ''' la tramite e imprima ya (en la impresora de etiquetas del usuario para esa agencia; si no puede, lo dice en MotivoSinEtiqueta).
+    ''' </summary>
+    Friend Shared Function RutaHaVueltoImprimiendoEtiqueta(numeroEnvio As Integer) As String
+        Return RutaHaVuelto(numeroEnvio) & "?imprimirEtiqueta=true"
     End Function
 
     ''' <summary>Sugerencia 1329: la ruta de la lectura (la misma que usa Ariadna en Entradas › F6).</summary>
     Friend Const RUTA_HA_VUELTO_POR_LECTURA As String = "EnviosAgencias/HaVuelto"
 
-    ''' <summary>Sugerencia 1329: el cuerpo de la lectura, {"Codigo": "..."} (LecturaHaVueltoDTO de NestoAPI), sin espacios alrededor.</summary>
+    ''' <summary>
+    ''' Sugerencia 1329: el cuerpo de la lectura, {"Codigo": "...", "ImprimirEtiqueta": true} (LecturaHaVueltoDTO de NestoAPI), sin espacios
+    ''' alrededor. Circuito de devoluciones: con ImprimirEtiqueta, la etiqueta del reenvío que esperaba la caja sale ya.
+    ''' </summary>
     Friend Shared Function CuerpoHaVueltoPorLectura(codigo As String) As String
-        Return JsonConvert.SerializeObject(New With {Key .Codigo = If(codigo, String.Empty).Trim()})
+        Return JsonConvert.SerializeObject(New With {Key .Codigo = If(codigo, String.Empty).Trim(), Key .ImprimirEtiqueta = True})
     End Function
 
     ''' <summary>

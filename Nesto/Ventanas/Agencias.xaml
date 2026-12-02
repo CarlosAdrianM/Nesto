@@ -836,6 +836,21 @@
                                       ToolTip="Resuelto: la caja ha vuelto, está decidido qué hacer y, si se reenvía, el reenvío ya ha salido; si es para abonar, consta el abono (o que no procede)."/>
                             <TextBlock Text="{Binding TextoDevueltosResueltosOcultos}" Foreground="Gray" VerticalAlignment="Center" Margin="3,0"/>
                         </StackPanel>
+                        <!-- Circuito de devoluciones (NestoAPI, 02/12/26): qué hacer con la caja recién leída, destacado (sin caja leída, no se ve) -->
+                        <TextBlock Text="{Binding QueHacerLecturaDevuelto}" TextWrapping="Wrap" Margin="3,0,3,2" FontWeight="Bold" FontSize="14" Foreground="#1565C0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding QueHacerLecturaDevuelto}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding QueHacerLecturaDevuelto}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <TextBlock Text="{Binding MensajeLecturaDevuelto}" TextWrapping="Wrap" Margin="3,0,3,3">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">

@@ -1687,7 +1687,13 @@ Public Class AgenciasViewModel
             AddHandler envio.PropertyChanged, New PropertyChangedEventHandler(AddressOf EnvioPendienteSeleccionadoPropertyChangedEventHandler)
             listaPendientes.Add(envio)
         Next
-        If listaPendientes.Count > 0 And IsNothing(EnvioPendienteSeleccionado) Then
+        ' Circuito de devoluciones: el reenvío cuya caja acaba de volver y cuya etiqueta se imprime en Nesto
+        Dim pendienteBuscado As EnvioAgenciaWrapper = If(PendienteASeleccionar.HasValue,
+            listaPendientes.FirstOrDefault(Function(e) e IsNot Nothing AndAlso e.Numero = PendienteASeleccionar.Value), Nothing)
+        If pendienteBuscado IsNot Nothing Then
+            PendienteASeleccionar = Nothing
+            EnvioPendienteSeleccionado = pendienteBuscado
+        ElseIf listaPendientes.Count > 0 And IsNothing(EnvioPendienteSeleccionado) Then
             EnvioPendienteSeleccionado = listaPendientes.FirstOrDefault
         Else
             ActualizarEstadoComandos()
@@ -4981,8 +4987,12 @@ Public Class AgenciasViewModel
         Try
             EstaOcupado = True
             respuesta = Await _servicio.MarcarHaVuelto(devuelto.Numero)
+            AtenderEtiquetaDelReenvio(respuesta)
+            ' Circuito de devoluciones: qué hacer con la caja, delante, y lo de la etiqueta del reenvío detrás
+            Dim queHacer As String = TextoQueHacer(respuesta)
+            Dim mensaje As String = If(String.IsNullOrWhiteSpace(respuesta?.Mensaje), $"Queda marcado que la caja del envío {devuelto.Numero} ha vuelto.", respuesta.Mensaje.Trim())
             _dialogService.ShowNotification("Ya está aquí",
-                If(String.IsNullOrWhiteSpace(respuesta?.Mensaje), $"Queda marcado que la caja del envío {devuelto.Numero} ha vuelto.", respuesta.Mensaje))
+                String.Join(vbCr & vbCr, {queHacer, mensaje, TextoEtiquetaDelReenvio(respuesta)}.Where(Function(t) Not String.IsNullOrWhiteSpace(t))))
         Catch ex As Exception
             excepcion = ex
             ' 404/409/503: el Message de la API tal cual
@@ -5130,6 +5140,76 @@ Public Class AgenciasViewModel
                   $"La caja del envío {respuesta.Envio} ha vuelto al almacén.")
     End Function
 
+    ' ===== Circuito de devoluciones (NestoAPI, 02/12/26), punto 6: qué hacer con la caja y la etiqueta del reenvío =====
+    ' «Ha vuelto» (botón y lectura) pide imprimirEtiqueta=true. La respuesta trae QueHacer (se destaca), si la etiqueta del reenvío ha
+    ' salido (y en qué impresora) o por qué no y, si la agencia es de las que se imprimen en Nesto (EtiquetaEnNesto), el reenvío que la
+    ' espera: ese no se puede imprimir desde aquí sin rehacer el «Insertar e Imprimir» de la pestaña Pedidos (peso, bultos, servicio,
+    ' facturar al imprimir…), así que se deja seleccionado en Pendientes y se dice cómo imprimirlo.
+
+    Private _queHacerLecturaDevuelto As String
+    ''' <summary>Lo que hay que hacer con la última caja leída («ABONAR…», «VOLVER A ENVIAR…», «SIN DECIDIR…»), destacado; vacío si no hay.</summary>
+    Public Property QueHacerLecturaDevuelto As String
+        Get
+            Return _queHacerLecturaDevuelto
+        End Get
+        Set(value As String)
+            Dim unused = SetProperty(_queHacerLecturaDevuelto, value)
+        End Set
+    End Property
+
+    ''' <summary>«QUÉ HACER: ABONAR…» según QueHacer de la API; Nothing si no lo trae (API anterior).</summary>
+    Friend Shared Function TextoQueHacer(respuesta As EnvioHaVueltoModel) As String
+        Dim queHacer As String = respuesta?.QueHacer?.Trim()
+        If String.IsNullOrEmpty(queHacer) Then
+            Return Nothing
+        End If
+        Select Case queHacer
+            Case EnvioDevueltoModel.ABONAR
+                Return $"QUÉ HACER: ABONAR. Abone lo que viene en la caja del envío {respuesta.Envio} («Abonar lo que ha vuelto…»)."
+            Case EnvioDevueltoModel.REENVIAR
+                Return If(respuesta.EnvioNuevo.HasValue,
+                    $"QUÉ HACER: VOLVER A ENVIAR. Sale en el reenvío {respuesta.EnvioNuevo}.",
+                    "QUÉ HACER: VOLVER A ENVIAR.")
+            Case Else
+                Return "QUÉ HACER: SIN DECIDIR. Pregunte qué se hace con esta caja (volver a enviar o abonar)."
+        End Select
+    End Function
+
+    ''' <summary>Lo de la etiqueta del reenvío: impresa (y dónde), por qué no, o cómo imprimirla en Nesto. Vacío si no hay reenvío esperando.</summary>
+    Friend Shared Function TextoEtiquetaDelReenvio(respuesta As EnvioHaVueltoModel) As String
+        If respuesta Is Nothing Then
+            Return String.Empty
+        End If
+        Dim reenvio As ReenvioPendienteDeEtiquetaModel = respuesta.ReenvioPendienteDeEtiqueta
+        Dim numero As String = If(reenvio IsNot Nothing, reenvio.Envio.ToString(), respuesta.EnvioNuevo?.ToString())
+        Dim partes As New List(Of String)
+        If respuesta.EtiquetaImpresa Then
+            partes.Add(If(String.IsNullOrWhiteSpace(respuesta.Impresora),
+                $"La etiqueta del reenvío {numero} ya se ha impreso.",
+                $"La etiqueta del reenvío {numero} ya se ha impreso en {respuesta.Impresora.Trim()}."))
+        ElseIf reenvio IsNot Nothing AndAlso reenvio.EtiquetaEnNesto Then
+            Dim agencia As String = If(String.IsNullOrWhiteSpace(reenvio.NombreAgencia), String.Empty, $" ({reenvio.NombreAgencia.Trim()})")
+            Dim pedido As String = If(respuesta.Pedido.HasValue, $" con el pedido {respuesta.Pedido}", String.Empty)
+            partes.Add($"La etiqueta del reenvío {reenvio.Envio}{agencia} se imprime desde Nesto: queda seleccionado en la pestaña Pendientes; " &
+                       $"imprímala en la pestaña Pedidos{pedido} con «Insertar e Imprimir», como cualquier envío pendiente.")
+        ElseIf Not String.IsNullOrWhiteSpace(respuesta.MotivoSinEtiqueta) Then
+            partes.Add($"La etiqueta del reenvío {numero} no ha salido: {respuesta.MotivoSinEtiqueta.Trim()}")
+        End If
+        Return String.Join(" ", partes)
+    End Function
+
+    ''' <summary>El reenvío que se deja seleccionado la próxima vez que se carguen los pendientes (Nothing si no hay).</summary>
+    Friend Property PendienteASeleccionar As Integer?
+
+    ''' <summary>Con una etiqueta que se imprime en Nesto, deja ese reenvío para seleccionarlo en Pendientes. Friend para los tests.</summary>
+    Friend Sub AtenderEtiquetaDelReenvio(respuesta As EnvioHaVueltoModel)
+        Dim reenvio As ReenvioPendienteDeEtiquetaModel = respuesta?.ReenvioPendienteDeEtiqueta
+        If reenvio Is Nothing OrElse Not reenvio.EtiquetaEnNesto OrElse respuesta.EtiquetaImpresa OrElse reenvio.Envio <= 0 Then
+            Return
+        End If
+        PendienteASeleccionar = reenvio.Envio
+    End Sub
+
     ''' <summary>Una lectura de la caja: marca, enseña el resultado, vacía la caja y actualiza la lista. Friend para los tests.</summary>
     Friend Async Function LeerDevuelto() As Task
         Dim codigo As String = If(LecturaDevuelto, String.Empty).Trim()
@@ -5145,6 +5225,7 @@ Public Class AgenciasViewModel
                 respuesta = Await _servicio.MarcarHaVueltoPorLectura(codigo)
             Catch ex As Exception
                 LecturaDevueltoConError = True
+                QueHacerLecturaDevuelto = Nothing
                 MensajeLecturaDevuelto = $"{codigo}: {ex.Message}"
                 ' 400/404/409/503 de la API llegan como Exception con su Message (lectura equivocada: no es un error del sistema);
                 ' lo demás (red, autorización), a ELMAH.
@@ -5155,7 +5236,10 @@ Public Class AgenciasViewModel
                 Return
             End Try
             LecturaDevueltoConError = False
-            MensajeLecturaDevuelto = TextoLecturaCorrecta(codigo, respuesta)
+            AtenderEtiquetaDelReenvio(respuesta)
+            QueHacerLecturaDevuelto = TextoQueHacer(respuesta)
+            Dim etiqueta As String = TextoEtiquetaDelReenvio(respuesta)
+            MensajeLecturaDevuelto = If(String.IsNullOrEmpty(etiqueta), TextoLecturaCorrecta(codigo, respuesta), $"{TextoLecturaCorrecta(codigo, respuesta)} {etiqueta}")
             Await CargarDevueltos(If(respuesta IsNot Nothing AndAlso respuesta.Envio > 0, CType(respuesta.Envio, Integer?), Nothing), errorEnDialogo:=False)
         Finally
             Dim unused = _semaforoLecturaDevuelto.Release()
