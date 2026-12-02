@@ -22,6 +22,7 @@ namespace ControlesUsuario.Services
         public const string SIN_DECIDIR = "SinDecidir";
         public const string REENVIAR = "Reenviar";
         public const string ABONAR = "Abonar";
+        public const string ENTREGADO_POR_LA_AGENCIA = "EntregadoPorLaAgencia";
 
         public const short ESTADO_INCIDENTADO = 3;
         public const short ESTADO_DEVUELTO = 4;
@@ -70,6 +71,98 @@ namespace ControlesUsuario.Services
         /// está tramitado. No queda nada por hacer. Con una API anterior no llega y vale False (se ve todo, como antes).
         /// </summary>
         public bool Resuelto { get; set; }
+
+        /// <summary>
+        /// Sugerencia 1552 (Aida, 02/12/26): Logística ha marcado que este INCIDENTADO vuelve al almacén (la agencia lo trae), y
+        /// quién y cuándo. Con una API anterior no llega (False).
+        /// </summary>
+        public bool Vuelve { get; set; }
+        public DateTime? FechaVuelve { get; set; }
+        public string UsuarioVuelve { get; set; }
+
+        /// <summary>Sugerencia 1552: «Vuelve (marcado por Aida el 02/12)»; vacío si no está marcado.</summary>
+        public string TextoVuelve
+        {
+            get
+            {
+                if (!Vuelve)
+                {
+                    return string.Empty;
+                }
+                string quien = string.IsNullOrWhiteSpace(UsuarioVuelve) ? string.Empty : $" por {UsuarioVuelve.Trim()}";
+                string cuando = FechaVuelve.HasValue ? $" el {FechaVuelve.Value:dd/MM}" : string.Empty;
+                return string.IsNullOrEmpty(quien + cuando) ? "Vuelve" : $"Vuelve (marcado{quien}{cuando})";
+            }
+        }
+
+        /// <summary>
+        /// Sugerencia 1552: lo apuntado para cuando llegue la caja, corto: «Abonar», «Volver a enviar: envío 251400» o vacío si no
+        /// se ha decidido.
+        /// </summary>
+        public string TextoAlLlegar
+        {
+            get
+            {
+                if (SinDecidir)
+                {
+                    return string.Empty;
+                }
+                switch (Decision)
+                {
+                    case ABONAR:
+                        return "Abonar";
+                    case REENVIAR:
+                        return EnvioNuevo.HasValue ? $"Volver a enviar: envío {EnvioNuevo}" : "Volver a enviar";
+                    case ENTREGADO_POR_LA_AGENCIA:
+                        return "Nada: la agencia lo entregó";
+                    default:
+                        return Decision;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Sugerencia 1552: la columna «Al llegar» de la pestaña Incidentados: «Vuelve · Abonar», «Vuelve · sin decidir», «Abonar»…
+        /// Vacía si no está marcado ni decidido.
+        /// </summary>
+        public string TextoIncidentadoAlLlegar
+        {
+            get
+            {
+                string alLlegar = TextoAlLlegar;
+                if (!Vuelve)
+                {
+                    return alLlegar;
+                }
+                return string.IsNullOrEmpty(alLlegar) ? "Vuelve · sin decidir" : $"Vuelve · {alLlegar}";
+            }
+        }
+
+        /// <summary>Sugerencia 1552: el tooltip de «Al llegar»: quién marcó «vuelve» y quién apuntó la decisión, y cuándo.</summary>
+        public string DetalleAlLlegar
+        {
+            get
+            {
+                var partes = new List<string>();
+                if (Vuelve)
+                {
+                    string quien = string.IsNullOrWhiteSpace(UsuarioVuelve) ? string.Empty : $" por {UsuarioVuelve.Trim()}";
+                    string cuando = FechaVuelve.HasValue ? $" el {FechaVuelve.Value:dd/MM/yyyy HH:mm}" : string.Empty;
+                    partes.Add($"Vuelve al almacén: marcado{quien}{cuando}.");
+                }
+                if (!SinDecidir)
+                {
+                    string quien = string.IsNullOrWhiteSpace(UsuarioDecision) ? string.Empty : $" por {UsuarioDecision.Trim()}";
+                    string cuando = FechaDecision.HasValue ? $" el {FechaDecision.Value:dd/MM/yyyy HH:mm}" : string.Empty;
+                    partes.Add($"Al llegar: {TextoAlLlegar} (apuntado{quien}{cuando}).");
+                }
+                else if (Vuelve)
+                {
+                    partes.Add("Todavía no se ha apuntado qué hacer cuando llegue.");
+                }
+                return partes.Count == 0 ? null : string.Join("\n", partes);
+            }
+        }
 
         /// <summary>
         /// Sugerencia 1329: lo que enseña la pestaña Devueltos: por defecto solo lo que tiene algo por hacer; con
@@ -227,6 +320,24 @@ namespace ControlesUsuario.Services
         public string Mensaje { get; set; }
     }
 
+    /// <summary>Sugerencia 1552: la respuesta de POST y DELETE api/EnviosAgencias/{id}/Vuelve (EnvioVuelveDTO).</summary>
+    public class EnvioVuelveModel
+    {
+        public int Envio { get; set; }
+        public int? Pedido { get; set; }
+        public short Estado { get; set; }
+        /// <summary>Cómo queda: true = marcado «vuelve».</summary>
+        public bool Vuelve { get; set; }
+        public DateTime? FechaVuelve { get; set; }
+        public string UsuarioVuelve { get; set; }
+        /// <summary>No ha cambiado nada (ya estaba marcado, o ya no lo estaba).</summary>
+        public bool SinCambios { get; set; }
+        public string Decision { get; set; }
+        public int? EnvioNuevo { get; set; }
+        /// <summary>Para el usuario, de usted, tal cual.</summary>
+        public string Mensaje { get; set; }
+    }
+
     /// <summary>NestoAPI#699: leer los devueltos y decidir sobre uno (volver a enviar o abonar).</summary>
     public interface IServicioEnviosDevueltos
     {
@@ -238,8 +349,23 @@ namespace ControlesUsuario.Services
         /// sigue filtrando por el pedido.
         /// </summary>
         Task<List<EnvioDevueltoModel>> CargarDelPedido(string empresa, int pedido);
+        /// <summary>
+        /// Sugerencia 1552: GET api/EnviosAgencias/Devueltos?empresa=&amp;soloVuelven=true: los devueltos y los incidentados marcados
+        /// «vuelve» (o cuya caja ya ha vuelto). Una API anterior (o sin el script) ignora el parámetro y devuelve todos, como antes.
+        /// </summary>
+        Task<List<EnvioDevueltoModel>> CargarQueVuelven(string empresa);
+        /// <summary>
+        /// Sugerencia 1552: GET api/EnviosAgencias/Incidentados/Decisiones?empresa=: cada incidentado con su marca «vuelve» y lo
+        /// apuntado para cuando llegue. <c>null</c> si la API todavía no lo tiene (404) o le falta el script (400): la pestaña
+        /// Incidentados se queda como antes.
+        /// </summary>
+        Task<List<EnvioDevueltoModel>> CargarIncidentadosConDecision(string empresa);
         Task<DecisionReenvioModel> Reenviar(int numeroEnvio, ReenvioEnvioPeticion peticion);
         Task<DecisionReenvioModel> Abonar(int numeroEnvio);
+        /// <summary>Sugerencia 1552: POST api/EnviosAgencias/{id}/Vuelve. Lanza <see cref="ApiRepartoException"/> con el Message de la API.</summary>
+        Task<EnvioVuelveModel> MarcarVuelve(int numeroEnvio);
+        /// <summary>Sugerencia 1552: DELETE api/EnviosAgencias/{id}/Vuelve. Lanza <see cref="ApiRepartoException"/> con el Message de la API.</summary>
+        Task<EnvioVuelveModel> QuitarVuelve(int numeroEnvio);
     }
 
     /// <summary>
@@ -249,7 +375,11 @@ namespace ControlesUsuario.Services
     /// </summary>
     public class ServicioEnviosDevueltos : IServicioEnviosDevueltos
     {
-        public const string MENSAJE_SIN_PERMISO = "No tiene permiso para decidir sobre los envíos devueltos: lo deciden quien hizo el pedido, su vendedor, Almacén o Dirección. Pídaselo a alguno de ellos.";
+        public const string MENSAJE_SIN_PERMISO = "No tiene permiso para decidir sobre los envíos devueltos: lo deciden quien hizo el pedido, su vendedor, Almacén, Administración o Dirección. Pídaselo a alguno de ellos.";
+        public const string MENSAJE_SIN_PERMISO_VUELVE = "No tiene permiso para marcar que un envío vuelve: lo hacen quien hizo el pedido, su vendedor, Almacén, Administración o Dirección.";
+
+        /// <summary>Lo que dice Web API en un 401/403 genérico (sin motivo propio): entonces se enseña <see cref="MENSAJE_SIN_PERMISO"/>.</summary>
+        private const string AUTORIZACION_DENEGADA = "Authorization has been denied";
 
         private readonly IClienteApiFactory _clienteApiFactory;
 
@@ -260,16 +390,24 @@ namespace ControlesUsuario.Services
 
         public static string RutaDevueltos(string empresa) => $"EnviosAgencias/Devueltos?empresa={Uri.EscapeDataString((empresa ?? string.Empty).Trim())}";
         public static string RutaDevueltosDelPedido(string empresa, int pedido) => $"{RutaDevueltos(empresa)}&pedido={pedido}";
+        public static string RutaDevueltosQueVuelven(string empresa) => $"{RutaDevueltos(empresa)}&soloVuelven=true";
+        public static string RutaIncidentadosConDecision(string empresa) => $"EnviosAgencias/Incidentados/Decisiones?empresa={Uri.EscapeDataString((empresa ?? string.Empty).Trim())}";
         public static string RutaReenviar(int numeroEnvio) => $"EnviosAgencias/{numeroEnvio}/Reenviar";
         public static string RutaAbonar(int numeroEnvio) => $"EnviosAgencias/{numeroEnvio}/Abonar";
+        public static string RutaVuelve(int numeroEnvio) => $"EnviosAgencias/{numeroEnvio}/Vuelve";
         public static string CuerpoReenviar(ReenvioEnvioPeticion peticion) => JsonConvert.SerializeObject(peticion ?? new ReenvioEnvioPeticion());
 
-        /// <summary>El texto de un error de la API para el usuario (el «Message» del JSON, la cadena JSON o el cuerpo tal cual).</summary>
+        /// <summary>
+        /// El texto de un error de la API para el usuario (el «Message» del JSON, la cadena JSON o el cuerpo tal cual). Un 403 con
+        /// motivo propio de la API (quién puede decidir) se enseña tal cual; el genérico de Web API, con <see cref="MENSAJE_SIN_PERMISO"/>.
+        /// </summary>
         public static Exception ExcepcionDeRespuesta(HttpStatusCode codigo, string cuerpo)
         {
             if (codigo == HttpStatusCode.Forbidden || codigo == HttpStatusCode.Unauthorized)
             {
-                return new UnauthorizedAccessException(MENSAJE_SIN_PERMISO);
+                string motivo = codigo == HttpStatusCode.Forbidden ? ErroresApiReparto.MensajeDelCuerpo(cuerpo, out _) : null;
+                bool motivoPropio = !string.IsNullOrWhiteSpace(motivo) && motivo.IndexOf(AUTORIZACION_DENEGADA, StringComparison.OrdinalIgnoreCase) < 0;
+                return new UnauthorizedAccessException(motivoPropio ? motivo : MENSAJE_SIN_PERMISO);
             }
             return new InvalidOperationException(ServicioEnvioCorreoDocumentos.MensajeDeError(cuerpo));
         }
@@ -278,12 +416,25 @@ namespace ControlesUsuario.Services
 
         public Task<List<EnvioDevueltoModel>> CargarDelPedido(string empresa, int pedido) => Leer(RutaDevueltosDelPedido(empresa, pedido));
 
-        private async Task<List<EnvioDevueltoModel>> Leer(string ruta)
+        public Task<List<EnvioDevueltoModel>> CargarQueVuelven(string empresa) => Leer(RutaDevueltosQueVuelven(empresa));
+
+        public Task<List<EnvioDevueltoModel>> CargarIncidentadosConDecision(string empresa)
+            => Leer(RutaIncidentadosConDecision(empresa), nuloSiNoEsta: true);
+
+        /// <summary>Sugerencia 1552: sin el endpoint (404, API anterior) o sin el script (400), la pantalla sigue como antes.</summary>
+        public static bool EsApiSinDecisionesDeIncidentados(HttpStatusCode codigo)
+            => codigo == HttpStatusCode.NotFound || codigo == HttpStatusCode.BadRequest || codigo == HttpStatusCode.MethodNotAllowed;
+
+        private async Task<List<EnvioDevueltoModel>> Leer(string ruta, bool nuloSiNoEsta = false)
         {
             using (HttpClient client = _clienteApiFactory.Crear())
             using (HttpResponseMessage respuesta = await client.GetAsync(ruta).ConfigureAwait(false))
             {
                 string cuerpo = respuesta.Content == null ? string.Empty : await respuesta.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (nuloSiNoEsta && EsApiSinDecisionesDeIncidentados(respuesta.StatusCode))
+                {
+                    return null;
+                }
                 if (!respuesta.IsSuccessStatusCode)
                 {
                     throw ExcepcionDeRespuesta(respuesta.StatusCode, cuerpo);
@@ -297,6 +448,26 @@ namespace ControlesUsuario.Services
             => PostDecision(RutaReenviar(numeroEnvio), CuerpoReenviar(peticion));
 
         public Task<DecisionReenvioModel> Abonar(int numeroEnvio) => PostDecision(RutaAbonar(numeroEnvio), "{}");
+
+        public Task<EnvioVuelveModel> MarcarVuelve(int numeroEnvio) => EnviarVuelve(HttpMethod.Post, numeroEnvio);
+
+        public Task<EnvioVuelveModel> QuitarVuelve(int numeroEnvio) => EnviarVuelve(HttpMethod.Delete, numeroEnvio);
+
+        private async Task<EnvioVuelveModel> EnviarVuelve(HttpMethod metodo, int numeroEnvio)
+        {
+            using (HttpClient client = _clienteApiFactory.Crear())
+            using (var peticion = new HttpRequestMessage(metodo, RutaVuelve(numeroEnvio)))
+            using (HttpResponseMessage respuesta = await client.SendAsync(peticion).ConfigureAwait(false))
+            {
+                string cuerpo = respuesta.Content == null ? string.Empty : await respuesta.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (!respuesta.IsSuccessStatusCode)
+                {
+                    // 403/404/409/503: el Message de la API tal cual
+                    throw ErroresApiReparto.Excepcion((int)respuesta.StatusCode, cuerpo, MENSAJE_SIN_PERMISO_VUELVE);
+                }
+                return string.IsNullOrWhiteSpace(cuerpo) ? null : JsonConvert.DeserializeObject<EnvioVuelveModel>(cuerpo);
+            }
+        }
 
         private async Task<DecisionReenvioModel> PostDecision(string ruta, string cuerpoPeticion)
         {

@@ -96,6 +96,77 @@ namespace ControlesUsuario.Tests
             Assert.AreEqual("EnviosAgencias/Devueltos?empresa=1&pedido=925137", ServicioEnviosDevueltos.RutaDevueltosDelPedido("1  ", 925137));
         }
 
+        // ===== Sugerencia 1552: «vuelve» y lo apuntado para cuando llegue =====
+
+        [TestMethod]
+        public void Rutas_Sugerencia1552()
+        {
+            Assert.AreEqual("EnviosAgencias/Devueltos?empresa=1&soloVuelven=true", ServicioEnviosDevueltos.RutaDevueltosQueVuelven("1  "));
+            Assert.AreEqual("EnviosAgencias/Incidentados/Decisiones?empresa=1", ServicioEnviosDevueltos.RutaIncidentadosConDecision("1  "));
+            Assert.AreEqual("EnviosAgencias/251300/Vuelve", ServicioEnviosDevueltos.RutaVuelve(251300));
+        }
+
+        [TestMethod]
+        public void ExcepcionDeRespuesta_403ConMotivoDeLaApi_SeEnsennaTalCual()
+        {
+            Exception ex = ServicioEnviosDevueltos.ExcepcionDeRespuesta(HttpStatusCode.Forbidden,
+                "{\"Message\":\"Solo pueden decidir quien hizo el pedido, su vendedor, Almacén, Administración, Dirección o Informática.\"}");
+
+            Assert.IsInstanceOfType(ex, typeof(UnauthorizedAccessException));
+            Assert.AreEqual("Solo pueden decidir quien hizo el pedido, su vendedor, Almacén, Administración, Dirección o Informática.", ex.Message);
+        }
+
+        [TestMethod]
+        public void ApiSinDecisionesDeIncidentados_404y400()
+        {
+            Assert.IsTrue(ServicioEnviosDevueltos.EsApiSinDecisionesDeIncidentados(HttpStatusCode.NotFound));
+            Assert.IsTrue(ServicioEnviosDevueltos.EsApiSinDecisionesDeIncidentados(HttpStatusCode.BadRequest));
+            Assert.IsFalse(ServicioEnviosDevueltos.EsApiSinDecisionesDeIncidentados(HttpStatusCode.OK));
+            Assert.IsFalse(ServicioEnviosDevueltos.EsApiSinDecisionesDeIncidentados(HttpStatusCode.InternalServerError));
+        }
+
+        [TestMethod]
+        public void TextoVuelve_ConQuienYCuando()
+        {
+            var d = new EnvioDevueltoModel { Vuelve = true, UsuarioVuelve = "Aida ", FechaVuelve = new DateTime(2026, 12, 2, 10, 30, 0) };
+
+            Assert.AreEqual("Vuelve (marcado por Aida el 02/12)", d.TextoVuelve);
+            Assert.AreEqual("Vuelve", new EnvioDevueltoModel { Vuelve = true }.TextoVuelve);
+            Assert.AreEqual(string.Empty, new EnvioDevueltoModel().TextoVuelve);
+        }
+
+        [TestMethod]
+        public void TextoAlLlegar_SegunLaDecision()
+        {
+            Assert.AreEqual(string.Empty, new EnvioDevueltoModel { Decision = EnvioDevueltoModel.SIN_DECIDIR }.TextoAlLlegar);
+            Assert.AreEqual("Abonar", new EnvioDevueltoModel { Decision = EnvioDevueltoModel.ABONAR }.TextoAlLlegar);
+            Assert.AreEqual("Volver a enviar: envío 251400", new EnvioDevueltoModel { Decision = EnvioDevueltoModel.REENVIAR, EnvioNuevo = 251400 }.TextoAlLlegar);
+        }
+
+        [TestMethod]
+        public void TextoIncidentadoAlLlegar_JuntaVuelveYDecision()
+        {
+            Assert.AreEqual("Vuelve · Abonar", new EnvioDevueltoModel { Vuelve = true, Decision = EnvioDevueltoModel.ABONAR }.TextoIncidentadoAlLlegar);
+            Assert.AreEqual("Vuelve · sin decidir", new EnvioDevueltoModel { Vuelve = true }.TextoIncidentadoAlLlegar);
+            Assert.AreEqual("Volver a enviar: envío 251400",
+                new EnvioDevueltoModel { Decision = EnvioDevueltoModel.REENVIAR, EnvioNuevo = 251400 }.TextoIncidentadoAlLlegar);
+            Assert.AreEqual(string.Empty, new EnvioDevueltoModel().TextoIncidentadoAlLlegar);
+        }
+
+        [TestMethod]
+        public void DetalleAlLlegar_QuienMarcoYQuienDecidio()
+        {
+            var d = new EnvioDevueltoModel
+            {
+                Vuelve = true, UsuarioVuelve = "Aida", FechaVuelve = new DateTime(2026, 12, 2, 10, 30, 0),
+                Decision = EnvioDevueltoModel.ABONAR, UsuarioDecision = "Carlos", FechaDecision = new DateTime(2026, 12, 2, 11, 0, 0)
+            };
+
+            StringAssert.Contains(d.DetalleAlLlegar, "Vuelve al almacén: marcado por Aida el 02/12/2026 10:30.");
+            StringAssert.Contains(d.DetalleAlLlegar, "Al llegar: Abonar (apuntado por Carlos el 02/12/2026 11:00).");
+            Assert.IsNull(new EnvioDevueltoModel().DetalleAlLlegar);
+        }
+
         private static (DecisorEnviosDevueltos decisor, IServicioEnviosDevueltos servicio, IServicioDialogos dialogos, List<Exception> registrados, List<bool> ocupado) Decisor()
         {
             var servicio = A.Fake<IServicioEnviosDevueltos>();

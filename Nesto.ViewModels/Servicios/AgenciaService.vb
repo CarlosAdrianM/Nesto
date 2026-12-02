@@ -1149,8 +1149,21 @@ Public Class AgenciaService
         Return cuerpo
     End Function
 
+    ' Sugerencia 1552: en Devueltos solo lo que vuelve (devueltos e incidentados marcados «vuelve»).
     Public Function CargarListaDevueltos(empresa As String) As Task(Of List(Of EnvioDevueltoModel)) Implements IAgenciaService.CargarListaDevueltos
-        Return ServicioDevueltos().Cargar(empresa)
+        Return ServicioDevueltos().CargarQueVuelven(empresa)
+    End Function
+
+    Public Function CargarIncidentadosConDecision(empresa As String) As Task(Of List(Of EnvioDevueltoModel)) Implements IAgenciaService.CargarIncidentadosConDecision
+        Return ServicioDevueltos().CargarIncidentadosConDecision(empresa)
+    End Function
+
+    Public Function MarcarVuelveEnvio(numeroEnvio As Integer) As Task(Of EnvioVuelveModel) Implements IAgenciaService.MarcarVuelveEnvio
+        Return ServicioDevueltos().MarcarVuelve(numeroEnvio)
+    End Function
+
+    Public Function QuitarVuelveEnvio(numeroEnvio As Integer) As Task(Of EnvioVuelveModel) Implements IAgenciaService.QuitarVuelveEnvio
+        Return ServicioDevueltos().QuitarVuelve(numeroEnvio)
     End Function
 
     Friend Shared Function RutaHaVuelto(numeroEnvio As Integer) As String

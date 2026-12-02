@@ -142,6 +142,10 @@ Public Class AgenciasViewModel
         CargarDevueltosCommand = New RelayCommand(AddressOf OnCargarDevueltos)
         ' NestoAPI#870: «Ya está aquí» (la caja del devuelto ha vuelto a Algete)
         YaEstaAquiDevueltoCommand = New RelayCommand(AddressOf OnYaEstaAquiDevuelto, AddressOf CanYaEstaAquiDevuelto)
+        ' Sugerencia 1552: en Incidentados, «vuelve» y lo que se hará al llegar (los mismos Reenviar/Abonar que Devueltos)
+        VuelveIncidentadoCommand = New RelayCommand(AddressOf OnVuelveIncidentado, Function() IncidentadoSeleccionado IsNot Nothing)
+        ReenviarIncidentadoCommand = New RelayCommand(AddressOf OnReenviarIncidentado, AddressOf CanDecidirIncidentado)
+        AbonarIncidentadoCommand = New RelayCommand(AddressOf OnAbonarIncidentado, AddressOf CanDecidirIncidentado)
         cmdCargarRetrasados = New RelayCommand(AddressOf CargarRetrasados)
         cmdPegarCodigoBarras = New RelayCommand(AddressOf OnPegarCodigoBarras, AddressOf CanPegarCodigoBarras)
         CopiarNumeroPedidoCommand = New RelayCommand(AddressOf OnCopiarNumeroPedido, AddressOf CanCopiarNumeroPedido)
@@ -1283,6 +1287,7 @@ Public Class AgenciasViewModel
                 AnularRecogidaCommand?.NotifyCanExecuteChanged() ' Carlos 20/11/26
                 VerPruebaEntregaCommand?.NotifyCanExecuteChanged() ' Nesto#571
                 AnularEnvioRepartoPropioCommand?.NotifyCanExecuteChanged() ' Novedades 1162
+                NotificarIncidentadoSeleccionado() ' Sugerencia 1552
 
                 ' Nesto#418/#422: el menú contextual de copiar depende del envío seleccionado.
                 If Not IsNothing(CopiarNumeroPedidoCommand) Then
@@ -1714,7 +1719,7 @@ Public Class AgenciasViewModel
             End If
             ' #387: Incidentados = todos los Estado=3 de la empresa, sin filtro de fecha ni agencia.
             If PestannaNombre = Pestannas.INCIDENTADOS AndAlso Not IsNothing(empresaSeleccionada) Then
-                listaIncidentados = _servicio.CargarListaIncidentados(empresaSeleccionada.Número)
+                Dim unusedIncidentados = CargarIncidentados() ' Sugerencia 1552: con lo apuntado para cuando llegue
             End If
             ' NestoAPI#699: Devueltos = devueltos e incidentados de 60 días con su decisión.
             If PestannaNombre = Pestannas.DEVUELTOS AndAlso Not IsNothing(empresaSeleccionada) Then
@@ -4320,7 +4325,7 @@ Public Class AgenciasViewModel
             Dim resultado = Await _servicio.ActualizarSeguimientoEnvio(numero)
             ' Recargamos la lista activa para que el envío refleje (o salga de) su nuevo estado.
             If PestannaNombre = Pestannas.INCIDENTADOS AndAlso Not IsNothing(empresaSeleccionada) Then
-                listaIncidentados = _servicio.CargarListaIncidentados(empresaSeleccionada.Número)
+                Await CargarIncidentados()
             ElseIf PestannaNombre = Pestannas.TRAMITADOS AndAlso Not IsNothing(empresaSeleccionada) AndAlso Not IsNothing(agenciaSeleccionada) Then
                 listaEnviosTramitados = _servicio.CargarListaEnviosTramitados(empresaSeleccionada.Número, agenciaSeleccionada.Numero, fechaFiltro)
             ElseIf PestannaNombre = Pestannas.RETRASADOS Then
@@ -4800,7 +4805,7 @@ Public Class AgenciasViewModel
         Dim recargado As EnviosAgencia = Nothing
         Try
             If PestannaNombre = Pestannas.INCIDENTADOS AndAlso Not IsNothing(empresaSeleccionada) Then
-                listaIncidentados = _servicio.CargarListaIncidentados(empresaSeleccionada.Número)
+                Await CargarIncidentados()
                 recargado = listaIncidentados?.FirstOrDefault(Function(e) e.Numero = envio.Numero)
             ElseIf PestannaNombre = Pestannas.TRAMITADOS AndAlso Not IsNothing(empresaSeleccionada) AndAlso Not IsNothing(agenciaSeleccionada) Then
                 listaEnviosTramitados = _servicio.CargarListaEnviosTramitados(empresaSeleccionada.Número, agenciaSeleccionada.Numero, fechaFiltro)
@@ -5108,6 +5113,190 @@ Public Class AgenciasViewModel
         Dim resultado As ResultadoDecisionDevuelto = Await DecisorDevueltos("AgenciasViewModel.AbonarDevueltoSeleccionado").Abonar(DevueltoSeleccionado)
         If resultado = ResultadoDecisionDevuelto.Decidido Then
             Await CargarDevueltos()
+        End If
+    End Function
+
+    ' ===== Sugerencia 1552 (Aida, 02/12/26): Incidentados con «vuelve» y lo que se hará al llegar =====
+    ' Logística marca que un incidentado vuelve (sale entonces en Devueltos) y apunta ya qué hacer cuando llegue, con los mismos
+    ' Reenviar/Abonar de Devueltos (DecisorEnviosDevueltos). Los datos vienen de GET api/EnviosAgencias/Incidentados/Decisiones;
+    ' con una API que no lo tiene (404) o sin el script (400) la pestaña queda como antes: sin columna ni botones. Los permisos los
+    ' garantiza la API (403 con su texto): aquí no se deshabilita nada por grupo.
+
+    Private _decisionesIncidentados As Dictionary(Of Integer, EnvioDevueltoModel)
+
+    Private _hayDecisionesIncidentados As Boolean
+    ''' <summary>La API da lo apuntado de los incidentados: se ven la columna «Al llegar» y los botones.</summary>
+    Public Property HayDecisionesIncidentados As Boolean
+        Get
+            Return _hayDecisionesIncidentados
+        End Get
+        Private Set(value As Boolean)
+            Dim unused = SetProperty(_hayDecisionesIncidentados, value)
+        End Set
+    End Property
+
+    ''' <summary>La fila de Incidentados/Decisiones del envío seleccionado en Incidentados (Nothing sin datos de la API).</summary>
+    Public ReadOnly Property IncidentadoSeleccionado As EnvioDevueltoModel
+        Get
+            Dim decision As EnvioDevueltoModel = Nothing
+            If envioActual Is Nothing OrElse _decisionesIncidentados Is Nothing OrElse
+                    Not _decisionesIncidentados.TryGetValue(envioActual.Numero, decision) Then
+                Return Nothing
+            End If
+            Return decision
+        End Get
+    End Property
+
+    ' VB toma las comillas tipográficas por comillas de cadena: van con ChrW.
+    Friend Const TEXTO_QUITAR_VUELVE As String = "Quitar " & ChrW(&H201C) & "vuelve" & ChrW(&H201D)
+
+    ''' <summary>«Vuelve al almacén» o, si ya está marcado, «Quitar “vuelve”».</summary>
+    Public ReadOnly Property TextoBotonVuelve As String
+        Get
+            Return If(IncidentadoSeleccionado IsNot Nothing AndAlso IncidentadoSeleccionado.Vuelve, TEXTO_QUITAR_VUELVE, "Vuelve al almacén")
+        End Get
+    End Property
+
+    Public ReadOnly Property AyudaBotonVuelve As String
+        Get
+            Return If(IncidentadoSeleccionado IsNot Nothing AndAlso IncidentadoSeleccionado.Vuelve,
+                      "Quita la marca: deja de salir en Devueltos mientras la agencia no lo devuelva. Lo apuntado para cuando llegue se mantiene.",
+                      "La agencia nos trae este envío de vuelta: pasa a salir en Devueltos, donde Almacén verá qué hacer cuando llegue.")
+        End Get
+    End Property
+
+    Public Property VuelveIncidentadoCommand As RelayCommand
+    Public Property ReenviarIncidentadoCommand As RelayCommand
+    Public Property AbonarIncidentadoCommand As RelayCommand
+
+    Private Function CanDecidirIncidentado() As Boolean
+        Return IncidentadoSeleccionado IsNot Nothing AndAlso IncidentadoSeleccionado.SinDecidir
+    End Function
+
+    Private Sub NotificarIncidentadoSeleccionado()
+        OnPropertyChanged(NameOf(IncidentadoSeleccionado))
+        OnPropertyChanged(NameOf(TextoBotonVuelve))
+        OnPropertyChanged(NameOf(AyudaBotonVuelve))
+        VuelveIncidentadoCommand?.NotifyCanExecuteChanged()
+        ReenviarIncidentadoCommand?.NotifyCanExecuteChanged()
+        AbonarIncidentadoCommand?.NotifyCanExecuteChanged()
+    End Sub
+
+    ''' <summary>
+    ''' Carga los incidentados y lo apuntado de cada uno (si la API lo tiene) antes de enseñarlos, para que la rejilla pinte ya la
+    ''' columna «Al llegar». <paramref name="numeroASeleccionar"/>: el envío que se deja seleccionado si sigue en la lista.
+    ''' </summary>
+    Friend Async Function CargarIncidentados(Optional numeroASeleccionar As Integer? = Nothing) As Task
+        If empresaSeleccionada Is Nothing Then
+            Return
+        End If
+        Dim lista As ObservableCollection(Of EnviosAgencia) = _servicio.CargarListaIncidentados(empresaSeleccionada.Número)
+        Dim decisiones As List(Of EnvioDevueltoModel) = Nothing
+        Dim excepcion As Exception = Nothing
+        Try
+            decisiones = Await _servicio.CargarIncidentadosConDecision(empresaSeleccionada.Número)
+        Catch ex As Exception
+            excepcion = ex ' la pestaña sigue como antes, sin la columna
+        End Try
+        AplicarDecisionesIncidentados(lista, decisiones)
+        listaIncidentados = lista
+        If numeroASeleccionar.HasValue Then
+            Dim fila As EnviosAgencia = lista?.FirstOrDefault(Function(e) e IsNot Nothing AndAlso e.Numero = numeroASeleccionar.Value)
+            If fila IsNot Nothing Then
+                envioActual = fila
+            End If
+        End If
+        NotificarIncidentadoSeleccionado()
+        If excepcion IsNot Nothing Then
+            Await RegistrarErrorAgenciaEnElmah(excepcion, "AgenciasViewModel.CargarIncidentados")
+        End If
+    End Function
+
+    ''' <summary>Rellena «Al llegar» de cada fila con lo que dice la API (Nothing: la API no lo tiene y no se enseña nada).</summary>
+    Friend Sub AplicarDecisionesIncidentados(lista As IEnumerable(Of EnviosAgencia), decisiones As List(Of EnvioDevueltoModel))
+        If decisiones Is Nothing Then
+            _decisionesIncidentados = Nothing
+            HayDecisionesIncidentados = False
+        Else
+            _decisionesIncidentados = New Dictionary(Of Integer, EnvioDevueltoModel)
+            For Each d As EnvioDevueltoModel In decisiones.Where(Function(x) x IsNot Nothing)
+                _decisionesIncidentados(d.Numero) = d
+            Next
+            HayDecisionesIncidentados = True
+        End If
+        If lista Is Nothing Then
+            Return
+        End If
+        For Each envio As EnviosAgencia In lista.Where(Function(e) e IsNot Nothing)
+            Dim decision As EnvioDevueltoModel = Nothing
+            If _decisionesIncidentados IsNot Nothing Then
+                Dim unused = _decisionesIncidentados.TryGetValue(envio.Numero, decision)
+            End If
+            envio.TextoAlLlegar = decision?.TextoIncidentadoAlLlegar
+            envio.DetalleAlLlegar = decision?.DetalleAlLlegar
+            envio.MarcadoVuelve = decision IsNot Nothing AndAlso decision.Vuelve
+        Next
+    End Sub
+
+    Private Async Sub OnVuelveIncidentado()
+        Await MarcarOQuitarVuelveIncidentado()
+    End Sub
+
+    Private Async Sub OnReenviarIncidentado()
+        Await ReenviarIncidentadoSeleccionado()
+    End Sub
+
+    Private Async Sub OnAbonarIncidentado()
+        Await AbonarIncidentadoSeleccionado()
+    End Sub
+
+    ''' <summary>«Vuelve al almacén» (POST …/Vuelve) o «Quitar “vuelve”» (DELETE): enseña el Mensaje de la API y refresca la lista.</summary>
+    Friend Async Function MarcarOQuitarVuelveIncidentado() As Task
+        Dim incidentado As EnvioDevueltoModel = IncidentadoSeleccionado
+        If incidentado Is Nothing Then
+            Return
+        End If
+        Dim numero As Integer = incidentado.Numero
+        Dim quitar As Boolean = incidentado.Vuelve
+        Dim titulo As String = If(quitar, TEXTO_QUITAR_VUELVE, "Vuelve al almacén")
+        Dim respuesta As EnvioVuelveModel = Nothing
+        Dim excepcion As Exception = Nothing
+        Try
+            EstaOcupado = True
+            respuesta = If(quitar, Await _servicio.QuitarVuelveEnvio(numero), Await _servicio.MarcarVuelveEnvio(numero))
+        Catch ex As Exception
+            excepcion = ex
+        Finally
+            EstaOcupado = False
+        End Try
+        If excepcion IsNot Nothing Then
+            ' 403/404/409/503: el Message de la API tal cual
+            _dialogService.ShowError(excepcion.Message)
+            If TypeOf excepcion IsNot ApiRepartoException Then
+                Await RegistrarErrorAgenciaEnElmah(excepcion, "AgenciasViewModel.MarcarOQuitarVuelveIncidentado")
+            End If
+            Return
+        End If
+        _dialogService.ShowNotification(titulo, If(String.IsNullOrWhiteSpace(respuesta?.Mensaje),
+            If(quitar, $"Quitada la marca «vuelve» del envío {numero}.", $"Envío {numero} marcado: vuelve al almacén."), respuesta.Mensaje))
+        Await CargarIncidentados(numero)
+    End Function
+
+    ''' <summary>«El cliente lo sigue queriendo: volver a enviar…» sobre un incidentado (el mismo paso que en Devueltos).</summary>
+    Friend Async Function ReenviarIncidentadoSeleccionado() As Task
+        Dim incidentado As EnvioDevueltoModel = IncidentadoSeleccionado
+        Dim resultado As ResultadoDecisionDevuelto = Await DecisorDevueltos("AgenciasViewModel.ReenviarIncidentadoSeleccionado").Reenviar(incidentado)
+        If resultado = ResultadoDecisionDevuelto.Decidido Then
+            Await CargarIncidentados(incidentado.Numero)
+        End If
+    End Function
+
+    ''' <summary>«No lo quiere: abonar» sobre un incidentado (el mismo paso que en Devueltos).</summary>
+    Friend Async Function AbonarIncidentadoSeleccionado() As Task
+        Dim incidentado As EnvioDevueltoModel = IncidentadoSeleccionado
+        Dim resultado As ResultadoDecisionDevuelto = Await DecisorDevueltos("AgenciasViewModel.AbonarIncidentadoSeleccionado").Abonar(incidentado)
+        If resultado = ResultadoDecisionDevuelto.Decidido Then
+            Await CargarIncidentados(incidentado.Numero)
         End If
     End Function
 

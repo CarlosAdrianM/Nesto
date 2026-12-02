@@ -17,6 +17,18 @@ Namespace Nesto.Models
         ''' </summary>
         <JsonIgnore>
         Public Property EntregaIncompleta As Boolean
+
+        ''' <summary>
+        ''' Sugerencia 1552: la columna «Al llegar» de Agencias › Incidentados («Vuelve · Abonar», «Volver a enviar: envío N»…) y su
+        ''' tooltip. Los rellena la pantalla con GET api/EnviosAgencias/Incidentados/Decisiones; con una API anterior quedan vacíos.
+        ''' Solo de pantalla: no viajan a la API.
+        ''' </summary>
+        <JsonIgnore>
+        Public Property TextoAlLlegar As String
+        <JsonIgnore>
+        Public Property DetalleAlLlegar As String
+        <JsonIgnore>
+        Public Property MarcadoVuelve As Boolean
     End Class
 
 End Namespace

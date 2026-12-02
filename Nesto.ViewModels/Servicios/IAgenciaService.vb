@@ -98,8 +98,16 @@ Public Interface IAgenciaService
     ' { Motivo }). Lanza ControlesUsuario.Services.ApiRepartoException con el mensaje de la API (404 no es una recogida, 409 ya recogida…).
     Function AnularRecogida(pedido As Integer, motivo As String) As Task(Of ControlesUsuario.Services.AnulacionRecogidaModel)
     ' NestoAPI#699 (corte 2): los envíos devueltos e incidentados de los últimos 60 días con su decisión (GET api/EnviosAgencias/
-    ' Devueltos). Lanza con el motivo del servidor (p. ej. falta el script de la tabla).
+    ' Devueltos). Lanza con el motivo del servidor (p. ej. falta el script de la tabla). Sugerencia 1552: solo los que vuelven
+    ' (soloVuelven=true: devueltos e incidentados marcados «vuelve»); una API anterior lo ignora y devuelve todos.
     Function CargarListaDevueltos(empresa As String) As Task(Of List(Of EnvioDevueltoModel))
+    ' Sugerencia 1552: cada incidentado con su marca «vuelve» y lo apuntado para cuando llegue (GET api/EnviosAgencias/
+    ' Incidentados/Decisiones). Nothing si la API todavía no lo tiene (404) o le falta el script (400).
+    Function CargarIncidentadosConDecision(empresa As String) As Task(Of List(Of EnvioDevueltoModel))
+    ' Sugerencia 1552: «Vuelve al almacén» (POST api/EnviosAgencias/{id}/Vuelve) y «Quitar “vuelve”» (DELETE). Lanzan
+    ' ApiRepartoException con el Message de la API tal cual (403/404/409/503).
+    Function MarcarVuelveEnvio(numeroEnvio As Integer) As Task(Of EnvioVuelveModel)
+    Function QuitarVuelveEnvio(numeroEnvio As Integer) As Task(Of EnvioVuelveModel)
     ' NestoAPI#699: el cliente lo sigue queriendo: envío nuevo del mismo pedido (POST api/EnviosAgencias/{id}/Reenviar).
     Function ReenviarEnvioDevuelto(numeroEnvio As Integer, peticion As ReenvioEnvioPeticion) As Task(Of DecisionReenvioModel)
     ' NestoAPI#699: el cliente no lo quiere: solo se apunta; el abono, con Copiar factura (POST api/EnviosAgencias/{id}/Abonar).

@@ -6,9 +6,12 @@
     xmlns:local="clr-namespace:Nesto.Views"
     xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
     xmlns:vm="clr-namespace:Nesto.ViewModels;assembly=ViewModels"
-    xmlns:cub="clr-namespace:ControlesUsuario.Behaviors;assembly=ControlesUsuario">
+    xmlns:cub="clr-namespace:ControlesUsuario.Behaviors;assembly=ControlesUsuario"
+    xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario">
 
     <UserControl.Resources>
+        <!-- Sugerencia 1552: para enlazar la visibilidad de una columna de rejilla con el ViewModel -->
+        <controles:BindingProxy x:Key="ProxyAgencias" Data="{Binding}"/>
         <HierarchicalDataTemplate x:Key="templateTracking">
             <Border Style="{StaticResource bordeAzul}">
                 <StackPanel>
@@ -721,6 +724,20 @@
                         <Button Content="Cambiar dirección de entrega" MinWidth="120" Margin="3" Command="{Binding CambiarDireccionEntregaCommand}"
                                 ToolTip="Pide a la agencia que entregue el envío en otra dirección (conserva el número de envío y el reembolso)"/>
                     </StackPanel>
+                    <!-- Sugerencia 1552 (Aida, 02/12/26): marcar que el envío vuelve (sale en Devueltos) y apuntar ya qué hacer al llegar,
+                         con los mismos pasos que la pestaña Devueltos. Sin los datos de la API (API anterior o sin script), no se ve. -->
+                    <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDDDDD" BorderThickness="0,1,0,0" Margin="3,0,3,0"
+                            Visibility="{Binding HayDecisionesIncidentados, Converter={StaticResource BoolToVisAvisos}}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="Cuando llegue:" Foreground="Gray" VerticalAlignment="Center" Margin="6,0"/>
+                            <Button Content="{Binding TextoBotonVuelve}" MinWidth="120" Margin="3" Command="{Binding VuelveIncidentadoCommand}"
+                                    ToolTip="{Binding AyudaBotonVuelve}"/>
+                            <Button Content="El cliente lo sigue queriendo: volver a enviar…" MinWidth="120" Margin="3" Command="{Binding ReenviarIncidentadoCommand}"
+                                    ToolTip="Crea ya un envío nuevo del mismo pedido, sin abono, sin picking y sin factura. Podrá corregir la dirección. La etiqueta se imprime cuando llegue la caja; si la agencia acaba entregando este, el reenvío se anula solo."/>
+                            <Button Content="No lo quiere: abonar" MinWidth="120" Margin="3" Command="{Binding AbonarIncidentadoCommand}"
+                                    ToolTip="Lo deja apuntado para abonar cuando llegue. El abono se hace con Copiar factura, como siempre."/>
+                        </StackPanel>
+                    </Border>
                     <DataGrid cub:CopiarCeldaDataGrid.Activo="True" ItemsSource="{Binding listaIncidentados}" SelectedItem="{Binding envioActual}" AutoGenerateColumns="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ColumnWidth="*" CanUserAddRows="False" IsReadOnly="True">
                         <i:Interaction.Triggers>
                             <i:EventTrigger EventName="MouseDoubleClick">
@@ -761,6 +778,21 @@
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Setter Property="Foreground" Value="#B34700"/>
                                         <Setter Property="ToolTip" Value="{Binding DetalleEstado}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <!-- Sugerencia 1552: lo apuntado para cuando llegue y si está marcado «vuelve» -->
+                            <DataGridTextColumn Header="Al llegar" Binding="{Binding TextoAlLlegar}" Width="Auto"
+                                                Visibility="{Binding Data.HayDecisionesIncidentados, Source={StaticResource ProxyAgencias}, Converter={StaticResource BoolToVisAvisos}}">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="ToolTip" Value="{Binding DetalleAlLlegar}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MarcadoVuelve}" Value="True">
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                <Setter Property="Foreground" Value="#1565C0"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
@@ -839,6 +871,15 @@
                             <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=d}" Width="Auto"/>
                             <DataGridTextColumn Header="Agencia" Binding="{Binding NombreAgencia}" Width="Auto"/>
                             <DataGridTextColumn Header="Estado" Binding="{Binding TextoEstado}" Width="Auto"/>
+                            <!-- Sugerencia 1552: el incidentado que Logística ha marcado «vuelve», quién y cuándo -->
+                            <DataGridTextColumn Header="Vuelve" Binding="{Binding TextoVuelve}" Width="Auto">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#1565C0"/>
+                                        <Setter Property="ToolTip" Value="{Binding DetalleAlLlegar}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                             <DataGridTextColumn Header="Motivo" Binding="{Binding DetalleEstado}" Width="*">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
@@ -847,9 +888,12 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTextColumn Header="Decisión" Binding="{Binding TextoDecision}" Width="*">
+                            <!-- Sugerencia 1552: lo que mira Almacén al llegar la caja; la decisión apuntada, bien visible -->
+                            <DataGridTextColumn Header="Qué hacer al llegar" Binding="{Binding TextoDecision}" Width="*">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="Foreground" Value="#1565C0"/>
                                         <Setter Property="ToolTip">
                                             <Setter.Value>
                                                 <TextBlock>
@@ -858,6 +902,12 @@
                                                 </TextBlock>
                                             </Setter.Value>
                                         </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SinDecidir}" Value="True">
+                                                <Setter Property="Foreground" Value="Gray"/>
+                                                <Setter Property="FontWeight" Value="Normal"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
