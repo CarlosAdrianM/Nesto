@@ -131,27 +131,105 @@ namespace PedidoVentaTests
                 "{\"error\":{\"code\":\"PEDIDO_JUSTIFICA_INSCRIPCIONES_EVENTO\",\"message\":\"¿Quiere seguir?\"}}", 930001), typeof(InscripcionesEventoAnularException));
         }
 
-        [TestMethod]
-        public void LaLista_QuitaElPedidoBorrado_YDejaDeElegirlo()
+        private (ListaPedidosVentaViewModel lista, IServicioNavegacion navegacion) ListaCon(params int[] numeros)
         {
             var servicioLista = A.Fake<IPedidoVentaService>();
             var navegacion = A.Fake<IServicioNavegacion>();
             var lista = new ListaPedidosVentaViewModel(A.Fake<IConfiguracion>(), servicioLista, messenger, A.Fake<IServicioDialogos>(), A.Fake<IServicioNavegacion>());
             lista.NavegacionAmbito = navegacion;
-            A.CallTo(() => servicioLista.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._)).Returns(new ObservableCollection<ResumenPedido>
-            {
-                new ResumenPedido { empresa = "1", numero = 930001 },
-                new ResumenPedido { empresa = "1", numero = 930002 }
-            });
+            A.CallTo(() => servicioLista.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._)).Returns(
+                new ObservableCollection<ResumenPedido>(numeros.Select(n => new ResumenPedido { empresa = "1", numero = n, cliente = "1000" + n % 2 })));
             lista.cmdCargarListaPedidos.Execute(null);
-            lista.ListaPedidos.ElementoSeleccionado = lista.ListaPedidos.Lista.First();
+            return (lista, navegacion);
+        }
+
+        private static int[] Numeros(ObservableCollection<IFiltrableItem> coleccion) =>
+            coleccion.Cast<ResumenPedido>().Select(p => p.numero).ToArray();
+
+        private static void Elegir(ListaPedidosVentaViewModel lista, int numero) =>
+            lista.ListaPedidos.ElementoSeleccionado = lista.ListaPedidos.Lista.Cast<ResumenPedido>().Single(p => p.numero == numero);
+
+        [TestMethod]
+        public void LaLista_QuitaElPedidoBorrado_YEligeElSiguiente()
+        {
+            var (lista, navegacion) = ListaCon(930001, 930002, 930003);
+            Elegir(lista, 930001);
 
             messenger.Send(new PedidoBorradoMensaje("1", 930001));
 
-            CollectionAssert.AreEqual(new[] { 930002 }, lista.ListaPedidos.Lista.Cast<ResumenPedido>().Select(p => p.numero).ToArray());
+            CollectionAssert.AreEqual(new[] { 930002, 930003 }, Numeros(lista.ListaPedidos.Lista));
             Assert.IsFalse(lista.ListaPedidos.ListaOriginal.Cast<ResumenPedido>().Any(p => p.numero == 930001));
+            Assert.AreEqual(930002, ((ResumenPedido)lista.ListaPedidos.ElementoSeleccionado).numero, "Sugerencia 1558: se elige el siguiente");
+            A.CallTo(() => navegacion.RequestNavigate("DetallePedidoRegion", "DetallePedidoView", A<ParametrosNavegacion>.That.Matches(
+                p => p.GetValue<ResumenPedido>("resumenPedidoParameter").numero == 930002))).MustHaveHappened();
+        }
+
+        [TestMethod]
+        public void LaLista_SiEraElUltimo_EligeElAnterior()
+        {
+            var (lista, _) = ListaCon(930001, 930002, 930003);
+            Elegir(lista, 930003);
+
+            messenger.Send(new PedidoBorradoMensaje("1", 930003));
+
+            CollectionAssert.AreEqual(new[] { 930001, 930002 }, Numeros(lista.ListaPedidos.Lista));
+            Assert.AreEqual(930002, ((ResumenPedido)lista.ListaPedidos.ElementoSeleccionado).numero);
+        }
+
+        [TestMethod]
+        public void LaLista_SiSeQuedaVacia_DejaElDetalleLimpio_SinAbrirElPedidoVacio()
+        {
+            var (lista, navegacion) = ListaCon(930001);
+            Elegir(lista, 930001);
+            Fake.ClearRecordedCalls(navegacion);
+
+            messenger.Send(new PedidoBorradoMensaje("1", 930001));
+
+            Assert.AreEqual(0, lista.ListaPedidos.Lista.Count);
             Assert.IsNull(lista.ListaPedidos.ElementoSeleccionado);
             A.CallTo(() => navegacion.QuitarVistas("DetallePedidoRegion")).MustHaveHappened();
+            A.CallTo(() => navegacion.RequestNavigate(A<string>._, A<string>._, A<ParametrosNavegacion>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public void LaLista_RespetaElFiltro_EligeElSiguienteDeLoQueSeVe()
+        {
+            // 930001 y 930003 son del cliente 10001; 930002, del 10000: con el filtro «10001» se ven 930001 y 930003
+            var (lista, _) = ListaCon(930001, 930002, 930003);
+            lista.ListaPedidos.Filtro = "10001";
+            CollectionAssert.AreEqual(new[] { 930001, 930003 }, Numeros(lista.ListaPedidos.Lista), "Preparación del filtro");
+            Elegir(lista, 930001);
+
+            messenger.Send(new PedidoBorradoMensaje("1", 930001));
+
+            Assert.AreEqual(930003, ((ResumenPedido)lista.ListaPedidos.ElementoSeleccionado).numero, "No salta al 930002, que el filtro esconde");
+            CollectionAssert.AreEqual(new[] { 930003 }, Numeros(lista.ListaPedidos.Lista));
+            CollectionAssert.AreEqual(new[] { 930002, 930003 }, Numeros(lista.ListaPedidos.ListaOriginal));
+        }
+
+        [TestMethod]
+        public void LaLista_SiElBorradoNoEraElElegido_NoCambiaLaSeleccion()
+        {
+            var (lista, _) = ListaCon(930001, 930002, 930003);
+            Elegir(lista, 930003);
+
+            messenger.Send(new PedidoBorradoMensaje("1", 930001));
+
+            Assert.AreEqual(930003, ((ResumenPedido)lista.ListaPedidos.ElementoSeleccionado).numero);
+            CollectionAssert.AreEqual(new[] { 930002, 930003 }, Numeros(lista.ListaPedidos.Lista));
+        }
+
+        [TestMethod]
+        public void PedidoAElegirTrasBorrar_Pura()
+        {
+            var a = new ResumenPedido { empresa = "1", numero = 1 };
+            var b = new ResumenPedido { empresa = "1", numero = 2 };
+            Func<IFiltrableItem, bool> esA = i => i == a;
+            Assert.AreSame(b, ListaPedidosVentaViewModel.PedidoAElegirTrasBorrar(new ObservableCollection<IFiltrableItem> { a, b }, esA));
+            Assert.AreSame(b, ListaPedidosVentaViewModel.PedidoAElegirTrasBorrar(new ObservableCollection<IFiltrableItem> { b, a }, esA));
+            Assert.IsNull(ListaPedidosVentaViewModel.PedidoAElegirTrasBorrar(new ObservableCollection<IFiltrableItem> { a }, esA));
+            Assert.IsNull(ListaPedidosVentaViewModel.PedidoAElegirTrasBorrar(new ObservableCollection<IFiltrableItem> { b }, esA), "No estaba en lo que se ve");
+            Assert.IsNull(ListaPedidosVentaViewModel.PedidoAElegirTrasBorrar(null, esA));
         }
     }
 }

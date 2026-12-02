@@ -324,8 +324,10 @@ Public Class ListaPedidosVentaViewModel
     End Function
 
     ''' <summary>
-    ''' Novedades 1283: el pedido se ha borrado desde su detalle. Sale de la lista (y de la lista sin filtrar) y, si era el elegido, se
-    ''' deja de elegir y se cierra el detalle.
+    ''' Novedades 1283: el pedido se ha borrado desde su detalle. Sale de la lista (y de la lista sin filtrar) sin recargarla.
+    ''' Sugerencia 1558 (Carlos, 02/12/26): si era el elegido, se elige OTRO —el siguiente de la lista que se ve, con el filtro que
+    ''' haya, o el anterior si era el último— y el detalle carga ese; antes se quedaba el esqueleto vacío del pedido borrado. Si la
+    ''' lista se queda vacía, el detalle queda limpio, como cuando no hay ningún pedido elegido.
     ''' </summary>
     Friend Sub OnPedidoBorrado(mensaje As PedidoBorradoMensaje)
         If mensaje Is Nothing OrElse ListaPedidos Is Nothing Then
@@ -338,19 +340,55 @@ Public Class ListaPedidosVentaViewModel
                     String.Equals(resumen.empresa?.Trim(), mensaje.Empresa?.Trim(), StringComparison.OrdinalIgnoreCase)
             End Function
         Dim eraElElegido As Boolean = ListaPedidos.ElementoSeleccionado IsNot Nothing AndAlso esEse(ListaPedidos.ElementoSeleccionado)
-        For Each coleccion In {ListaPedidos.ListaOriginal, ListaPedidos.Lista}
-            If coleccion Is Nothing Then
-                Continue For
-            End If
+        ' Se elige el otro ANTES de quitar el borrado: si se quita primero, la rejilla deja la selección vacía y el detalle se
+        ' recargaría con el pedido vacío.
+        Dim otro As IFiltrableItem = If(eraElElegido, PedidoAElegirTrasBorrar(ListaPedidos.Lista, esEse), Nothing)
+        If eraElElegido AndAlso otro IsNot Nothing Then
+            ListaPedidos.ElementoSeleccionado = otro
+        End If
+        Dim colecciones = {ListaPedidos.ListaOriginal, ListaPedidos.ListaFijada, ListaPedidos.Lista}.
+            Where(Function(c) c IsNot Nothing).Distinct().ToList()
+        For Each coleccion In colecciones
             For Each item In coleccion.Where(esEse).ToList()
                 Dim unused = coleccion.Remove(item)
             Next
         Next
-        If eraElElegido Then
+        If eraElElegido AndAlso otro Is Nothing Then
             ListaPedidos.ElementoSeleccionado = Nothing
             NavegacionAmbito?.QuitarVistas("DetallePedidoRegion")
         End If
     End Sub
+
+    ''' <summary>
+    ''' PURA (sugerencia 1558). El pedido que se elige al borrar el elegido: el siguiente de la lista que se ve o, si era el último, el
+    ''' anterior. Nothing si no queda ninguno (o el borrado no estaba en la lista que se ve: entonces no hay «siguiente»).
+    ''' </summary>
+    Friend Shared Function PedidoAElegirTrasBorrar(listaVisible As IList(Of IFiltrableItem), esElBorrado As Func(Of IFiltrableItem, Boolean)) As IFiltrableItem
+        If listaVisible Is Nothing OrElse esElBorrado Is Nothing Then
+            Return Nothing
+        End If
+        Dim posicion As Integer = -1
+        For i = 0 To listaVisible.Count - 1
+            If esElBorrado(listaVisible(i)) Then
+                posicion = i
+                Exit For
+            End If
+        Next
+        If posicion < 0 Then
+            Return Nothing
+        End If
+        For i = posicion + 1 To listaVisible.Count - 1
+            If Not esElBorrado(listaVisible(i)) Then
+                Return listaVisible(i)
+            End If
+        Next
+        For i = posicion - 1 To 0 Step -1
+            If Not esElBorrado(listaVisible(i)) Then
+                Return listaVisible(i)
+            End If
+        Next
+        Return Nothing
+    End Function
 
     Private _navegacionAmbito As IServicioNavegacion
     Public Property NavegacionAmbito As IServicioNavegacion Implements IConAmbitoNavegacion.NavegacionAmbito
@@ -608,6 +646,12 @@ Public Class ListaPedidosVentaViewModel
         ' abierto dejaba su DataGrid + bindings + handlers vivos. Quitamos las vistas previas
         ' antes de la navegación nueva.
         NavegacionAmbito.QuitarVistas("DetallePedidoRegion")
+        ' Sugerencia 1558: sin pedido elegido no se abre el detalle (salía el esqueleto vacío, con sus bandas y botones sin pedido)
+        If IsNothing(ListaPedidos.ElementoSeleccionado) Then
+            ListaPedidosPendientes = New ObservableCollection(Of ResumenPedido)()
+            OnPropertyChanged(NameOf(TextoUnirPedido))
+            Return
+        End If
         NavegacionAmbito.RequestNavigate("DetallePedidoRegion", "DetallePedidoView", parameters)
         If Not IsNothing(ListaPedidos.ElementoSeleccionado) Then
             Dim resumenSeleccionado = CType(ListaPedidos.ElementoSeleccionado, ResumenPedido)
