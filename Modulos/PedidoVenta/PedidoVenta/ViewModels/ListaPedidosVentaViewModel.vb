@@ -286,6 +286,17 @@ Public Class ListaPedidosVentaViewModel
         TextoBusqueda = String.Empty
         EstaMostrandoBusqueda = False
     End Sub
+
+    ''' <summary>
+    ''' Lo que vuelve a enseñar la lista al desmarcar «Mostrar Sólo Pendientes», «Sólo Picking» o «Sólo Retenidos»: mis pedidos, o el
+    ''' resultado de la búsqueda mientras se está viendo (02/12/26: desmarcar una casilla enseñaba mis pedidos con el aviso de la
+    ''' búsqueda encima). Al marcarlas se filtra lo que hay en la lista, que en una búsqueda es su resultado.
+    ''' </summary>
+    Private ReadOnly Property ListaSinCasillas As ObservableCollection(Of IFiltrableItem)
+        Get
+            Return If(EstaMostrandoBusqueda AndAlso _resultadosBusqueda IsNot Nothing, _resultadosBusqueda, ListaPedidos.ListaOriginal)
+        End Get
+    End Property
 #End Region
 
 #Region "Propiedades"
@@ -381,7 +392,7 @@ Public Class ListaPedidosVentaViewModel
                 Dim unused = SetProperty(_mostrarSoloPendientes, value)
                 ListaPedidos.Lista = If(value,
                     New ObservableCollection(Of IFiltrableItem)(ListaPedidos.Lista.Where(Function(l) CType(l, ResumenPedido).tienePendientes)),
-                    ListaPedidos.ListaOriginal)
+                    ListaSinCasillas)
 
             End If
         End Set
@@ -397,7 +408,7 @@ Public Class ListaPedidosVentaViewModel
                 Dim unused = SetProperty(_mostrarSoloPicking, value)
                 ListaPedidos.Lista = If(value,
                     New ObservableCollection(Of IFiltrableItem)(ListaPedidos.Lista.Where(Function(l) CType(l, ResumenPedido).tienePicking)),
-                    ListaPedidos.ListaOriginal)
+                    ListaSinCasillas)
 
             End If
         End Set
@@ -414,7 +425,7 @@ Public Class ListaPedidosVentaViewModel
                 Dim unused = SetProperty(_mostrarSoloRetenidos, value)
                 ListaPedidos.Lista = If(value,
                     New ObservableCollection(Of IFiltrableItem)(ListaPedidos.Lista.Where(Function(l) CType(l, ResumenPedido).estaRetenido)),
-                    ListaPedidos.ListaOriginal)
+                    ListaSinCasillas)
 
             End If
         End Set

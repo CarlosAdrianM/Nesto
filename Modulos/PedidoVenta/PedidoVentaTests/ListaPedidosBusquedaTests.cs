@@ -216,6 +216,57 @@ namespace PedidoVentaTests
             CollectionAssert.AreEqual(new[] { 930001, 930002 }, NumerosEnLaLista());
         }
 
+        // 02/12/26 (regresión del commit 42253ac4): desmarcar una casilla de abajo con el resultado de la búsqueda en pantalla enseñaba mis
+        // pedidos con el aviso «Resultado de buscar…» encima. Las casillas filtran sobre el resultado y al desmarcarlas vuelve el resultado.
+        [DataTestMethod]
+        [DataRow("pendientes")]
+        [DataRow("picking")]
+        [DataRow("retenidos")]
+        public async Task CasillasDeAbajo_EnUnaBusqueda_FiltranSobreElResultado_YAlDesmarcarVuelveElResultado(string casilla)
+        {
+            ResultadoBuscarPedidos encontrados = Encontrados(931500, 931400);
+            var marcado = (ResumenPedido)encontrados.Pedidos[0];
+            marcado.tienePendientes = true;
+            marcado.tienePicking = true;
+            marcado.estaRetenido = true;
+            A.CallTo(() => servicio.BuscarPedidos(A<string>._, "garcía")).Returns(encontrados);
+            await Intro("garcía");
+
+            Marcar(casilla, true);
+            CollectionAssert.AreEqual(new[] { 931500 }, NumerosEnLaLista(), "Filtra sobre el resultado de la búsqueda");
+            Assert.IsTrue(vm.EstaMostrandoBusqueda);
+
+            Marcar(casilla, false);
+
+            CollectionAssert.AreEqual(new[] { 931500, 931400 }, NumerosEnLaLista(), "Vuelve el resultado, no mis pedidos");
+            Assert.IsTrue(vm.EstaMostrandoBusqueda, "El aviso sigue siendo verdad");
+            StringAssert.StartsWith(vm.TextoBusqueda, "Resultado de buscar “garcía”");
+        }
+
+        [TestMethod]
+        public async Task CasillasDeAbajo_DespuesDeVolverAMisPedidos_VuelvenAMisPedidos()
+        {
+            A.CallTo(() => servicio.BuscarPedidos(A<string>._, "garcía")).Returns(Encontrados(931500, 931400));
+            await Intro("garcía");
+            vm.VolverAMisPedidosCommand.Execute(null);
+
+            vm.mostrarSoloPendientes = true;
+            vm.mostrarSoloPendientes = false;
+
+            CollectionAssert.AreEqual(new[] { 930001, 930002 }, NumerosEnLaLista());
+            Assert.IsFalse(vm.EstaMostrandoBusqueda);
+        }
+
+        private void Marcar(string casilla, bool valor)
+        {
+            switch (casilla)
+            {
+                case "pendientes": vm.mostrarSoloPendientes = valor; break;
+                case "picking": vm.mostrarSoloPicking = valor; break;
+                default: vm.mostrarSoloRetenidos = valor; break;
+            }
+        }
+
         [TestMethod]
         public async Task ApiVieja_ConTexto_ComoAntes_SinErrorNiBusqueda()
         {
