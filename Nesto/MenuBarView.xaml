@@ -1,4 +1,4 @@
-<UserControl x:Class="MenuBarView"
+﻿<UserControl x:Class="MenuBarView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -155,6 +155,9 @@
             <RibbonGroup x:Name="grpContabilidad" Header="Contabilidad" Visibility="{Binding VentasEmpresasVisible}">
                 <RibbonButton Label="Balance Pymes" LargeImageSource="/Icono2_NV_256x256.ico" Command="{Binding BalancePymesCommand}" />
                 <RibbonButton Label="PyG Pymes" LargeImageSource="/Icono2_NV_256x256.ico" Command="{Binding PerdidasGananciasCommand}" />
+                <!-- Carlos 02/12/26: la cuenta de explotación por sedes de NestoAPI, con las mismas fechas (sin «Incluir Global») -->
+                <RibbonButton Label="Explotación por sedes" LargeImageSource="/Icono2_NV_256x256.ico" Command="{Binding ExplotacionSedesCommand}"
+                              ToolTip="Cuenta de explotación de Algete, Reina y Alcobendas, con las fechas de las opciones de los informes (a mes cerrado)." />
                 <!-- Agregado de las empresas 1 y 3 (sin eliminar operaciones cruzadas) -->
                 <RibbonCheckBox Label="Incluir Global" IsChecked="{Binding IncluirGlobalEnBalances}" />
             </RibbonGroup>

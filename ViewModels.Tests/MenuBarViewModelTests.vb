@@ -556,4 +556,135 @@ Public Class MenuBarViewModelTests
 
 #End Region
 
+#Region "Carlos 02/12/26: Explotación por sedes (como el balance)"
+
+    Private Function CrearViewModelExplotacion(servicioInformes As IInformesService, abiertos As List(Of String)) As MenuBarViewModel
+        Dim vm = CrearViewModelConInformes(servicioInformes)
+        vm.AbrirPdf = Sub(nombre, pdf) abiertos.Add(nombre)
+        vm.IndicarOcupado = Sub(ocupado)
+                            End Sub
+        Return vm
+    End Function
+
+    <TestMethod()>
+    Public Async Function ExplotacionSedes_FechasDelComboComoElBalance_SinEmpresa_YAbreElPdf() As Task
+        Dim servicioInformes = A.Fake(Of IInformesService)()
+        A.CallTo(Function() servicioInformes.DescargarCuentaExplotacionSedesPdf(A(Of Date).Ignored, A(Of Date).Ignored)) _
+            .Returns(Task.FromResult(New Byte() {1, 2, 3}))
+        Dim abiertos As New List(Of String)
+        Dim vm = CrearViewModelExplotacion(servicioInformes, abiertos)
+        vm.OpcionesFechas = "Anterior"
+        Dim esperadas = MenuBarViewModel.CalcularFechasBalance("Anterior", Today)
+
+        Await vm.GenerarInformeExplotacionSedesAsync()
+
+        A.CallTo(Function() servicioInformes.DescargarCuentaExplotacionSedesPdf(esperadas.Desde, esperadas.Hasta)).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() servicioInformes.DescargarBalancePdf(A(Of String).Ignored, A(Of String).Ignored, A(Of Date).Ignored, A(Of Date).Ignored)).MustNotHaveHappened()
+        Assert.AreEqual(1, abiertos.Count)
+        Assert.IsTrue(abiertos(0).StartsWith("CuentaExplotacionSedes_") AndAlso abiertos(0).EndsWith(".pdf"), abiertos(0))
+        Assert.IsFalse(vm.GenerandoInformeContable)
+    End Function
+
+    <TestMethod()>
+    Public Async Function ExplotacionSedes_Personalizar_LasDosFechasElegidas_YNoMiraIncluirGlobal() As Task
+        Dim servicioInformes = A.Fake(Of IInformesService)()
+        A.CallTo(Function() servicioInformes.DescargarCuentaExplotacionSedesPdf(A(Of Date).Ignored, A(Of Date).Ignored)) _
+            .Returns(Task.FromResult(New Byte() {1}))
+        Dim abiertos As New List(Of String)
+        Dim vm = CrearViewModelExplotacion(servicioInformes, abiertos)
+        vm.OpcionesFechas = "Personalizar"
+        vm.FechaInformeInicial = New Date(2026, 1, 1)
+        vm.FechaInformeFinal = New Date(2026, 10, 31)
+        vm.IncluirGlobalEnBalances = True
+
+        Await vm.GenerarInformeExplotacionSedesAsync()
+
+        A.CallTo(Function() servicioInformes.DescargarCuentaExplotacionSedesPdf(New Date(2026, 1, 1), New Date(2026, 10, 31))).MustHaveHappenedOnceExactly()
+    End Function
+
+    <TestMethod()>
+    Public Async Function ExplotacionSedes_LaApiDiceQueNo_SuTextoYNoAbreNada() As Task
+        For Each texto In {"No tiene permiso para ver la cuenta de explotación por sedes.",
+                           "La fecha desde no puede ser posterior a la fecha hasta.",
+                           InformesService.MENSAJE_INFORME_NO_ESTA_EN_EL_SERVIDOR,
+                           "El servidor no ha podido generar el informe (500 InternalServerError)."}
+            Dim servicioInformes = A.Fake(Of IInformesService)()
+            A.CallTo(Function() servicioInformes.DescargarCuentaExplotacionSedesPdf(A(Of Date).Ignored, A(Of Date).Ignored)) _
+                .ThrowsAsync(New Exception(texto))
+            Dim abiertos As New List(Of String)
+            Dim vm = CrearViewModelExplotacion(servicioInformes, abiertos)
+
+            Await vm.GenerarInformeExplotacionSedesAsync()
+
+            A.CallTo(Sub() _servicioDialogos.ShowError(texto)).MustHaveHappenedOnceExactly()
+            Assert.AreEqual(0, abiertos.Count, texto)
+            Assert.IsFalse(vm.GenerandoInformeContable, texto)
+            Assert.IsTrue(vm.ExplotacionSedesCommand.CanExecute(Nothing), "Tras el error se puede volver a pedir")
+        Next
+    End Function
+
+    <TestMethod()>
+    Public Async Function ExplotacionSedes_MientrasSeGenera_NoSeLanzaDosVeces_YLosTresBotonesSeApagan() As Task
+        Dim servicioInformes = A.Fake(Of IInformesService)()
+        Dim pendiente As New TaskCompletionSource(Of Byte())
+        A.CallTo(Function() servicioInformes.DescargarCuentaExplotacionSedesPdf(A(Of Date).Ignored, A(Of Date).Ignored)) _
+            .Returns(pendiente.Task)
+        Dim abiertos As New List(Of String)
+        Dim vm = CrearViewModelExplotacion(servicioInformes, abiertos)
+        Dim ocupado As New List(Of Boolean)
+        vm.IndicarOcupado = Sub(o) ocupado.Add(o)
+
+        Dim primera = vm.GenerarInformeExplotacionSedesAsync()
+        Assert.IsTrue(vm.GenerandoInformeContable)
+        Assert.IsFalse(vm.ExplotacionSedesCommand.CanExecute(Nothing))
+        Assert.IsFalse(vm.BalancePymesCommand.CanExecute(Nothing))
+        Assert.IsFalse(vm.PerdidasGananciasCommand.CanExecute(Nothing))
+        Await vm.GenerarInformeExplotacionSedesAsync()
+        Await vm.GenerarInformeBalanceAsync("BPY", "BalancePymes")
+        pendiente.SetResult(New Byte() {1})
+        Await primera
+
+        A.CallTo(Function() servicioInformes.DescargarCuentaExplotacionSedesPdf(A(Of Date).Ignored, A(Of Date).Ignored)).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() servicioInformes.DescargarBalancePdf(A(Of String).Ignored, A(Of String).Ignored, A(Of Date).Ignored, A(Of Date).Ignored)).MustNotHaveHappened()
+        Assert.AreEqual(1, abiertos.Count)
+        CollectionAssert.AreEqual(New List(Of Boolean) From {True, False}, ocupado, "Cursor de espera mientras se genera")
+        Assert.IsTrue(vm.ExplotacionSedesCommand.CanExecute(Nothing))
+    End Function
+
+    <TestMethod()>
+    Public Async Function Balance_SiLaApiFalla_SeAvisaYNoAbreNada_YConGlobalPideLasDosEmpresas() As Task
+        Dim servicioInformes = A.Fake(Of IInformesService)()
+        A.CallTo(Function() servicioInformes.DescargarBalancePdf(A(Of String).Ignored, A(Of String).Ignored, A(Of Date).Ignored, A(Of Date).Ignored)) _
+            .ThrowsAsync(New Exception("Error al obtener el PDF del balance: InternalServerError"))
+        Dim abiertos As New List(Of String)
+        Dim vm = CrearViewModelExplotacion(servicioInformes, abiertos)
+        vm.IncluirGlobalEnBalances = True
+        Dim esperadas = MenuBarViewModel.CalcularFechasBalance("Actual", Today)
+
+        Await vm.GenerarInformeBalanceAsync("PGP", "PerdidasGananciasPymes")
+
+        A.CallTo(Function() servicioInformes.DescargarBalancePdf("1,3", "PGP", esperadas.Desde, esperadas.Hasta)).MustHaveHappenedOnceExactly()
+        A.CallTo(Sub() _servicioDialogos.ShowError("Error al obtener el PDF del balance: InternalServerError")).MustHaveHappenedOnceExactly()
+        Assert.AreEqual(0, abiertos.Count)
+    End Function
+
+    <TestMethod()>
+    Public Sub FechasBalance_PersonalizarLasElegidas_SiNoAMesCerrado()
+        Dim hoy As New Date(2026, 12, 2)
+        Dim personalizadas = MenuBarViewModel.FechasBalance("Personalizar", hoy, New Date(2025, 3, 1), New Date(2025, 9, 30))
+        Assert.AreEqual(New Date(2025, 3, 1), personalizadas.Desde)
+        Assert.AreEqual(New Date(2025, 9, 30), personalizadas.Hasta)
+        Dim actual = MenuBarViewModel.FechasBalance("Actual", hoy, Date.MinValue, Date.MinValue)
+        Assert.AreEqual(New Date(2026, 1, 1), actual.Desde)
+        Assert.AreEqual(New Date(2026, 11, 30), actual.Hasta)
+    End Sub
+
+    <TestMethod()>
+    Public Sub UrlCuentaExplotacionSedesPdf_SoloLasFechas()
+        Assert.AreEqual("Informes/CuentaExplotacionSedes/Pdf?desde=2026-01-01&hasta=2026-11-30",
+                        InformesService.UrlCuentaExplotacionSedesPdf(New Date(2026, 1, 1), New Date(2026, 11, 30)))
+    End Sub
+
+#End Region
+
 End Class

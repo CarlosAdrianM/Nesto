@@ -24,6 +24,12 @@ namespace Nesto.Infrastructure.Services
         /// <summary>NestoAPI#350: balance o cuenta de resultados (BPY, PGP...) calculado por el
         /// servidor desde las tablas Balances/LinBalance, con el periodo y su año anterior.</summary>
         Task<byte[]> DescargarBalancePdf(string empresa, string numero, DateTime desde, DateTime hasta);
+        /// <summary>
+        /// Carlos 02/12/26: la cuenta de explotación por sedes en PDF (api/Informes/CuentaExplotacionSedes/Pdf), con las fechas de los
+        /// balances. Si la API dice que no (403 sin permiso, 400 con fechas que no valen, 500), lanza con su texto; con 404, que hay
+        /// que actualizar NestoAPI.
+        /// </summary>
+        Task<byte[]> DescargarCuentaExplotacionSedesPdf(DateTime desde, DateTime hasta);
         Task<List<ExtractoContableModel>> LeerExtractoContable(string empresa, string cuenta, DateTime fechaDesde, DateTime fechaHasta);
         Task<byte[]> DescargarExtractoContablePdf(string empresa, string cuenta, DateTime fechaDesde, DateTime fechaHasta);
         Task<List<UbicacionesInventarioModel>> LeerUbicacionesInventario(string empresa = "1");

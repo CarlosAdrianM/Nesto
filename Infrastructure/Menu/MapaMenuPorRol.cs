@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -180,6 +180,8 @@ namespace Nesto.Infrastructure.Menu
             (Clave("Informes", "Grupo de Empresas", "Resumen de ventas con Unión Láser aparte"), new DestinoMenu(INFORMES, "Informes", 11, "Ventas del grupo con Unión Láser aparte")),
             (Clave("Informes", "Contabilidad", "Balance Pymes"), new DestinoMenu(INFORMES, "Informes", 20)),
             (Clave("Informes", "Contabilidad", "PyG Pymes"), new DestinoMenu(INFORMES, "Informes", 30)),
+            // Carlos 02/12/26: la cuenta de explotación por sedes, junto a los balances
+            (Clave("Informes", "Contabilidad", "Explotación por sedes"), new DestinoMenu(INFORMES, "Informes", 35, "Cuenta de explotación por sedes")),
             (Clave("Informes", "Vendedores Teléfono", "Rapport"), new DestinoMenu(INFORMES, "Informes", 40, "Informe de rapports")),
             (Clave("Informes", "Informes de Control", "Pedidos"), new DestinoMenu(INFORMES, "Informes", 50, "Control de pedidos")),
             // Calidad (NestoAPI#914): el tablero de KPI con nota semanal; de momento solo con Calidad.VerTableroKpi = 1 (Carlos 30/11/26)

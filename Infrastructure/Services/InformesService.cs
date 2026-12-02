@@ -61,6 +61,17 @@ namespace Nesto.Infrastructure.Services
                 $"Informes/Balance/Pdf?empresa={Uri.EscapeDataString(empresa)}&numero={Uri.EscapeDataString(numero)}&desde={desde:yyyy-MM-dd}&hasta={hasta:yyyy-MM-dd}",
                 "el PDF del balance").ConfigureAwait(false);
 
+        /// <summary>Lo que se enseña si la API publicada todavía no tiene el endpoint (404).</summary>
+        public const string MENSAJE_INFORME_NO_ESTA_EN_EL_SERVIDOR = "Este informe todavía no está en el servidor: hay que actualizar NestoAPI.";
+
+        // Carlos 02/12/26: la cuenta de explotación por sedes (Algete, Reina, Alcobendas). Sin empresa: el informe ya junta las que tocan.
+        public async Task<byte[]> DescargarCuentaExplotacionSedesPdf(DateTime desde, DateTime hasta)
+            => await GetBytesConTextoDeErrorAsync(UrlCuentaExplotacionSedesPdf(desde, hasta), MENSAJE_INFORME_NO_ESTA_EN_EL_SERVIDOR).ConfigureAwait(false);
+
+        /// <summary>GET api/Informes/CuentaExplotacionSedes/Pdf (separarCursos, el de la API por defecto).</summary>
+        public static string UrlCuentaExplotacionSedesPdf(DateTime desde, DateTime hasta)
+            => $"Informes/CuentaExplotacionSedes/Pdf?desde={desde:yyyy-MM-dd}&hasta={hasta:yyyy-MM-dd}";
+
         public async Task<List<ExtractoContableModel>> LeerExtractoContable(string empresa, string cuenta, DateTime fechaDesde, DateTime fechaHasta)
             => await GetAsync<List<ExtractoContableModel>>(
                 $"Informes/ExtractoContable?empresa={Uri.EscapeDataString(empresa)}&cuenta={Uri.EscapeDataString(cuenta)}&fechaDesde={fechaDesde:yyyy-MM-dd}&fechaHasta={fechaHasta:yyyy-MM-dd}",
@@ -189,8 +200,9 @@ namespace Nesto.Infrastructure.Services
             }
         }
 
-        // Como GetBytesAsync, pero si la API dice que no (400, 503...), el texto de la API tal cual.
-        private async Task<byte[]> GetBytesConTextoDeErrorAsync(string urlRelativa)
+        // Como GetBytesAsync, pero si la API dice que no (400, 503...), el texto de la API tal cual. Con mensajeSiNoExiste, un 404
+        // (la API publicada aún no tiene el endpoint) lanza con ese texto en vez del de IIS.
+        private async Task<byte[]> GetBytesConTextoDeErrorAsync(string urlRelativa, string mensajeSiNoExiste = null)
         {
             using (var client = new HttpClient())
             {
@@ -199,6 +211,8 @@ namespace Nesto.Infrastructure.Services
                     throw new UnauthorizedAccessException("No se pudo configurar la autorización");
 
                 var response = await client.GetAsync(urlRelativa).ConfigureAwait(false);
+                if (response.StatusCode == HttpStatusCode.NotFound && mensajeSiNoExiste != null)
+                    throw new Exception(mensajeSiNoExiste);
                 if (!response.IsSuccessStatusCode)
                 {
                     string cuerpo = response.Content == null ? null : await response.Content.ReadAsStringAsync().ConfigureAwait(false);

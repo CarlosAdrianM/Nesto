@@ -48,8 +48,10 @@ Public Class MenuBarViewModel
         RapportCommand = New RelayCommand(AddressOf OnRapport)
         ClientesFichaCommand = New RelayCommand(AddressOf OnClientesFicha)
         ControlPedidosCommand = New RelayCommand(AddressOf OnControlPedidos)
-        BalancePymesCommand = New RelayCommand(Sub() GenerarInformeBalance("BPY", "BalancePymes"))
-        PerdidasGananciasCommand = New RelayCommand(Sub() GenerarInformeBalance("PGP", "PerdidasGananciasPymes"))
+        ' Carlos 02/12/26: los tres informes de «Contabilidad», uno cada vez (no se pueden pulsar mientras se genera uno)
+        BalancePymesCommand = New AsyncRelayCommand(Function() GenerarInformeBalanceAsync("BPY", "BalancePymes"), Function() Not GenerandoInformeContable)
+        PerdidasGananciasCommand = New AsyncRelayCommand(Function() GenerarInformeBalanceAsync("PGP", "PerdidasGananciasPymes"), Function() Not GenerandoInformeContable)
+        ExplotacionSedesCommand = New AsyncRelayCommand(AddressOf GenerarInformeExplotacionSedesAsync, Function() Not GenerandoInformeContable)
         InventarioCommand = New RelayCommand(AddressOf OnInventario)
         PickingCommand = New RelayCommand(AddressOf OnPicking)
         PackingCommand = New RelayCommand(AddressOf OnPacking)
@@ -200,6 +202,37 @@ Public Class MenuBarViewModel
     ' NestoAPI#350: balances y cuentas de resultados calculados por el servidor
     Public Property BalancePymesCommand As ICommand
     Public Property PerdidasGananciasCommand As ICommand
+    ' Carlos 02/12/26: la cuenta de explotación por sedes (Algete, Reina, Alcobendas) de NestoAPI, con las fechas de los balances
+    Public Property ExplotacionSedesCommand As ICommand
+
+    ''' <summary>
+    ''' Mientras se genera uno de los informes de «Contabilidad» (tardan unos segundos): los tres botones se apagan y el
+    ''' cursor es el de espera, para que no se pidan dos veces.
+    ''' </summary>
+    Private _generandoInformeContable As Boolean
+    Public Property GenerandoInformeContable As Boolean
+        Get
+            Return _generandoInformeContable
+        End Get
+        Private Set(value As Boolean)
+            If SetProperty(_generandoInformeContable, value) Then
+                For Each comando In {BalancePymesCommand, PerdidasGananciasCommand, ExplotacionSedesCommand}
+                    TryCast(comando, IRelayCommand)?.NotifyCanExecuteChanged()
+                Next
+                IndicarOcupado?.Invoke(value)
+            End If
+        End Set
+    End Property
+
+    ''' <summary>El cursor de espera de toda la aplicación. Friend para los tests (sin hilo de interfaz).</summary>
+    Friend Property IndicarOcupado As Action(Of Boolean) =
+        Sub(ocupado)
+            Try
+                Mouse.OverrideCursor = If(ocupado, Cursors.Wait, Nothing)
+            Catch ex As InvalidOperationException
+                ' Sin hilo de interfaz no hay cursor que cambiar
+            End Try
+        End Sub
 
     ' NestoAPI#350: sumar la empresa Global (3) a los balances. OJO: es un AGREGADO de los
     ' mayores de ambas empresas, no un consolidado (las operaciones cruzadas no se eliminan).
@@ -480,32 +513,67 @@ Public Class MenuBarViewModel
     End Function
 
     ' NestoAPI#350: balances y cuentas de resultados (BPY, PGP...) calculados por el servidor
-    ' desde las tablas Balances/LinBalance (sustituye a los informes del Nesto viejo). Fechas:
-    ' "Actual" = año en curso hasta hoy; "Anterior" = año pasado completo; "Personalizar" = las
-    ' fechas elegidas. Siempre empresa 1: los balances solo están definidos para ella.
-    Private Async Sub GenerarInformeBalance(numeroBalance As String, nombreFichero As String)
-        Dim fechaDesde As Date
-        Dim fechaHasta As Date
-        If OpcionesFechas = "Personalizar" Then
-            fechaDesde = FechaInformeInicial
-            fechaHasta = FechaInformeFinal
-        Else
-            Dim fechas = CalcularFechasBalance(OpcionesFechas, Today)
-            fechaDesde = fechas.Desde
-            fechaHasta = fechas.Hasta
-        End If
-
+    ' desde las tablas Balances/LinBalance (sustituye a los informes del Nesto viejo). Fechas: las de
+    ' FechasBalance. Empresa 1 (y la 3 con «Incluir Global»): los balances solo están definidos para ellas.
+    Friend Function GenerarInformeBalanceAsync(numeroBalance As String, nombreFichero As String) As Task
+        Dim fechas = FechasBalance(OpcionesFechas, Today, FechaInformeInicial, FechaInformeFinal)
         Dim empresas As String = If(IncluirGlobalEnBalances,
             Constantes.Empresas.EMPRESA_DEFECTO & "," & Constantes.Empresas.EMPRESA_ESPEJO.Trim(),
             Constantes.Empresas.EMPRESA_DEFECTO)
-        Dim pdf As Byte() = Await _servicioInformes.DescargarBalancePdf(
-            empresas, numeroBalance, fechaDesde, fechaHasta)
-        Dim fileName As String = Path.GetTempPath + nombreFichero + ".pdf"
-        File.WriteAllBytes(fileName, pdf)
-        Process.Start(New ProcessStartInfo(fileName) With {
-            .UseShellExecute = True
-        })
-    End Sub
+        Return GenerarInformeContableAsync(
+            Function() _servicioInformes.DescargarBalancePdf(empresas, numeroBalance, fechas.Desde, fechas.Hasta), nombreFichero)
+    End Function
+
+    ''' <summary>
+    ''' Carlos 02/12/26: «Explotación por sedes», como el balance: las mismas fechas (FechasBalance) y el PDF lo genera NestoAPI.
+    ''' Sin empresa ni «Incluir Global» (el informe ya junta las empresas que tocan). Quién puede verlo lo decide la API (403).
+    ''' </summary>
+    Friend Function GenerarInformeExplotacionSedesAsync() As Task
+        Dim fechas = FechasBalance(OpcionesFechas, Today, FechaInformeInicial, FechaInformeFinal)
+        Return GenerarInformeContableAsync(
+            Function() _servicioInformes.DescargarCuentaExplotacionSedesPdf(fechas.Desde, fechas.Hasta), "CuentaExplotacionSedes")
+    End Function
+
+    ''' <summary>
+    ''' El camino común de los informes de «Contabilidad»: uno cada vez, y si la API dice que no (o no se puede guardar el fichero)
+    ''' se avisa con su texto y no se abre nada. El fichero lleva la marca de tiempo (Nesto#622) para no chocar con el PDF abierto.
+    ''' </summary>
+    Private Async Function GenerarInformeContableAsync(descargar As Func(Of Task(Of Byte())), nombreFichero As String) As Task
+        If GenerandoInformeContable Then
+            Return
+        End If
+        GenerandoInformeContable = True
+        Dim pdf As Byte() = Nothing
+        Dim fallo As Exception = Nothing
+        Try
+            pdf = Await descargar()
+        Catch ex As Exception
+            fallo = ex
+        Finally
+            GenerandoInformeContable = False
+        End Try
+        If fallo IsNot Nothing Then
+            _servicioDialogos?.ShowError(fallo.Message)
+            Return
+        End If
+        Dim nombre As String = Path.GetFileName(RutaPdfTemporal(nombreFichero, DateTime.Now))
+        Try
+            AbrirPdf.Invoke(nombre, pdf)
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException OrElse TypeOf ex Is Global.System.ComponentModel.Win32Exception
+            _servicioDialogos?.ShowError($"No se ha podido abrir el informe {nombre}: {ex.Message}")
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' Las fechas de los informes de «Contabilidad» con el combo de la cinta: «Personalizar» = las dos fechas elegidas; si no,
+    ''' CalcularFechasBalance (a mes cerrado).
+    ''' </summary>
+    Friend Shared Function FechasBalance(opcion As String, hoy As Date, inicial As Date, final As Date) As (Desde As Date, Hasta As Date)
+        If opcion = "Personalizar" Then
+            Return (inicial, final)
+        End If
+        Return CalcularFechasBalance(opcion, hoy)
+    End Function
 
     ' Petición Carlos 19/08/26: los balances se piden a mes CERRADO. "Actual" = del 1 de enero
     ' al último día del mes anterior; "Anterior" = del 1 de enero al último día de dos meses

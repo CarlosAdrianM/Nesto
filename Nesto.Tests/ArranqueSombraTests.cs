@@ -665,6 +665,7 @@ namespace Nesto.Tests
             "  RibbonGroup «Contabilidad» [MenuBarViewModel]",
             "    RibbonButton «Balance Pymes» [MenuBarViewModel]",
             "    RibbonButton «PyG Pymes» [MenuBarViewModel]",
+            "    RibbonButton «Explotación por sedes» [MenuBarViewModel]", // 02/12/26, después de la referencia de Prism
             "    RibbonCheckBox «Incluir Global» [MenuBarViewModel]",
             "  RibbonGroup «Fechas» [MenuBarViewModel]",
             "    StackPanel «» [MenuBarViewModel]",
