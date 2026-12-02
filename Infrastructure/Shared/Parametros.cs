@@ -79,6 +79,10 @@
             public const string PathNorma19 = "PathNorma19";
             public const string PathNorma43 = "PathNorma43";
             public const string PathNormaFB500 = "PathNormaFB500";
+            // Sugerencia 1565 (Carlos 02/12/26): "1" = en el detalle del pedido, pestaña Líneas, el cuadro de datos de la línea va
+            // plegado (la rejilla ocupa todo el ancho). Cualquier otro valor, sin fila o si no se puede leer = desplegado, como
+            // siempre. Lo guarda el propio detalle al plegarlo o desplegarlo. Fila «(defecto)» = '0' en ParametrosUsuario (empresa 1).
+            public const string PedidoVentaDatosLineaPlegados = "PedidoVentaDatosLineaPlegados";
             public const string PedidoVentaMostrarImagenes = "PedidoVentaMostrarImagenes";
             public const string PedidoVentaPapelMembrete = "PedidoVentaPapelMembrete";
             // NestoAPI#501: "1"/"SI"/"TRUE" permite crear o modificar un pedido que no pasa la

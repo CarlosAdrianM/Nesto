@@ -583,6 +583,60 @@ Public Class DetallePedidoViewModel
         End Set
     End Property
 
+#Region "Sugerencia 1565: cuadro de datos de la línea plegable"
+    Private _datosLineaPlegados As Boolean = False
+    ''' <summary>
+    ''' Sugerencia 1565: el cuadro de datos de la línea (pestaña Líneas) va plegado y la rejilla ocupa todo el ancho. Se recuerda
+    ''' por usuario en <see cref="Parametros.Claves.PedidoVentaDatosLineaPlegados"/>. Por defecto, desplegado como siempre.
+    ''' </summary>
+    Public Property DatosLineaPlegados As Boolean
+        Get
+            Return _datosLineaPlegados
+        End Get
+        Set(value As Boolean)
+            If SetProperty(_datosLineaPlegados, value) Then
+                OnPropertyChanged(NameOf(TextoPlegarDatosLinea))
+                OnPropertyChanged(NameOf(TooltipPlegarDatosLinea))
+                GuardarPreferenciaDatosLineaPlegados(value)
+            End If
+        End Set
+    End Property
+
+    Public ReadOnly Property TextoPlegarDatosLinea As String
+        Get
+            Return If(_datosLineaPlegados, "◂", "▸")
+        End Get
+    End Property
+
+    Public ReadOnly Property TooltipPlegarDatosLinea As String
+        Get
+            Return If(_datosLineaPlegados, "Mostrar los datos de la línea", "Ocultar los datos de la línea")
+        End Get
+    End Property
+
+    ''' <summary>"1" = plegado. Sin fila, otro valor o si no se puede leer: desplegado. Nunca lanza (Async Sub).</summary>
+    Friend Async Sub CargarPreferenciaDatosLineaPlegados()
+        Try
+            Dim valor = Await configuracion.leerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.PedidoVentaDatosLineaPlegados)
+            ' Sin pasar por el setter: leer la preferencia no la vuelve a guardar
+            If SetProperty(_datosLineaPlegados, valor?.Trim() = "1", NameOf(DatosLineaPlegados)) Then
+                OnPropertyChanged(NameOf(TextoPlegarDatosLinea))
+                OnPropertyChanged(NameOf(TooltipPlegarDatosLinea))
+            End If
+        Catch
+            ' Sin preferencia, desplegado
+        End Try
+    End Sub
+
+    Private Async Sub GuardarPreferenciaDatosLineaPlegados(plegados As Boolean)
+        Try
+            Await configuracion.GuardarParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.PedidoVentaDatosLineaPlegados, If(plegados, "1", "0"))
+        Catch
+            ' Es una comodidad: si no se puede guardar, la próxima vez sale como estaba
+        End Try
+    End Sub
+#End Region
+
     Private _lineaActual As LineaPedidoVentaWrapper
     Public Property lineaActual As LineaPedidoVentaWrapper
         Get
@@ -5409,6 +5463,7 @@ Public Class DetallePedidoViewModel
         Dim mostrarImg = Await configuracion.leerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.PedidoVentaMostrarImagenes)
         _mostrarImagenes = mostrarImg?.ToLower() = "true"
         OnPropertyChanged(NameOf(MostrarImagenes))
+        CargarPreferenciaDatosLineaPlegados() ' Sugerencia 1565: sin esperar, nunca lanza
         Await CargarPermisoFacturarLoServidoAsync() ' Carlos 01/12/26: nunca lanza
 
         cmdCargarPedido.Execute(resumen)
