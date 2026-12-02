@@ -7,6 +7,11 @@ Imports Nesto.Modulos.PedidoVenta.PedidoVentaModel
 Public Interface IPedidoVentaService
     Function cargarListaPedidos(vendedor As String, verTodosLosVendedores As Boolean, mostrarPresupuestos As Boolean) As Task(Of ObservableCollection(Of ResumenPedido))
     Function cargarPedido(empresa As String, numero As Integer) As Task(Of PedidoVentaDTO)
+    ''' <summary>
+    ''' Sugerencia 1557: GET PedidosVenta/Buscar?empresa=&amp;texto= (número de cliente, trozo del nombre o teléfono; el alcance lo decide
+    ''' la API por el usuario). API vieja → ApiSinBusqueda; 400 → Motivo con su mensaje. Cualquier otro fallo lanza.
+    ''' </summary>
+    Function BuscarPedidos(empresa As String, texto As String) As Task(Of ResultadoBuscarPedidos)
     Function cargarProducto(empresa As String, id As String, cliente As String, contacto As String, cantidad As Short) As Task(Of Producto)
     ' Nesto#420: devuelve los avisos operativos del servidor (RespuestaModificacionPedidoDTO);
     ' lista vacía si el PUT responde 204 sin cuerpo. Los llamantes que no los procesan pueden

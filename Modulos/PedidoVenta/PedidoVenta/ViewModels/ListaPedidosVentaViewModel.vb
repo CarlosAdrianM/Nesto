@@ -64,18 +64,229 @@ Public Class ListaPedidosVentaViewModel
                                                                  Dim unused = CargarResumenSeleccionado()
                                                              End Sub
 
+        ' Sugerencia 1557: Intro con la lista filtrada vacía. Antes solo abría el texto como número de pedido; ahora, además, busca en
+        ' la API por cliente, nombre o teléfono (BusquedaPedidosLista dice qué se hace con cada texto).
         AddHandler ListaPedidos.HayQueCargarDatos, Sub()
-                                                       Dim numeroPedido As Integer
-                                                       If Not IsNothing(ListaPedidos) AndAlso Not IsNothing(ListaPedidos.Lista) AndAlso Not ListaPedidos.Lista.Any AndAlso Integer.TryParse(ListaPedidos.Filtro, numeroPedido) Then
-                                                           Dim nuevoResumen As New ResumenPedido With {
-                                                                    .empresa = empresaSeleccionada,
-                                                                    .numero = numeroPedido
-                                                                 }
-                                                           ListaPedidos.FiltrosPuestos.Clear()
-                                                           ListaPedidos.ElementoSeleccionado = nuevoResumen
+                                                       If Not IsNothing(ListaPedidos) AndAlso Not IsNothing(ListaPedidos.Lista) AndAlso Not ListaPedidos.Lista.Any Then
+                                                           BusquedaEnCurso = AlQuedarVaciaAsync(ListaPedidos.Filtro)
                                                        End If
                                                    End Sub
+        AddHandler ListaPedidos.FiltroChanged, Sub(sender, args) AlCambiarFiltro(args?.NewValue)
+        AddHandler ListaPedidos.ListaChanged, Sub()
+                                                 ' Si la lista vuelve a ser la de mis pedidos (quitar los filtros, presupuestos...), ya no es una búsqueda
+                                                 If EstaMostrandoBusqueda AndAlso ListaPedidos.ListaFijada Is ListaPedidos.ListaOriginal Then
+                                                     SalirDeBusqueda()
+                                                 End If
+                                             End Sub
+        BuscarEnTodosCommand = New AsyncRelayCommand(AddressOf BuscarEnTodosAsync)
+        VolverAMisPedidosCommand = New RelayCommand(Sub() VolverAMisPedidos(limpiarFiltro:=True))
     End Sub
+
+#Region "Búsqueda en todos los pedidos (sugerencia 1557)"
+    ' Sugerencia 1557 (Paloma, tiendas; decisión de Carlos 02/12/26): la lista enseña mis pedidos, pero buscando por cliente, nombre o
+    ' teléfono las tiendas y la oficina encuentran los de cualquiera (el alcance lo decide la API por el usuario). El resultado se enseña
+    ' en la misma lista, con un aviso encima («Resultado de buscar “X”: N pedidos») y «Volver a mis pedidos»; borrar el filtro o
+    ' quitar su etiqueta también vuelve. ListaOriginal sigue siendo la de mis pedidos: la búsqueda va en ListaFijada.
+
+    Private _resultadosBusqueda As ObservableCollection(Of IFiltrableItem)
+    Private _busquedaActual As Integer
+    ''' <summary>La API no tiene la búsqueda (API vieja): no se vuelve a preguntar mientras viva la lista.</summary>
+    Private _apiSinBusqueda As Boolean
+
+    ''' <summary>La última búsqueda lanzada desde el filtro (para los tests: se lanza sin esperar desde el evento de la lista).</summary>
+    Friend Property BusquedaEnCurso As Task = Task.CompletedTask
+
+    Public Property BuscarEnTodosCommand As AsyncRelayCommand
+    Public Property VolverAMisPedidosCommand As RelayCommand
+
+    Private _estaMostrandoBusqueda As Boolean
+    ''' <summary>La lista enseña el resultado de una búsqueda en la API, no mis pedidos.</summary>
+    Public Property EstaMostrandoBusqueda As Boolean
+        Get
+            Return _estaMostrandoBusqueda
+        End Get
+        Private Set(value As Boolean)
+            If SetProperty(_estaMostrandoBusqueda, value) Then
+                OnPropertyChanged(NameOf(PuedeBuscarEnTodos))
+            End If
+        End Set
+    End Property
+
+    Private _textoBusqueda As String
+    Public Property TextoBusqueda As String
+        Get
+            Return _textoBusqueda
+        End Get
+        Private Set(value As String)
+            Dim unused = SetProperty(_textoBusqueda, value)
+        End Set
+    End Property
+
+    Private _estaBuscando As Boolean
+    Public Property EstaBuscando As Boolean
+        Get
+            Return _estaBuscando
+        End Get
+        Private Set(value As Boolean)
+            If SetProperty(_estaBuscando, value) Then
+                OnPropertyChanged(NameOf(EstaOcupada))
+                OnPropertyChanged(NameOf(TextoOcupada))
+            End If
+        End Set
+    End Property
+
+    ''' <summary>Hay texto en el filtro que se puede buscar en la API (no la sintaxis del filtro) y la API tiene la búsqueda.</summary>
+    Public ReadOnly Property PuedeBuscarEnTodos As Boolean
+        Get
+            Return Not _apiSinBusqueda AndAlso Not EstaMostrandoBusqueda AndAlso ListaPedidos IsNot Nothing AndAlso
+                BusquedaPedidosLista.Interpretar(ListaPedidos.Filtro, explicita:=True).Tipo = TipoBusquedaLista.Buscar
+        End Get
+    End Property
+
+    Public ReadOnly Property TextoBuscarEnTodos As String
+        Get
+            Return "Buscar en todos los pedidos (por cliente, nombre o teléfono)"
+        End Get
+    End Property
+
+    Private Sub AlCambiarFiltro(nuevoFiltro As String)
+        If String.IsNullOrWhiteSpace(nuevoFiltro) Then
+            _busquedaActual += 1 ' lo que estuviera buscándose ya no se enseña
+            If EstaMostrandoBusqueda Then
+                VolverAMisPedidos(limpiarFiltro:=False) ' borrar el filtro vuelve a mis pedidos
+            End If
+        End If
+        OnPropertyChanged(NameOf(PuedeBuscarEnTodos))
+    End Sub
+
+    ''' <summary>Intro con la lista filtrada vacía: número de pedido (como siempre), y si no, búsqueda en la API.</summary>
+    Friend Async Function AlQuedarVaciaAsync(filtro As String) As Task
+        ' Primero termina lo que hace la lista al pulsar Intro (pone la etiqueta del filtro); luego se decide.
+        Await Task.Yield()
+        Dim busqueda = BusquedaPedidosLista.Interpretar(filtro, explicita:=False)
+        Select Case busqueda.Tipo
+            Case TipoBusquedaLista.NumeroPedido
+                Await AbrirPedidoOBuscarClienteAsync(busqueda, filtro)
+            Case TipoBusquedaLista.Buscar
+                If Not _apiSinBusqueda Then
+                    Await BuscarAsync(busqueda, filtro?.Trim(), explicita:=False, numeroPedidoSiFalla:=Nothing)
+                End If
+        End Select
+    End Function
+
+    ''' <summary>
+    ''' Un número: si existe el pedido, se abre (lo de siempre). Si no existe, se busca como número de cliente. Con la API vieja (o si
+    ''' la búsqueda falla), se abre como pedido igual que antes.
+    ''' </summary>
+    Private Async Function AbrirPedidoOBuscarClienteAsync(busqueda As BusquedaPedidosLista, filtro As String) As Task
+        If _apiSinBusqueda Then
+            AbrirNumeroPedido(busqueda.NumeroPedido, filtro)
+            Return
+        End If
+        Dim id As Integer = _busquedaActual
+        Dim version As VersionPedidoModel = Await servicio.LeerVersionPedido(empresaSeleccionada, busqueda.NumeroPedido)
+        If id <> _busquedaActual Then
+            Return ' ha borrado el filtro mientras
+        End If
+        If version IsNot Nothing Then
+            AbrirNumeroPedido(busqueda.NumeroPedido, filtro)
+            Return
+        End If
+        Await BuscarAsync(busqueda, filtro?.Trim(), explicita:=False, numeroPedidoSiFalla:=busqueda.NumeroPedido)
+    End Function
+
+    ''' <summary>Lo de siempre: el número se abre en el detalle como pedido, sin estar en la lista.</summary>
+    Private Sub AbrirNumeroPedido(numeroPedido As Integer, filtro As String)
+        Dim nuevoResumen As New ResumenPedido With {
+            .empresa = empresaSeleccionada,
+            .numero = numeroPedido
+        }
+        ' Como antes: solo queda la etiqueta del número
+        ListaPedidos.FiltrosPuestos?.Clear()
+        If Not String.IsNullOrWhiteSpace(filtro) Then
+            ListaPedidos.FiltrosPuestos?.Add(filtro.Trim().ToLower())
+        End If
+        ListaPedidos.ElementoSeleccionado = nuevoResumen
+    End Sub
+
+    ''' <summary>«Buscar en todos los pedidos»: aunque haya pedidos míos que encajen, y un número es siempre un cliente.</summary>
+    Friend Async Function BuscarEnTodosAsync() As Task
+        Dim filtro As String = ListaPedidos?.Filtro
+        Dim busqueda = BusquedaPedidosLista.Interpretar(filtro, explicita:=True)
+        If busqueda.Tipo <> TipoBusquedaLista.Buscar Then
+            Return
+        End If
+        Await BuscarAsync(busqueda, filtro.Trim(), explicita:=True, numeroPedidoSiFalla:=Nothing)
+    End Function
+
+    Private Async Function BuscarAsync(busqueda As BusquedaPedidosLista, textoMostrar As String, explicita As Boolean, numeroPedidoSiFalla As Integer?) As Task
+        _busquedaActual += 1
+        Dim id As Integer = _busquedaActual
+        Dim resultado As ResultadoBuscarPedidos = Nothing
+        Dim fallo As Exception = Nothing
+        EstaBuscando = True
+        Try
+            resultado = Await servicio.BuscarPedidos(empresaSeleccionada, busqueda.Texto)
+        Catch ex As Exception
+            fallo = ex
+        Finally
+            EstaBuscando = False
+        End Try
+        If id <> _busquedaActual Then
+            Return ' otra búsqueda o ha borrado el filtro mientras
+        End If
+
+        If resultado IsNot Nothing AndAlso resultado.ApiSinBusqueda Then
+            _apiSinBusqueda = True
+            OnPropertyChanged(NameOf(PuedeBuscarEnTodos))
+        End If
+        If fallo IsNot Nothing OrElse resultado Is Nothing OrElse resultado.ApiSinBusqueda Then
+            If numeroPedidoSiFalla.HasValue Then
+                AbrirNumeroPedido(numeroPedidoSiFalla.Value, textoMostrar) ' como antes
+            ElseIf fallo IsNot Nothing Then
+                dialogService.ShowError(fallo.Message)
+            ElseIf explicita Then
+                dialogService.ShowNotification(TITULO_BUSCAR_PEDIDOS, "El servidor todavía no permite buscar en todos los pedidos.")
+            End If
+            Return
+        End If
+        If Not String.IsNullOrWhiteSpace(resultado.Motivo) Then
+            dialogService.ShowNotification(TITULO_BUSCAR_PEDIDOS, resultado.Motivo) ' el 400 de la API, tal cual
+            Return
+        End If
+
+        Dim pedidos As List(Of ResumenPedido) = If(resultado.Pedidos, New List(Of ResumenPedido))
+        Dim texto As String = BusquedaPedidosLista.TextoResultado(textoMostrar, pedidos.Count)
+        If numeroPedidoSiFalla.HasValue Then
+            texto &= $" (no hay ningún pedido {numeroPedidoSiFalla.Value}: se ha buscado como cliente)"
+        End If
+        _resultadosBusqueda = New ObservableCollection(Of IFiltrableItem)(pedidos)
+        TextoBusqueda = texto
+        EstaMostrandoBusqueda = True
+        ListaPedidos.ListaFijada = _resultadosBusqueda ' con un solo pedido, la lista lo elige y se abre
+    End Function
+
+    Public Const TITULO_BUSCAR_PEDIDOS As String = "Buscar pedidos"
+
+    ''' <summary>Vuelve a la lista de mis pedidos (botón «Volver a mis pedidos», borrar el filtro o quitar su etiqueta).</summary>
+    Friend Sub VolverAMisPedidos(limpiarFiltro As Boolean)
+        SalirDeBusqueda()
+        If limpiarFiltro Then
+            ListaPedidos.FiltrosPuestos?.Clear()
+            If Not String.IsNullOrEmpty(ListaPedidos.Filtro) Then
+                ListaPedidos.Filtro = String.Empty
+            End If
+        End If
+        ListaPedidos.ListaFijada = ListaPedidos.ListaOriginal
+    End Sub
+
+    Private Sub SalirDeBusqueda()
+        _busquedaActual += 1
+        _resultadosBusqueda = Nothing
+        TextoBusqueda = String.Empty
+        EstaMostrandoBusqueda = False
+    End Sub
+#End Region
 
 #Region "Propiedades"
     ''' <summary>
@@ -229,13 +440,16 @@ Public Class ListaPedidosVentaViewModel
     ''' <summary>La lista está ocupada: cargando o uniendo pedidos (lo pinta el indicador de la vista).</summary>
     Public ReadOnly Property EstaOcupada As Boolean
         Get
-            Return estaCargandoListaPedidos OrElse EstaUniendoPedidos
+            Return estaCargandoListaPedidos OrElse EstaUniendoPedidos OrElse EstaBuscando
         End Get
     End Property
 
     Public ReadOnly Property TextoOcupada As String
         Get
-            Return If(EstaUniendoPedidos, "Uniendo los pedidos; puede tardar si son grandes...", "Cargando Lista Pedidos...")
+            If EstaUniendoPedidos Then
+                Return "Uniendo los pedidos; puede tardar si son grandes..."
+            End If
+            Return If(EstaBuscando, "Buscando pedidos...", "Cargando Lista Pedidos...")
         End Get
     End Property
 
@@ -538,6 +752,10 @@ Public Class ListaPedidosVentaViewModel
     Private Async Sub OnCrearPedido()
         Try
             ' Crear un nuevo ResumenPedido para el pedido en creación
+            ' Sugerencia 1557: el pedido nuevo va a la lista de mis pedidos; si se estaba viendo una búsqueda, se vuelve a ella
+            If EstaMostrandoBusqueda Then
+                VolverAMisPedidos(limpiarFiltro:=True)
+            End If
             Dim nuevoResumen As ResumenPedido = Await CrearResumenPedidoNuevo()
 
             ' Añadirlo a la lista (temporalmente, sin guardarlo en BD aún)
@@ -594,7 +812,8 @@ Public Class ListaPedidosVentaViewModel
     Private Sub RecordarResumenDeLaLista()
         Dim resumen = TryCast(ListaPedidos.ElementoSeleccionado, ResumenPedido)
         _resumenRecienSeleccionadoDeLaLista = If(resumen IsNot Nothing AndAlso Not resumen.esNuevo AndAlso resumen.numero > 0 AndAlso
-            ListaPedidos.ListaOriginal IsNot Nothing AndAlso ListaPedidos.ListaOriginal.Contains(resumen), resumen, Nothing)
+            ((ListaPedidos.ListaOriginal IsNot Nothing AndAlso ListaPedidos.ListaOriginal.Contains(resumen)) OrElse
+             (_resultadosBusqueda IsNot Nothing AndAlso _resultadosBusqueda.Contains(resumen))), resumen, Nothing) ' 1557: la búsqueda trae el mismo resumen
     End Sub
 
     Private Async Sub ActualizarResumen(pedido As PedidoVentaDTO, esCarga As Boolean)

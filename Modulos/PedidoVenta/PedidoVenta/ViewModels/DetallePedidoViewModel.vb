@@ -2649,6 +2649,10 @@ Public Class DetallePedidoViewModel
             rechazoYaEnAgencia = ex ' Nesto#629: el diálogo con el botón de logística va fuera del Catch
         Catch ex As PedidoCambiadoException
             rechazoPedidoCambiado = ex ' Nesto#642: el diálogo (¿recargar?) va fuera del Catch
+        Catch ex As PedidoAjenoException
+            ' Permisos de los pedidos (02/12/26): 403 PEDIDO_AJENO; su mensaje tal cual. No se ha guardado nada y lo tecleado sigue en pantalla.
+            dialogService.ShowError(ex.Message)
+            Return False
         Catch ex As Exception
             dialogService.ShowError($"Error al guardar el pedido: {ex.Message}" & vbCrLf & vbCrLf &
                                    "No se puede crear el albarán/factura sin guardar primero.")
@@ -3270,6 +3274,10 @@ Public Class DetallePedidoViewModel
             End If
         Catch ex As ValidationException
             dialogService.ShowError("Error de validación:" + vbCrLf + ex.Message)
+        Catch ex As PedidoAjenoException
+            ' Permisos de los pedidos (02/12/26): 403 PEDIDO_AJENO (solo con el control encendido; en sombra no llega). Su mensaje de
+            ' usted tal cual; no se ha guardado nada y el pedido se queda en pantalla con lo tecleado.
+            dialogService.ShowError(ex.Message)
         Catch ex As Exception
             ' Nesto#493 / NestoAPI#542: un modo de facturación no permitido llega como 400 de texto (sin código):
             ' se enseña el mensaje de la API tal cual y se vuelve a preguntar qué modos valen, para que el combo

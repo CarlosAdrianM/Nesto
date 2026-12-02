@@ -185,6 +185,21 @@ namespace ControlesUsuario
               new UIPropertyMetadata("Seleccione un elemento:"));
 
 
+        /// <summary>
+        /// El texto de ayuda del recuadro vacío. Por defecto, el de siempre; la «Lista de Pedidos» dice que también busca por cliente,
+        /// nombre o teléfono (sugerencia 1557).
+        /// </summary>
+        public string Watermark
+        {
+            get => (string)GetValue(WatermarkProperty);
+            set => SetValue(WatermarkProperty, value);
+        }
+
+        public static readonly DependencyProperty WatermarkProperty =
+            DependencyProperty.Register("Watermark", typeof(string),
+              typeof(BarraFiltro),
+              new UIPropertyMetadata("Introduzca el filtro..."));
+
         public object ItemSeleccionado
         {
             get { return (object)GetValue(ItemSeleccionadoProperty); }

@@ -44,7 +44,24 @@
                 <Button Content="Cancelar pedido sin crear" Padding="8,4" Margin="0,3,0,3"
                         Command="{Binding CancelarCreacionCommand}"
                         Visibility="{Binding EstaCreandoPedido, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                <controles:BarraFiltro Name="txtFiltro" ListaItems="{Binding ListaPedidos}"></controles:BarraFiltro>
+                <!-- Sugerencia 1557: con Intro filtra mis pedidos; si no queda ninguno, busca en todos los que puede ver el usuario -->
+                <controles:BarraFiltro Name="txtFiltro" ListaItems="{Binding ListaPedidos}"
+                                       Watermark="Nº de pedido, cliente, nombre o teléfono..."
+                                       ToolTip="Escriba y pulse Intro: primero se filtran sus pedidos. Si no queda ninguno, se buscan en todos los pedidos que usted puede ver: un número de pedido se abre; si no existe, se busca como número de cliente. 9 cifras o más = teléfono; con letras = nombre del cliente (3 letras o más). «cliente:1234» busca siempre por cliente."/>
+                <Button Margin="0,2,0,2" Padding="6,1" HorizontalAlignment="Left"
+                        Content="{Binding TextoBuscarEnTodos}"
+                        Command="{Binding BuscarEnTodosCommand}"
+                        ToolTip="Busca el texto del filtro en todos los pedidos que usted puede ver, no solo en los suyos (un número se busca como cliente)."
+                        Visibility="{Binding PuedeBuscarEnTodos, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                <Border Background="#FFF8E1" BorderBrush="#E0C080" BorderThickness="1" CornerRadius="4" Padding="6,3" Margin="0,2,0,2"
+                        Visibility="{Binding EstaMostrandoBusqueda, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Volver a mis pedidos" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding VolverAMisPedidosCommand}"
+                                ToolTip="Quita la búsqueda y vuelve a la lista de sus pedidos (también borrando el filtro)."/>
+                        <TextBlock Text="{Binding TextoBusqueda}" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
                 <!-- Nesto#657 (sugerencia 1523): los pedidos pendientes de autorización van en un aviso encima de la lista, no en ella
                      (no son pedidos: sin número ni estado, y fuera de los recuentos). Solo se ve si hay alguno. -->
                 <notificaciones:AvisoAutorizacionesPendientes DataContext="{Binding AvisoAutorizaciones}"/>

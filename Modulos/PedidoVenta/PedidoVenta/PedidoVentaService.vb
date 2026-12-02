@@ -104,6 +104,40 @@ Public Class PedidoVentaService
 
         End Using
     End Function
+    ''' <summary>
+    ''' Sugerencia 1557 (Carlos 02/12/26): GET api/PedidosVenta/Buscar. Con la API de antes no existe la ruta: o da 404/405, o la ruta
+    ''' por convención («api/{controller}/{id}») contesta con la lista de pedidos de TODOS (más de 50): las dos cosas son «API vieja».
+    ''' </summary>
+    Public Async Function BuscarPedidos(empresa As String, texto As String) As Task(Of ResultadoBuscarPedidos) Implements IPedidoVentaService.BuscarPedidos
+        Using client As HttpClient = _clienteApiFactory.Crear()
+            Dim url As String = "PedidosVenta/Buscar?empresa=" & Uri.EscapeDataString(If(empresa, String.Empty).Trim()) &
+                "&texto=" & Uri.EscapeDataString(If(texto, String.Empty).Trim())
+            Dim response As HttpResponseMessage
+            Try
+                response = Await client.GetAsync(url)
+            Catch ex As Exception
+                Throw New Exception("No se han podido buscar los pedidos: " & ex.Message, ex)
+            End Try
+            If response.StatusCode = System.Net.HttpStatusCode.NotFound OrElse response.StatusCode = System.Net.HttpStatusCode.MethodNotAllowed Then
+                Return New ResultadoBuscarPedidos With {.ApiSinBusqueda = True}
+            End If
+            Dim cuerpo As String = If(response.Content Is Nothing, String.Empty, Await response.Content.ReadAsStringAsync())
+            If response.StatusCode = System.Net.HttpStatusCode.BadRequest Then
+                Return New ResultadoBuscarPedidos With {.Motivo = ExtraerMensajeError(cuerpo)}
+            End If
+            If Not response.IsSuccessStatusCode Then
+                Throw New Exception(If(String.IsNullOrWhiteSpace(cuerpo),
+                    $"No se han podido buscar los pedidos (el servidor ha contestado con el error {CInt(response.StatusCode)}).",
+                    HttpErrorHelper.ParsearErrorHttp(cuerpo)))
+            End If
+            Dim pedidos As List(Of ResumenPedido) = If(JsonConvert.DeserializeObject(Of List(Of ResumenPedido))(cuerpo), New List(Of ResumenPedido))
+            If pedidos.Count > BusquedaPedidosLista.MAXIMO_RESULTADOS Then
+                Return New ResultadoBuscarPedidos With {.ApiSinBusqueda = True}
+            End If
+            Return New ResultadoBuscarPedidos With {.Pedidos = pedidos}
+        End Using
+    End Function
+
     Public Async Function cargarProducto(empresa As String, id As String, cliente As String, contacto As String, cantidad As Short) As Task(Of Producto) Implements IPedidoVentaService.cargarProducto
         Using client As HttpClient = _clienteApiFactory.Crear()
             Dim response As HttpResponseMessage
@@ -209,6 +243,8 @@ Public Class PedidoVentaService
                 Throw ' Nesto#642: el ViewModel enseña quién lo ha cambiado y ofrece recargar
             Catch ex As PedidoEnPreparacionException
                 Throw ' Caso 931007: el ViewModel pregunta (pedido nuevo o pedir a Almacén) y repite
+            Catch ex As PedidoAjenoException
+                Throw ' Permisos de los pedidos (02/12/26): su mensaje de usted tal cual, sin «Error al modificar el pedido:» delante
             Catch ex As Exception
                 Throw New Exception("Error al modificar el pedido: " + ex.Message)
             End Try
@@ -584,6 +620,9 @@ Public Class PedidoVentaService
         ElseIf errorCode = PedidoEnPreparacionException.CODIGO_ERROR Then
             ' Caso 931007: se ha añadido algo a un pedido en preparación; se elige pedido nuevo o pedírselo a Almacén y se repite.
             Return PedidoEnPreparacionException.DesdeRespuesta(detallesError, contenido)
+        ElseIf errorCode = PedidoAjenoException.CODIGO_ERROR Then
+            ' Permisos de los pedidos (Carlos 02/12/26): 403 al modificar o borrar un pedido ajeno; su mensaje de usted, tal cual.
+            Return PedidoAjenoException.DesdeRespuesta(detallesError, contenido)
         Else
             Return New Exception(contenido)
         End If
