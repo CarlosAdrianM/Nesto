@@ -71,6 +71,7 @@ namespace Nesto.Modules.Producto.ViewModels
             ServicioProximaEntrada = new ServicioProximaEntradaProducto(new ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)); // NestoAPI#869
             ServicioVecinos = new ServicioVecinosProducto(new ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)); // Sugerencia 1478
             ServicioExtracto = new ServicioExtractoProducto(new ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)); // Sugerencia 1482
+            ServicioDisponibles = new ServicioDisponiblesProductos(new ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)); // Sugerencia 1555
             AbrirExtractoProductoCommand = new RelayCommand(OnAbrirExtractoProducto, () => !string.IsNullOrWhiteSpace(ProductoActual?.Producto)); // Sugerencia 1482
             IrAReferenciaAnteriorCommand = new RelayCommand(() => ReferenciaBuscar = ReferenciaAnterior, () => !string.IsNullOrWhiteSpace(ReferenciaAnterior));
             IrAReferenciaSiguienteCommand = new RelayCommand(() => ReferenciaBuscar = ReferenciaSiguiente, () => !string.IsNullOrWhiteSpace(ReferenciaSiguiente));
@@ -231,6 +232,7 @@ namespace Nesto.Modules.Producto.ViewModels
                     return;
                 }
                 ProductosKit = kits;
+                _ = CargarDisponiblesKitAsync(); // Sugerencia 1555: en segundo plano, como los vecinos (no retrasa la ficha)
                 // NestoAPI#421: la casilla refleja lo que hay en la ficha. No guarda al cargar:
                 // se guarda con su botón, como los grupos comisionables.
                 ExclusivoProfesional = ProductoActual.ExclusivoProfesional;
@@ -303,6 +305,7 @@ namespace Nesto.Modules.Producto.ViewModels
             {
                 _ = SetProperty(ref _cantidadKitMontar, value);
                 MontarKitCommand.NotifyCanExecuteChanged();
+                RecalcularDisponiblesKit(); // Sugerencia 1555: los colores dependen de cuántos kits se montan
             }
         }
         public ObservableCollection<ProductoClienteModel> ClientesResultadoBusqueda
@@ -512,6 +515,7 @@ namespace Nesto.Modules.Producto.ViewModels
                 if (SetProperty(ref _productosKit, value))
                 {
                     OnPropertyChanged(nameof(MostrarPestannaKits));
+                    TextoKitsMontables = null; // Sugerencia 1555: el de otro kit no vale; lo pone CargarDisponiblesKitAsync
                 }
             }
         }
@@ -2374,6 +2378,77 @@ namespace Nesto.Modules.Producto.ViewModels
 
         }
 
+        // Sugerencia 1555 (Carlos, 02/12/26): en la pestaña «Kit», lo disponible de cada componente en el almacén con el que se monta,
+        // la línea del color de la plantilla de venta y cuántos kits se pueden montar. El disponible lo da la API
+        // (GET api/Productos/Disponibles, todos los productos de una vez); las cuentas, ReglaDisponibleKit.
+
+        /// <summary>El cliente de la API (sustituible en los tests).</summary>
+        internal IServicioDisponiblesProductos ServicioDisponibles { get; set; }
+
+        private string _almacenKit;
+        /// <summary>El almacén con el que «Montar kit» monta (parámetro AlmacenInventario); ALG si no lo tiene.</summary>
+        public string AlmacenKit
+        {
+            get => _almacenKit;
+            private set => SetProperty(ref _almacenKit, value);
+        }
+
+        private string _textoKitsMontables;
+        /// <summary>«Se pueden montar N kits con lo disponible en ALG (M contando los demás almacenes)»; null si no se sabe.</summary>
+        public string TextoKitsMontables
+        {
+            get => _textoKitsMontables;
+            private set
+            {
+                if (SetProperty(ref _textoKitsMontables, value))
+                {
+                    OnPropertyChanged(nameof(HayTextoKitsMontables));
+                }
+            }
+        }
+
+        public bool HayTextoKitsMontables => !string.IsNullOrWhiteSpace(TextoKitsMontables);
+
+        internal async Task CargarDisponiblesKitAsync()
+        {
+            // En su propio try: que esto falle no impide abrir la ficha ni montar el kit (sin respuesta, la pestaña como siempre)
+            int carga = _cargaProductoActual;
+            List<KitContienePerteneceModel> lineas = ProductosKit;
+            try
+            {
+                if (lineas == null || !lineas.Any() || ServicioDisponibles == null)
+                {
+                    return;
+                }
+                string almacen = await _configuracion.leerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.AlmacenInventario);
+                List<DisponibleProducto> disponibles = await ServicioDisponibles.Leer(lineas.Select(l => l.ProductoId));
+                // Si mientras tanto se ha cargado otro producto, esto ya no es de la pestaña que se ve
+                if (!EsCargaVigente(carga) || !ReferenceEquals(lineas, ProductosKit) || disponibles == null)
+                {
+                    return;
+                }
+                AlmacenKit = string.IsNullOrWhiteSpace(almacen) ? Constantes.Almacenes.ALMACEN_CENTRAL : almacen.Trim();
+                ReglaDisponibleKit.PonerDisponibles(lineas, disponibles, AlmacenKit);
+                RecalcularDisponiblesKit();
+            }
+            catch (Exception)
+            {
+                // Ayuda para montar: sin ella, la pestaña se ve como siempre
+            }
+        }
+
+        private void RecalcularDisponiblesKit()
+        {
+            List<KitContienePerteneceModel> lineas = ProductosKit;
+            if (lineas == null)
+            {
+                TextoKitsMontables = null;
+                return;
+            }
+            ReglaDisponibleKit.PintarLineas(lineas, CantidadKitMontar);
+            TextoKitsMontables = ReglaDisponibleKit.TextoKitsMontables(lineas, AlmacenKit);
+        }
+
         public RelayCommand MontarKitCommand { get; private set; }
         private bool CanMontarKit()
         {
@@ -2388,6 +2463,7 @@ namespace Nesto.Modules.Producto.ViewModels
                 if (traspaso != 0)
                 {
                     ProductoActual = await _servicio.LeerProducto(ProductoActual.Producto);
+                    await CargarDisponiblesKitAsync(); // Sugerencia 1555: los componentes ya han salido
                     _dialogService.ShowNotification($"Creado el kit con nº de traspaso {traspaso}");
                     if (almacen == Constantes.Almacenes.ALMACEN_CENTRAL)
                     {

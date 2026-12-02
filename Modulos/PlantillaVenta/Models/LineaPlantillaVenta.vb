@@ -482,19 +482,10 @@ Public Class LineaPlantillaVenta
         Get
             If Not stockActualizado Then
                 Return Brushes.Gray
-            ElseIf StockDisponibleTodosLosAlmacenes < cantidad + cantidadOferta Then
-                Return Brushes.Red
-            ElseIf cantidadDisponible >= cantidad + cantidadOferta Then
-                Return Brushes.Green
-            ElseIf StockDisponibleTodosLosAlmacenes >= cantidad + cantidadOferta Then
-                Return Brushes.DeepPink
-            ElseIf cantidadDisponible + cantidadPendienteRecibir >= cantidad + cantidadOferta Then
-                Return Brushes.Blue
-            ElseIf stock >= cantidad + cantidadOferta Then
-                Return Brushes.DarkOrange
-            Else
-                Return Brushes.Red
             End If
+            ' Sugerencia 1555: el criterio es común con la pestaña «Kit» de la ficha de producto. El azul (lo cubría lo pendiente
+            ' de recibir) y el naranja (stock físico comprometido) que había aquí nunca salían: el rojo se comprobaba antes.
+            Return ControlesUsuario.Models.ColorStockDisponible.Calcular(cantidad + cantidadOferta, cantidadDisponible, StockDisponibleTodosLosAlmacenes)
         End Get
     End Property
     Public ReadOnly Property imagenVisible As Visibility

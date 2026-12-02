@@ -674,12 +674,28 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Row="0" Grid.ColumnSpan="3">
                         <TextBlock Text="Componentes del kit:" FontWeight="Bold" FontSize="14" Margin="0,0,0,5"/>
+                        <!-- Sugerencia 1555: cuántos kits se pueden montar con lo disponible (y qué falta si no llega a uno) -->
+                        <TextBlock Text="{Binding TextoKitsMontables}" TextWrapping="Wrap" Margin="0,0,0,5"
+                                   Visibility="{Binding HayTextoKitsMontables, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         <DataGrid Name="dgrProductosKit" ItemsSource="{Binding ProductosKit}" CanUserAddRows="False" IsReadOnly="True" AutoGenerateColumns="False" Height="200" MouseDoubleClick="dgrProductosKit_MouseDoubleClick">
+                            <!-- Sugerencia 1555: el color de la plantilla de venta (verde en mi almacén, rosa contando los demás, rojo si no hay) -->
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow">
+                                    <Setter Property="Foreground" Value="{Binding ColorStock}"/>
+                                </Style>
+                            </DataGrid.RowStyle>
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Tipo" Binding="{Binding ContienePertenece}" Width="*"/>
                                 <DataGridTextColumn Header="Producto" Binding="{Binding ProductoId}" Width="*"/>
                                 <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="4*"/>
                                 <DataGridTextColumn Header="Cantidad por kit" Binding="{Binding Cantidad}" Width="*"/>
+                                <DataGridTextColumn Header="Disponible" Binding="{Binding Disponible}" Width="*">
+                                    <DataGridTextColumn.CellStyle>
+                                        <Style TargetType="DataGridCell">
+                                            <Setter Property="ToolTip" Value="{Binding AyudaDisponible}"/>
+                                        </Style>
+                                    </DataGridTextColumn.CellStyle>
+                                </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </StackPanel>
