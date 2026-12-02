@@ -234,6 +234,20 @@ Public Class PedidoVentaModel
             End Set
         End Property
 
+        ' Sugerencia 1551 (Paloma): en la pestaña «Pedidos» de la ficha del cliente, el estado de las líneas y el día en que salió
+        ' lo servido. Los textos los compone la API (GET PedidosVenta?vendedor=&cliente=); una API anterior los deja vacíos.
+        ''' <summary>«Facturado», o con mezcla «Facturado (15) · En curso (1) · Pendiente (1)».</summary>
+        Public Property textoEstado As String
+        ''' <summary>«27/11/26», «27/11 y 01/12»…; vacío si no ha salido nada.</summary>
+        Public Property textoSalio As String
+        ''' <summary>Para el tooltip de «Salió»: «27/11/26: 15 líneas · 01/12/26: 1 línea».</summary>
+        Public Property detalleSalio As String
+        Public ReadOnly Property TooltipSalio As String
+            Get
+                Return If(String.IsNullOrWhiteSpace(detalleSalio), Nothing, detalleSalio)
+            End Get
+        End Property
+
         Private _estaSeleccionado As Boolean = False
         Public Property estaSeleccionado As Boolean
             Get
