@@ -152,19 +152,32 @@
                                     <DataGridTextColumn.CellStyle>
                                         <Style TargetType="DataGridCell">
                                             <Setter Property="ToolTip" Value="{Binding MotivosRiesgo}"/>
+                                            <!-- Sugerencia 1553 (02/12/26): el color solo en los incluidos en la remesa (SenalarAccion) -->
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding NivelRiesgo}" Value="1">
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding NivelRiesgo}" Value="1"/>
+                                                        <Condition Binding="{Binding SenalarAccion}" Value="True"/>
+                                                    </MultiDataTrigger.Conditions>
                                                     <Setter Property="Background" Value="#FFF6D5"/>
                                                     <Setter Property="Foreground" Value="Black"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding NivelRiesgo}" Value="2">
+                                                </MultiDataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding NivelRiesgo}" Value="2"/>
+                                                        <Condition Binding="{Binding SenalarAccion}" Value="True"/>
+                                                    </MultiDataTrigger.Conditions>
                                                     <Setter Property="Background" Value="#FFDDB3"/>
                                                     <Setter Property="Foreground" Value="Black"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding NivelRiesgo}" Value="3">
+                                                </MultiDataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding NivelRiesgo}" Value="3"/>
+                                                        <Condition Binding="{Binding SenalarAccion}" Value="True"/>
+                                                    </MultiDataTrigger.Conditions>
                                                     <Setter Property="Background" Value="#F8C4C4"/>
                                                     <Setter Property="Foreground" Value="Black"/>
-                                                </DataTrigger>
+                                                </MultiDataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </DataGridTextColumn.CellStyle>
@@ -181,14 +194,27 @@
                                     <DataGridTemplateColumn.CellStyle>
                                         <Style TargetType="DataGridCell">
                                             <Setter Property="ToolTip" Value="{Binding MotivoAccion}"/>
+                                            <!-- Sugerencia 1553 (02/12/26): color solo en los incluidos en la remesa;
+                                                 los demás, el mismo texto en gris y sin fondo -->
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding OrdenAccion}" Value="3">
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding OrdenAccion}" Value="3"/>
+                                                        <Condition Binding="{Binding SenalarAccion}" Value="True"/>
+                                                    </MultiDataTrigger.Conditions>
                                                     <Setter Property="Background" Value="#FBDADA"/>
                                                     <Setter Property="Foreground" Value="Black"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding OrdenAccion}" Value="2">
+                                                </MultiDataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding OrdenAccion}" Value="2"/>
+                                                        <Condition Binding="{Binding SenalarAccion}" Value="True"/>
+                                                    </MultiDataTrigger.Conditions>
                                                     <Setter Property="Background" Value="#FFF1CC"/>
                                                     <Setter Property="Foreground" Value="Black"/>
+                                                </MultiDataTrigger>
+                                                <DataTrigger Binding="{Binding SenalarAccion}" Value="False">
+                                                    <Setter Property="Foreground" Value="Gray"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>

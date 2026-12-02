@@ -70,9 +70,18 @@ namespace Nesto.Infrastructure.Models
                 {
                     _seleccionado = value;
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Seleccionado)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SenalarAccion)));
                 }
             }
         }
+
+        /// <summary>
+        /// Sugerencia 1553 (Administración, aprobada por Carlos 02/12/26): el color del «Riesgo» y del «Qué hacer»
+        /// (Llamar / WhatsApp) solo se enseña en los recibos que van en la remesa del día. Uno sin «Incluir»
+        /// (retenido por la API o desmarcado a mano) sigue enseñando el % y el texto, pero en gris y sin fondo.
+        /// Se notifica con Seleccionado para que la rejilla cambie al marcar o desmarcar sin recargar.
+        /// </summary>
+        public bool SenalarAccion => Seleccionado;
 
         // NestoAPI#896 (27/11/26): riesgo de devolución del recibo, solo para quien la API deja
         // verlo (Dirección e Informática). Llega DESPUÉS de cargar los candidatos, así que notifica.

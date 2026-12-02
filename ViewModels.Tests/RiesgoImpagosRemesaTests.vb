@@ -535,4 +535,65 @@ Public Class RiesgoImpagosRemesaTests
 
 #End Region
 
+#Region "Señalar solo los incluidos (sugerencia 1553, 02/12/26)"
+
+    <TestMethod()>
+    Public Sub SenalarAccion_SigueAIncluir()
+        Dim c = Candidato(1)
+
+        c.Seleccionado = True
+        Assert.IsTrue(c.SenalarAccion)
+
+        c.Seleccionado = False
+        Assert.IsFalse(c.SenalarAccion)
+    End Sub
+
+    <TestMethod()>
+    Public Sub SenalarAccion_AlMarcarODesmarcar_NotificaParaQueLaRejillaCambieSinRecargar()
+        Dim c = Candidato(1)
+        Dim notificadas As New List(Of String)
+        AddHandler c.PropertyChanged, Sub(s, e) notificadas.Add(e.PropertyName)
+
+        c.Seleccionado = True
+        c.Seleccionado = False
+
+        Assert.AreEqual(2, notificadas.Where(Function(p) p = NameOf(EfectoCandidatoModel.SenalarAccion)).Count())
+    End Sub
+
+    <TestMethod()>
+    Public Sub SenalarAccion_SinCambioDeIncluir_NoNotifica()
+        Dim c = Candidato(1)
+        c.Seleccionado = True
+        Dim notificadas As New List(Of String)
+        AddHandler c.PropertyChanged, Sub(s, e) notificadas.Add(e.PropertyName)
+
+        c.Seleccionado = True
+
+        Assert.AreEqual(0, notificadas.Count)
+    End Sub
+
+    <TestMethod()>
+    Public Sub SenalarAccion_NoTocaNiElPorcentajeNiLaAccion()
+        Dim c = Candidato(1)
+        c.Seleccionado = True
+        RiesgoImpagosRemesa.Casar({c}, Respuesta(New EfectoRiesgoImpagoModel With {
+            .NumOrden = 1, .Cliente = "1001", .Documento = "NV26/1", .Efecto = "1",
+            .Probabilidad = 0.42, .Tramo = "≥ 30 %", .Accion = "Llamar", .TextoAccion = "Llamar antes de girar"}))
+        Dim riesgoAntes = c.RiesgoTexto
+        Dim nivelAntes = c.NivelRiesgo
+        Dim ordenAntes = c.OrdenAccion
+        Dim textoAntes = c.TextoAccion
+
+        c.Seleccionado = False
+
+        Assert.IsFalse(c.SenalarAccion)
+        Assert.AreEqual(riesgoAntes, c.RiesgoTexto)
+        Assert.AreEqual(nivelAntes, c.NivelRiesgo)
+        Assert.AreEqual(ordenAntes, c.OrdenAccion)
+        Assert.AreEqual(textoAntes, c.TextoAccion)
+        Assert.IsNotNull(c.RiesgoTexto)
+    End Sub
+
+#End Region
+
 End Class
