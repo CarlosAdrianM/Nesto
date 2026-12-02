@@ -356,6 +356,10 @@
                                 ToolTip="Apunta que el cliente le ha dicho que no puede ir (no anula la inscripción)"/>
                         <Button Content="Facturar curso" Command="{Binding FacturarCommand}" Margin="0,2,6,2" Padding="10,1"
                                 ToolTip="Relanza la facturación del curso (pedido, factura exenta y liquidación) desde donde se quedó"/>
+                        <!-- Carlos 02/12/26: solo si la API lo permite para la inscripción seleccionada; antes de hacer nada enseña el ensayo -->
+                        <Button Content="Pasar el curso a cupón con IVA…" Command="{Binding PasarCursoACuponCommand}" Margin="0,2,6,2" Padding="10,1"
+                                Visibility="{Binding VePasarCursoACupon, Converter={StaticResource BoolAVisibilidad}}"
+                                ToolTip="Para la clienta que quiere desgravarse el IVA: rectifica la factura exenta del curso y hace una factura del cupón con IVA (antes enseña lo que va a hacer)"/>
                         <Button Content="Copiar enlace" Command="{Binding CopiarEnlaceCommand}" Margin="0,2,6,2" Padding="10,1"
                                 ToolTip="Copia el enlace de pago de la inscripción seleccionada para reenviárselo al cliente"/>
                         <!-- Nesto#649 (NestoAPI#887): IBAN, beneficiario, concepto e importe de la señal, listos para pegar -->
@@ -471,7 +475,13 @@
                                                 </Style>
                                             </ToggleButton.Style>
                                         </ToggleButton>
-                                        <TextBlock Text="{Binding TextoResumen}" TextWrapping="Wrap"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding TextoResumen}" TextWrapping="Wrap"/>
+                                            <!-- Carlos 02/12/26: ya pasado a cupón con IVA, los dos números de factura -->
+                                            <TextBlock Text="{Binding TextoCursoACupon}" TextWrapping="Wrap" Foreground="#0D47A1" Margin="0,2,0,0"
+                                                       Visibility="{Binding CursoPasadoACupon, Converter={StaticResource BoolAVisibilidad}}"
+                                                       ToolTip="La factura exenta del curso se rectificó y el cupón se facturó con IVA"/>
+                                        </StackPanel>
                                     </DockPanel>
 
                                     <!-- El detalle: solo en la tarjeta desplegada -->

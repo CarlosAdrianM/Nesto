@@ -34,6 +34,12 @@ namespace Nesto.Modulos.Cliente
         Task<List<InscripcionEventoModel>> PasarLista(int eventoId, IEnumerable<int> asistentes, bool confirmar);
         /// <summary>NestoAPI#612: relanza la facturación del curso desde donde se quedó.</summary>
         Task<InscripcionEventoModel> FacturarCurso(int id);
+        /// <summary>
+        /// Carlos 02/12/26: POST api/Eventos/Inscripciones/{id}/PasarCursoACupon. Con <paramref name="ensayo"/> no escribe nada y dice
+        /// lo que haría; sin él, hace la rectificativa del curso y la factura del cupón con IVA. Los errores de la API (403, 404, 409,
+        /// 503, 400) llegan con su mensaje tal cual.
+        /// </summary>
+        Task<ResultadoCursoACuponModel> PasarCursoACupon(int id, bool ensayo);
         /// <summary>La referencia del curso (nombre e IVA de la ficha); null si no existe.</summary>
         Task<ProductoCursoModel> LeerProductoCurso(string producto);
         /// <summary>

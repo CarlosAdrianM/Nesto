@@ -1,0 +1,73 @@
+<UserControl x:Class="Nesto.Modulos.Cliente.CursoACuponDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="520" MaxWidth="680" MinHeight="300"
+             Background="White">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisibilidadCursoACupon"/>
+    </UserControl.Resources>
+    <!-- Carlos 02/12/26: el ensayo de «Pasar el curso a cupón con IVA» antes de hacer las dos facturas. Cancelar por defecto. -->
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Cabecera}" Foreground="DimGray" TextWrapping="Wrap" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <!-- Los avisos, bien visibles: el IVA que pasa a ingresar Nueva Visión y lo que añada la API -->
+        <Border Grid.Row="1" Background="#FFF3E0" BorderBrush="#E65100" BorderThickness="1" CornerRadius="3" Padding="10,6" Margin="0,0,0,10"
+                Visibility="{Binding HayAvisos, Converter={StaticResource BoolAVisibilidadCursoACupon}}">
+            <ItemsControl ItemsSource="{Binding Avisos}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" FontWeight="Bold" Foreground="#BF360C" TextWrapping="Wrap" Margin="0,2"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Margin" Value="0,3,10,3"/>
+                    <Setter Property="TextWrapping" Value="Wrap"/>
+                </Style>
+            </Grid.Resources>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Factura del curso:" Foreground="DimGray"/>
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Ensayo.TextoFacturaCurso}"/>
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Se rectifica con:" Foreground="DimGray"/>
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Ensayo.TextoRectificativa}"/>
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Factura nueva:" Foreground="DimGray"/>
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Ensayo.TextoFacturaCupon}" FontWeight="SemiBold"/>
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Extracto:" Foreground="DimGray"/>
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Ensayo.Extracto.Texto}"/>
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Cupón:" Foreground="DimGray"/>
+            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Ensayo.Cupon.Texto}"/>
+        </Grid>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Cancelar" Command="{Binding CancelarCommand}" IsDefault="True" IsCancel="True" Padding="15,3" FontWeight="Bold"/>
+            <Button Content="Hacer las dos facturas" Command="{Binding HacerCommand}" Padding="15,3" Margin="8,0,0,0"
+                    ToolTip="Hace la rectificativa de la factura del curso y la factura del cupón con IVA, y las liquida entre sí"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

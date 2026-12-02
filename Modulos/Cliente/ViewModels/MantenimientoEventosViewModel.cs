@@ -98,6 +98,111 @@ namespace Nesto.Modulos.Cliente
                 i => (i ?? InscripcionSeleccionada)?.SePuedenCopiarDatosTransferencia == true);
             CambiarAsistentesCommand = new AsyncRelayCommand<InscripcionEventoModel>(i => CambiarAsistentesAsync(i ?? InscripcionSeleccionada),
                 i => TieneAcceso && (i ?? InscripcionSeleccionada)?.SePuedenCambiarAsistentes == true);
+            PasarCursoACuponCommand = new AsyncRelayCommand(PasarCursoACuponAsync, () => VePasarCursoACupon);
+        }
+
+        // ---------------- Carlos 02/12/26 (NestoAPI): pasar el curso a cupón con IVA ----------------
+
+        public const string TITULO_CURSO_A_CUPON = "Pasar el curso a cupón con IVA";
+
+        /// <summary>El botón solo se ve si la API lo permite para la inscripción seleccionada (con la API de antes, nunca).</summary>
+        public bool VePasarCursoACupon => InscripcionSeleccionada?.PuedePasarCursoACupon == true;
+
+        public AsyncRelayCommand PasarCursoACuponCommand { get; }
+
+        /// <summary>
+        /// Llama con ensayo=true y enseña lo que haría (diálogo con «Cancelar» por defecto). Solo con «Hacer las dos facturas» llama de
+        /// verdad; después dice los números de las dos facturas y recarga la lista (la fila pasa a enseñarlos). Los errores de la API, tal cual.
+        /// </summary>
+        public async Task PasarCursoACuponAsync()
+        {
+            InscripcionEventoModel inscripcion = InscripcionSeleccionada;
+            if (inscripcion == null || !inscripcion.PuedePasarCursoACupon)
+            {
+                return;
+            }
+            ResultadoCursoACuponModel ensayo;
+            try
+            {
+                EstaOcupado = true;
+                ensayo = await _servicio.PasarCursoACupon(inscripcion.Id, ensayo: true);
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowError(ex.Message);
+                return;
+            }
+            finally
+            {
+                EstaOcupado = false;
+            }
+            if (ensayo == null)
+            {
+                _dialogService.ShowError("La API no ha dicho qué haría al pasar el curso a cupón con IVA. No se ha hecho nada.");
+                return;
+            }
+            if (ensayo.YaHecho)
+            {
+                _dialogService.ShowNotification(TITULO_CURSO_A_CUPON, $"Este curso ya estaba pasado a cupón con IVA. {ensayo.TextoFacturasCreadas}".Trim());
+                await CargarInscripcionesAsync();
+                return;
+            }
+
+            ResultadoDialogo respuesta;
+            try
+            {
+                respuesta = await _dialogService.ShowDialogAsync(CursoACuponDialogViewModel.NOMBRE, new ParametrosDialogo
+                {
+                    { CursoACuponDialogViewModel.PARAMETRO_ENSAYO, ensayo }
+                });
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowError(ex.Message);
+                return;
+            }
+            if (respuesta?.Result != ResultadoBoton.OK)
+            {
+                return;
+            }
+
+            ResultadoCursoACuponModel hecho;
+            try
+            {
+                EstaOcupado = true;
+                hecho = await _servicio.PasarCursoACupon(inscripcion.Id, ensayo: false);
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowError(ex.Message);
+                await CargarInscripcionesAsync(); // por si se quedó a medias: la fila dice cómo está
+                return;
+            }
+            finally
+            {
+                EstaOcupado = false;
+            }
+            await CargarInscripcionesAsync();
+            _dialogService.ShowNotification(TITULO_CURSO_A_CUPON, TextoCursoACuponHecho(hecho));
+        }
+
+        /// <summary>PURA. Lo que se dice al terminar: los dos números, cómo queda el extracto y los avisos que añada la API.</summary>
+        public static string TextoCursoACuponHecho(ResultadoCursoACuponModel hecho)
+        {
+            if (hecho == null)
+            {
+                return "Se ha pasado el curso a cupón con IVA.";
+            }
+            List<string> partes = new() { hecho.TextoFacturasCreadas ?? "Se ha pasado el curso a cupón con IVA." };
+            if (!string.IsNullOrWhiteSpace(hecho.Extracto?.Texto))
+            {
+                partes.Add(hecho.Extracto.Texto.Trim());
+            }
+            if (!string.IsNullOrWhiteSpace(hecho.Mensaje))
+            {
+                partes.Add(hecho.Mensaje.Trim());
+            }
+            return string.Join(Environment.NewLine, partes);
         }
 
         /// <summary>
@@ -2337,6 +2442,8 @@ namespace Nesto.Modulos.Cliente
             CopiarEnlaceCommand.NotifyCanExecuteChanged();
             CopiarDatosTransferenciaCommand?.NotifyCanExecuteChanged();
             CambiarAsistentesCommand.NotifyCanExecuteChanged();
+            PasarCursoACuponCommand?.NotifyCanExecuteChanged();
+            OnPropertyChanged(nameof(VePasarCursoACupon));
         }
 
         public AsyncRelayCommand InscribirCommand { get; }

@@ -139,6 +139,33 @@ namespace Nesto.Modulos.Cliente
             return JsonConvert.DeserializeObject<InscripcionEventoModel>(body);
         }
 
+        public async Task<ResultadoCursoACuponModel> PasarCursoACupon(int id, bool ensayo)
+        {
+            string body = await Enviar(c => c.PostAsync($"Eventos/Inscripciones/{id}/PasarCursoACupon?ensayo={(ensayo ? "true" : "false")}", Json(new { })),
+                ensayo ? "No se pudo preparar el paso del curso a cupón con IVA" : "No se pudo pasar el curso a cupón con IVA",
+                alFallar: ErrorCursoACupon);
+            return string.IsNullOrWhiteSpace(body) ? null : JsonConvert.DeserializeObject<ResultadoCursoACuponModel>(body);
+        }
+
+        /// <summary>
+        /// Carlos 02/12/26: los errores de «Pasar el curso a cupón» (403 sin permiso, 404, 409 no procede, 503 sin el script, 400 fallo
+        /// de un paso) traen un mensaje de usted que se enseña tal cual. Null (y el tratamiento de siempre) sin mensaje o si es la API
+        /// de antes, que no tiene la ruta.
+        /// </summary>
+        internal static Exception ErrorCursoACupon(int estado, string body)
+        {
+            if (EsApiSinLaRuta(estado, body))
+            {
+                return new Exception("La API todavía no permite pasar el curso a cupón con IVA. Avise a Informática.");
+            }
+            string mensaje = string.IsNullOrWhiteSpace(body) ? null : ExtraerMensaje(body)?.Trim();
+            if (string.IsNullOrEmpty(mensaje) || mensaje.IndexOf("Authorization has been denied", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return null;
+            }
+            return new Exception(mensaje);
+        }
+
         public async Task<ProductoCursoModel> LeerProductoCurso(string producto)
         {
             if (string.IsNullOrWhiteSpace(producto))

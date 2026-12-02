@@ -378,6 +378,33 @@ namespace Nesto.Modulos.Cliente.Models
             !EsGratuita && (Estado == PAGADA || Estado == ASISTIO || Estado == NO_ASISTIO)
             && (Facturacion == null || Facturacion.Estado == FacturacionCursoModel.ERROR || Facturacion.Estado == FacturacionCursoModel.NO_AUTOMATIZABLE);
 
+        // Carlos 02/12/26 (NestoAPI, «Pasar el curso a cupón con IVA»): con la API de antes no vienen (false/null) y nada cambia.
+
+        /// <summary>El curso ya se pasó a cupón con IVA (rectificativa del curso y factura del cupón).</summary>
+        public bool CursoPasadoACupon { get; set; }
+        /// <summary>El número de la rectificativa de la factura del curso, una vez pasado a cupón.</summary>
+        public string FacturaRectificativaCursoACupon { get; set; }
+        /// <summary>El número de la factura (serie NV) del cupón con IVA, una vez pasado.</summary>
+        public string FacturaCuponCursoACupon { get; set; }
+        /// <summary>Lo decide la API: permiso, curso facturado, con cupón, factura sin corregir y sin hacer.</summary>
+        public bool PuedePasarCursoACupon { get; set; }
+
+        /// <summary>«Pasado a cupón con IVA: rectificativa RC2600010 y factura NV2600123.»; vacío si no se ha pasado.</summary>
+        [JsonIgnore]
+        public string TextoCursoACupon
+        {
+            get
+            {
+                if (!CursoPasadoACupon)
+                {
+                    return string.Empty;
+                }
+                string rectificativa = string.IsNullOrWhiteSpace(FacturaRectificativaCursoACupon) ? "(sin número)" : FacturaRectificativaCursoACupon.Trim();
+                string cupon = string.IsNullOrWhiteSpace(FacturaCuponCursoACupon) ? "(sin número)" : FacturaCuponCursoACupon.Trim();
+                return $"Pasado a cupón con IVA: rectificativa {rectificativa} y factura {cupon}.";
+            }
+        }
+
         /// <summary>«CV2600700 (Facturada)», «Error», o vacío (columna de la lista).</summary>
         [JsonIgnore]
         public string TextoFacturacion => Facturacion == null
