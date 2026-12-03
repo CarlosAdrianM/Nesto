@@ -28,6 +28,8 @@ namespace Nesto.Modulos.Cajas.Services
 
         public string? Codigo { get; }
         public HttpStatusCode Estado { get; }
+        /// <summary>La ruta no existe en el servidor (404 «No HTTP resource»): una API anterior a la opción.</summary>
+        public bool ServidorAntiguo { get; init; }
     }
 
     /// <summary>Proyectos (gemela de NestoAPI#901): api/Proyectos por HTTP (patrón InmovilizadosService).</summary>
@@ -40,6 +42,7 @@ namespace Nesto.Modulos.Cajas.Services
         public const string CODIGO_SIN_PRESUPUESTO_U_HORAS = "SIN_PRESUPUESTO_U_HORAS";
         public const string CODIGO_HORAS_DE_MAS = "HORAS_DE_MAS";
         public const string CODIGO_EJECUCION_REPETIDA = "EJECUCION_REPETIDA";
+        public const string CODIGO_CONCESION_A_MANO = "CONCESION_A_MANO";
         internal const string MENSAJE_SIN_TABLA = "Los proyectos todavía no están activados en el servidor.";
         internal const string MENSAJE_SIN_PERMISO = "Solo Administración, Dirección o Informática pueden ver y cambiar los proyectos.";
         internal const string MENSAJE_NO_EXISTE = "Ese proyecto o ese apunte ya no existe.";
@@ -132,6 +135,27 @@ namespace Nesto.Modulos.Cajas.Services
             => Enviar<ResultadoEjecucionProyectoModel>(HttpMethod.Post, $"Proyectos/{id}/Ejecuciones/Adoptar", peticion,
                 "No se ha podido adoptar el apunte.");
 
+        public async Task<ConcesionProyectoModel?> LeerConcesion(int id)
+        {
+            try
+            {
+                return await Get<ConcesionProyectoModel>($"Proyectos/{id}/Concesion", "No se ha podido leer la concesión del curso.");
+            }
+            catch (ProyectosApiException ex) when (ex.ServidorAntiguo)
+            {
+                // Una API anterior no tiene la concesión: la pantalla sigue como antes, sin el bloque
+                return null;
+            }
+        }
+
+        public Task<ResultadoConcesionProyectoModel> RegistrarConcesion(int id, PeticionConcesionProyecto peticion)
+            => Enviar<ResultadoConcesionProyectoModel>(HttpMethod.Post, $"Proyectos/{id}/Concesion", peticion,
+                peticion?.Ensayo == true ? "No se ha podido calcular el asiento de la concesión." : "No se ha podido contabilizar la concesión.");
+
+        public Task<ResultadoConcesionProyectoModel> AdoptarConcesion(int id, PeticionAdoptarConcesion peticion)
+            => Enviar<ResultadoConcesionProyectoModel>(HttpMethod.Post, $"Proyectos/{id}/Concesion/Adoptar", peticion,
+                "No se ha podido adoptar la concesión.");
+
         internal static string UrlListar(string empresa, bool soloAbiertos, string? tipo, string? filtro)
         {
             var url = new StringBuilder($"Proyectos?empresa={Uri.EscapeDataString(empresa ?? string.Empty)}&soloAbiertos={(soloAbiertos ? "true" : "false")}");
@@ -192,7 +216,7 @@ namespace Nesto.Modulos.Cajas.Services
             string? codigo = LeerCodigo(body);
             if (estado == HttpStatusCode.NotFound && detalle != null && detalle.IndexOf("No HTTP resource", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                return new ProyectosApiException(MENSAJE_SERVIDOR_ANTIGUO, codigo, estado);
+                return new ProyectosApiException(MENSAJE_SERVIDOR_ANTIGUO, codigo, estado) { ServidorAntiguo = true };
             }
             if (string.Equals(codigo, CODIGO_SIN_TABLA, StringComparison.OrdinalIgnoreCase) || (estado == HttpStatusCode.ServiceUnavailable && codigo == null))
             {

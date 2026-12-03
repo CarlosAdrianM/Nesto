@@ -25,6 +25,7 @@
                 <Binding Path="Apuntes.EstaOcupado"/>
                 <Binding Path="Cuenta.EstaOcupado"/>
                 <Binding Path="Ejecuciones.EstaOcupado"/>
+                <Binding Path="Concesion.EstaOcupado"/>
             </MultiBinding>
         </xctk:BusyIndicator.IsBusy>
         <Grid Margin="10">
@@ -96,6 +97,13 @@
                                 <DataGridTextColumn Header="Horas ejecutadas" Binding="{Binding TextoEjecutado}" Width="200">
                                     <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding TextoEjecutado}"/></Style></DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
+                                <!-- Concesión de los cursos subvencionados (Carlos 03/12/26): vacías sin concesión o con una API anterior -->
+                                <DataGridTextColumn Header="Pte. ejecutar" Binding="{Binding PendienteEjecutar, StringFormat={}{0:N2} €, ConverterCulture=es-ES}">
+                                    <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/><Setter Property="ToolTip" Value="Concedido menos lo reconocido como ingreso: lo que queda en la 52200000"/></Style></DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Pte. cobrar" Binding="{Binding PendienteCobrar, StringFormat={}{0:N2} €, ConverterCulture=es-ES}">
+                                    <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/><Setter Property="ToolTip" Value="Concedido menos lo cobrado del expediente: lo que queda en la 47080001"/></Style></DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
 
@@ -113,8 +121,10 @@
                                     ToolTip="Solo un proyecto abierto y sin imputaciones"/>
                         </WrapPanel>
 
-                        <!-- Horas ejecutadas del proyecto elegido (cursos subvencionados, Carlos 02/12/26) -->
-                        <Border Grid.Row="4" Grid.Column="0" DataContext="{Binding Ejecuciones}" Margin="0,10,0,0" Padding="8"
+                        <!-- Horas ejecutadas y concesión del proyecto elegido (cursos subvencionados, Carlos 02/12/26 y 03/12/26); lado a lado,
+                             y si solo se ve uno, ocupa todo el ancho -->
+                        <UniformGrid Grid.Row="4" Grid.Column="0" Rows="1">
+                        <Border DataContext="{Binding Ejecuciones}" Margin="0,10,3,0" Padding="8"
                                 BorderBrush="LightGray" BorderThickness="1" Background="White"
                                 Visibility="{Binding HayProyecto, Converter={StaticResource Visible}}">
                             <StackPanel>
@@ -174,6 +184,78 @@
                                 </Expander>
                             </StackPanel>
                         </Border>
+
+                        <!-- Concesión del curso subvencionado (Carlos 03/12/26) -->
+                        <Border DataContext="{Binding Concesion}" Margin="3,10,0,0" Padding="8"
+                                BorderBrush="LightGray" BorderThickness="1" Background="White"
+                                Visibility="{Binding HayProyecto, Converter={StaticResource Visible}}">
+                            <StackPanel>
+                                <TextBlock FontWeight="Bold" TextWrapping="Wrap">
+                                    <Run Text="Concesión · "/>
+                                    <Run Text="{Binding Proyecto.CodigoYNombre, Mode=OneWay}"/>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Error}" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Visibility="{Binding HayError, Converter={StaticResource Visible}}"/>
+                                <TextBlock Text="Leyendo la concesión…" Foreground="DimGray" FontStyle="Italic"
+                                           Visibility="{Binding EstaCargando, Converter={StaticResource Visible}}"/>
+
+                                <!-- Registrada -->
+                                <StackPanel Visibility="{Binding Registrada, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="{Binding TextoConcesion}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding TextoEjecutar}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding TextoCobrar}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                    <DataGrid ItemsSource="{Binding Cobros}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                                              MaxHeight="120" Margin="0,6,0,0" HeadersVisibility="Column">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=dd/MM/yyyy}"/>
+                                            <DataGridTextColumn Header="Importe" Binding="{Binding Importe, StringFormat={}{0:N2} €, ConverterCulture=es-ES}">
+                                                <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="*"/>
+                                            <DataGridTextColumn Header="Asiento" Binding="{Binding Asiento}"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <TextBlock Text="{Binding TextoCobros}" Foreground="DimGray" Margin="0,4,0,0"/>
+                                    <Border Background="#FFF8E1" BorderBrush="#FFC107" BorderThickness="1" Padding="6" Margin="0,6,0,0"
+                                            Visibility="{Binding HayAvisos, Converter={StaticResource Visible}}">
+                                        <ItemsControl ItemsSource="{Binding Avisos}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Sin registrar -->
+                                <StackPanel Visibility="{Binding SinRegistrar, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="Este curso todavía no tiene la concesión registrada." Foreground="DimGray" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    <Button Content="Registrar la concesión…" Command="{Binding RegistrarCommand}" HorizontalAlignment="Left"
+                                            Padding="12,3" Margin="0,6,0,0" FontWeight="Bold"
+                                            ToolTip="Expediente, fecha e importe concedido: primero se ve el asiento (47080001 al debe / 52200000 al haber) y después se contabiliza"/>
+                                    <Expander Header="Adoptar una concesión hecha a mano…" IsExpanded="{Binding AdoptarAbierto}" Margin="0,6,0,0"
+                                              Foreground="DimGray"
+                                              ToolTip="Para una concesión que ya se contabilizó a mano: la registra en este curso sin contabilizar nada">
+                                        <WrapPanel Margin="0,4,0,0">
+                                            <StackPanel Margin="0,0,10,4">
+                                                <TextBlock Text="Nº de orden del apunte (47080001)"/>
+                                                <TextBox Text="{Binding NumeroOrdenAdoptar, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="110"
+                                                         ToolTip="El apunte de la 47080001 al debe de la concesión"/>
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,10,4">
+                                                <TextBlock Text="Expediente"/>
+                                                <TextBox Text="{Binding ExpedienteAdoptar, UpdateSourceTrigger=PropertyChanged}" Width="100" MaxLength="10"
+                                                         ToolTip="Por ejemplo, 2026/9543"/>
+                                            </StackPanel>
+                                            <Button Content="Adoptar" Command="{Binding AdoptarCommand}" Padding="12,2" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
+                                        </WrapPanel>
+                                    </Expander>
+                                </StackPanel>
+                                <TextBlock Text="{Binding ResultadoAdoptar}" TextWrapping="Wrap" Foreground="Black" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        </UniformGrid>
 
                         <!-- Panel lateral de alta y edición -->
                         <Border Grid.Row="0" Grid.RowSpan="5" Grid.Column="1" Width="320" Margin="10,0,0,0" Padding="10"

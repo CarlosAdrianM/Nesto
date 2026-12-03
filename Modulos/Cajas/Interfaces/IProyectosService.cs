@@ -35,5 +35,13 @@ namespace Nesto.Modulos.Cajas.Interfaces
         Task<ResultadoEjecucionProyectoModel> ContabilizarEjecucion(int id, PeticionEjecucionProyecto peticion);
         /// <summary>Registra un apunte de ingreso ya contabilizado a mano como horas ejecutadas, sin contabilizar nada.</summary>
         Task<ResultadoEjecucionProyectoModel> AdoptarEjecucion(int id, PeticionAdoptarEjecucion peticion);
+
+        // Concesión de un curso subvencionado (Carlos 03/12/26): datos iniciales y asiento 47080001/52200000
+        /// <summary>La concesión del proyecto; NULL si el servidor todavía no tiene la concesión (API anterior: la pantalla no la enseña).</summary>
+        Task<ConcesionProyectoModel?> LeerConcesion(int id);
+        /// <summary>Con Ensayo = true no contabiliza nada. 409 CONCESION_A_MANO (hay una hecha a mano: adoptarla o mandar Confirmar) con su código. Nunca se reintenta.</summary>
+        Task<ResultadoConcesionProyectoModel> RegistrarConcesion(int id, PeticionConcesionProyecto peticion);
+        /// <summary>Registra una concesión ya contabilizada a mano (apunte de la 47080001 al debe), sin contabilizar nada.</summary>
+        Task<ResultadoConcesionProyectoModel> AdoptarConcesion(int id, PeticionAdoptarConcesion peticion);
     }
 }

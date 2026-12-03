@@ -837,6 +837,7 @@ namespace Nesto.Tests
             "NotaCobroDialog | NotaCobroDialog | NotaCobroDialogViewModel", // NestoAPI#786 (nota de cobro)
             "CambioFiscalPedidosDialog | CambioFiscalPedidosDialog | CambioFiscalPedidosDialogViewModel", // NestoAPI#876 (cambio de forma fiscal)
             "ContabilizarHorasProyectoDialog | ContabilizarHorasProyectoDialog | ContabilizarHorasProyectoDialogViewModel", // Carlos 02/12/26 (horas de los cursos subvencionados)
+            "ConcesionProyectoDialog | ConcesionProyectoDialog | ConcesionProyectoDialogViewModel", // Carlos 03/12/26 (concesión de los cursos subvencionados)
             "CobroCajaDialog | CobroCajaDialog | CobroCajaDialogViewModel", // Nesto#645 (cobro en caja de la factura)
         };
 

@@ -150,6 +150,18 @@ WPF control for customer selection with:
   Varios apuntes elegidos → «Imputar los elegidos enteros» a un proyecto: un PUT por apunte, con confirmación y resumen de lo que no se ha podido.
   Las filas de la rejilla (`FilaApunteProyecto`) se actualizan en su sitio para no perder la selección.
 
+### Proyectos: la concesión de un curso subvencionado (gemela de NestoAPI#901 corte 2b, Carlos 03/12/26)
+- Contrato en NestoAPI `docs/claude/facturacion-contabilidad.md` («la concesión de un curso subvencionado»): asiento 47080001 al debe / 52200000
+  al haber, documento = código del curso (MPE0210), lo concedido pasa a ser el presupuesto de ingresos.
+- Pestaña «Proyectos», bloque «Concesión» al lado de «Horas ejecutadas», solo en proyectos `CursoSEPE` (`ConcesionProyectoViewModel`).
+  Registrada: expediente, fecha, importe, asiento, reconocido, pendiente de ejecutar y de cobrar, y los cobros. Sin registrar: «Registrar la
+  concesión…» (diálogo `ConcesionProyectoDialog` + `ConcesionProyectoDialogViewModel`) y el desplegable «Adoptar una concesión hecha a mano…».
+- El diálogo calca «Contabilizar horas…»: «Ver el asiento» (ensayo) y «Contabilizar la concesión» solo con el ensayo de los mismos datos. 409
+  CONCESION_A_MANO no es un error: su mensaje en un recuadro con «Adoptar la que ya está contabilizada» (nº de orden sacado del mensaje,
+  `ReglasConcesionProyecto.NumeroOrdenDelMensaje`) y «Contabilizar de todos modos» (repite el ensayo con Confirmar; luego se contabiliza con él).
+- API anterior: `LeerConcesion` devuelve null con el 404 «No HTTP resource» (`ProyectosApiException.ServidorAntiguo`) y el bloque no sale más
+  en esa pantalla. Columnas «Pte. ejecutar» y «Pte. cobrar» en la lista (vacías sin concesión). Tests: CajasTests `ProyectosConcesionTests`.
+
 ### Facturar fin de mes: vista previa de las empresas 1 y 3 antes de facturar (sugerencia 1522, gemela de la API, 01/12/26)
 - Por qué: el fin de mes del 30/11/26 salió mal y Facturación (Alfredo) quiere verlo todo antes de facturar, sobre todo para cambiar plazos
   de pago. Contrato en NestoAPI `docs/claude/facturacion-contabilidad.md` («Fin de mes: una factura por contacto…»).

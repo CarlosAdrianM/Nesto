@@ -49,6 +49,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
             Cuenta = new CuentaExplotacionProyectoViewModel(servicio, dialogos, guardador, _empresa, abrir);
             Ejecuciones = new EjecucionesProyectoViewModel(servicio, dialogos);
             Ejecuciones.Cambiado += (s, e) => _ = BuscarAsync();
+            Concesion = new ConcesionProyectoViewModel(servicio, dialogos);
+            Concesion.Cambiado += (s, e) => _ = BuscarAsync();
             TiposFiltro = new List<OpcionTipoProyecto> { new OpcionTipoProyecto(null, "Todos") };
             TiposFiltro.AddRange(ReglasPantallaProyectos.Tipos);
             _tipoFiltro = TiposFiltro[0];
@@ -73,6 +75,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
         public CuentaExplotacionProyectoViewModel Cuenta { get; }
         /// <summary>Las horas ejecutadas del proyecto elegido (cursos subvencionados, Carlos 02/12/26).</summary>
         public EjecucionesProyectoViewModel Ejecuciones { get; }
+        /// <summary>La concesión del curso subvencionado elegido (Carlos 03/12/26); oculta con una API anterior.</summary>
+        public ConcesionProyectoViewModel Concesion { get; }
 
         private int _pestanaSeleccionada;
         public int PestanaSeleccionada
@@ -135,6 +139,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 {
                     NotificarComandos();
                     _ = Ejecuciones.CargarAsync(value);
+                    _ = Concesion.CargarAsync(value);
                 }
             }
         }

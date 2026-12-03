@@ -47,6 +47,17 @@ namespace Nesto.Modulos.Cajas.Models
         /// <summary>Solo lectura, de 0 a 100; null sin horas totales.</summary>
         public decimal? PorcentajeEjecutado { get; set; }
 
+        // Concesión del curso subvencionado (Carlos 03/12/26). Solo lectura; null sin concesión o con una API anterior.
+        public string? Expediente { get; set; }
+        public decimal? ImporteConcedido { get; set; }
+        public DateTime? FechaConcesion { get; set; }
+        public int? AsientoConcesion { get; set; }
+        /// <summary>Concedido − reconocido: lo que queda en la 52200000 del curso.</summary>
+        public decimal? PendienteEjecutar { get; set; }
+        public decimal? Cobrado { get; set; }
+        /// <summary>Concedido − cobrado: lo que queda en la 47080001.</summary>
+        public decimal? PendienteCobrar { get; set; }
+
         /// <summary>«Ejecutado: 20 de 360 h (5,6 %) · reconocido 2.553,00 € de 45.954,00 €»; vacío sin horas totales.</summary>
         public string TextoEjecutado => ReglasEjecucionesProyecto.TextoEjecutado(HorasTotales, HorasEjecutadas, PorcentajeEjecutado,
             ImporteReconocido, PresupuestoIngresos);

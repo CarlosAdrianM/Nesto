@@ -41,6 +41,9 @@ namespace Nesto.Modulos.Cajas
             // Cursos subvencionados (Carlos 02/12/26): contabilizar las horas impartidas como ingreso proporcional
             registro.RegistrarDialogo<ContabilizarHorasProyectoDialog, ViewModels.ContabilizarHorasProyectoDialogViewModel>(ViewModels.ContabilizarHorasProyectoDialogViewModel.NOMBRE);
             registro.Transitorio<ViewModels.ContabilizarHorasProyectoDialogViewModel>();
+            // Concesión de un curso subvencionado (Carlos 03/12/26): datos iniciales y asiento 47080001/52200000, o adoptar la hecha a mano
+            registro.RegistrarDialogo<ConcesionProyectoDialog, ViewModels.ConcesionProyectoDialogViewModel>(ViewModels.ConcesionProyectoDialogViewModel.NOMBRE);
+            registro.Transitorio<ViewModels.ConcesionProyectoDialogViewModel>();
             // Calidad: tablero de KPI (NestoAPI#914), solo lectura
             registro.Vista<TableroKpiView>(TABLERO_KPI_VIEW);
             registro.Transitorio<Interfaces.ITableroKpiService, Services.TableroKpiService>();
