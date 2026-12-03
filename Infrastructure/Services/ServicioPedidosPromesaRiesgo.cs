@@ -23,6 +23,11 @@ namespace Nesto.Infrastructure.Services
         Task<AvisosPromesaRiesgo> LeerAvisos();
         /// <summary>NestoAPI#693: cambia lo que recibe (PUT). Devuelve cómo queda.</summary>
         Task<AvisosPromesaRiesgo> GuardarAvisos(string valor);
+        /// <summary>
+        /// Sugerencia 1585 (03/12/26): cambia solo de qué pedidos recibe avisos (Todos | SoloMios); el PUT manda solo
+        /// { Alcance } y la API no toca el canal. Devuelve cómo queda.
+        /// </summary>
+        Task<AvisosPromesaRiesgo> GuardarAlcance(string alcance);
     }
 
     public class ServicioPedidosPromesaRiesgo : IServicioPedidosPromesaRiesgo
@@ -58,11 +63,16 @@ namespace Nesto.Infrastructure.Services
             }
         }
 
-        public async Task<AvisosPromesaRiesgo> GuardarAvisos(string valor)
+        public Task<AvisosPromesaRiesgo> GuardarAvisos(string valor) => PutAvisos(new { Valor = valor });
+
+        public Task<AvisosPromesaRiesgo> GuardarAlcance(string alcance) => PutAvisos(new { Alcance = alcance });
+
+        /// <summary>Cada PUT manda solo su campo: el que no viene, la API no lo toca.</summary>
+        private async Task<AvisosPromesaRiesgo> PutAvisos(object cuerpo)
         {
             using (HttpClient client = _clienteApiFactory.Crear())
             {
-                var contenido = new StringContent(JsonConvert.SerializeObject(new { Valor = valor }), Encoding.UTF8, "application/json");
+                var contenido = new StringContent(JsonConvert.SerializeObject(cuerpo), Encoding.UTF8, "application/json");
                 HttpResponseMessage response = await client.PutAsync("PedidosVenta/PromesaEnRiesgo/Avisos", contenido).ConfigureAwait(false);
                 return await Avisos(response).ConfigureAwait(false);
             }

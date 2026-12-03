@@ -161,9 +161,32 @@ namespace Nesto.Modulos.Cliente
             get => _avisos;
             set
             {
+                string anterior = _avisos;
                 if (SetProperty(ref _avisos, value) && _avisosListos && !string.IsNullOrWhiteSpace(value))
                 {
-                    _ = GuardarAvisosAsync(value);
+                    _ = GuardarAvisosAsync(value, anterior);
+                }
+            }
+        }
+
+        // ---------- Sugerencia 1585 (Alberto Sancho, Carlos 03/12/26): de qué pedidos, aparte del canal ----------
+        /// <summary>Las opciones de la API (Todos, SoloMios). Vacía con una API anterior: entonces el desplegable no se enseña.</summary>
+        public ObservableCollection<OpcionAvisosPromesaRiesgo> OpcionesAlcance { get; } = new ObservableCollection<OpcionAvisosPromesaRiesgo>();
+
+        /// <summary>Hay desplegable de alcance (la API trae sus opciones).</summary>
+        public bool HayAlcance => OpcionesAlcance.Count > 0;
+
+        private string _alcance;
+        /// <summary>Lo elegido. Al cambiarlo desde el desplegable se guarda (solo el alcance); al cargar no. Si falla, vuelve al anterior.</summary>
+        public string Alcance
+        {
+            get => _alcance;
+            set
+            {
+                string anterior = _alcance;
+                if (SetProperty(ref _alcance, value) && _avisosListos && HayAlcance && !string.IsNullOrWhiteSpace(value))
+                {
+                    _ = GuardarAlcanceAsync(value, anterior);
                 }
             }
         }
@@ -184,6 +207,13 @@ namespace Nesto.Modulos.Cliente
                     OpcionesAvisos.Add(opcion);
                 }
                 Avisos = avisos.Valor;
+                OpcionesAlcance.Clear();
+                foreach (OpcionAvisosPromesaRiesgo opcion in avisos.OpcionesAlcance ?? new List<OpcionAvisosPromesaRiesgo>())
+                {
+                    OpcionesAlcance.Add(opcion);
+                }
+                Alcance = avisos.Alcance;
+                OnPropertyChanged(nameof(HayAlcance));
             }
             catch (Exception)
             {
@@ -195,7 +225,7 @@ namespace Nesto.Modulos.Cliente
             }
         }
 
-        private async Task GuardarAvisosAsync(string valor)
+        private async Task GuardarAvisosAsync(string valor, string anterior)
         {
             try
             {
@@ -205,6 +235,25 @@ namespace Nesto.Modulos.Cliente
             catch (Exception ex)
             {
                 Mensaje = "No se ha podido guardar qué avisos recibe: " + ex.Message;
+                // El desplegable vuelve a lo que sigue guardado, sin volver a guardar (el campo, no el setter)
+                _avisos = anterior;
+                OnPropertyChanged(nameof(Avisos));
+            }
+        }
+
+        private async Task GuardarAlcanceAsync(string alcance, string anterior)
+        {
+            try
+            {
+                AvisosPromesaRiesgo guardado = await _servicio.GuardarAlcance(alcance).ConfigureAwait(true);
+                string texto = guardado?.TextoAlcance ?? OpcionesAlcance.FirstOrDefault(o => o.Valor == alcance)?.Texto ?? alcance;
+                Mensaje = $"Avisos de pedidos en riesgo: {texto}.";
+            }
+            catch (Exception ex)
+            {
+                Mensaje = "No se ha podido guardar de qué pedidos recibe avisos: " + ex.Message;
+                _alcance = anterior;
+                OnPropertyChanged(nameof(Alcance));
             }
         }
 

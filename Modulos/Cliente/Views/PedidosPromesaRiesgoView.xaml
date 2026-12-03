@@ -42,6 +42,10 @@
             <TextBlock Text="Avisos:" VerticalAlignment="Center" Margin="24,0,6,0" />
             <ComboBox Width="200" ItemsSource="{Binding OpcionesAvisos}" DisplayMemberPath="Texto" SelectedValuePath="Valor" SelectedValue="{Binding Avisos}"
                       ToolTip="Qué avisos de pedidos en riesgo recibe usted: la campana al detectarse y/o el correo resumen de las 9:00 y las 15:00. Esta ventana enseña siempre todos los que le tocan." />
+            <!-- Sugerencia 1585 (03/12/26): de qué pedidos, aparte del canal; con una API anterior (sin opciones) no se enseña -->
+            <ComboBox Width="290" Margin="8,0,0,0" ItemsSource="{Binding OpcionesAlcance}" DisplayMemberPath="Texto" SelectedValuePath="Valor"
+                      SelectedValue="{Binding Alcance}" Visibility="{Binding HayAlcance, Converter={StaticResource BoolAVisibilidad}}"
+                      ToolTip="De qué pedidos recibe usted los avisos: todos los que le tocan (también los de su equipo) o solo los suyos (los que lleva o grabó). Esta ventana enseña siempre todos los que le tocan." />
         </StackPanel>
 
         <!-- Doble clic en una fila: abre el pedido (code-behind → AbrirPedidoCommand) -->

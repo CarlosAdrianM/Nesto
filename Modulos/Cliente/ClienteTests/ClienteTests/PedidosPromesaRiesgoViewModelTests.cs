@@ -88,6 +88,130 @@ namespace ClienteTests
             A.CallTo(() => servicio.LeerAvisos()).MustHaveHappenedOnceExactly();
         }
 
+        // ---------- Sugerencia 1585 (03/12/26): «solo mis pedidos», aparte del canal ----------
+
+        private void LaApiDaLosAvisos(bool conAlcance, string alcance = "Todos")
+        {
+            var avisos = new AvisosPromesaRiesgo
+            {
+                Valor = "Todo",
+                Texto = "Campana y correo resumen",
+                Opciones = new List<OpcionAvisosPromesaRiesgo>
+                {
+                    new OpcionAvisosPromesaRiesgo { Valor = "Todo", Texto = "Campana y correo resumen" },
+                    new OpcionAvisosPromesaRiesgo { Valor = "SoloCorreo", Texto = "Solo el correo resumen" }
+                }
+            };
+            if (conAlcance)
+            {
+                avisos.Alcance = alcance;
+                avisos.OpcionesAlcance = new List<OpcionAvisosPromesaRiesgo>
+                {
+                    new OpcionAvisosPromesaRiesgo { Valor = "Todos", Texto = "Todos los que me tocan (también los de mi equipo)" },
+                    new OpcionAvisosPromesaRiesgo { Valor = "SoloMios", Texto = "Solo mis pedidos (los que llevo o grabé)" }
+                };
+            }
+            A.CallTo(() => servicio.LeerAvisos()).Returns(Task.FromResult(avisos));
+        }
+
+        [TestMethod]
+        public async Task Cargar_LeeElAlcance_YCambiarloGuardaSoloElAlcance_1585()
+        {
+            LaApiDevuelve(false);
+            LaApiDaLosAvisos(conAlcance: true);
+            A.CallTo(() => servicio.GuardarAlcance("SoloMios")).Returns(Task.FromResult(new AvisosPromesaRiesgo
+            {
+                Valor = "Todo", Alcance = "SoloMios", TextoAlcance = "Solo mis pedidos (los que llevo o grabé)"
+            }));
+            PedidosPromesaRiesgoViewModel vm = Crear();
+
+            await vm.CargarAsync();
+            Assert.IsTrue(vm.HayAlcance);
+            Assert.AreEqual("Todos", vm.Alcance);
+            Assert.AreEqual(2, vm.OpcionesAlcance.Count);
+            A.CallTo(() => servicio.GuardarAlcance(A<string>._)).MustNotHaveHappened();
+
+            vm.Alcance = "SoloMios";
+            await Task.Delay(50);
+
+            A.CallTo(() => servicio.GuardarAlcance("SoloMios")).MustHaveHappenedOnceExactly();
+            A.CallTo(() => servicio.GuardarAvisos(A<string>._)).MustNotHaveHappened();
+            StringAssert.Contains(vm.Mensaje, "Solo mis pedidos");
+            Assert.AreEqual("Todo", vm.Avisos);
+        }
+
+        [TestMethod]
+        public async Task CambiarElCanal_NoTocaElAlcance_1585()
+        {
+            LaApiDevuelve(false);
+            LaApiDaLosAvisos(conAlcance: true, alcance: "SoloMios");
+            A.CallTo(() => servicio.GuardarAvisos("SoloCorreo")).Returns(Task.FromResult(new AvisosPromesaRiesgo { Valor = "SoloCorreo", Texto = "Solo el correo resumen", Alcance = "SoloMios" }));
+            PedidosPromesaRiesgoViewModel vm = Crear();
+            await vm.CargarAsync();
+
+            vm.Avisos = "SoloCorreo";
+            await Task.Delay(50);
+
+            A.CallTo(() => servicio.GuardarAvisos("SoloCorreo")).MustHaveHappenedOnceExactly();
+            A.CallTo(() => servicio.GuardarAlcance(A<string>._)).MustNotHaveHappened();
+            Assert.AreEqual("SoloMios", vm.Alcance);
+        }
+
+        [TestMethod]
+        public async Task GuardarAlcanceFalla_AvisaDeUsted_YVuelveAlAnteriorSinGuardar_1585()
+        {
+            LaApiDevuelve(false);
+            LaApiDaLosAvisos(conAlcance: true);
+            A.CallTo(() => servicio.GuardarAlcance("SoloMios")).ThrowsAsync(new PedidosPromesaRiesgoException("El servidor no responde.", 500));
+            PedidosPromesaRiesgoViewModel vm = Crear();
+            await vm.CargarAsync();
+            var cambios = new List<string>();
+            vm.PropertyChanged += (s, e) => cambios.Add(e.PropertyName);
+
+            vm.Alcance = "SoloMios";
+            await Task.Delay(50);
+
+            Assert.AreEqual("Todos", vm.Alcance);
+            StringAssert.Contains(vm.Mensaje, "No se ha podido guardar de qué pedidos recibe avisos");
+            StringAssert.Contains(vm.Mensaje, "El servidor no responde.");
+            A.CallTo(() => servicio.GuardarAlcance(A<string>._)).MustHaveHappenedOnceExactly();
+            Assert.IsTrue(cambios.Count(c => c == nameof(PedidosPromesaRiesgoViewModel.Alcance)) >= 2, "El desplegable tiene que enterarse de la vuelta");
+        }
+
+        [TestMethod]
+        public async Task GuardarCanalFalla_VuelveAlAnteriorSinGuardar_1585()
+        {
+            LaApiDevuelve(false);
+            LaApiDaLosAvisos(conAlcance: true);
+            A.CallTo(() => servicio.GuardarAvisos("SoloCorreo")).ThrowsAsync(new PedidosPromesaRiesgoException("El servidor no responde.", 500));
+            PedidosPromesaRiesgoViewModel vm = Crear();
+            await vm.CargarAsync();
+
+            vm.Avisos = "SoloCorreo";
+            await Task.Delay(50);
+
+            Assert.AreEqual("Todo", vm.Avisos);
+            StringAssert.Contains(vm.Mensaje, "No se ha podido guardar qué avisos recibe");
+            A.CallTo(() => servicio.GuardarAvisos(A<string>._)).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task ConUnaApiAnterior_SinOpcionesDeAlcance_NoHayDesplegableNiSeGuarda_1585()
+        {
+            LaApiDevuelve(false);
+            LaApiDaLosAvisos(conAlcance: false);
+            PedidosPromesaRiesgoViewModel vm = Crear();
+
+            await vm.CargarAsync();
+            Assert.IsFalse(vm.HayAlcance);
+            Assert.IsNull(vm.Alcance);
+            Assert.AreEqual(2, vm.OpcionesAvisos.Count, "El del canal sigue igual");
+
+            vm.Alcance = "SoloMios";
+            await Task.Delay(50);
+            A.CallTo(() => servicio.GuardarAlcance(A<string>._)).MustNotHaveHappened();
+        }
+
         [TestMethod]
         public async Task Cargar_PorDefectoPideSoloPendientes_YPintaLasFilas()
         {

@@ -63,6 +63,13 @@ namespace Nesto.Infrastructure.Models
         public string Valor { get; set; }
         public string Texto { get; set; }
         public List<OpcionAvisosPromesaRiesgo> Opciones { get; set; } = new List<OpcionAvisosPromesaRiesgo>();
+        /// <summary>
+        /// Sugerencia 1585 (NestoAPI fedd8a4b, 03/12/26): de qué pedidos, aparte del canal: Todos (también los del equipo) | SoloMios
+        /// (los que lleva o grabó). Una API anterior no lo trae: null y sin opciones.
+        /// </summary>
+        public string Alcance { get; set; }
+        public string TextoAlcance { get; set; }
+        public List<OpcionAvisosPromesaRiesgo> OpcionesAlcance { get; set; } = new List<OpcionAvisosPromesaRiesgo>();
     }
 
     public class OpcionAvisosPromesaRiesgo

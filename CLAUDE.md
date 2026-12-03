@@ -473,6 +473,15 @@ WPF control for customer selection with:
 - El cálculo (escala redonda con aire, marcas, posiciones 0..1, tramos, bandas) es puro: `GeometriaGraficoEvolucion` en
   `Models/GraficoEvolucionKpi.cs`. Tests: CajasTests `GraficoEvolucionKpiTests`.
 
+### Pedidos con la fecha en riesgo: «Solo mis pedidos» en los avisos (sugerencia 1585, Alberto Sancho, gemela de NestoAPI fedd8a4b, 03/12/26)
+- Segundo desplegable al lado del de «Avisos» (canal) en `PedidosPromesaRiesgoView`: `Alcance` (`Todos` = también los del equipo | `SoloMios`
+  = los que lleva o grabó), opciones y textos de la API (`AvisosPromesaRiesgo.Alcance/TextoAlcance/OpcionesAlcance`, aditivos en GET
+  api/PedidosVenta/PromesaEnRiesgo/Avisos). Con una API anterior no trae opciones: `HayAlcance` = false y el desplegable no se enseña.
+- Se guarda al cambiar con `IServicioPedidosPromesaRiesgo.GuardarAlcance`, que manda SOLO `{ Alcance }` (la API no toca el canal); el canal
+  sigue mandando solo `{ Valor }`. Si falla: mensaje de usted y los dos desplegables vuelven a lo que había, sin volver a guardar.
+  La ventana no cambia: enseña siempre todos los que le tocan. Tests: Infrastructure.Tests `PedidosPromesaRiesgoServicioTests` y ClienteTests
+  `PedidosPromesaRiesgoViewModelTests` (los `_1585`).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
