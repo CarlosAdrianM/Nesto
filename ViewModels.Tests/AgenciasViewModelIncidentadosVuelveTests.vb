@@ -167,4 +167,105 @@ Public Class AgenciasViewModelIncidentadosVuelveTests
                         p.GetValue(Of String)(ReenviarEnvioDialogViewModel.PARAMETRO_DIRECCION) = "Calle Vieja 1"))).MustHaveHappenedOnceExactly()
         A.CallTo(Function() servicio.ReenviarEnvioDevuelto(A(Of Integer).Ignored, A(Of ReenvioEnvioPeticion).Ignored)).MustNotHaveHappened()
     End Function
+
+    ' ===== Carlos 03/12/26: «Cambiar decisión…» también en Incidentados (David apuntó «Reenviar» en incidentados sin la devolución
+    ' solicitada y Aida no podía deshacerlo) =====
+
+    Private Sub ElDialogoDeCambioDevuelve(decisionNueva As String, motivo As String)
+        A.CallTo(Function() dialogService.ShowDialogAsync(CambiarDecisionEnvioDialogViewModel.NOMBRE, A(Of ParametrosDialogo).Ignored)).
+            Returns(Task.FromResult(New ResultadoDialogo(ResultadoBoton.OK, New ParametrosDialogo From {
+                {CambiarDecisionEnvioDialogViewModel.PARAMETRO_DECISION, decisionNueva},
+                {CambiarDecisionEnvioDialogViewModel.PARAMETRO_MOTIVO, motivo}})))
+    End Sub
+
+    <TestMethod()>
+    Public Async Function CambiarDecisionIncidentado_SoloConAlgoApuntadoQueLaApiDejaCambiar() As Task
+        ' Sin decidir: no hay nada que cambiar (aunque la API dijera que sí)
+        decision.PuedeCambiarDecision = True
+        Await CargarYSeleccionar()
+        Assert.IsFalse(viewModel.CambiarDecisionIncidentadoCommand.CanExecute(Nothing))
+        Assert.IsFalse(viewModel.PuedeCambiarDecisionIncidentado)
+
+        ' Apuntado pero la API no lo deja (la caja ha vuelto, el reenvío tiene etiqueta…)
+        decision.Decision = EnvioDevueltoModel.REENVIAR
+        decision.EnvioNuevo = 300000
+        decision.PuedeCambiarDecision = False
+        Await CargarYSeleccionar()
+        Assert.IsFalse(viewModel.CambiarDecisionIncidentadoCommand.CanExecute(Nothing))
+
+        ' Apuntado y la API lo deja
+        decision.PuedeCambiarDecision = True
+        Await CargarYSeleccionar()
+        Assert.IsTrue(viewModel.CambiarDecisionIncidentadoCommand.CanExecute(Nothing))
+        Assert.IsTrue(viewModel.PuedeCambiarDecisionIncidentado)
+    End Function
+
+    <TestMethod()>
+    Public Async Function CambiarDecisionIncidentado_ApiAnteriorSinDecisiones_NoSeVe() As Task
+        A.CallTo(Function() servicio.CargarIncidentadosConDecision(A(Of String).Ignored)).
+            Returns(Task.FromResult(Of List(Of EnvioDevueltoModel))(Nothing))
+
+        Await CargarYSeleccionar()
+
+        Assert.IsFalse(viewModel.CambiarDecisionIncidentadoCommand.CanExecute(Nothing))
+        Assert.IsFalse(viewModel.PuedeCambiarDecisionIncidentado)
+    End Function
+
+    <TestMethod()>
+    Public Async Function CambiarDecisionIncidentado_QuitarElReenviar_LlamaALaApiYRecargaEnElMismoEnvio() As Task
+        decision.Decision = EnvioDevueltoModel.REENVIAR
+        decision.EnvioNuevo = 300000
+        decision.PuedeCambiarDecision = True
+        Await CargarYSeleccionar()
+        ElDialogoDeCambioDevuelve(EnvioDevueltoModel.SIN_DECIDIR, " No se ha solicitado la devolución ")
+        A.CallTo(Function() servicio.CambiarDecisionDevuelto(251300, A(Of CambiarDecisionEnvioPeticion).Ignored)).
+            Returns(Task.FromResult(New CambioDecisionEnvioModel With {
+                .Envio = 251300, .Decision = EnvioDevueltoModel.SIN_DECIDIR, .EnvioAnulado = 300000,
+                .Mensaje = "Envío 251300: de volver a enviar a sin decidir. Se ha anulado el reenvío 300000."}))
+
+        Await viewModel.CambiarDecisionIncidentadoSeleccionado()
+
+        A.CallTo(Function() dialogService.ShowDialogAsync(CambiarDecisionEnvioDialogViewModel.NOMBRE, A(Of ParametrosDialogo).That.Matches(
+            Function(p) p.GetValue(Of Integer)(CambiarDecisionEnvioDialogViewModel.PARAMETRO_ENVIO) = 251300 AndAlso
+                        p.GetValue(Of String)(CambiarDecisionEnvioDialogViewModel.PARAMETRO_DECISION_ACTUAL) = EnvioDevueltoModel.REENVIAR))).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() servicio.CambiarDecisionDevuelto(251300, A(Of CambiarDecisionEnvioPeticion).That.Matches(
+            Function(p) p.Decision = EnvioDevueltoModel.SIN_DECIDIR AndAlso p.Motivo = "No se ha solicitado la devolución"))).MustHaveHappenedOnceExactly()
+        A.CallTo(Sub() dialogService.ShowNotification(DecisorEnviosDevueltos.TITULO_CAMBIAR_DECISION,
+            A(Of String).That.Contains("Se ha anulado el reenvío 300000."))).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() servicio.CargarIncidentadosConDecision(A(Of String).Ignored)).MustHaveHappenedTwiceExactly()
+        A.CallTo(Function() servicio.CargarListaDevueltos(A(Of String).Ignored)).MustNotHaveHappened()
+        Assert.AreEqual(251300, viewModel.envioActual.Numero, "sigue seleccionado el mismo envío")
+        Assert.IsFalse(viewModel.EstaOcupado)
+    End Function
+
+    <TestMethod()>
+    Public Async Function CambiarDecisionIncidentado_LaApiDice409_SuTextoYNoRecarga() As Task
+        decision.Decision = EnvioDevueltoModel.REENVIAR
+        decision.EnvioNuevo = 300000
+        decision.PuedeCambiarDecision = True
+        Await CargarYSeleccionar()
+        ElDialogoDeCambioDevuelve(EnvioDevueltoModel.ABONAR, "Lo quiere abonar")
+        A.CallTo(Function() servicio.CambiarDecisionDevuelto(251300, A(Of CambiarDecisionEnvioPeticion).Ignored)).ThrowsAsync(
+            ErroresApiReparto.Excepcion(409, "{""Message"":""El reenvío 300000 del envío 251300 ya tiene la etiqueta impresa o ha salido."",""Codigo"":""REENVIO_CON_ETIQUETA""}", "conflicto"))
+
+        Await viewModel.CambiarDecisionIncidentadoSeleccionado()
+
+        A.CallTo(Sub() dialogService.ShowError(A(Of String).That.Contains("El reenvío 300000 del envío 251300 ya tiene la etiqueta impresa o ha salido."))).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() servicio.CargarIncidentadosConDecision(A(Of String).Ignored)).MustHaveHappenedOnceExactly()
+        Assert.IsFalse(viewModel.EstaOcupado)
+    End Function
+
+    <TestMethod()>
+    Public Async Function CambiarDecisionIncidentado_Cancelado_NoLlama() As Task
+        decision.Decision = EnvioDevueltoModel.ABONAR
+        decision.PuedeCambiarDecision = True
+        Await CargarYSeleccionar()
+        A.CallTo(Function() dialogService.ShowDialogAsync(CambiarDecisionEnvioDialogViewModel.NOMBRE, A(Of ParametrosDialogo).Ignored)).
+            Returns(Task.FromResult(New ResultadoDialogo(ResultadoBoton.Cancel)))
+
+        Await viewModel.CambiarDecisionIncidentadoSeleccionado()
+
+        A.CallTo(Function() servicio.CambiarDecisionDevuelto(A(Of Integer).Ignored, A(Of CambiarDecisionEnvioPeticion).Ignored)).MustNotHaveHappened()
+        A.CallTo(Function() servicio.CargarIncidentadosConDecision(A(Of String).Ignored)).MustHaveHappenedOnceExactly()
+    End Function
 End Class

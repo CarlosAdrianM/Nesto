@@ -488,6 +488,14 @@ WPF control for customer selection with:
   1/41223/»): sin datos, como con cualquier respuesta que no sea 200. Al tener contacto se pregunta. Tests: PedidoVentaTests
   `ContactoCobroTarjetaDetalleTests` y `ContactoCobroTarjetaServicioTests`.
 
+### Agencias › Incidentados: «Cambiar decisión…» también aquí (Carlos 03/12/26)
+- Caso: David apuntó «Reenviar» en cinco incidentados sin la devolución solicitada (no salían en Devueltos) y Aida no podía deshacerlo.
+- Botón «Cambiar decisión…» en la franja «Cuando llegue:» y en el menú contextual de la rejilla (`CambiarDecisionIncidentadoCommand`,
+  visible con `PuedeCambiarDecisionIncidentado`): solo si el incidentado tiene decisión apuntada (no `SinDecidir`) y la API trae
+  `PuedeCambiarDecision` en `GET api/EnviosAgencias/Incidentados/Decisiones` (la misma regla que en Devueltos). El paso es el mismo
+  (`CambiarDecisionEnvio` → `DecisorEnviosDevueltos.CambiarDecision`: diálogo, `POST …/{id}/CambiarDecision`, 403/409 con su texto) y
+  recarga Incidentados dejando seleccionado el mismo envío. Tests: ViewModels.Tests `AgenciasViewModelIncidentadosVuelveTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

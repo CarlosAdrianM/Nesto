@@ -742,6 +742,10 @@
                                     ToolTip="Crea ya un envío nuevo del mismo pedido, sin abono, sin picking y sin factura. Podrá corregir la dirección. La etiqueta se imprime cuando llegue la caja; si la agencia acaba entregando este, el reenvío se anula solo."/>
                             <Button Content="No lo quiere: abonar" MinWidth="120" Margin="3" Command="{Binding AbonarIncidentadoCommand}"
                                     ToolTip="Lo deja apuntado para abonar cuando llegue. El abono se hace con Copiar factura, como siempre."/>
+                            <!-- Carlos 03/12/26: el mismo «Cambiar decisión…» de Devueltos, solo con algo apuntado que la API deja cambiar -->
+                            <Button Content="Cambiar decisión…" MinWidth="110" Margin="3" Command="{Binding CambiarDecisionIncidentadoCommand}"
+                                    Visibility="{Binding PuedeCambiarDecisionIncidentado, Converter={StaticResource BoolToVisAvisos}, FallbackValue=Collapsed}"
+                                    ToolTip="Cambia o quita lo apuntado para cuando llegue (abonar, volver a enviar o sin decidir), con el motivo. Si deja de volver a enviarse, el reenvío pendiente se anula."/>
                         </StackPanel>
                     </Border>
                     <DataGrid cub:CopiarCeldaDataGrid.Activo="True" ItemsSource="{Binding listaIncidentados}" SelectedItem="{Binding envioActual}" AutoGenerateColumns="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ColumnWidth="*" CanUserAddRows="False" IsReadOnly="True">
@@ -770,6 +774,10 @@
                                 <MenuItem Header="Copiar nº de envío" Command="{Binding CopiarNumeroEnvioCommand}"/>
                                 <Separator/>
                                 <MenuItem Header="Copiar envío completo" Command="{Binding CopiarEnvioCompletoCommand}"/>
+                                <!-- Carlos 03/12/26: «Cambiar decisión…» también aquí (solo si se puede) -->
+                                <Separator Visibility="{Binding PuedeCambiarDecisionIncidentado, Converter={StaticResource BoolToVisAvisos}, FallbackValue=Collapsed}"/>
+                                <MenuItem Header="Cambiar decisión…" Command="{Binding CambiarDecisionIncidentadoCommand}"
+                                          Visibility="{Binding PuedeCambiarDecisionIncidentado, Converter={StaticResource BoolToVisAvisos}, FallbackValue=Collapsed}"/>
                             </ContextMenu>
                         </DataGrid.ContextMenu>
                         <DataGrid.Columns>

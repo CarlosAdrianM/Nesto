@@ -153,6 +153,7 @@ Public Class AgenciasViewModel
         VuelveIncidentadoCommand = New RelayCommand(AddressOf OnVuelveIncidentado, Function() IncidentadoSeleccionado IsNot Nothing)
         ReenviarIncidentadoCommand = New RelayCommand(AddressOf OnReenviarIncidentado, AddressOf CanDecidirIncidentado)
         AbonarIncidentadoCommand = New RelayCommand(AddressOf OnAbonarIncidentado, AddressOf CanDecidirIncidentado)
+        CambiarDecisionIncidentadoCommand = New RelayCommand(AddressOf OnCambiarDecisionIncidentado, AddressOf CanCambiarDecisionIncidentado)
         cmdCargarRetrasados = New RelayCommand(AddressOf CargarRetrasados)
         cmdPegarCodigoBarras = New RelayCommand(AddressOf OnPegarCodigoBarras, AddressOf CanPegarCodigoBarras)
         CopiarNumeroPedidoCommand = New RelayCommand(AddressOf OnCopiarNumeroPedido, AddressOf CanCopiarNumeroPedido)
@@ -5431,11 +5432,19 @@ Public Class AgenciasViewModel
     End Sub
 
     ''' <summary>«Cambiar decisión…» del devuelto seleccionado; si cambia, refresca la lista. Friend para los tests.</summary>
-    Friend Async Function CambiarDecisionDevueltoSeleccionado() As Task
-        Dim devuelto As EnvioDevueltoModel = DevueltoSeleccionado
-        Dim resultado As ResultadoDecisionDevuelto = Await DecisorDevueltos("AgenciasViewModel.CambiarDecisionDevueltoSeleccionado").CambiarDecision(devuelto)
+    Friend Function CambiarDecisionDevueltoSeleccionado() As Task
+        Return CambiarDecisionEnvio(DevueltoSeleccionado, "AgenciasViewModel.CambiarDecisionDevueltoSeleccionado",
+                                    Function(numero) CargarDevueltos(numero))
+    End Function
+
+    ''' <summary>
+    ''' El paso común de «Cambiar decisión…» en Devueltos y en Incidentados: DecisorEnviosDevueltos.CambiarDecision (diálogo, llamada y
+    ''' mensajes, también el 403/409 de la API con su texto) y, si se ha cambiado, recargar la lista de esa pestaña en el mismo envío.
+    ''' </summary>
+    Private Async Function CambiarDecisionEnvio(envio As EnvioDevueltoModel, origen As String, recargar As Func(Of Integer?, Task)) As Task
+        Dim resultado As ResultadoDecisionDevuelto = Await DecisorDevueltos(origen).CambiarDecision(envio)
         If resultado = ResultadoDecisionDevuelto.Decidido Then
-            Await CargarDevueltos(devuelto?.Numero)
+            Await recargar(envio?.Numero)
         End If
     End Function
 
@@ -5520,7 +5529,39 @@ Public Class AgenciasViewModel
         VuelveIncidentadoCommand?.NotifyCanExecuteChanged()
         ReenviarIncidentadoCommand?.NotifyCanExecuteChanged()
         AbonarIncidentadoCommand?.NotifyCanExecuteChanged()
+        CambiarDecisionIncidentadoCommand?.NotifyCanExecuteChanged()
+        OnPropertyChanged(NameOf(PuedeCambiarDecisionIncidentado))
     End Sub
+
+    ' Carlos 03/12/26 (David apuntó «Reenviar» en cinco incidentados sin la devolución solicitada y Aida no podía deshacerlo): el
+    ' mismo «Cambiar decisión…» de Devueltos en Incidentados. Solo con algo apuntado y si la API lo deja (PuedeCambiarDecision viene en
+    ' GET …/Incidentados/Decisiones con la misma regla que en Devueltos); si al final no deja (403/409), su texto tal cual.
+    Public Property CambiarDecisionIncidentadoCommand As RelayCommand
+
+    ''' <summary>El incidentado seleccionado tiene una decisión apuntada que la API deja cambiar: se ve «Cambiar decisión…».</summary>
+    Public ReadOnly Property PuedeCambiarDecisionIncidentado As Boolean
+        Get
+            Return CanCambiarDecisionIncidentado()
+        End Get
+    End Property
+
+    Private Function CanCambiarDecisionIncidentado() As Boolean
+        Dim incidentado As EnvioDevueltoModel = IncidentadoSeleccionado
+        Return incidentado IsNot Nothing AndAlso Not incidentado.SinDecidir AndAlso incidentado.PuedeCambiarDecision
+    End Function
+
+    Private Async Sub OnCambiarDecisionIncidentado()
+        Await CambiarDecisionIncidentadoSeleccionado()
+    End Sub
+
+    ''' <summary>«Cambiar decisión…» del incidentado seleccionado (el mismo paso que en Devueltos); si cambia, refresca la lista. Friend para los tests.</summary>
+    Friend Function CambiarDecisionIncidentadoSeleccionado() As Task
+        If Not CanCambiarDecisionIncidentado() Then
+            Return Task.CompletedTask
+        End If
+        Return CambiarDecisionEnvio(IncidentadoSeleccionado, "AgenciasViewModel.CambiarDecisionIncidentadoSeleccionado",
+                                    Function(numero) CargarIncidentados(numero))
+    End Function
 
     ''' <summary>
     ''' Carga los incidentados y lo apuntado de cada uno (si la API lo tiene) antes de enseñarlos, para que la rejilla pinte ya la
