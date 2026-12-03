@@ -7,7 +7,11 @@ using Nesto.Infrastructure.Models;
 using Nesto.Infrastructure.Services;
 using Nesto.Models;
 using Nesto.Modulos.PedidoVenta;
+using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PedidoVentaTests
@@ -149,6 +153,89 @@ namespace PedidoVentaTests
 
             Assert.IsTrue(string.IsNullOrEmpty(vm.CobroTarjetaCorreo));
             Assert.IsTrue(string.IsNullOrEmpty(vm.CobroTarjetaMovil));
+        }
+
+        // ELMAH 03/12/26 («No existe el cliente 1/41223/»): con el pedido aún sin contacto no se pregunta por la ficha
+        [DataTestMethod]
+        [DataRow("")]
+        [DataRow("   ")]
+        [DataRow(null)]
+        public async Task SinContacto_NoSePreguntaPorLaFicha(string contacto)
+        {
+            var (vm, servicio) = Vm();
+            vm.pedido = Pedido("41223", contacto, numero: 0);
+            await vm.RellenarContactoCobroTarjetaAsync();
+
+            A.CallTo(() => servicio.LeerContactoCobroTarjeta(A<string>._, A<string>._, A<string>._)).MustNotHaveHappened();
+            Assert.IsTrue(string.IsNullOrEmpty(vm.CobroTarjetaCorreo));
+        }
+
+        [TestMethod]
+        public async Task SinContactoYLuegoConContacto_SePreguntaAlTenerlo()
+        {
+            var (vm, servicio) = Vm();
+            Devuelve(servicio, "41223", "0", Ficha("612345678", "info@cliente.es"));
+            vm.pedido = Pedido("41223", "", numero: 0);
+            await vm.RellenarContactoCobroTarjetaAsync();
+
+            vm.pedido.contacto = "0";
+            await vm.RellenarContactoCobroTarjetaAsync();
+
+            A.CallTo(() => servicio.LeerContactoCobroTarjeta("1", "41223", "0")).MustHaveHappenedOnceExactly();
+            Assert.AreEqual("info@cliente.es", vm.CobroTarjetaCorreo);
+        }
+    }
+
+    /// <summary>ELMAH 03/12/26: el servicio no llama a GetClienteCrear sin empresa, cliente o contacto.</summary>
+    [TestClass]
+    public class ContactoCobroTarjetaServicioTests
+    {
+        private class Handler : HttpMessageHandler
+        {
+            public List<string> Urls { get; } = new List<string>();
+            public string Cuerpo = "{\"Telefono\":\"612345678\",\"PersonasContacto\":[{\"CorreoElectronico\":\"info@cliente.es\",\"FacturacionElectronica\":false}]}";
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                Urls.Add(request.RequestUri.PathAndQuery);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Cuerpo) });
+            }
+        }
+
+        private static PedidoVentaService Servicio(Handler handler)
+        {
+            IClienteApiFactory factory = A.Fake<IClienteApiFactory>();
+            A.CallTo(() => factory.Crear()).ReturnsLazily(() => new HttpClient(handler) { BaseAddress = new Uri("https://api.test/api/") });
+            return new PedidoVentaService(A.Fake<IConfiguracion>(), A.Fake<IServicioAutenticacion>(), factory);
+        }
+
+        [DataTestMethod]
+        [DataRow("1", "41223", "")]
+        [DataRow("1", "41223", "   ")]
+        [DataRow("1", "41223", null)]
+        [DataRow("1", " ", "0")]
+        [DataRow("", "41223", "0")]
+        [DataRow(null, "41223", "0")]
+        public async Task ConAlgunoVacio_NoLlamaALaApi_YDevuelveSinDatos(string empresa, string cliente, string contacto)
+        {
+            var handler = new Handler();
+
+            DatosContactoCobroTarjeta datos = await Servicio(handler).LeerContactoCobroTarjeta(empresa, cliente, contacto);
+
+            Assert.IsNull(datos);
+            Assert.AreEqual(0, handler.Urls.Count);
+        }
+
+        [TestMethod]
+        public async Task ConLosTres_PreguntaPorLaFicha()
+        {
+            var handler = new Handler();
+
+            DatosContactoCobroTarjeta datos = await Servicio(handler).LeerContactoCobroTarjeta("1 ", "41223 ", "0 ");
+
+            Assert.AreEqual("/api/Clientes/GetClienteCrear?empresa=1&cliente=41223&contacto=0", handler.Urls[0]);
+            Assert.AreEqual("612345678", datos.Telefono);
+            Assert.AreEqual(1, datos.Personas.Count);
         }
     }
 }

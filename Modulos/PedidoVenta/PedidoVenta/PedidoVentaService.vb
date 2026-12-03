@@ -317,8 +317,10 @@ Public Class PedidoVentaService
 
     ' Sugerencia 1554: la ficha para proponer el móvil y el correo del cobro con tarjeta. Cargo 22 si es de factura electrónica, como
     ' hace la plantilla con la misma respuesta; el resto, 14 (lo que importa para elegir es el 22).
+    ' Sin empresa, cliente o contacto (en blanco o solo espacios) no se pregunta: GetClienteCrear no tiene ficha que dar (ELMAH 03/12/26,
+    ' «No existe el cliente 1/41223/» con el pedido aún sin contacto); sin datos, como cualquier respuesta que no sea 200.
     Public Async Function LeerContactoCobroTarjeta(empresa As String, cliente As String, contacto As String) As Task(Of DatosContactoCobroTarjeta) Implements IPedidoVentaService.LeerContactoCobroTarjeta
-        If String.IsNullOrWhiteSpace(cliente) Then
+        If String.IsNullOrWhiteSpace(empresa) OrElse String.IsNullOrWhiteSpace(cliente) OrElse String.IsNullOrWhiteSpace(contacto) Then
             Return Nothing
         End If
         Try

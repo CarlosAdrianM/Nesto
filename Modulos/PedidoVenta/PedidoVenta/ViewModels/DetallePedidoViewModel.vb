@@ -2991,7 +2991,8 @@ Public Class DetallePedidoViewModel
         Dim empresa As String = pedido?.empresa?.Trim()
         Dim cliente As String = pedido?.cliente?.Trim()
         Dim contacto As String = pedido?.contacto?.Trim()
-        If servicio Is Nothing OrElse String.IsNullOrWhiteSpace(cliente) Then
+        ' Sin empresa, cliente o contacto aún no hay ficha que leer (no se llama a la API; ELMAH 03/12/26, «No existe el cliente 1/41223/»)
+        If servicio Is Nothing OrElse String.IsNullOrWhiteSpace(empresa) OrElse String.IsNullOrWhiteSpace(cliente) OrElse String.IsNullOrWhiteSpace(contacto) Then
             Return
         End If
         Dim ficha As String = $"{empresa}|{cliente}|{contacto}"

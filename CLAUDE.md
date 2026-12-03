@@ -482,6 +482,12 @@ WPF control for customer selection with:
   La ventana no cambia: enseña siempre todos los que le tocan. Tests: Infrastructure.Tests `PedidosPromesaRiesgoServicioTests` y ClienteTests
   `PedidosPromesaRiesgoViewModelTests` (los `_1585`).
 
+### Cobro con tarjeta: la ficha solo con empresa, cliente y contacto (sugerencia 1554; ELMAH 03/12/26)
+- `PedidoVentaService.LeerContactoCobroTarjeta` y `DetallePedidoViewModel.RellenarContactoCobroTarjetaAsync` no llaman a
+  `Clientes/GetClienteCrear` si empresa, cliente o contacto están vacíos o en blanco (pedido nuevo aún sin contacto: «No existe el cliente
+  1/41223/»): sin datos, como con cualquier respuesta que no sea 200. Al tener contacto se pregunta. Tests: PedidoVentaTests
+  `ContactoCobroTarjetaDetalleTests` y `ContactoCobroTarjetaServicioTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
