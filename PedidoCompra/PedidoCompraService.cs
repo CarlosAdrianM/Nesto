@@ -18,16 +18,22 @@ namespace Nesto.Modulos.PedidoCompra
     {
         private readonly IConfiguracion configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public PedidoCompraService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public PedidoCompraService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             this.configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
+
+        // Nesto#639: el HttpClient sale de la fábrica común (token, reintentos de los GET y aviso de bloqueos); sin ella (tests), a mano
+        // como antes. La dirección base y la autorización las sigue poniendo cada llamada.
+        private HttpClient CrearHttpClient() => _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
 
         public async Task<List<ControlesUsuario.Models.ProductoCodigoBarrasDuplicado>> BuscarProductosPorCodigoBarras(string empresa, string codigo)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
@@ -41,7 +47,7 @@ namespace Nesto.Modulos.PedidoCompra
         public async Task<PedidoCompraDTO> AmpliarHastaStockMaximo(PedidoCompraDTO pedido)
         {
             PedidoCompraDTO pedidoAmpliado;
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -80,7 +86,7 @@ namespace Nesto.Modulos.PedidoCompra
         public async Task<PedidoCompraDTO> CargarPedido(string empresa, int pedido)
         {
             PedidoCompraDTO pedidoActual;
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -120,7 +126,7 @@ namespace Nesto.Modulos.PedidoCompra
         public async Task<ObservableCollection<PedidoCompraLookup>> CargarPedidos()
         {
             ObservableCollection<PedidoCompraLookup> pedidos;
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -160,7 +166,7 @@ namespace Nesto.Modulos.PedidoCompra
         public async Task<List<PedidoCompraDTO>> CargarPedidosAutomaticos(string empresa)
         {
             List<PedidoCompraDTO> pedidos;
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -201,7 +207,7 @@ namespace Nesto.Modulos.PedidoCompra
         {
             CrearFacturaCmpResponse respuesta;
 
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -272,7 +278,7 @@ namespace Nesto.Modulos.PedidoCompra
         {
             int respuesta;
 
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -336,7 +342,7 @@ namespace Nesto.Modulos.PedidoCompra
         public async Task<LineaPedidoCompraDTO> LeerProducto(string empresa, string producto, string proveedor, string ivaCabecera)
         {
             LineaPedidoCompraDTO lineaProducto;
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -374,7 +380,7 @@ namespace Nesto.Modulos.PedidoCompra
         }
         public async Task ModificarPedido(PedidoCompraDTO pedido)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
