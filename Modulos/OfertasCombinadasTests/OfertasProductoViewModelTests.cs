@@ -112,11 +112,27 @@ namespace Nesto.Modulos.OfertasCombinadasTests
 
         // Por defecto solo las vivas: si no, las del año pasado taparían las que están corriendo.
         [TestMethod]
-        public void PorDefecto_NoSePidenLasCaducadas()
+        public async Task PorDefecto_NoSePidenLasCaducadas()
         {
             var vm = CrearViewModel();
+            await Task.Delay(80);
 
-            Assert.IsFalse(vm.IncluirOfertasProductoCaducadas);
+            Assert.IsTrue(vm.SoloActivas);
+            A.CallTo(() => _service.GetOfertasProducto(false)).MustHaveHappened();
+            A.CallTo(() => _service.GetOfertasProducto(true)).MustNotHaveHappened();
+        }
+
+        // Carlos 03/12/26: «Solo activas» es la única casilla; desmarcada, esta pestaña pide también las caducadas.
+        [TestMethod]
+        public async Task SoloActivasDesmarcada_SePidenLasCaducadas()
+        {
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+
+            vm.SoloActivas = false;
+            await Task.Delay(80);
+
+            A.CallTo(() => _service.GetOfertasProducto(true)).MustHaveHappened();
         }
 
         [TestMethod]
@@ -503,7 +519,7 @@ namespace Nesto.Modulos.OfertasCombinadasTests
 
             vm.CargarCommand.Execute(null);
             await Task.Delay(80);
-            vm.IncluirOfertasProductoCaducadas = true;
+            vm.SoloActivas = false;
             await Task.Delay(80);
 
             A.CallTo(() => _service.PuedeMarcarAcumulable()).MustHaveHappenedOnceExactly();

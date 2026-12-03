@@ -241,14 +241,17 @@ namespace Nesto.Modulos.OfertasCombinadasTests
             Assert.AreEqual(15M, vm.Campanas.First().DescuentoPorcentaje);
         }
 
-        // Por defecto solo las vivas: la lista es el histórico entero y las del año pasado
-        // esconderían las que están corriendo.
+        // Por defecto («Solo activas» marcada) solo las vivas: la lista es el histórico entero y
+        // las del año pasado esconderían las que están corriendo.
         [TestMethod]
-        public void PorDefecto_NoSePidenLasCaducadas()
+        public async Task PorDefecto_NoSePidenLasCaducadas()
         {
             var vm = CrearViewModel();
+            await Task.Delay(80);
 
-            Assert.IsFalse(vm.IncluirCampanasCaducadas);
+            Assert.IsTrue(vm.SoloActivas);
+            A.CallTo(() => _service.GetCampanas(false, A<bool>._)).MustHaveHappened();
+            A.CallTo(() => _service.GetCampanas(true, A<bool>._)).MustNotHaveHappened();
         }
 
         // Una fila que nunca se guardó no existe en el servidor: quitarla es cosa de la rejilla.
@@ -626,6 +629,129 @@ namespace Nesto.Modulos.OfertasCombinadasTests
 
             wrapper.SubGrupo = "  ";
             Assert.IsNull(wrapper.AModelo().SubGrupo, "vacío viaja como null: el servidor lo trata como campaña de familia+grupo");
+        }
+
+        #endregion
+
+        #region «Solo activas» manda también en Campañas (Carlos 03/12/26)
+
+        // Carlos desmarcó «Solo activas» para consultar el Black Friday ya caducado (25-30/11) y la
+        // pestaña Campañas no lo enseñaba: tenía su propia casilla de caducadas y no miraba la de arriba.
+        private void ConfigurarBlackFridayCaducadoYUnaFutura()
+        {
+            DateTime hoy = DateTime.Today;
+            A.CallTo(() => _service.GetNombresDeCampana()).Returns(Task.FromResult(new List<ResumenCampanaModel>
+            {
+                new ResumenCampanaModel { Campana = "Black Friday 2026", Filas = 2, Vigentes = 0 },
+                new ResumenCampanaModel { Campana = "Navidad 2026", Filas = 1, Vigentes = 0 }
+            }));
+            var vigente = new CampanaModel { Id = 1, Producto = "44166", Vigente = true };
+            var futura = new CampanaModel { Id = 4, Producto = "44169", Campana = "Navidad 2026",
+                FechaDesde = hoy.AddDays(10), FechaHasta = hoy.AddDays(30), Vigente = false };
+            var caducadas = new[]
+            {
+                new CampanaModel { Id = 2, Producto = "44167", Campana = "Black Friday 2026",
+                    FechaDesde = hoy.AddDays(-8), FechaHasta = hoy.AddDays(-3), Vigente = false },
+                new CampanaModel { Id = 3, Producto = "44168", Campana = "Black Friday 2026",
+                    FechaDesde = hoy.AddDays(-8), FechaHasta = hoy.AddDays(-3), Vigente = false }
+            };
+            // Como la API: las futuras salen siempre; las caducadas, solo si se piden.
+            A.CallTo(() => _service.GetCampanas(false, A<bool>._))
+                .ReturnsLazily(() => Task.FromResult(new List<CampanaModel> { vigente, futura }));
+            A.CallTo(() => _service.GetCampanas(true, A<bool>._))
+                .ReturnsLazily(() => Task.FromResult(new List<CampanaModel> { vigente, futura }.Concat(caducadas).ToList()));
+        }
+
+        [TestMethod]
+        public async Task SoloActivasDesmarcada_SePidenLasCaducadasYSeVenEnLaPestanaCampanas()
+        {
+            ConfigurarBlackFridayCaducadoYUnaFutura();
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+
+            vm.SoloActivas = false;
+            await Task.Delay(80);
+
+            A.CallTo(() => _service.GetCampanas(true, A<bool>._)).MustHaveHappened();
+            CollectionAssert.AreEquivalent(new[] { "44166", "44167", "44168", "44169" },
+                vm.Campanas.Select(c => c.Producto).ToList(), "Caducadas y futuras también");
+            Assert.IsTrue(vm.Campanas.Where(c => c.Campana == "Black Friday 2026").All(c => !c.Vigente),
+                "Las caducadas llegan como no vigentes: la rejilla las pinta en gris");
+        }
+
+        [TestMethod]
+        public async Task SoloActivasMarcada_NiCaducadasNiFuturas()
+        {
+            ConfigurarBlackFridayCaducadoYUnaFutura();
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+
+            CollectionAssert.AreEquivalent(new[] { "44166" }, vm.Campanas.Select(c => c.Producto).ToList(),
+                "Solo lo vigente hoy, como en las demás pestañas");
+        }
+
+        [TestMethod]
+        public async Task SoloActivasDesmarcada_ElegirUnaCampanaCaducada_EnsenaSusFilas()
+        {
+            ConfigurarBlackFridayCaducadoYUnaFutura();
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+            vm.SoloActivas = false;
+            await Task.Delay(80);
+
+            vm.CampanaSeleccionada = vm.ResumenCampanas.Single(r => r.Campana == "Black Friday 2026");
+
+            CollectionAssert.AreEquivalent(new[] { "44167", "44168" }, vm.Campanas.Select(c => c.Producto).ToList());
+            Assert.IsTrue(vm.CerrarCampanaCommand.CanExecute(null));
+            Assert.IsTrue(vm.BorrarCampanaCommand.CanExecute(null));
+            Assert.AreEqual("Viendo solo la campaña 'Black Friday 2026'", vm.TextoDelFiltro, "Nada oculto: sin aviso");
+        }
+
+        [TestMethod]
+        public async Task SoloActivasMarcada_ElegirUnaCampanaCaducada_AvisaDeQueSusFilasNoSeVen()
+        {
+            ConfigurarBlackFridayCaducadoYUnaFutura();
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+
+            vm.CampanaSeleccionada = vm.ResumenCampanas.Single(r => r.Campana == "Black Friday 2026");
+
+            Assert.AreEqual(0, vm.Campanas.Count);
+            StringAssert.Contains(vm.TextoDelFiltro, "2 filas no vigentes hoy no se ven");
+            StringAssert.Contains(vm.TextoDelFiltro, "desmarque «Solo activas»");
+        }
+
+        [TestMethod]
+        public async Task CerrarCampanaCaducada_VaPorNombreYRecargaConLasCaducadas()
+        {
+            ConfigurarBlackFridayCaducadoYUnaFutura();
+            A.CallTo(() => _service.CerrarCampana(A<string>._, A<DateTime?>._))
+                .Returns(Task.FromResult(new ResultadoOperacionCampanaModel { Campana = "Black Friday 2026", FilasAfectadas = 2 }));
+            ResponderALaConfirmacion(ResultadoBoton.OK);
+            var vm = CrearViewModel();
+            await Task.Delay(80);
+            vm.SoloActivas = false;
+            await Task.Delay(80);
+            vm.CampanaSeleccionada = vm.ResumenCampanas.Single(r => r.Campana == "Black Friday 2026");
+            Fake.ClearRecordedCalls(_service);
+
+            vm.CerrarCampanaCommand.Execute(null);
+            await Task.Delay(80);
+
+            A.CallTo(() => _service.CerrarCampana("Black Friday 2026", A<DateTime?>._)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _service.GetCampanas(true, A<bool>._)).MustHaveHappenedOnceExactly();
+            Assert.AreEqual(2, vm.Campanas.Count, "Sigue filtrada por la campaña y con sus filas a la vista");
+        }
+
+        [TestMethod]
+        public void AvisoFilasNoVigentesOcultas_SoloConSoloActivasYFilasNoVigentes()
+        {
+            var campana = new ResumenCampanaModel { Campana = "X", Filas = 3, Vigentes = 2 };
+
+            Assert.AreEqual(string.Empty, OfertasCombinadasViewModel.AvisoFilasNoVigentesOcultas(campana, soloActivas: false));
+            StringAssert.Contains(OfertasCombinadasViewModel.AvisoFilasNoVigentesOcultas(campana, soloActivas: true), "1 fila no vigente");
+            Assert.AreEqual(string.Empty, OfertasCombinadasViewModel.AvisoFilasNoVigentesOcultas(
+                new ResumenCampanaModel { Filas = 3, Vigentes = 3 }, soloActivas: true));
         }
 
         #endregion

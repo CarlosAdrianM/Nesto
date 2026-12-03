@@ -577,17 +577,20 @@ namespace Nesto.Modulos.OfertasCombinadasTests
             Assert.AreEqual(3, vm.OfertasProducto.Count);
         }
 
+        // Carlos 03/12/26: ya no hay casilla propia de caducadas en «Ofertas de Producto»; manda «Solo activas».
         [TestMethod]
-        public async Task SoloActivas_VerTambienLasCaducadasDeProducto_MandaEnSuPestana()
+        public async Task SinSoloActivas_LaPestanaDeProductoPideTambienLasCaducadas()
         {
             DevolverOfertasConFechas();
             var vm = CrearViewModel();
             Assert.IsTrue(vm.SoloActivas, "«Solo activas» sale marcado de serie");
-
-            vm.IncluirOfertasProductoCaducadas = true;
             await Task.Delay(80);
 
-            Assert.AreEqual(3, vm.OfertasProducto.Count, "Si no, la casilla de la pestaña no haría nada");
+            vm.SoloActivas = false;
+            await Task.Delay(80);
+
+            A.CallTo(() => _service.GetOfertasProducto(true)).MustHaveHappened();
+            Assert.AreEqual(3, vm.OfertasProducto.Count);
         }
 
         [TestMethod]

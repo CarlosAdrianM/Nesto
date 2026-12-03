@@ -135,6 +135,10 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             set => SetProperty(ref _subgrupos, value);
         }
 
+        // «Solo activas» manda en TODAS las pestañas, también en «Campañas» y «Ofertas de Producto»
+        // (Carlos 03/12/26: la desmarcó para consultar el Black Friday ya caducado y no salía,
+        // porque esas dos pestañas tenían su propia casilla «Ver también las caducadas»). Ahora es
+        // la única casilla: marcada, solo lo vigente hoy; desmarcada, todo (caducado y futuro, en gris).
         private bool _soloActivas;
         public bool SoloActivas
         {
@@ -143,6 +147,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             {
                 if (SetProperty(ref _soloActivas, value))
                 {
+                    OnPropertyChanged(nameof(TextoDelFiltro));
                     _ = OnCargar(mostrarConfirmacion: true);
                 }
             }
@@ -227,21 +232,6 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         {
             get => _campanas;
             set { if (SetProperty(ref _campanas, value) && !string.IsNullOrWhiteSpace(FiltroCampanas)) AplicarFiltro(value, FiltroCampanas, CoincideCampana); }
-        }
-
-        // Las caducadas se ocultan por defecto: la lista es el histórico entero de campañas y
-        // llenarla de las del año pasado esconde las que están vivas.
-        private bool _incluirCampanasCaducadas;
-        public bool IncluirCampanasCaducadas
-        {
-            get => _incluirCampanasCaducadas;
-            set
-            {
-                if (SetProperty(ref _incluirCampanasCaducadas, value))
-                {
-                    _ = OnCargarCampanas();
-                }
-            }
         }
 
         // Los nombres de campana que existen, con sus recuentos. Llena el desplegable y, sobre
@@ -368,21 +358,6 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
 
         #endregion
 
-        // Las caducadas se esconden por defecto: la lista es el historico entero y las del ano
-        // pasado taparian las que estan vivas.
-        private bool _incluirOfertasProductoCaducadas;
-        public bool IncluirOfertasProductoCaducadas
-        {
-            get => _incluirOfertasProductoCaducadas;
-            set
-            {
-                if (SetProperty(ref _incluirOfertasProductoCaducadas, value))
-                {
-                    _ = OnCargarOfertasProducto();
-                }
-            }
-        }
-
         /// <summary>
         /// Todas las filas tal como llegaron del servidor. `Campanas` es lo que se ve, que puede
         /// ser un subconjunto si hay filtro; esta es la lista de la que se parte para filtrar sin
@@ -396,7 +371,22 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         /// rejilla NO esta mostrando todo.</summary>
         public string TextoDelFiltro => CampanaSeleccionada == null
             ? string.Empty
-            : $"Viendo solo la campana '{CampanaSeleccionada.Campana}'";
+            : $"Viendo solo la campaña '{CampanaSeleccionada.Campana}'" + AvisoFilasNoVigentesOcultas(CampanaSeleccionada, SoloActivas);
+
+        /// <summary>
+        /// Con «Solo activas» marcada, las filas de la campaña que no están vigentes hoy no se ven
+        /// (una campaña caducada sale vacía): se dice cuántas y cómo verlas. Las operaciones en
+        /// bloque (cerrar, borrar) van por nombre en la API y alcanzan a TODAS sus filas, se vean o no.
+        /// </summary>
+        internal static string AvisoFilasNoVigentesOcultas(ResumenCampanaModel campana, bool soloActivas)
+        {
+            if (campana == null || !soloActivas) return string.Empty;
+            int ocultas = campana.Filas - campana.Vigentes;
+            if (ocultas <= 0) return string.Empty;
+            return ocultas == 1
+                ? " (1 fila no vigente hoy no se ve: desmarque «Solo activas» para verla)"
+                : $" ({ocultas} filas no vigentes hoy no se ven: desmarque «Solo activas» para verlas)";
+        }
 
         // Por defecto se ven TODOS los descuentos de tarifa, no solo los que llevan fechas o
         // audiencia. Los que hay que mantener hoy (las rebajas metidas antes de que existieran las
@@ -1144,23 +1134,6 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
 
         #region Ofertas de producto ("6+2")
 
-        private async Task OnCargarOfertasProducto()
-        {
-            try
-            {
-                EstaCargando = true;
-                await CargarOfertasProducto();
-            }
-            catch (Exception ex)
-            {
-                _dialogService.ShowError(ex.Message);
-            }
-            finally
-            {
-                EstaCargando = false;
-            }
-        }
-
         private bool _puedeMarcarAcumulable = true;
         /// <summary>
         /// NestoAPI#589 (02/12/26): la casilla «Acumulable con precio especial» solo la cambian Compras y Dirección.
@@ -1195,10 +1168,11 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         private async Task CargarOfertasProducto()
         {
             OfertasProducto.Clear();
-            var ofertas = await _service.GetOfertasProducto(IncluirOfertasProductoCaducadas);
+            // «Solo activas» desmarcada pide también las caducadas a la API (las futuras las manda
+            // siempre); marcada, aquí se quitan también las que aún no han empezado.
+            var ofertas = await _service.GetOfertasProducto(incluirCaducadas: !SoloActivas);
             foreach (var item in (ofertas ?? new List<OfertaProductoModel>())
-                // «Ver también las caducadas» es una petición explícita de esta pestaña: manda sobre «Solo activas».
-                .Where(o => !SoloActivas || IncluirOfertasProductoCaducadas || EstaVigente(o.FechaDesde, o.FechaHasta, DateTime.Today)))
+                .Where(o => !SoloActivas || EstaVigente(o.FechaDesde, o.FechaHasta, DateTime.Today)))
             {
                 OfertasProducto.Add(new OfertaProductoWrapper(item) { UsuarioPuedeMarcarAcumulable = PuedeMarcarAcumulable });
             }
@@ -1398,7 +1372,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
 
         #region Campanas (NestoAPI#423)
 
-        // Se recarga sola al cambiar el filtro de caducadas, sin tocar el resto de pestanas: es
+        // Se recarga sola al cambiar «Solo campañas», sin tocar el resto de pestanas: es
         // una consulta distinta al servidor, no un filtro en memoria.
         private async Task OnCargarCampanas()
         {
@@ -1426,8 +1400,11 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             }
 
             _todasLasCampanas.Clear();
-            var campanas = await _service.GetCampanas(IncluirCampanasCaducadas, SoloCampanas);
-            foreach (var item in campanas ?? new List<CampanaModel>())
+            // La misma regla que «Ofertas de Producto»: la API manda siempre las futuras y, si se
+            // le piden, las caducadas; con «Solo activas» marcada solo queda lo vigente hoy.
+            var campanas = await _service.GetCampanas(incluirCaducadas: !SoloActivas, soloCampanas: SoloCampanas);
+            foreach (var item in (campanas ?? new List<CampanaModel>())
+                .Where(c => !SoloActivas || EstaVigente(c.FechaDesde, c.FechaHasta, DateTime.Today)))
             {
                 _todasLasCampanas.Add(new CampanaWrapper(item));
             }

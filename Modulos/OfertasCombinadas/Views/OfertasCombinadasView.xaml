@@ -34,7 +34,7 @@
                           IsChecked="{Binding SoloActivas}"
                           VerticalAlignment="Center"
                           Margin="10,0,0,0"
-                          ToolTip="Mostrar solo las ofertas vigentes hoy en todas las pestañas («Desde» vacía o &lt;= hoy y «Hasta» vacía o >= hoy)"/>
+                          ToolTip="Mostrar solo las ofertas y campañas vigentes hoy en todas las pestañas («Desde» vacía o &lt;= hoy y «Hasta» vacía o >= hoy). Desmarcada se ven también las caducadas y las que aún no han empezado, en gris."/>
                 <TextBlock Text="Mantenimiento de Ofertas y descuentos"
                            VerticalAlignment="Center" FontWeight="Bold" Margin="20,0,0,0"/>
             </StackPanel>
@@ -1083,10 +1083,7 @@
                             <TextBox Width="180" VerticalAlignment="Center"
                                      Text="{Binding FiltroCampanas, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="Filtra por campaña, producto, familia o grupo (sin distinguir mayúsculas ni acentos)"/>
-                            <CheckBox Content="Ver también las caducadas"
-                                      IsChecked="{Binding IncluirCampanasCaducadas}"
-                                      VerticalAlignment="Center" Margin="10,0,0,0"
-                                      ToolTip="Por defecto solo se ven las campañas que siguen vivas"/>
+                            <!-- Sin casilla propia de caducadas: manda «Solo activas» de arriba (Carlos 03/12/26). -->
                             <CheckBox Content="Solo campañas"
                                       IsChecked="{Binding SoloCampanas}"
                                       VerticalAlignment="Center" Margin="15,0,0,0"
@@ -1396,10 +1393,7 @@
                             <TextBox Width="180" VerticalAlignment="Center"
                                      Text="{Binding FiltroOfertasProducto, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="Filtra por producto, nombre o filtro de producto (sin distinguir mayúsculas ni acentos)"/>
-                            <CheckBox Content="Ver también las caducadas"
-                                      IsChecked="{Binding IncluirOfertasProductoCaducadas}"
-                                      VerticalAlignment="Center" Margin="10,0,0,0"
-                                      ToolTip="Por defecto solo se ven las ofertas que siguen vivas"/>
+                            <!-- Sin casilla propia de caducadas: manda «Solo activas» de arriba (Carlos 03/12/26). -->
                         </StackPanel>
 
                         <DataGrid x:Name="dgOfertasProducto"

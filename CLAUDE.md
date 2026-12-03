@@ -508,6 +508,16 @@ WPF control for customer selection with:
   (`CambiarDecisionEnvio` → `DecisorEnviosDevueltos.CambiarDecision`: diálogo, `POST …/{id}/CambiarDecision`, 403/409 con su texto) y
   recarga Incidentados dejando seleccionado el mismo envío. Tests: ViewModels.Tests `AgenciasViewModelIncidentadosVuelveTests`.
 
+### Ofertas y descuentos: «Solo activas» manda en todas las pestañas, también en Campañas (Carlos 03/12/26)
+- Caso: Carlos desmarcó «Solo activas» para consultar el Black Friday 2026 ya caducado y la pestaña Campañas no lo enseñaba (tenía su
+  propia casilla «Ver también las caducadas», igual que «Ofertas de Producto»). Las dos casillas interiores se quitan: una sola fuente.
+- Campañas y Ofertas de Producto piden `incluirCaducadas = !SoloActivas` (la API manda las futuras siempre) y, con «Solo activas»
+  marcada, se quedan solo con lo vigente hoy (`EstaVigente`, como «Ofertas por Familia»): ni caducadas ni futuras. Desmarcada, todo,
+  y lo no vigente en gris con la columna «Vigente».
+- Con «Solo activas» marcada y una campaña elegida en el desplegable (que lista TODAS, de `GetNombresDeCampana`), `TextoDelFiltro` dice
+  cuántas filas no vigentes no se ven (`Filas - Vigentes`). Cerrar/Borrar van por nombre en la API y alcanzan a todas sus filas.
+- Tests: OfertasCombinadasTests `CampanasViewModelTests` (región «Solo activas»), `OfertasProductoViewModelTests`, `OfertasCombinadasViewModelTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
