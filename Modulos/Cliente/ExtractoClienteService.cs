@@ -17,12 +17,18 @@ namespace Nesto.Modulos.Cliente
     {
         private readonly IConfiguracion configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public ExtractoClienteService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public ExtractoClienteService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             this.configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
+
+        // Nesto#639: el HttpClient sale de la fábrica común (token, reintentos de los GET y aviso de bloqueos); sin ella (tests), a mano
+        // como antes. La dirección base y la autorización las sigue poniendo cada llamada.
+        private HttpClient CrearHttpClient() => _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
 
         public Task<List<ExtractoClienteModel>> LeerExtractoPendiente(string cliente) => LeerExtractoPendiente(cliente, false);
 
@@ -31,7 +37,7 @@ namespace Nesto.Modulos.Cliente
 
         public async Task<List<ExtractoClienteModel>> LeerExtractoPendiente(string cliente, bool incluirEquivalentes)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
@@ -52,7 +58,7 @@ namespace Nesto.Modulos.Cliente
 
         public async Task<byte[]> DescargarFacturaPdf(string empresa, string numeroFactura)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
@@ -80,7 +86,7 @@ namespace Nesto.Modulos.Cliente
 
         public async Task<ResultadoLiquidacionModel> LiquidarEfectos(string empresa, int origen, int destino)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))

@@ -15,18 +15,24 @@ namespace Nesto.Modulos.Cliente
     {
         private readonly IConfiguracion configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public ClienteService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public ClienteService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             this.configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
+
+        // Nesto#639: el HttpClient sale de la fábrica común (token, reintentos de los GET y aviso de bloqueos); sin ella (tests), a mano
+        // como antes. La dirección base y la autorización las sigue poniendo cada llamada.
+        private HttpClient CrearHttpClient() => _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
 
         public async Task<Clientes> CrearCliente(ClienteCrear cliente)
         {
             Clientes respuesta;
 
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -75,7 +81,7 @@ namespace Nesto.Modulos.Cliente
         /// </summary>
         public async Task<string> CopiarDatosDelPrincipal(string empresa, string cliente, string contacto)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -108,7 +114,7 @@ namespace Nesto.Modulos.Cliente
         {
             ClienteCrear respuesta;
 
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -155,7 +161,7 @@ namespace Nesto.Modulos.Cliente
         {
             Clientes respuesta;
 
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -211,7 +217,7 @@ namespace Nesto.Modulos.Cliente
         {
             RespuestaDatosGeneralesClientes respuesta;
 
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -265,7 +271,7 @@ namespace Nesto.Modulos.Cliente
         {
             RespuestaDatosBancoCliente respuesta;
 
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -314,7 +320,7 @@ namespace Nesto.Modulos.Cliente
         {
             RespuestaNifNombreCliente respuesta;
 
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
 
@@ -361,7 +367,7 @@ namespace Nesto.Modulos.Cliente
         // sin habilitar, red...) devuelve vacío/null y el usuario sigue tecleando a mano.
         public async Task<System.Collections.Generic.List<SugerenciaDireccionModel>> BuscarSugerenciasDireccion(string texto, string sessionToken, string pais = null)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
@@ -383,7 +389,7 @@ namespace Nesto.Modulos.Cliente
 
         public async Task<DireccionDetalleModel> LeerDetalleDireccion(string placeId, string sessionToken)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))

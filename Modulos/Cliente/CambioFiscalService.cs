@@ -48,16 +48,23 @@ namespace Nesto.Modulos.Cliente
 
         private readonly IConfiguracion _configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public ServicioCambioFiscal(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public ServicioCambioFiscal(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             _configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
+
+        // Nesto#639: el HttpClient sale de la fábrica común (token, reintentos de los GET y aviso de bloqueos); sin ella (tests), a mano
+        // como antes. La dirección base y la autorización las sigue poniendo cada llamada.
+        private HttpClient CrearHttpClient() => _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
 
         private async Task<HttpClient> Cliente()
         {
-            var client = new HttpClient { BaseAddress = new Uri(_configuracion.servidorAPI) };
+            var client = CrearHttpClient();
+            client.BaseAddress = new Uri(_configuracion.servidorAPI);
             if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
             {
                 client.Dispose();
