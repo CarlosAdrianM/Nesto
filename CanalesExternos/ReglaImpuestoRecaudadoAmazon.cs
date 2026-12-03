@@ -13,11 +13,15 @@ namespace Nesto.Modulos.CanalesExternos
     /// cliente el impuesto del país de destino, lo ingresa él y no nos lo paga: ItemPrice/ShippingPrice vienen CON ese impuesto y
     /// el OrderTotal también. El prepago tiene que ser lo que nos pagan (OrderTotal − impuesto recaudado) y las líneas se calculan
     /// sobre el importe sin ese impuesto. En las líneas sin facilitador no cambia nada.
-    /// Qué IVA lleva el pedido y los textos fiscales los sigue poniendo Administración a mano: aquí no se tocan.
+    /// El IVA de la cabecera y el texto fiscal los pone ReglaFiscalImpuestoRecaudadoAmazon (Carlos 03/12/26); aquí solo el prepago
+    /// y una línea informativa del prepago al final de los comentarios.
     /// </summary>
     internal static class ReglaImpuestoRecaudadoAmazon
     {
-        internal const string PREFIJO_COMENTARIO = "IVA recaudado por Amazon:";
+        /// <summary>Línea informativa del prepago al final de los comentarios. Que el IVA lo recauda Amazon solo lo dice el texto
+        /// fiscal de la primera línea (ReglaFiscalImpuestoRecaudadoAmazon): un único texto fiscal; esta línea solo explica por qué
+        /// el prepago no es el TOTAL PEDIDO de la línea de antes.</summary>
+        internal const string PREFIJO_COMENTARIO = "PREPAGO:";
 
         /// <summary>Amazon recauda el impuesto de esta línea: TaxCollection.Model = MarketplaceFacilitator o LowValueGoods.</summary>
         internal static bool LoRecaudaAmazon(OrderItem linea)
@@ -70,11 +74,14 @@ namespace Nesto.Modulos.CanalesExternos
             return Math.Round((totalPedidoDivisa - impuestoRecaudado) * cambioDivisas, 2, MidpointRounding.AwayFromZero);
         }
 
-        /// <summary>«IVA recaudado por Amazon: 4,46 EUR (no forma parte del prepago)».</summary>
-        internal static string TextoComentario(decimal impuestoRecaudado, string divisa)
+        /// <summary>«PREPAGO: 55,11 € (sin los 4,46 CHF de impuesto que recauda Amazon)»; sin prepago, solo lo de dentro del paréntesis.</summary>
+        internal static string TextoComentario(decimal? importePrepago, decimal impuestoRecaudado, string divisa)
         {
-            return string.Format("{0} {1} {2} (no forma parte del prepago)", PREFIJO_COMENTARIO,
-                impuestoRecaudado.ToString("N2", new CultureInfo("es-ES")), divisa);
+            CultureInfo es = new CultureInfo("es-ES");
+            string sinImpuesto = string.Format("sin los {0} {1} de impuesto que recauda Amazon", impuestoRecaudado.ToString("N2", es), divisa);
+            return importePrepago.HasValue
+                ? string.Format("{0} {1} ({2})", PREFIJO_COMENTARIO, importePrepago.Value.ToString("C", es), sinImpuesto)
+                : string.Format("{0} {1}", PREFIJO_COMENTARIO, sinImpuesto);
         }
 
         /// <summary>
@@ -94,12 +101,14 @@ namespace Nesto.Modulos.CanalesExternos
                 return;
             }
 
+            decimal? importePrepago = null;
             if (pedido.TotalPedidoDivisa.HasValue)
             {
                 PrepagoDTO prepago = pedido.Pedido.Prepagos?.FirstOrDefault(p => p.Origen == PrepagoDTO.ORIGEN_CANAL_EXTERNO);
                 if (prepago != null)
                 {
                     prepago.Importe = ImportePrepago(pedido.TotalPedidoDivisa.Value, impuesto, pedido.CambioDivisasPedido);
+                    importePrepago = prepago.Importe;
                 }
             }
 
@@ -110,7 +119,7 @@ namespace Nesto.Modulos.CanalesExternos
                 {
                     comentarios += "\r\n";
                 }
-                pedido.Pedido.comentarios = comentarios + TextoComentario(impuesto, divisa) + "\r\n";
+                pedido.Pedido.comentarios = comentarios + TextoComentario(importePrepago, impuesto, divisa) + "\r\n";
             }
         }
 

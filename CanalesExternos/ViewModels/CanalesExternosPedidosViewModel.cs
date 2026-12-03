@@ -72,10 +72,17 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
             Titulo = "Canales Externos Pedidos";
         }
 
+        internal static bool EsFba(PedidoCanalExterno pedido)
+        {
+            return pedido?.PedidoCanalId?.StartsWith("FBA") == true || pedido?.Pedido?.comentarios?.StartsWith("FBA") == true;
+        }
+
         private async void CargarPedidoSeleccionado()
         {
             PedidoCanalExterno pedidoSeleccionado = (ListaPedidos.ElementoSeleccionado as PedidoCanalExterno);
-            if (pedidoSeleccionado?.Pedido.fecha != null && !(bool)pedidoSeleccionado?.Pedido.comentarios.StartsWith("FBA"))
+            // Carlos 03/12/26: los pedidos en que Amazon recauda el IVA llevan el texto fiscal delante de «FBA 406-…» en los
+            // comentarios: lo que dice si es FBA es la referencia del canal (los comentarios, por Miravia y los de siempre)
+            if (pedidoSeleccionado?.Pedido.fecha != null && !EsFba(pedidoSeleccionado))
             {
                 FechaDesde = (DateTime)(ListaPedidos.ElementoSeleccionado as PedidoCanalExterno).Pedido.fecha;
                 List<PedidoVentaModel.EnvioAgenciaDTO> listaEnlaces = await PedidoVentaService.CargarEnlacesSeguimiento(pedidoSeleccionado.Pedido.empresa, pedidoSeleccionado.PedidoNestoId);

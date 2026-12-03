@@ -217,7 +217,7 @@ namespace CanalesExternosTests
             ReglaImpuestoRecaudadoAmazon.AplicarAlPedido(pedido, lineas, "EUR");
 
             Assert.AreEqual(55.11M, pedido.Pedido.Prepagos.Single().Importe);
-            StringAssert.Contains(pedido.Pedido.comentarios, "IVA recaudado por Amazon: 4,46 EUR (no forma parte del prepago)");
+            StringAssert.Contains(pedido.Pedido.comentarios, "PREPAGO: 55,11 € (sin los 4,46 EUR de impuesto que recauda Amazon)");
         }
 
         [TestMethod]
@@ -243,7 +243,7 @@ namespace CanalesExternosTests
             ReglaImpuestoRecaudadoAmazon.AplicarAlPedido(pedido, lineas, "GBP");
 
             Assert.AreEqual(19.76M, pedido.Pedido.Prepagos.Single().Importe);
-            StringAssert.Contains(pedido.Pedido.comentarios, "IVA recaudado por Amazon: 3,30 GBP (no forma parte del prepago)");
+            StringAssert.Contains(pedido.Pedido.comentarios, "PREPAGO: 19,76 € (sin los 3,30 GBP de impuesto que recauda Amazon)");
         }
 
         [TestMethod]

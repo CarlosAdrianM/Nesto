@@ -255,8 +255,11 @@ namespace Nesto.Modulos.CanalesExternos
             return telefonoCliente;
         }
 
-        internal ObservableCollection<LineaPedidoVentaDTO> TransformarLineas(List<OrderItem> lineasAmazon, string almacen, string iva, string divisa)
+        /// <param name="sinIva">El pedido va sin IVA aunque la cabecera no sea «IM» (Amazon recauda el impuesto y la cabecera es «EX»,
+        /// ReglaFiscalImpuestoRecaudadoAmazon): las líneas como en Reino Unido, base = importe y tipo «EX» al 0 %.</param>
+        internal ObservableCollection<LineaPedidoVentaDTO> TransformarLineas(List<OrderItem> lineasAmazon, string almacen, string iva, string divisa, bool sinIva = false)
         {
+            bool exento = iva == IVA_EXPORTACION || sinIva;
             using (new CultureInfoScope("en-US"))
             {
                 if (divisa != Constantes.Empresas.MONEDA_CONTABILIDAD)
@@ -278,7 +281,7 @@ namespace Nesto.Modulos.CanalesExternos
                 foreach (OrderItem orderItem in lineasAmazon)
                 {
                     decimal porcentajeIva;
-                    if (iva == IVA_EXPORTACION)
+                    if (exento)
                     {
                         porcentajeIva = 1;
                     }
@@ -302,8 +305,8 @@ namespace Nesto.Modulos.CanalesExternos
                         formaVenta = FORMA_VENTA_AMAZON,
                         estado = 1,
                         fechaEntrega = DateTime.Today,
-                        iva = iva == IVA_EXPORTACION ? IVA_EXENTO : porcentajeIva == PORCENTAJE_IVA_REDUCIDO ? IVA_REDUCIDO : IVA_GENERAL,
-                        PorcentajeIva = iva == IVA_EXPORTACION ? 0 : porcentajeIva - 1,
+                        iva = exento ? IVA_EXENTO : porcentajeIva == PORCENTAJE_IVA_REDUCIDO ? IVA_REDUCIDO : IVA_GENERAL,
+                        PorcentajeIva = exento ? 0 : porcentajeIva - 1,
                         PrecioUnitario = cantidad != 0 ? Math.Round(baseImponible / cantidad, 4) : baseImponible,
                         Producto = ProcesarSKU(orderItem),
                         texto = orderItem.Title.ToUpper(),
@@ -332,8 +335,8 @@ namespace Nesto.Modulos.CanalesExternos
                             formaVenta = FORMA_VENTA_AMAZON,
                             estado = 1,
                             fechaEntrega = DateTime.Today,
-                            iva = iva == IVA_EXPORTACION ? IVA_EXENTO : IVA_GENERAL,
-                            PorcentajeIva = iva == IVA_EXPORTACION ? 0 : porcentajeIva - 1,
+                            iva = exento ? IVA_EXENTO : IVA_GENERAL,
+                            PorcentajeIva = exento ? 0 : porcentajeIva - 1,
                             PrecioUnitario = baseImponiblePortes,
                             Producto = "62400003",
                             texto = "PORTES " + orderItem.Title.ToUpper(),
@@ -356,8 +359,8 @@ namespace Nesto.Modulos.CanalesExternos
                             formaVenta = FORMA_VENTA_AMAZON,
                             estado = 1,
                             fechaEntrega = DateTime.Today,
-                            iva = iva == IVA_EXPORTACION ? IVA_EXENTO : IVA_GENERAL,
-                            PorcentajeIva = iva == IVA_EXPORTACION ? 0 : porcentajeIva - 1,
+                            iva = exento ? IVA_EXENTO : IVA_GENERAL,
+                            PorcentajeIva = exento ? 0 : porcentajeIva - 1,
                             PrecioUnitario = baseImponibleDescuentoPortes,
                             Producto = "62400003",
                             texto = "DESCUENTO PORTES " + orderItem.Title.ToUpper(),
@@ -477,7 +480,10 @@ namespace Nesto.Modulos.CanalesExternos
                 lineasAmazon = await AmazonApiOrdersService.CargarLineas(pedido.PedidoCanalId);
                 var lineaDivisa = lineasAmazon.Where(l => l.ItemPrice != null).FirstOrDefault();
                 divisa = lineaDivisa is null ? Constantes.Empresas.MONEDA_CONTABILIDAD : lineaDivisa.ItemPrice.CurrencyCode;
-                lineas = TransformarLineas(lineasAmazon, pedido.Almacen, pedido.Pedido.iva, divisa);
+                // Carlos 03/12/26: si Amazon recauda el impuesto, el pedido nace con el IVA y el texto fiscal que ponía
+                // Administración a mano (antes de calcular las líneas, que dependen del IVA de la cabecera)
+                bool sinIva = ReglaFiscalImpuestoRecaudadoAmazon.AplicarAlPedido(pedido, lineasAmazon);
+                lineas = TransformarLineas(lineasAmazon, pedido.Almacen, pedido.Pedido.iva, divisa, sinIva);
             }
             catch (Exception ex)
             {

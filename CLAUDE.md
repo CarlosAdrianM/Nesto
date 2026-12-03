@@ -302,13 +302,33 @@ WPF control for customer selection with:
 - Tests: PedidoVentaTests (`PrepagoAutomaticoTests`), CanalesExternosTests (`CanalExternoPedidosPrestashopTiendasTests`).
 
 ### Amazon: impuesto que recauda Amazon fuera del prepago (caso 932434, novedad 1545, Carlos 03/12/26)
-- En las líneas con `TaxCollection.Model = MarketplaceFacilitator` (Suiza, Reino Unido a veces) Amazon cobra y remite el impuesto del
-  destino: `ItemPrice`/`ShippingPrice` y el `OrderTotal` lo llevan, pero no nos lo paga. `ReglaImpuestoRecaudadoAmazon` (CanalesExternos):
+- En las líneas con `TaxCollection.Model` = `MarketplaceFacilitator` o `LowValueGoods` (los dos únicos valores del enum en FikaAmazonAPI
+  1.9.23; Carlos 03/12/26: LowValueGoods se trata IGUAL) Amazon cobra y remite el impuesto del destino (Suiza, Reino Unido a veces):
+  `ItemPrice`/`ShippingPrice` y el `OrderTotal` lo llevan, pero no nos lo paga. `ReglaImpuestoRecaudadoAmazon` (CanalesExternos):
   impuesto = suma en esas líneas de `ItemTax + ShippingTax − ShippingDiscountTax − PromotionDiscountTax` (la librería no trae GiftWrapTax).
 - `GetLineas` ajusta el prepago a `ROUND((OrderTotal − impuesto) × cambio, 2)` con el total y el cambio guardados en `TransformarPedido`
-  (`PedidoCanalExterno.TotalPedidoDivisa`/`CambioDivisasPedido`; idempotente) y añade «IVA recaudado por Amazon: X DIV (no forma parte del
-  prepago)» al comentario. `TransformarLineas` calcula esas líneas sobre el importe sin el impuesto. Sin facilitador, todo como antes.
-- No se cambia el IVA del pedido ni se ponen textos fiscales: eso lo hace Administración a mano. Tests: `ReglaImpuestoRecaudadoAmazonTests`.
+  (`PedidoCanalExterno.TotalPedidoDivisa`/`CambioDivisasPedido`; idempotente) y añade al final del comentario
+  «PREPAGO: 55,11 € (sin los 4,46 CHF de impuesto que recauda Amazon)», que explica por qué el prepago no es el «TOTAL PEDIDO»
+  (sustituye a la línea «IVA recaudado por Amazon: …» de la primera versión: el único texto fiscal es el de la regla de abajo).
+- IVA de cabecera y texto fiscal automáticos (`ReglaFiscalImpuestoRecaudadoAmazon`, Carlos 03/12/26: «Si podemos saber cuáles son, sí,
+  prefiero que sea automático»): si alguna línea la recauda Amazon, `GetLineas` pone, ANTES de calcular las líneas, el IVA del país
+  (`PaisISO`) y el texto al PRINCIPIO de los comentarios (delante de «FBA 406-…»). Copia lo que ponía Administración (Enrique) a mano:
+  GB → «IM» + «…remitido a HMRC…»; CH → «EX» + «…autoridades suizas…»; NO → «EX» + «…autoridades noruegas… conforme a la legislación
+  noruega.» (el final es supuesto); otro país → «EX» + texto genérico. **GB con «IM» es deliberado**: Carlos dudó (es el IVA de las
+  importaciones con la base en el DUA) y rectificó el 03/12/26: «si lo están haciendo así será que lo controlan de alguna forma. No lo
+  vamos a cambiar si está funcionando como lo hacen». La tabla está PENDIENTE de que Enrique la valide. Ampliar = una fila en `Paises`.
+  Los pedidos que Amazon no recauda (Canarias «Operación exenta…», GB «El IVA de importación será liquidado… por el comprador») no se tocan.
+- Líneas de esos pedidos: sin IVA como las de Reino Unido de siempre (`TransformarLineas(..., sinIva: true)`): base = lo que nos paga
+  Amazon (= prepago) y tipo de línea «EX» al 0 %. Se eligió «EX» y no el del producto (G21 al 0 %, como quedaba el 932434 tras cambiar
+  Enrique la cabecera) porque la API cambia hoy la cabecera por el IVA del contacto (ver abajo) y con G21 en las líneas el pedido saldría
+  con un 21 % de más; con «EX» saldría como los de GB desde el 28/10
+  (supuesto sin mirar la BD: que G21+EX y EX+EX existen en ParametrosIVA al 0 %; si EX+EX no existe, la API daría 400 al respetar «EX»).
+- ⚠️ La API (`ReglaIvaContacto`, pedido 929498, 28/10/26) sustituye al crear el IVA de cabecera por el de la ficha del contacto (G21 en
+  el cliente de Amazon): el «IM»/«EX» que manda Nesto NO llega a la BD hasta que la API lo respete (propuesta: no sustituir cuando el
+  pedido trae un prepago `Origen = CANAL_EXTERNO` y el IVA es «IM» o «EX»). El texto fiscal sí llega. Mientras, la cabecera la sigue
+  corrigiendo Administración (probablemente por eso hay pedidos de GB con el texto y G21).
+- `CanalesExternosPedidosViewModel.EsFba`: FBA por `PedidoCanalId` (o comentarios), porque el texto fiscal va delante de «FBA …».
+- Tests: `ReglaImpuestoRecaudadoAmazonTests`, `ReglaFiscalImpuestoRecaudadoAmazonTests`.
 
 ### Selector de clientes sin resultados y alta desde el pedido nuevo (sugerencia 1538, 01/12/26)
 - `SelectorClienteViewModel`: sin resultados (lista vacía o error de la búsqueda) → `TextoNoEncontrado` («No se ha encontrado ningún
