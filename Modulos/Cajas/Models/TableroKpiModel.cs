@@ -76,6 +76,10 @@ namespace Nesto.Modulos.Cajas.Models
         public string? Detalle { get; set; }
         public string? Nota { get; set; }
         public DateTime CalculadoEl { get; set; }
+        /// <summary>La mediana del valor de los demás dueños del indicador y tipo de dueño esa semana; null con menos de 2 o una API anterior.</summary>
+        public decimal? MedianaResto { get; set; }
+        /// <summary>Cuántos dueños entran en esa mediana (0 con una API anterior).</summary>
+        public int DuenosResto { get; set; }
     }
 
     public class SemanaProvisionalKpiModel
@@ -88,6 +92,10 @@ namespace Nesto.Modulos.Cajas.Models
         public string? NotaProvisional { get; set; }
         public DateTime CerradaEl { get; set; }
         public DateTime CalculadoEl { get; set; }
+        /// <summary>La mediana del valor de los demás dueños del indicador y tipo de dueño esa semana; null con menos de 2 o una API anterior.</summary>
+        public decimal? MedianaResto { get; set; }
+        /// <summary>Cuántos dueños entran en esa mediana (0 con una API anterior).</summary>
+        public int DuenosResto { get; set; }
     }
 
     public class ValorEnCursoKpiModel

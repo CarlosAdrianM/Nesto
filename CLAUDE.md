@@ -381,6 +381,17 @@ WPF control for customer selection with:
   Familia» no lleva la casilla (la API solo la lee en ofertas propias del producto).
 - Tests: OfertasCombinadasTests `OfertasProductoViewModelTests` (región Nesto#506).
 
+### Tablero de KPI: gráfico de la evolución y mediana del resto (NestoAPI#914, Carlos 03/12/26)
+- Panel derecho de `TableroKpiView`, encima de la tabla de semanas (que sigue siendo el detalle): `GraficoEvolucionKpi` (Views, un `Canvas`
+  que solo pinta) con `SerieEvolucion` del ViewModel. Línea de la fila (cerradas de la más antigua a la más nueva, detrás las provisionales
+  con punto hueco gris y tramo discontinuo), punto del color de su nota (mismas familias de color que `EstiloNota`), bandas de los umbrales
+  al fondo según el sentido (menos es mejor: lo bueno abajo), huecos en las semanas sin valor y ToolTip por punto.
+- Mediana del resto (`MedianaResto`/`DuenosResto` en cada semana cerrada y provisional de GET api/Calidad/Tablero/{kpi}/Semanas; aditivo,
+  con una API anterior null/0 y no se pinta): segunda línea gris discontinua con puntos pequeños, entra en la escala; leyenda bajo el
+  gráfico y columna «Mediana del resto» en las tablas.
+- El cálculo (escala redonda con aire, marcas, posiciones 0..1, tramos, bandas) es puro: `GeometriaGraficoEvolucion` en
+  `Models/GraficoEvolucionKpi.cs`. Tests: CajasTests `GraficoEvolucionKpiTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

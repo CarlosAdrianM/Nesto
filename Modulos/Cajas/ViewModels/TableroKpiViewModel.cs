@@ -50,6 +50,15 @@ namespace Nesto.Modulos.Cajas.ViewModels
         public string Nota { get; set; } = string.Empty;
         public string? ColorNota { get; set; }
         public string? Detalle { get; set; }
+        /// <summary>El valor como número, para el gráfico (null: sin valor, hueco en la línea).</summary>
+        public decimal? ValorNumerico { get; set; }
+        /// <summary>Provisional o en curso: en el gráfico, punto hueco y tramo discontinuo.</summary>
+        public bool EsProvisional { get; set; }
+        /// <summary>La mediana del valor de los demás dueños esa semana (null: no hay o la API no la manda).</summary>
+        public decimal? MedianaResto { get; set; }
+        public int DuenosResto { get; set; }
+        /// <summary>La mediana con el formato del valor; vacía si no hay.</summary>
+        public string TextoMedianaResto { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -227,6 +236,36 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
         public bool HayAvisoEvolucion => !string.IsNullOrWhiteSpace(AvisoEvolucion);
 
+        private SerieEvolucionKpi? _serieEvolucion;
+        /// <summary>
+        /// Lo que dibuja el gráfico encima de la tabla (Carlos 03/12/26): las semanas cerradas de la más antigua a la más nueva y detrás las
+        /// provisionales, con la unidad, el sentido, los umbrales y la mediana del resto. Null sin fila elegida o mientras se lee.
+        /// </summary>
+        public SerieEvolucionKpi? SerieEvolucion
+        {
+            get => _serieEvolucion;
+            private set
+            {
+                if (SetProperty(ref _serieEvolucion, value))
+                {
+                    OnPropertyChanged(nameof(HayMedianaEvolucion));
+                }
+            }
+        }
+
+        /// <summary>La leyenda de la línea de la fila: el dueño elegido («Vendedor JE»), o «Usted» si no se sabe.</summary>
+        private string _leyendaSerie = LEYENDA_USTED;
+        public string LeyendaSerie
+        {
+            get => _leyendaSerie;
+            private set => SetProperty(ref _leyendaSerie, value);
+        }
+
+        internal const string LEYENDA_USTED = "Usted";
+
+        /// <summary>Hay mediana del resto en alguna semana: se pinta su línea y su leyenda.</summary>
+        public bool HayMedianaEvolucion => SerieEvolucion?.Puntos.Any(p => p.MedianaResto.HasValue) == true;
+
         #endregion
 
         public void AlLlegar(ParametrosNavegacion parametros)
@@ -348,7 +387,11 @@ namespace Nesto.Modulos.Cajas.ViewModels
                         Valor = ReglasTableroKpi.Valor(s.Valor, unidad),
                         Nota = ReglasTableroKpi.TextoNota(s.Nota, null, false, false),
                         ColorNota = ReglasTableroKpi.ColorNota(s.Nota, false, false),
-                        Detalle = s.Detalle
+                        Detalle = s.Detalle,
+                        ValorNumerico = s.Valor,
+                        MedianaResto = s.MedianaResto,
+                        DuenosResto = s.DuenosResto,
+                        TextoMedianaResto = s.MedianaResto.HasValue ? ReglasTableroKpi.Valor(s.MedianaResto, unidad) : string.Empty
                     }));
                 var provisionales = (evolucion.Provisionales ?? new List<SemanaProvisionalKpiModel>())
                     .Where(p => p != null)
@@ -361,7 +404,12 @@ namespace Nesto.Modulos.Cajas.ViewModels
                         Nota = ReglasTableroKpi.TextoNota(null, p.NotaProvisional, true, false),
                         ColorNota = ReglasTableroKpi.COLOR_PROVISIONAL,
                         Detalle = $"Puede cambiar hasta el {ReglasTableroKpi.Dia(p.CerradaEl)}." +
-                            (string.IsNullOrWhiteSpace(p.Detalle) ? string.Empty : " " + p.Detalle!.Trim())
+                            (string.IsNullOrWhiteSpace(p.Detalle) ? string.Empty : " " + p.Detalle!.Trim()),
+                        ValorNumerico = p.Valor,
+                        EsProvisional = true,
+                        MedianaResto = p.MedianaResto,
+                        DuenosResto = p.DuenosResto,
+                        TextoMedianaResto = p.MedianaResto.HasValue ? ReglasTableroKpi.Valor(p.MedianaResto, unidad) : string.Empty
                     }).ToList();
                 if (evolucion.EnCurso != null)
                 {
@@ -374,10 +422,14 @@ namespace Nesto.Modulos.Cajas.ViewModels
                         Nota = ReglasTableroKpi.TextoNota(null, c.NotaProvisional, false, true),
                         ColorNota = ReglasTableroKpi.COLOR_PROVISIONAL,
                         Detalle = $"Lo que va de semana, hasta el {ReglasTableroKpi.Dia(c.HastaDia)}." +
-                            (string.IsNullOrWhiteSpace(c.Detalle) ? string.Empty : " " + c.Detalle!.Trim())
+                            (string.IsNullOrWhiteSpace(c.Detalle) ? string.Empty : " " + c.Detalle!.Trim()),
+                        ValorNumerico = c.Valor,
+                        EsProvisional = true
                     });
                 }
                 ProvisionalesEvolucion = new ObservableCollection<FilaSemanaKpi>(provisionales);
+                LeyendaSerie = string.IsNullOrWhiteSpace(fila.DuenoParaMostrar) ? LEYENDA_USTED : fila.DuenoParaMostrar;
+                SerieEvolucion = Serie(SemanasEvolucion, ProvisionalesEvolucion, evolucion);
                 UmbralesEvolucion = ReglasTableroKpi.TextoUmbrales(evolucion.Umbrales, unidad);
                 AvisoEvolucion = string.IsNullOrWhiteSpace(evolucion.Aviso) ? null : evolucion.Aviso!.Trim();
             }
@@ -397,6 +449,33 @@ namespace Nesto.Modulos.Cajas.ViewModels
             ProvisionalesEvolucion = new ObservableCollection<FilaSemanaKpi>();
             UmbralesEvolucion = null;
             AvisoEvolucion = null;
+            SerieEvolucion = null;
+            LeyendaSerie = LEYENDA_USTED;
+        }
+
+        /// <summary>La serie del gráfico: las cerradas en orden cronológico y detrás las provisionales (y la que va en curso).</summary>
+        internal static SerieEvolucionKpi Serie(IEnumerable<FilaSemanaKpi> cerradas, IEnumerable<FilaSemanaKpi> provisionales, EvolucionKpiModel evolucion)
+        {
+            return new SerieEvolucionKpi
+            {
+                Unidad = evolucion?.Unidad,
+                Sentido = evolucion?.Sentido,
+                Umbrales = evolucion?.Umbrales,
+                Puntos = (cerradas ?? Enumerable.Empty<FilaSemanaKpi>()).OrderBy(s => s.Semana)
+                    .Concat((provisionales ?? Enumerable.Empty<FilaSemanaKpi>()).OrderBy(s => s.Semana))
+                    .Where(s => s != null)
+                    .Select(s => new PuntoSerieKpi
+                    {
+                        Semana = s.Semana,
+                        Valor = s.ValorNumerico,
+                        ClaveColor = s.EsProvisional ? ReglasTableroKpi.COLOR_PROVISIONAL : s.ColorNota,
+                        EsProvisional = s.EsProvisional,
+                        Descripcion = $"Semana del {s.TextoSemana}: {s.Valor} · {s.Nota}",
+                        MedianaResto = s.MedianaResto,
+                        DuenosResto = s.DuenosResto,
+                        DescripcionMediana = s.MedianaResto.HasValue ? $"Mediana del resto ({s.DuenosResto}): {s.TextoMedianaResto}" : null
+                    }).ToList()
+            };
         }
 
         /// <summary>El mensaje de la API tal cual; un fallo de otro tipo (red…), con el contexto delante.</summary>

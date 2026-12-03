@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
+             xmlns:vistas="clr-namespace:Nesto.Modulos.Cajas.Views"
              mc:Ignorable="d"
              d:DesignHeight="600" d:DesignWidth="1200"
              Background="White">
@@ -137,6 +138,19 @@
                                    Visibility="{Binding HayAvisoEvolucion, Converter={StaticResource BoolAVisibilidad}}"/>
                         <TextBlock Text="{Binding UmbralesEvolucion}" TextWrapping="Wrap" Foreground="DimGray" Margin="0,0,0,6"/>
 
+                        <!-- El gráfico de la evolución (Carlos 03/12/26): la línea de la fila con un punto por semana del color de su nota, lo
+                             provisional hueco y discontinuo, las bandas de los umbrales al fondo y la mediana del resto en gris discontinuo.
+                             La tabla de debajo es el detalle. -->
+                        <vistas:GraficoEvolucionKpi Serie="{Binding SerieEvolucion}" Height="200" Margin="0,4,0,2"/>
+                        <StackPanel Orientation="Horizontal" Margin="64,0,0,6">
+                            <Line X1="0" X2="18" Y1="7" Y2="7" Stroke="#495057" StrokeThickness="2" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding LeyendaSerie}" FontSize="11" Foreground="DimGray" Margin="4,0,14,0" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding HayMedianaEvolucion, Converter={StaticResource BoolAVisibilidad}}">
+                                <Line X1="0" X2="18" Y1="7" Y2="7" Stroke="#8A8F94" StrokeThickness="1.5" StrokeDashArray="4,3" VerticalAlignment="Center"/>
+                                <TextBlock Text="Mediana del resto" FontSize="11" Foreground="DimGray" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </StackPanel>
+
                         <TextBlock Text="Semanas cerradas" FontWeight="SemiBold" Margin="0,4,0,2"/>
                         <DataGrid ItemsSource="{Binding SemanasEvolucion}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
                                   HeadersVisibility="Column" Background="White" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E0E0E0"
@@ -144,6 +158,7 @@
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Semana" Binding="{Binding TextoSemana}"/>
                                 <DataGridTextColumn Header="Valor" Binding="{Binding Valor}"/>
+                                <DataGridTextColumn Header="Mediana del resto" Binding="{Binding TextoMedianaResto}"/>
                                 <DataGridTemplateColumn Header="Nota">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
@@ -169,6 +184,7 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Semana" Binding="{Binding TextoSemana}"/>
                                     <DataGridTextColumn Header="Valor" Binding="{Binding Valor}"/>
+                                    <DataGridTextColumn Header="Mediana del resto" Binding="{Binding TextoMedianaResto}"/>
                                     <DataGridTemplateColumn Header="Nota">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
