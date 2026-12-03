@@ -177,6 +177,54 @@ namespace Nesto.Tests
             });
         }
 
+        /// <summary>
+        /// Nesto#639 (segunda tanda): ServirJuntoService e InformesService no están registrados, los crean los ViewModels con New.
+        /// Los ViewModels que salen del contenedor les pasan la fábrica común (la del contenedor por constructor, o la suya si ya
+        /// tenían una): si un día no lo hicieran, volverían sin avisar al HttpClient a mano.
+        /// </summary>
+        private static readonly Type[] ViewModelsQueCreanServiciosDeLaApi =
+        {
+            typeof(Nesto.Modulos.PedidoVenta.DetallePedidoViewModel),
+            typeof(Nesto.Modulos.PlantillaVenta.PlantillaVentaViewModel),
+        };
+
+        private static readonly Type[] ServiciosQueCreanLosViewModels =
+        {
+            typeof(Nesto.Infrastructure.Services.ServirJunto.IServirJuntoService),
+        };
+
+        [TestMethod]
+        public void LosServiciosQueCreanLosViewModels_LlevanLaFabricaComun()
+        {
+            EjecutarEnSTA(() =>
+            {
+                Composicion composicion = Montar();
+                const BindingFlags campos = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+                var sinFabrica = new List<string>();
+                var comprobados = new HashSet<Type>();
+                foreach (Type tipoViewModel in ViewModelsQueCreanServiciosDeLaApi)
+                {
+                    object viewModel = composicion.Resolutor.Resolver(tipoViewModel);
+                    foreach (FieldInfo campo in tipoViewModel.GetFields(campos)
+                        .Where(f => ServiciosQueCreanLosViewModels.Any(s => s.IsAssignableFrom(f.FieldType))))
+                    {
+                        object servicio = campo.GetValue(viewModel);
+                        Assert.IsNotNull(servicio, $"{tipoViewModel.Name}.{campo.Name}");
+                        object fabrica = servicio.GetType().GetField("_clienteApiFactory", campos)?.GetValue(servicio);
+                        _ = comprobados.Add(tipoViewModel);
+                        if (fabrica == null)
+                        {
+                            sinFabrica.Add($"{tipoViewModel.Name}.{campo.Name}");
+                        }
+                    }
+                }
+
+                CollectionAssert.AreEquivalent(ViewModelsQueCreanServiciosDeLaApi, comprobados.ToArray(), "Algún ViewModel ya no tiene el servicio");
+                Assert.AreEqual(0, sinFabrica.Count, "Sin la fábrica común: " + string.Join(", ", sinFabrica));
+            });
+        }
+
         [TestMethod]
         public void LosDialogos_TienenVistaYViewModelResolubles()
         {

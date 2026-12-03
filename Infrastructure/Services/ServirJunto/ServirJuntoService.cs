@@ -18,11 +18,13 @@ namespace Nesto.Infrastructure.Services.ServirJunto
     {
         private readonly IConfiguracion _configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public ServirJuntoService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public ServirJuntoService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             _configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
 
         public async Task<ValidarServirJuntoResponse> Validar(
@@ -38,7 +40,8 @@ namespace Nesto.Infrastructure.Services.ServirJunto
             int? pedido = null,
             byte? modoServicio = null)
         {
-            using (var client = new HttpClient())
+            // Nesto#639: de la fábrica común (token y aviso de bloqueos; es un POST: no se reintenta); sin ella, a mano como antes
+            using (var client = _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 try

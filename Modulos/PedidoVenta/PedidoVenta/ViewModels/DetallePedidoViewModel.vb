@@ -82,7 +82,8 @@ Public Class DetallePedidoViewModel
     End Property
 
     ''' <param name="avisosEnTiempoReal">Nesto#642: los avisos de SignalR («pedidoCambiado» del grupo del pedido). Sin él, solo el 409 de la API.</param>
-    Public Sub New(navegacion As IServicioNavegacion, configuracion As IConfiguracion, servicio As IPedidoVentaService, messenger As IMessenger, dialogService As IServicioDialogos, abridorPedidos As IAbridorPedidos, servicioAutenticacion As IServicioAutenticacion, Optional avisosEnTiempoReal As IAvisosEnTiempoReal = Nothing)
+    ''' <param name="clienteApiFactory">Nesto#639: la fábrica común del contenedor para «Servir junto». Sin ella (tests), su HttpClient a mano de antes.</param>
+    Public Sub New(navegacion As IServicioNavegacion, configuracion As IConfiguracion, servicio As IPedidoVentaService, messenger As IMessenger, dialogService As IServicioDialogos, abridorPedidos As IAbridorPedidos, servicioAutenticacion As IServicioAutenticacion, Optional avisosEnTiempoReal As IAvisosEnTiempoReal = Nothing, Optional clienteApiFactory As IClienteApiFactory = Nothing)
         Me.navegacion = navegacion
         Me.configuracion = configuracion
         Me.servicio = servicio
@@ -90,7 +91,7 @@ Public Class DetallePedidoViewModel
         Me.dialogService = dialogService
         AddHandler ServirPendienteAlHaberStock.CambiadaPorElUsuario, AddressOf OnServirPendienteCambiadaPorElUsuario ' NestoAPI#688
         Me.abridorPedidos = abridorPedidos
-        _servicioServirJunto = New ServirJuntoService(configuracion, servicioAutenticacion)
+        _servicioServirJunto = New ServirJuntoService(configuracion, servicioAutenticacion, clienteApiFactory)
         ServicioFechaEntregaAgencia = New Nesto.Infrastructure.Services.ServicioFechaEntregaAgencia(
             New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)) ' NestoAPI#606
         ServicioDondeEstaLoQueFalta = New Nesto.Infrastructure.Services.ServicioDondeEstaLoQueFalta(

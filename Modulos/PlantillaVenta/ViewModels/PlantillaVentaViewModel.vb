@@ -82,8 +82,8 @@ Public Class PlantillaVentaViewModel
         CrearCintaSugerencias(configuracion) ' Nesto#537 / Nesto#544: «Puede ofrecer», común con el rapport
         Me.servicioPedidosVenta = servicioPedidosVenta
         Me.servicioBorradores = servicioBorradores
-        ServicioServirJunto = New ServirJuntoService(configuracion, servicioAutenticacion)
         _clienteApiFactory = New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)
+        ServicioServirJunto = New ServirJuntoService(configuracion, servicioAutenticacion, _clienteApiFactory) ' Nesto#639: con su fábrica, la de los demás servicios
         ServicioFechaEntregaAgencia = New Nesto.Infrastructure.Services.ServicioFechaEntregaAgencia(_clienteApiFactory) ' NestoAPI#606
         ComprobadorSustitucion = New Nesto.Infrastructure.Services.ComprobadorSustitucionProducto(
             New Nesto.Infrastructure.Services.ServicioSustitucionesProducto(_clienteApiFactory)) ' NestoAPI#581
