@@ -20,8 +20,9 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
     {
         private const string BANCO_AMAZON = "57200013";
         private const string CUENTA_COMISIONES = "62300023";
-        private const string CUENTA_DIFERENCIA_NEGATIVA_CAMBIO = "66800001";
-        private const string CUENTA_DIFERENCIA_POSITIVA_CAMBIO = "76800000";
+        // Las de diferencias de cambio, en un solo sitio: ReglaDiferenciaCambioAmazon (Carlos 03/12/26)
+        private const string CUENTA_DIFERENCIA_NEGATIVA_CAMBIO = ReglaDiferenciaCambioAmazon.CUENTA_DIFERENCIA_NEGATIVA_CAMBIO;
+        private const string CUENTA_DIFERENCIA_POSITIVA_CAMBIO = ReglaDiferenciaCambioAmazon.CUENTA_DIFERENCIA_POSITIVA_CAMBIO;
 
         private IServicioDialogos dialogService { get; }
 
@@ -190,6 +191,10 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
                 // en PreContabilidad y el error queda en ELMAH con el diagnóstico de quién bloquea.
                 // (El flujo antiguo con TransactionScope + Task.Run no cubría el SaveChanges:
                 // faltaba TransactionScopeAsyncFlowOption y los apuntes se confirmaban sueltos.)
+                // Diferencia de cambio por pedido (Carlos 03/12/26): ReglaDiferenciaCambioAmazon.Calcular necesita el prepago en
+                // euros de cada AmazonOrderId y hoy la API no tiene endpoint que lo dé (ver CLAUDE.md). Cuando lo tenga:
+                //   var cambio = ReglaDiferenciaCambioAmazon.Calcular(PagoSeleccionado.MonedaOriginal, PagoSeleccionado.DetallesPago, prepagos);
+                //   avisar de cambio.Avisos y pasar cambio.Ajustes aquí abajo.
                 List<PreContabilidadDTO> apuntes = GenerarApuntesContables(PagoSeleccionado);
                 _ = await _contabilidadService.Contabilizar(apuntes);
                 CargarPagosCommand.Execute(null);
@@ -209,7 +214,9 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
 
         }
 
-        internal static List<PreContabilidadDTO> GenerarApuntesContables(PagoCanalExterno pago)
+        /// <param name="ajustesCambio">Diferencias de cambio por pedido (ReglaDiferenciaCambioAmazon); null o vacío = ninguna.</param>
+        internal static List<PreContabilidadDTO> GenerarApuntesContables(PagoCanalExterno pago,
+            IEnumerable<ReglaDiferenciaCambioAmazon.AjusteCambio> ajustesCambio = null)
         {
             var apuntes = new List<PreContabilidadDTO>();
             string nombreMarket = pago.DetallesPago.Any()
@@ -426,6 +433,54 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
                         FormaVenta = Constantes.Empresas.FORMA_VENTA_DEFECTO
                     });
                 }
+            }
+
+            // Carlos 03/12/26: diferencia de cambio de cada pedido en otra divisa, en el asiento de la liquidación (2). La cuenta de
+            // pago del pedido queda a cero (prepago − liq. + promo ± dif. = 0) y el concepto lleva el AmazonOrderId para el cuadre.
+            foreach (ReglaDiferenciaCambioAmazon.AjusteCambio ajuste in ajustesCambio ?? Enumerable.Empty<ReglaDiferenciaCambioAmazon.AjusteCambio>())
+            {
+                decimal diferencia = ajuste.Diferencia;
+                if (diferencia == 0)
+                {
+                    continue;
+                }
+                string concepto = string.Format("Dif. cambio Pedido {0}", ajuste.AmazonOrderId);
+                apuntes.Add(new PreContabilidadDTO
+                {
+                    Empresa = Constantes.Empresas.EMPRESA_DEFECTO,
+                    Diario = Constantes.DiariosContables.DIARIO_PAGO_REEMBOLSOS,
+                    Asiento = 2,
+                    Fecha = fechaPago,
+                    FechaVto = fechaPago,
+                    TipoApunte = Constantes.TiposApunte.PAGO,
+                    TipoCuenta = Constantes.TiposCuenta.CUENTA_CONTABLE,
+                    Cuenta = ajuste.CuentaPago,
+                    Concepto = concepto,
+                    Debe = diferencia < 0 ? -diferencia : 0,
+                    Haber = diferencia > 0 ? diferencia : 0,
+                    Documento = documento,
+                    FacturaProveedor = Strings.Right(pago.PagoExternalId, 20),
+                    Delegacion = Constantes.Empresas.DELEGACION_DEFECTO,
+                    FormaVenta = Constantes.Empresas.FORMA_VENTA_DEFECTO
+                });
+                apuntes.Add(new PreContabilidadDTO
+                {
+                    Empresa = Constantes.Empresas.EMPRESA_DEFECTO,
+                    Diario = Constantes.DiariosContables.DIARIO_PAGO_REEMBOLSOS,
+                    Asiento = 2,
+                    Fecha = fechaPago,
+                    FechaVto = fechaPago,
+                    TipoApunte = Constantes.TiposApunte.PAGO,
+                    TipoCuenta = Constantes.TiposCuenta.CUENTA_CONTABLE,
+                    Cuenta = diferencia > 0 ? CUENTA_DIFERENCIA_NEGATIVA_CAMBIO : CUENTA_DIFERENCIA_POSITIVA_CAMBIO,
+                    Concepto = concepto,
+                    Debe = diferencia > 0 ? diferencia : 0,
+                    Haber = diferencia < 0 ? -diferencia : 0,
+                    Documento = documento,
+                    FacturaProveedor = Strings.Right(pago.PagoExternalId, 20),
+                    Delegacion = Constantes.Empresas.DELEGACION_DEFECTO,
+                    FormaVenta = Constantes.Empresas.FORMA_VENTA_DEFECTO
+                });
             }
 
             // NestoAPI#390: las comisiones que Amazon descuenta en la liquidación ya no
