@@ -143,6 +143,29 @@ namespace CajasTests
             Assert.AreEqual("12 ud.", GeometriaGraficoEvolucion.TextoMarca(12M, 2M, "Unidades"));
         }
 
+        [TestMethod]
+        public void Regresion_TextoMarca_PasoDe2Coma5_NoRedondeaLaMarca()
+        {
+            // Visto en la imagen del gráfico (03/12/26): con paso 2,5 las marcas 92,5 y 97,5 salían «93 %» y «98 %», encima de la línea
+            // de 92,5 y con la banda del umbral 92 por debajo de «93 %».
+            Assert.AreEqual("92,5 %", GeometriaGraficoEvolucion.TextoMarca(92.5M, 2.5M, "Porcentaje"));
+            Assert.AreEqual("95,0 %", GeometriaGraficoEvolucion.TextoMarca(95M, 2.5M, "Porcentaje"));
+            Assert.AreEqual("0,25", GeometriaGraficoEvolucion.TextoMarca(0.25M, 0.25M, null));
+        }
+
+        [TestMethod]
+        public void Regresion_Calcular_UnaSemanaConUmbrales_MarcasSinRedondear()
+        {
+            var serie = Serie(Punto(0, 96M, mediana: 94M));
+            serie.Umbrales = new UmbralesKpiModel { CortePoorFair = 92M, CorteFairGood = 95M, CorteGoodFantastic = 97.5M };
+
+            GraficoEvolucionCalculado g = GeometriaGraficoEvolucion.Calcular(serie);
+
+            Assert.AreEqual(2.5M, g.Marcas[1].Valor - g.Marcas[0].Valor, "El caso de la imagen: paso de 2,5");
+            CollectionAssert.AreEqual(g.Marcas.Select(m => m.Valor.ToString("#,##0.0", System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + " %").ToArray(),
+                g.Marcas.Select(m => m.Texto).ToArray(), "Cada marca dice el valor exacto de su línea");
+        }
+
         // ---------- Bandas de los umbrales ----------
 
         [TestMethod]

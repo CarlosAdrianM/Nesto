@@ -311,7 +311,13 @@ namespace Nesto.Modulos.Cajas.Models
         /// <summary>La marca con la unidad de la tabla: «80 %», «1.250 €», «12 ud.»; con decimales solo si el paso los necesita.</summary>
         internal static string TextoMarca(decimal valor, decimal paso, string? unidad)
         {
-            string numero = valor.ToString(paso >= 1 ? "#,##0" : (paso >= 0.1M ? "#,##0.0" : "#,##0.##"), Espanol);
+            // Tantos decimales como el paso (2,5 → uno): con «#,##0» la marca de 92,5 se escribía «93 %» y la de 97,5, «98 %»
+            int decimales = 0;
+            for (decimal resto = Math.Abs(paso); resto != Math.Floor(resto) && decimales < 4; resto *= 10)
+            {
+                decimales++;
+            }
+            string numero = valor.ToString(decimales == 0 ? "#,##0" : "#,##0." + new string('0', decimales), Espanol);
             switch (unidad?.Trim())
             {
                 case "Porcentaje": return numero + " %";
