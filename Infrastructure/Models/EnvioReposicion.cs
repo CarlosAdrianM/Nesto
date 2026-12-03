@@ -306,6 +306,36 @@ namespace Nesto.Infrastructure.Models
         public string Impresora { get; set; }
         public List<BultoReposicion> Bultos { get; set; } = new List<BultoReposicion>();
         public List<string> Avisos { get; set; } = new List<string>();
+        /// <summary>
+        /// Solo al reimprimir (NestoAPI 03/12/26): «2 etiquetas mandadas a \\RDS2016\etiquetas2. Si no sale ninguna, revise la
+        /// impresora (papel, cinta, luz roja) o elija otra y vuelva a reimprimir.». Se enseña tal cual. Null al crear o con una API anterior.
+        /// </summary>
+        public string Mensaje { get; set; }
+    }
+
+    /// <summary>
+    /// Cuerpo OPCIONAL de POST api/Reposiciones/{traspaso}/Bultos/Reimprimir (NestoAPI 03/12/26). Sin cuerpo: todas las etiquetas en
+    /// la impresora de etiquetas del usuario, como siempre.
+    /// </summary>
+    public class PeticionReimprimirBultos
+    {
+        /// <summary>Solo este bulto (el 2 de «R81797-2»). Null: todos.</summary>
+        public int? Bulto { get; set; }
+        /// <summary>Otra impresora de GET api/Reposiciones/Bultos/Impresoras. Null: la del usuario.</summary>
+        public string Impresora { get; set; }
+    }
+
+    /// <summary>GET api/Reposiciones/Bultos/Impresoras (NestoAPI 03/12/26): las impresoras de etiquetas en las que se puede reimprimir.</summary>
+    public class ImpresoraEtiquetasBultos
+    {
+        /// <summary>ALG, REI o ALC; null en la del usuario cuando no es la de ningún almacén.</summary>
+        public string Almacen { get; set; }
+        /// <summary>«Algete», «Reina», «Alcobendas» o «La suya».</summary>
+        public string Nombre { get; set; }
+        /// <summary>«\\RDS2016\etiquetas2».</summary>
+        public string Impresora { get; set; }
+        /// <summary>Es la ImpresoraCodBarras de quien pregunta.</summary>
+        public bool EsLaDelUsuario { get; set; }
     }
 
     /// <summary>

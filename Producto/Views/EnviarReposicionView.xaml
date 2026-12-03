@@ -65,7 +65,7 @@
                 <!-- Nesto#530: los bultos están creados pero sus etiquetas no han salido (la impresora ha fallado) -->
                 <Button Content="Reimprimir etiquetas" Command="{Binding ReimprimirEtiquetasCommand}" Padding="12,2" Margin="12,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding PuedeReimprimirEtiquetas, Converter={StaticResource BooleanToVisibilityConverter}}"
-                        ToolTip="Vuelve a imprimir las etiquetas de los bultos de la última reposición enviada en su impresora de etiquetas" />
+                        ToolTip="Vuelve a imprimir las etiquetas de los bultos de la última reposición enviada en su impresora de etiquetas (o en la impresora elegida abajo)" />
                 <TextBlock Text="{Binding AvisoPuntual}" VerticalAlignment="Center" Margin="8,0,0,0" Opacity="0.7" TextWrapping="Wrap" MaxWidth="420"
                            Visibility="{Binding MostrarBotonPuntual, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 <TextBlock Text="Reposición puntual a Algete" FontSize="20" FontWeight="SemiBold" Margin="16,0,0,0" VerticalAlignment="Center"
@@ -251,6 +251,7 @@
         <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
                 Padding="0,8,0,0" Margin="0,12,0,0"
                 Visibility="{Binding MostrarReimprimirPorNumero, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <StackPanel>
             <StackPanel Orientation="Horizontal">
                 <Label Content="_Reimprimir etiquetas de bulto de la reposición nº" Target="{Binding ElementName=NumeroReimprimirBultosTextBox}"
                        VerticalAlignment="Center" Padding="0,0,6,0" />
@@ -263,11 +264,30 @@
                 </TextBox>
                 <Button Content="Reimprimir etiquetas de bulto" Command="{Binding ReimprimirBultosPorNumeroCommand}" Padding="12,2" Margin="8,0,0,0"
                         VerticalAlignment="Center"
-                        ToolTip="Vuelve a imprimir en su impresora de etiquetas todas las etiquetas de bulto de esa reposición, aunque ya se haya recibido" />
+                        ToolTip="Vuelve a imprimir las etiquetas de bulto de esa reposición, aunque ya se haya recibido: en su impresora de etiquetas y todas, salvo que elija otra impresora o un bulto debajo" />
                 <!-- Nesto#590 (NestoAPI#772): la historia de la reposición y de cada bulto (etiquetado, cargado, recogido, descargado, recibido) -->
                 <Button Content="Seguimiento" Command="{Binding SeguimientoPorNumeroCommand}" Padding="12,2" Margin="8,0,0,0"
                         VerticalAlignment="Center"
                         ToolTip="Enseña por dónde va esa reposición y cada uno de sus bultos: preparada, etiquetada, en la furgoneta, entregada, descargada y recibida" />
+            </StackPanel>
+            <!-- NestoAPI 03/12/26 (novedades 1535, 1581 y 1583): si la etiqueta no sale, se reimprime en otra impresora y/o solo un
+                 bulto. Vale para los tres «Reimprimir» de etiquetas de bulto. Con una API anterior no se ve y todo va como antes -->
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0"
+                        Visibility="{Binding PuedeElegirImpresoraBultos, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Label Content="en la _impresora" Target="{Binding ElementName=ImpresoraBultosComboBox}" VerticalAlignment="Center" Padding="0,0,6,0" />
+                <ComboBox x:Name="ImpresoraBultosComboBox" ItemsSource="{Binding ImpresorasBultos}" SelectedItem="{Binding ImpresoraBultos}"
+                          DisplayMemberPath="Texto" MinWidth="260" VerticalContentAlignment="Center"
+                          ToolTip="Dónde se reimprimen las etiquetas de bulto (aquí, en la lista de enviadas y en «Reimprimir etiquetas»). Por defecto, la suya. Si su impresora no saca la etiqueta, elija otra." />
+                <Label Content="solo el _bulto nº" Target="{Binding ElementName=BultoReimprimirTextBox}" VerticalAlignment="Center" Padding="12,0,6,0" />
+                <TextBox x:Name="BultoReimprimirTextBox" Width="50" VerticalContentAlignment="Center"
+                         Text="{Binding BultoReimprimir, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="El número del bulto (el 2 de «R81198-2»). Vacío: todos los bultos.">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Return" Command="{Binding ReimprimirBultosPorNumeroCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+                <TextBlock Text="(vacío: todos)" VerticalAlignment="Center" Margin="6,0,0,0" Opacity="0.7" />
+            </StackPanel>
             </StackPanel>
         </Border>
 
@@ -296,7 +316,7 @@
                                         <Button Content="Reimprimir bultos" Padding="8,0" Focusable="False"
                                                 Command="{Binding DataContext.ReimprimirBultosEnviadaCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                 CommandParameter="{Binding}"
-                                                ToolTip="Vuelve a imprimir las etiquetas de los bultos en su impresora de etiquetas. Si se mandó sin bultos, pregunta cuántos lleva y las imprime." />
+                                                ToolTip="Vuelve a imprimir las etiquetas de los bultos en su impresora de etiquetas (o en la impresora y el bulto elegidos arriba). Si se mandó sin bultos, pregunta cuántos lleva y las imprime." />
                                         <Button Content="Reimprimir impreso" Padding="8,0" Margin="6,0,0,0" Focusable="False"
                                                 Command="{Binding DataContext.ReimprimirImpresoEnviadaCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                 CommandParameter="{Binding}"

@@ -80,6 +80,19 @@ namespace Nesto.Infrastructure.Services
         /// <summary>Nesto#530: vuelve a imprimir las etiquetas de los bultos ya creados (POST api/Reposiciones/{traspaso}/Bultos/Reimprimir).</summary>
         Task<BultosReposicion> ReimprimirBultos(string empresa, string traspaso);
         /// <summary>
+        /// NestoAPI 03/12/26 (novedades 1535, 1581 y 1583: «no sale la etiqueta de bulto»): reimprime solo <paramref name="bulto"/>
+        /// (null: todos) y/o en <paramref name="impresora"/> (null o vacía: la del usuario). Sin ninguno de los dos es exactamente
+        /// <see cref="ReimprimirBultos(string, string)"/> (sin cuerpo). Nunca crea ni renumera bultos.
+        /// </summary>
+        /// <exception cref="EnvioReposicionException">400 la impresora no vale, 404 sin bultos o sin ese bulto, 502 no se ha podido
+        /// imprimir: con el texto de la API.</exception>
+        Task<BultosReposicion> ReimprimirBultos(string empresa, string traspaso, int? bulto, string impresora);
+        /// <summary>
+        /// NestoAPI 03/12/26: las impresoras de etiquetas para reimprimir los bultos (GET api/Reposiciones/Bultos/Impresoras). Null si
+        /// la API todavía no lo tiene (404) o no contesta: entonces no se ofrece elegir y todo va como antes.
+        /// </summary>
+        Task<List<ImpresoraEtiquetasBultos>> LeerImpresorasBultos(string empresa);
+        /// <summary>
         /// NestoAPI#685: las reposiciones que han salido del origen y aún no se han recibido (GET api/Reposiciones/Enviadas),
         /// la más reciente primero. Vacía si no hay ninguna o si la API todavía no lo tiene (404).
         /// </summary>
@@ -246,7 +259,43 @@ namespace Nesto.Infrastructure.Services
                 new { Bultos = bultos, Imprimir = true });
 
         public Task<BultosReposicion> ReimprimirBultos(string empresa, string traspaso)
-            => Enviar<BultosReposicion>(HttpMethod.Post, $"Reposiciones/{Uri.EscapeDataString(traspaso?.Trim() ?? string.Empty)}/Bultos/Reimprimir" + ConsultaEmpresa(empresa), null);
+            => ReimprimirBultos(empresa, traspaso, null, null);
+
+        public Task<BultosReposicion> ReimprimirBultos(string empresa, string traspaso, int? bulto, string impresora)
+            => Enviar<BultosReposicion>(HttpMethod.Post, $"Reposiciones/{Uri.EscapeDataString(traspaso?.Trim() ?? string.Empty)}/Bultos/Reimprimir" + ConsultaEmpresa(empresa),
+                CuerpoReimprimir(bulto, impresora));
+
+        /// <summary>Null (sin cuerpo, como siempre) si no se elige ni bulto ni impresora; si no, solo lo elegido.</summary>
+        internal static PeticionReimprimirBultos CuerpoReimprimir(int? bulto, string impresora)
+        {
+            string elegida = string.IsNullOrWhiteSpace(impresora) ? null : impresora.Trim();
+            return bulto == null && elegida == null ? null : new PeticionReimprimirBultos { Bulto = bulto, Impresora = elegida };
+        }
+
+        internal const string URL_IMPRESORAS_BULTOS = "Reposiciones/Bultos/Impresoras";
+
+        public async Task<List<ImpresoraEtiquetasBultos>> LeerImpresorasBultos(string empresa)
+        {
+            try
+            {
+                using (HttpClient client = _clienteApiFactory.Crear())
+                {
+                    HttpResponseMessage response = await client.GetAsync(URL_IMPRESORAS_BULTOS + ConsultaEmpresa(empresa)).ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        // 404: la API todavía no lo tiene; cualquier otro: no se ofrece elegir (se reimprime en la suya, como siempre)
+                        return null;
+                    }
+                    string json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    return JsonConvert.DeserializeObject<List<ImpresoraEtiquetasBultos>>(json ?? string.Empty);
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException || ex is JsonException)
+            {
+                // Elegir impresora es una comodidad: sin la lista se reimprime en la del usuario
+                return null;
+            }
+        }
 
         public async Task<List<ReposicionEnviada>> LeerEnviadas(string empresa, string origen)
         {

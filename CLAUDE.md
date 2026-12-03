@@ -382,6 +382,19 @@ WPF control for customer selection with:
 - No toca la etiqueta por bulto ni la lectura obligatoria: cada reposición sigue exigiendo la suya al terminar.
 - Tests: Producto.Tests `RecibirReposicionOtraReposicionTests.cs`; Infrastructure.Tests `RecepcionReposicionesServicioTests` (región #645).
 
+### Reimprimir las etiquetas de bulto en otra impresora y un solo bulto (novedades 1535, 1581 y 1583; NestoAPI d0aa9db7, 03/12/26)
+- Contrato en NestoAPI `docs/claude/reposiciones-festivos.md`: POST …/{n}/Bultos/Reimprimir con cuerpo OPCIONAL {Bulto?, Impresora?} (200 con
+  `Mensaje`; 400/404/502 con su texto) y GET api/Reposiciones/Bultos/Impresoras.
+- «Enviar reposición» (`EnviarReposicionViewModel`): debajo del cuadro «Reimprimir etiquetas de bulto de la reposición nº» sale «en la
+  impresora» (desplegable, por defecto la suya; si ninguna es la suya, «La de su usuario») y «solo el bulto nº» (vacío: todos; se vacía al
+  cambiar de número). Vale para los TRES «Reimprimir»: el del número, «Reimprimir bultos» de las enviadas y «Reimprimir etiquetas» tras un
+  502 (también su reintento). La puntual es la misma pantalla: tras mandarla propone su número, no tiene otro acceso.
+- Sin elegir nada (la suya y todos) se llama a `ReimprimirBultos(empresa, traspaso)` SIN cuerpo, como siempre. Con una API anterior (el GET
+  de impresoras da 404 o falla: `LeerImpresorasBultos` → null) no se ve la fila y todo va como antes.
+- El `Mensaje` de la API se enseña tal cual (`TextoMensajeApi`); sin él, los textos de antes. Con un bulto elegido, el 404 enseña el texto de
+  la API («no tiene el bulto 4: tiene 3 bultos»), no el genérico.
+- Tests: Producto.Tests `EnviarReposicionReimprimirOtraImpresoraTests.cs`; Infrastructure.Tests `EnvioReposicionesServicioTests` (región 03/12/26).
+
 ### Ofertas de producto: «Acumulable con precio especial» (Nesto#506, gemela de NestoAPI#589 corte 2, 01/12/26)
 - Contrato en NestoAPI `docs/claude/precios-campanas.md` (viñeta «La casilla por la API»). Campo JSON `AcumulaPrecioEspecial` en
   `api/OfertasPermitidasProducto` (GET/POST/PUT). `OfertaProductoModel.AcumulaPrecioEspecial` es `bool`: si una API anterior no lo manda,

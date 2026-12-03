@@ -255,6 +255,43 @@ namespace Nesto.Modules.Producto.ViewModels
     /// NestoAPI#577: la reposición la rellena la API sola a la hora de corte del calendario; «Preparar reposición» (rellenarla
     /// a mano) solo lo ven las personas autorizadas (GET api/Reposiciones/PuedeRellenarManual).
     /// </summary>
+    /// <summary>NestoAPI 03/12/26: una impresora del desplegable para reimprimir las etiquetas de bulto.</summary>
+    public sealed class OpcionImpresoraBultos
+    {
+        public OpcionImpresoraBultos(string impresora, string texto, bool esLaDelUsuario)
+        {
+            Impresora = impresora;
+            Texto = texto;
+            EsLaDelUsuario = esLaDelUsuario;
+        }
+
+        /// <summary>«\\RDS2016\etiquetas2»; null en «La de su usuario».</summary>
+        public string Impresora { get; }
+        /// <summary>«Alcobendas (\\RDS2016\etiquetas) · la suya».</summary>
+        public string Texto { get; }
+        /// <summary>Es la del usuario: se reimprime sin mandar impresora, como siempre.</summary>
+        public bool EsLaDelUsuario { get; }
+
+        public override string ToString() => Texto;
+    }
+
+    /// <summary>NestoAPI 03/12/26: qué bulto (null: todos) y en qué impresora (null: la del usuario) se reimprime.</summary>
+    public readonly struct EleccionReimpresionBultos
+    {
+        public EleccionReimpresionBultos(int? bulto, string impresora)
+        {
+            Bulto = bulto;
+            Impresora = string.IsNullOrWhiteSpace(impresora) ? null : impresora.Trim();
+        }
+
+        public static EleccionReimpresionBultos ComoSiempre => new EleccionReimpresionBultos(null, null);
+
+        public int? Bulto { get; }
+        public string Impresora { get; }
+        /// <summary>Ni bulto ni impresora: la llamada de siempre, sin cuerpo (la entiende cualquier API).</summary>
+        public bool EsComoSiempre => Bulto == null && Impresora == null;
+    }
+
     public class EnviarReposicionViewModel : ObservableObject, ITabCloseConfirmation
     {
         private readonly IServicioEnvioReposiciones _servicio;
@@ -1208,6 +1245,7 @@ namespace Nesto.Modules.Producto.ViewModels
                     SalirDelGrupo();
                     _origenReimprimir = true;
                     await LeerEnviadas().ConfigureAwait(true);
+                    await LeerImpresorasBultos().ConfigureAwait(true);
                     return;
                 }
                 _origenValido = true;
@@ -1218,6 +1256,7 @@ namespace Nesto.Modules.Producto.ViewModels
                 await LeerEstadoPuntual().ConfigureAwait(true);
                 await LeerAvisosAutomatica().ConfigureAwait(true);
                 await LeerEnviadas().ConfigureAwait(true);
+                await LeerImpresorasBultos().ConfigureAwait(true);
                 ReposicionEnPreparacion reposicion = await _servicio.LeerEnPreparacion(Empresa, Almacen).ConfigureAwait(true);
                 // 02/12/26: solo el GET dice si se puede descartar (sin el dato, API anterior: sin botón)
                 LeerDescarte(reposicion);
@@ -2042,7 +2081,11 @@ namespace Nesto.Modules.Producto.ViewModels
             {
                 return;
             }
-            Mensaje = await ImprimirEtiquetasAsync(traspaso, () => _servicio.ReimprimirBultos(Empresa, traspaso)).ConfigureAwait(true);
+            if (!LeerEleccionReimpresion(out EleccionReimpresionBultos eleccion))
+            {
+                return;
+            }
+            Mensaje = await ImprimirEtiquetasAsync(traspaso, () => Reimprimir(traspaso, eleccion)).ConfigureAwait(true);
         }
 
         /// <summary>
@@ -2061,7 +2104,8 @@ namespace Nesto.Modules.Producto.ViewModels
                 {
                     BultosReposicion resultado = await llamada().ConfigureAwait(true);
                     TraspasoSinImprimir(null);
-                    return (textoImpresas ?? TextoEtiquetasImpresas)(resultado);
+                    // NestoAPI 03/12/26: al reimprimir, la API dice adónde las ha mandado y qué hacer si no salen: tal cual
+                    return TextoMensajeApi(resultado) ?? (textoImpresas ?? TextoEtiquetasImpresas)(resultado);
                 }
                 catch (EnvioReposicionException ex) when (ex.Codigo == 502)
                 {
@@ -2088,10 +2132,160 @@ namespace Nesto.Modules.Producto.ViewModels
                 if (!await _dialogos.ShowConfirmationAsync(TITULO_ETIQUETAS,
                     $"{motivoImpresora}{Environment.NewLine}Los bultos ya están creados. ¿Reimprimir las etiquetas?").ConfigureAwait(true))
                 {
-                    return $"{motivoImpresora} Los bultos ya están creados: pulse «Reimprimir etiquetas» cuando la impresora esté lista.";
+                    return $"{motivoImpresora} Los bultos ya están creados: pulse «Reimprimir etiquetas» cuando la impresora esté lista"
+                        + (PuedeElegirImpresoraBultos ? " o elija otra impresora abajo." : ".");
                 }
-                llamada = () => _servicio.ReimprimirBultos(Empresa, traspaso);
+                // El reintento va a la impresora (y al bulto) que estén elegidos abajo; si lo escrito no vale, en la suya y todos
+                EleccionReimpresionBultos reintento = LeerEleccionReimpresion(out EleccionReimpresionBultos elegida, avisar: false)
+                    ? elegida
+                    : EleccionReimpresionBultos.ComoSiempre;
+                llamada = () => Reimprimir(traspaso, reintento);
             }
+        }
+
+        // ---------------------------------------------------------------- NestoAPI 03/12/26: reimprimir en otra impresora y un solo bulto
+
+        /// <summary>
+        /// Novedades 1535, 1581 y 1583 («no sale la etiqueta de bulto»): la API manda la etiqueta y Windows la da por impresa, pero la
+        /// impresora no saca nada. Se puede reimprimir en otra impresora de etiquetas (por defecto la del usuario) y solo un bulto
+        /// (por defecto todos). Lo elegido vale para los tres «Reimprimir»: el del fallo, el del número y el de las enviadas.
+        /// </summary>
+        public ObservableCollection<OpcionImpresoraBultos> ImpresorasBultos { get; } = new ObservableCollection<OpcionImpresoraBultos>();
+
+        private OpcionImpresoraBultos _impresoraBultos;
+        /// <summary>La impresora elegida. La del usuario (o null) = como siempre, sin mandar impresora.</summary>
+        public OpcionImpresoraBultos ImpresoraBultos { get => _impresoraBultos; set => SetProperty(ref _impresoraBultos, value); }
+
+        /// <summary>Se puede elegir impresora y bulto: la API tiene GET Bultos/Impresoras (una anterior da 404 y todo va como antes).</summary>
+        public bool PuedeElegirImpresoraBultos => ImpresorasBultos.Count > 0;
+
+        private string _bultoReimprimir;
+        /// <summary>Solo este bulto (el 2 de «R81198-2»). Vacío: todos. Se vacía al cambiar de reposición.</summary>
+        public string BultoReimprimir { get => _bultoReimprimir; set => SetProperty(ref _bultoReimprimir, value); }
+
+        internal const string TEXTO_LA_DE_SU_USUARIO = "La de su usuario";
+
+        /// <summary>
+        /// Las opciones del desplegable a partir de GET api/Reposiciones/Bultos/Impresoras: «Alcobendas (\\RDS2016\etiquetas) · la suya».
+        /// Si ninguna es la del usuario, la primera es «La de su usuario» (sin impresora: la API usa la suya o dice que no tiene). Vacía
+        /// si la API no la tiene (null) o no trae ninguna: entonces no se ofrece elegir.
+        /// </summary>
+        internal static List<OpcionImpresoraBultos> OpcionesImpresorasBultos(IEnumerable<ImpresoraEtiquetasBultos> lista)
+        {
+            var opciones = new List<OpcionImpresoraBultos>();
+            foreach (ImpresoraEtiquetasBultos impresora in (lista ?? Enumerable.Empty<ImpresoraEtiquetasBultos>())
+                .Where(i => !string.IsNullOrWhiteSpace(i?.Impresora)))
+            {
+                string ruta = impresora.Impresora.Trim();
+                if (opciones.Any(o => string.Equals(o.Impresora, ruta, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+                string nombre = string.IsNullOrWhiteSpace(impresora.Nombre) ? impresora.Almacen?.Trim() : impresora.Nombre.Trim();
+                string texto = string.IsNullOrWhiteSpace(nombre) ? ruta : $"{nombre} ({ruta})";
+                if (impresora.EsLaDelUsuario)
+                {
+                    texto += " · la suya";
+                }
+                opciones.Add(new OpcionImpresoraBultos(ruta, texto, impresora.EsLaDelUsuario));
+            }
+            if (opciones.Count > 0 && !opciones.Any(o => o.EsLaDelUsuario))
+            {
+                opciones.Insert(0, new OpcionImpresoraBultos(null, TEXTO_LA_DE_SU_USUARIO, true));
+            }
+            return opciones;
+        }
+
+        /// <summary>Lee la lista al cargar. Conserva la elegida si sigue en la lista; si no, la del usuario.</summary>
+        private async Task LeerImpresorasBultos()
+        {
+            List<ImpresoraEtiquetasBultos> lista;
+            try
+            {
+                lista = await _servicio.LeerImpresorasBultos(Empresa).ConfigureAwait(true);
+            }
+            catch (Exception)
+            {
+                // Elegir impresora es una comodidad: sin la lista se reimprime como siempre
+                lista = null;
+            }
+            string antes = ImpresoraBultos?.Impresora;
+            bool antesLaSuya = ImpresoraBultos?.EsLaDelUsuario ?? true;
+            ImpresorasBultos.Clear();
+            foreach (OpcionImpresoraBultos opcion in OpcionesImpresorasBultos(lista))
+            {
+                ImpresorasBultos.Add(opcion);
+            }
+            ImpresoraBultos = (antesLaSuya ? null : ImpresorasBultos.FirstOrDefault(o => string.Equals(o.Impresora, antes, StringComparison.OrdinalIgnoreCase)))
+                ?? ImpresorasBultos.FirstOrDefault(o => o.EsLaDelUsuario);
+            if (!PuedeElegirImpresoraBultos)
+            {
+                BultoReimprimir = null;
+            }
+            OnPropertyChanged(nameof(PuedeElegirImpresoraBultos));
+        }
+
+        /// <summary>«2» → 2; vacío → todos (null). Devuelve false si no es un número de 1 a <see cref="MAXIMO_BULTOS"/>.</summary>
+        internal static bool LeerBulto(string texto, out int? bulto)
+        {
+            bulto = null;
+            string limpio = texto?.Trim();
+            if (string.IsNullOrEmpty(limpio))
+            {
+                return true;
+            }
+            if (int.TryParse(limpio, NumberStyles.None, CultureInfo.InvariantCulture, out int numero) && numero >= 1 && numero <= MAXIMO_BULTOS)
+            {
+                bulto = numero;
+                return true;
+            }
+            return false;
+        }
+
+        internal static string TextoBultoNoValido(string texto)
+            => $"«{texto?.Trim()}» no es un número de bulto: escriba uno de 1 a {MAXIMO_BULTOS} o déjelo vacío para reimprimir todos.";
+
+        /// <summary>
+        /// Lo elegido para reimprimir. Sin lista de impresoras (API anterior), como siempre. Si el bulto escrito no vale, lo dice
+        /// (con <paramref name="avisar"/>) y devuelve false.
+        /// </summary>
+        internal bool LeerEleccionReimpresion(out EleccionReimpresionBultos eleccion, bool avisar = true)
+        {
+            eleccion = EleccionReimpresionBultos.ComoSiempre;
+            if (!PuedeElegirImpresoraBultos)
+            {
+                return true;
+            }
+            if (!LeerBulto(BultoReimprimir, out int? bulto))
+            {
+                if (avisar)
+                {
+                    Mensaje = TextoBultoNoValido(BultoReimprimir);
+                    _sonidos?.Error();
+                }
+                return false;
+            }
+            string impresora = ImpresoraBultos == null || ImpresoraBultos.EsLaDelUsuario ? null : ImpresoraBultos.Impresora;
+            eleccion = new EleccionReimpresionBultos(bulto, impresora);
+            return true;
+        }
+
+        /// <summary>Sin elegir nada, la llamada de siempre (sin cuerpo); si no, con el bulto y/o la impresora.</summary>
+        private Task<BultosReposicion> Reimprimir(string traspaso, EleccionReimpresionBultos eleccion)
+            => eleccion.EsComoSiempre
+                ? _servicio.ReimprimirBultos(Empresa, traspaso)
+                : _servicio.ReimprimirBultos(Empresa, traspaso, eleccion.Bulto, eleccion.Impresora);
+
+        /// <summary>El Mensaje de la API (y sus avisos) tal cual; null si no lo trae (al crear o con una API anterior).</summary>
+        internal static string TextoMensajeApi(BultosReposicion resultado)
+        {
+            string mensaje = resultado?.Mensaje?.Trim();
+            if (string.IsNullOrEmpty(mensaje))
+            {
+                return null;
+            }
+            IEnumerable<string> avisos = (resultado.Avisos ?? new List<string>()).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim());
+            return string.Join(" ", new[] { mensaje }.Concat(avisos));
         }
 
         private void TraspasoSinImprimir(string traspaso)
@@ -2166,6 +2360,8 @@ namespace Nesto.Modules.Producto.ViewModels
             {
                 if (SetProperty(ref _numeroReimprimirBultos, value))
                 {
+                    // 03/12/26: el bulto elegido es de la reposición de antes: se vuelve a «todos»
+                    BultoReimprimir = null;
                     ReimprimirBultosPorNumeroCommand?.NotifyCanExecuteChanged();
                     SeguimientoPorNumeroCommand?.NotifyCanExecuteChanged();
                 }
@@ -2216,10 +2412,20 @@ namespace Nesto.Modules.Producto.ViewModels
                 return;
             }
             string traspaso = numero.Value.ToString(CultureInfo.InvariantCulture);
-            NumeroReimprimirBultos = traspaso;
+            if (traspaso != NumeroReimprimirBultos)
+            {
+                // « 81198 » o «R81198»: es la misma reposición, no se pierde el bulto elegido
+                _numeroReimprimirBultos = traspaso;
+                OnPropertyChanged(nameof(NumeroReimprimirBultos));
+            }
             Mensaje = null;
-            Mensaje = await ImprimirEtiquetasAsync(traspaso, () => _servicio.ReimprimirBultos(Empresa, traspaso),
-                r => TextoEtiquetasReimpresas(traspaso, r), TextoSinEtiquetas(traspaso)).ConfigureAwait(true);
+            if (!LeerEleccionReimpresion(out EleccionReimpresionBultos eleccion))
+            {
+                return;
+            }
+            // Con un bulto elegido, el 404 de la API dice cuántos tiene: su texto, no el genérico
+            Mensaje = await ImprimirEtiquetasAsync(traspaso, () => Reimprimir(traspaso, eleccion),
+                r => TextoEtiquetasReimpresas(traspaso, r), eleccion.Bulto == null ? TextoSinEtiquetas(traspaso) : null).ConfigureAwait(true);
         }
 
         internal async Task ReimprimirBultosEnviadaAsync(ReposicionEnviada enviada)
@@ -2232,7 +2438,11 @@ namespace Nesto.Modules.Producto.ViewModels
             if (enviada.Bultos > 0)
             {
                 string traspaso = enviada.Traspaso.ToString(CultureInfo.InvariantCulture);
-                Mensaje = await ImprimirEtiquetasAsync(traspaso, () => _servicio.ReimprimirBultos(Empresa, traspaso)).ConfigureAwait(true);
+                if (!LeerEleccionReimpresion(out EleccionReimpresionBultos eleccion))
+                {
+                    return;
+                }
+                Mensaje = await ImprimirEtiquetasAsync(traspaso, () => Reimprimir(traspaso, eleccion)).ConfigureAwait(true);
             }
             else
             {

@@ -547,5 +547,102 @@ namespace Infrastructure.Tests
             Assert.IsTrue(ex.EsSinPermiso);
             Assert.AreEqual("Usted no puede descartar la reposición de Alcobendas.", ex.Message);
         }
+
+        // ---------------------------------------------------------------- NestoAPI 03/12/26: reimprimir en otra impresora y un solo bulto
+
+        [TestMethod]
+        public async Task ReimprimirBultos_SinElegirNada_SinCuerpoComoSiempre()
+        {
+            var handler = new HandlerFalso { Respuesta = "{\"Traspaso\":\"81198\",\"Bultos\":[]}" };
+            var servicio = new ServicioEnvioReposiciones(new FactoriaFalsa(handler));
+
+            await servicio.ReimprimirBultos("1", "81198", null, "  ");
+
+            Assert.AreEqual("POST /api/Reposiciones/81198/Bultos/Reimprimir?empresa=1", handler.Urls[0]);
+            Assert.AreEqual(string.Empty, handler.Cuerpos[0], "Sin bulto ni impresora: la misma llamada que entiende una API anterior");
+        }
+
+        [TestMethod]
+        public async Task ReimprimirBultos_ConBultoEImpresora_LosMandaYLeeElMensaje()
+        {
+            var handler = new HandlerFalso
+            {
+                Respuesta = new JObject
+                {
+                    ["Traspaso"] = "81198",
+                    ["Impresora"] = @"\\RDS2016\etiquetas2",
+                    ["Bultos"] = new JArray(new JObject { ["Codigo"] = "R81198-2", ["Bulto"] = 2, ["Total"] = 3 }),
+                    ["Mensaje"] = @"1 etiqueta mandada a \\RDS2016\etiquetas2. Si no sale, revise la impresora (papel, cinta, luz roja) o elija otra y vuelva a reimprimir."
+                }.ToString()
+            };
+            var servicio = new ServicioEnvioReposiciones(new FactoriaFalsa(handler));
+
+            BultosReposicion resultado = await servicio.ReimprimirBultos("1", "81198", 2, @" \\RDS2016\etiquetas2 ");
+
+            JObject cuerpo = JObject.Parse(handler.Cuerpos[0]);
+            Assert.AreEqual(2, (int)cuerpo["Bulto"]);
+            Assert.AreEqual(@"\\RDS2016\etiquetas2", (string)cuerpo["Impresora"]);
+            StringAssert.StartsWith(resultado.Mensaje, @"1 etiqueta mandada a \\RDS2016\etiquetas2.");
+        }
+
+        [TestMethod]
+        public async Task ReimprimirBultos_SoloUnBulto_NoMandaImpresora()
+        {
+            var handler = new HandlerFalso();
+            var servicio = new ServicioEnvioReposiciones(new FactoriaFalsa(handler));
+
+            await servicio.ReimprimirBultos("1", "81198", 3, null);
+
+            JObject cuerpo = JObject.Parse(handler.Cuerpos[0]);
+            Assert.AreEqual(3, (int)cuerpo["Bulto"]);
+            Assert.IsNull(cuerpo["Impresora"], "Sin impresora elegida, la del usuario: no se manda");
+        }
+
+        [TestMethod]
+        public async Task ReimprimirBultos_ImpresoraQueNoVale_LanzaConElTextoDeLaApi()
+        {
+            var handler = new HandlerFalso
+            {
+                Codigo = HttpStatusCode.BadRequest,
+                Respuesta = new JObject { ["Message"] = @"La impresora \\PC\zebra no es una impresora de etiquetas conocida. Elíjala de la lista." }.ToString()
+            };
+            var servicio = new ServicioEnvioReposiciones(new FactoriaFalsa(handler));
+
+            EnvioReposicionException ex = await Assert.ThrowsExceptionAsync<EnvioReposicionException>(
+                () => servicio.ReimprimirBultos("1", "81198", null, @"\\PC\zebra"));
+
+            Assert.AreEqual(400, ex.Codigo);
+            Assert.AreEqual(@"La impresora \\PC\zebra no es una impresora de etiquetas conocida. Elíjala de la lista.", ex.Message);
+        }
+
+        [TestMethod]
+        public async Task LeerImpresorasBultos_LeeLaLista()
+        {
+            var handler = new HandlerFalso
+            {
+                Respuesta = new JArray(
+                    new JObject { ["Almacen"] = "ALG", ["Nombre"] = "Algete", ["Impresora"] = @"\\RDS2016\etiquetas", ["EsLaDelUsuario"] = false },
+                    new JObject { ["Almacen"] = "ALC", ["Nombre"] = "Alcobendas", ["Impresora"] = @"\\RDS2016\etiquetasalc", ["EsLaDelUsuario"] = true }).ToString()
+            };
+            var servicio = new ServicioEnvioReposiciones(new FactoriaFalsa(handler));
+
+            List<ImpresoraEtiquetasBultos> lista = await servicio.LeerImpresorasBultos("1");
+
+            Assert.AreEqual("GET /api/Reposiciones/Bultos/Impresoras?empresa=1", handler.Urls[0]);
+            Assert.AreEqual(2, lista.Count);
+            Assert.AreEqual(@"\\RDS2016\etiquetasalc", lista[1].Impresora);
+            Assert.IsTrue(lista[1].EsLaDelUsuario);
+        }
+
+        [TestMethod]
+        [DataRow(HttpStatusCode.NotFound)]
+        [DataRow(HttpStatusCode.InternalServerError)]
+        public async Task LeerImpresorasBultos_ApiAnteriorOError_Null(HttpStatusCode codigo)
+        {
+            var handler = new HandlerFalso { Codigo = codigo, Respuesta = "{\"Message\":\"No HTTP resource was found\"}" };
+            var servicio = new ServicioEnvioReposiciones(new FactoriaFalsa(handler));
+
+            Assert.IsNull(await servicio.LeerImpresorasBultos("1"));
+        }
     }
 }
