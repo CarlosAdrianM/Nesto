@@ -17,11 +17,13 @@ namespace Nesto.Modulos.Cajas.Services
     {
         private readonly IConfiguracion _configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory? _clienteApiFactory;
 
-        public FacturasVerifactuService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public FacturasVerifactuService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory? clienteApiFactory = null)
         {
             _configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
 
         public async Task<List<FacturaPendienteVerifactuModel>> LeerFacturasPendientes()
@@ -133,7 +135,9 @@ namespace Nesto.Modulos.Cajas.Services
 
         private async Task<HttpClient> CrearCliente()
         {
-            var client = new HttpClient { BaseAddress = new Uri(_configuracion.servidorAPI) };
+            // Nesto#639: de la fábrica común (token, reintentos de los GET y aviso de bloqueos); sin ella (tests), a mano como antes
+            var client = _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
+            client.BaseAddress = new Uri(_configuracion.servidorAPI);
             if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
             {
                 client.Dispose();

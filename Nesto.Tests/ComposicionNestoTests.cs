@@ -144,6 +144,40 @@ namespace Nesto.Tests
         }
 
         [TestMethod]
+        public void LoQueAdmiteLaFabricaComun_LaRecibeDelContenedor()
+        {
+            // Nesto#639: los servicios migrados piden la fábrica como parámetro opcional (sin ella, el HttpClient a mano de antes).
+            // Que el contenedor se la dé de verdad: si un día no lo hiciera, volverían sin avisar al cliente a mano.
+            EjecutarEnSTA(() =>
+            {
+                Composicion composicion = Montar();
+                const BindingFlags campos = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+                var sinFabrica = new List<string>();
+                int comprobados = 0;
+                foreach (ServiceDescriptor registro in composicion.Contenedor.Servicios.Where(r => !r.IsKeyedService && r.ImplementationType != null))
+                {
+                    Type implementacion = registro.ImplementationType;
+                    bool laAdmite = implementacion.GetConstructors().Any(c => c.GetParameters().Any(p => p.ParameterType == typeof(IClienteApiFactory)));
+                    List<FieldInfo> camposFabrica = implementacion.GetFields(campos).Where(f => f.FieldType == typeof(IClienteApiFactory)).ToList();
+                    if (!laAdmite || camposFabrica.Count == 0)
+                    {
+                        continue;
+                    }
+                    object instancia = composicion.Resolutor.Proveedor.GetRequiredService(registro.ServiceType);
+                    comprobados++;
+                    if (camposFabrica.All(f => f.GetValue(instancia) == null))
+                    {
+                        sinFabrica.Add(implementacion.FullName);
+                    }
+                }
+
+                Assert.IsTrue(comprobados > 0, "No se ha comprobado ninguno");
+                Assert.AreEqual(0, sinFabrica.Count, "Sin la fábrica común: " + string.Join(", ", sinFabrica));
+            });
+        }
+
+        [TestMethod]
         public void LosDialogos_TienenVistaYViewModelResolubles()
         {
             EjecutarEnSTA(() =>

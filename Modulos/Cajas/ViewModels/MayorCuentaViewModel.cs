@@ -22,15 +22,18 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private readonly IConfiguracion _configuracion;
         private readonly IServicioDialogos _dialogService;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory? _clienteApiFactory;
 
         public MayorCuentaViewModel(
             IConfiguracion configuracion,
             IServicioDialogos dialogService,
-            IServicioAutenticacion servicioAutenticacion)
+            IServicioAutenticacion servicioAutenticacion,
+            IClienteApiFactory? clienteApiFactory = null)
         {
             _configuracion = configuracion ?? throw new ArgumentNullException(nameof(configuracion));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _servicioAutenticacion = servicioAutenticacion ?? throw new ArgumentNullException(nameof(servicioAutenticacion));
+            _clienteApiFactory = clienteApiFactory;
 
             Titulo = "Mayor de Cuenta";
             VerMayorCommand = new RelayCommand(OnVerMayorSync, CanVerMayor);
@@ -147,7 +150,9 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 EstaOcupado = true;
                 MensajeEstado = "Generando Mayor...";
 
-                using var client = new HttpClient();
+                // Nesto#639: de la fábrica común (token, reintentos de los GET y aviso de bloqueos); sin ella (tests), a mano como antes.
+                // El Timeout de 120 s se conserva.
+                using var client = _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 client.Timeout = TimeSpan.FromSeconds(120);
 
