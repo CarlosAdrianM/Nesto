@@ -89,6 +89,7 @@ Public Class PlantillaVentaViewModel
             New Nesto.Infrastructure.Services.ServicioSustitucionesProducto(_clienteApiFactory)) ' NestoAPI#581
         ServicioChequesRegalo = New Nesto.Infrastructure.Services.ServicioChequesRegalo(_clienteApiFactory) ' NestoAPI#593
         ServicioCupones = New Nesto.Infrastructure.Services.ServicioCupones(_clienteApiFactory) ' Nesto#518
+        ServicioRegaloPrimerPedido = New Nesto.Infrastructure.Services.ServicioRegaloPrimerPedido(_clienteApiFactory) ' NestoAPI#912
         AdelantarCuponCommand = New AsyncRelayCommand(AddressOf AdelantarCuponAsync, Function() PuedeAdelantarCupon) ' Nesto#648
         ServicioSugerenciasProductos = New Nesto.Infrastructure.Services.ServicioSugerenciasProductos(_clienteApiFactory) ' Nesto#537
         InicializarPagoAPlazos(servicioAutenticacion) ' Nesto#640
@@ -4286,6 +4287,7 @@ Public Class PlantillaVentaViewModel
         ' pedido podria aplicar ya no valen. Se piden otra vez, con retardo (no en cada tecla).
         PedirSugerenciasConDebounce()
         PedirSugerenciasProductosConDebounce() ' Nesto#537
+        NotificarRegaloBienvenida() ' NestoAPI#912: si lo han quitado (cantidad 0), se va la frase
     End Sub
 
     'Enum PaginasWizard
@@ -4365,14 +4367,16 @@ Public Class PlantillaVentaViewModel
                     ' 02/09/26: un descuento que era el calculado sigue al calculado (p.ej. al acabar
                     ' las rebajas); el manual por encima se conserva. Ver DescuentoTrasRecalcular.
                     Dim descuentoProductoAnterior As Decimal = arg.descuentoProducto
+                    Dim descuentoAntes As Decimal = arg.descuento ' NestoAPI#912: el regalo de bienvenida no lo pierde al recalcular
                     arg.precio = datosPrecio.precio
                     arg.descuentoProducto = datosPrecio.descuento
                     arg.aplicarDescuento = datosPrecio.aplicarDescuento
                     arg.descuento = LineaPlantillaVenta.DescuentoTrasRecalcular(
                         arg.descuento, descuentoProductoAnterior, datosPrecio.descuento, datosPrecio.aplicarDescuento)
                     ' 02/12/26: de dónde sale el descuento (Outlet, campaña); solo de pantalla. Sin el campo (API anterior), nada.
+                    ' NestoAPI#912: el regalo de bienvenida conserva su motivo (y su 100 %, salvo que el vendedor lo haya bajado).
                     If TypeOf arg Is LineaPlantillaVenta Then
-                        DirectCast(arg, LineaPlantillaVenta).motivoDescuento = datosPrecio.MotivoDescuento
+                        AplicarMotivoTrasRecalcular(DirectCast(arg, LineaPlantillaVenta), datosPrecio.MotivoDescuento, descuentoAntes)
                     End If
                 Else
                     dialogService.ShowError("Se ha producido un error al cargar el precio y los descuentos especiales")
@@ -7256,7 +7260,7 @@ Public Class PlantillaVentaViewModel
         Estado.ComentarioPickingCliente = value.comentarioPicking
         Estado.ComentarioPicking = value.comentarioPicking
         Titulo = String.Format("Plantilla Ventas ({0})", value.cliente)
-        cmdCargarProductosPlantilla.Execute(Nothing)
+        CargarProductosYProponerRegaloBienvenida() ' NestoAPI#912: el regalo del primer pedido, con la plantilla ya cargada
         cmdComprobarPendientes.Execute(Nothing)
         iva = clienteSeleccionado.iva
         PaginaActual = PaginasWizard.Where(Function(p) p.Name = PAGINA_SELECCION_PRODUCTOS).First

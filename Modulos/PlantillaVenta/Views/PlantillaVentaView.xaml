@@ -369,6 +369,11 @@
                                 <TextBlock Text="{Binding clienteSeleccionado.DireccionMostrar, Mode=OneWay}"></TextBlock>
                                 <TextBlock Text="{Binding clienteSeleccionado.poblacionConCodigoPostal}"></TextBlock>
                                 <TextBlock Text="{Binding clienteSeleccionado.telefono}"></TextBlock>
+                                <!-- NestoAPI#912: el regalo de bienvenida del primer pedido, mientras esté en el pedido; sin stock, el aviso de la API debajo -->
+                                <TextBlock Text="{Binding TextoRegaloBienvenida}" FontSize="11" Foreground="#2E7D32" TextWrapping="Wrap" MaxWidth="420" HorizontalAlignment="Left" Margin="0,3,0,0"
+                                           Visibility="{Binding HayRegaloBienvenida, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <TextBlock Text="{Binding AvisoStockRegaloBienvenida}" FontSize="11" Foreground="#E65100" TextWrapping="Wrap" MaxWidth="420" HorizontalAlignment="Left"
+                                           Visibility="{Binding HayAvisoStockRegaloBienvenida, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <TextBlock Text="{Binding clienteSeleccionado.vendedor}"></TextBlock>
@@ -529,6 +534,19 @@
                                                             <Style TargetType="TextBlock">
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding motivoDescuento}" Value="{x:Null}">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <!-- NestoAPI#912: el regalo de bienvenida sin stock, el aviso de la API en pequeño -->
+                                                    <TextBlock Text="{Binding avisoRegaloBienvenida}" FontSize="10" Foreground="#E65100" HorizontalAlignment="Right"
+                                                               TextWrapping="Wrap" MaxWidth="260">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding avisoRegaloBienvenida}" Value="{x:Null}">
                                                                         <Setter Property="Visibility" Value="Collapsed"/>
                                                                     </DataTrigger>
                                                                 </Style.Triggers>

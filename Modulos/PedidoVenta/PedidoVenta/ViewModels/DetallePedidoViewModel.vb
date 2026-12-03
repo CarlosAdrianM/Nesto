@@ -108,6 +108,7 @@ Public Class DetallePedidoViewModel
             New Nesto.Infrastructure.Services.ServicioSustitucionesProducto(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion))) ' NestoAPI#581
         ServicioChequesRegalo = New Nesto.Infrastructure.Services.ServicioChequesRegalo(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)) ' NestoAPI#593
         AnadirChequeRegaloCommand = New RelayCommand(AddressOf AnadirChequeRegalo, Function() MostrarAvisoChequeRegalo) ' NestoAPI#593
+        ServicioRegaloPrimerPedido = New Nesto.Infrastructure.Services.ServicioRegaloPrimerPedido(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)) ' NestoAPI#912
         ServicioCupones = New Nesto.Infrastructure.Services.ServicioCupones(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)) ' Nesto#518
         AnadirCuponCommand = New RelayCommand(AddressOf AnadirCupon, Function() MostrarAvisoCupon) ' Nesto#518
         QuitarCuponCommand = New RelayCommand(AddressOf QuitarCupon, Function() SePuedeQuitarCupon) ' Nesto#518
@@ -855,6 +856,7 @@ Public Class DetallePedidoViewModel
                 Dim unusedFecha = CargarFechaEntregaAgenciaAsync() ' NestoAPI#606: sin esperar, la carga sigue
                 Dim unusedCheque = CargarChequeRegaloAsync() ' NestoAPI#593 (c5): sin esperar, la carga sigue
                 Dim unusedCupon = CargarCuponAsync() ' Nesto#518: sin esperar, la carga sigue
+                ProponerRegaloBienvenida() ' NestoAPI#912: otro pedido en pantalla; solo propone en uno nuevo con cliente
                 Dim unusedSuPedido = CargarSuPedidoObligatorioAsync() ' Nesto#562: sin esperar, no lanza
                 Dim unusedBultos = BultosPedido?.Cargar(_pedido.empresa, _pedido.numero) ' Nesto#522: sin esperar, no lanza
                 Dim unusedRetencionFalta = CargarRetencionPorFaltaAsync() ' NestoAPI#858: sin esperar, no lanza
@@ -4586,12 +4588,14 @@ Public Class DetallePedidoViewModel
             ActualizarEtiquetaPortes()
             NotificarChequeRegalo() ' NestoAPI#593 (c5): si se quita (o se teclea) la línea del cheque, vuelve (o se va) el aviso
             NotificarCupon() ' Nesto#518: lo mismo con la línea del cupón
+            NotificarRegaloBienvenida() ' NestoAPI#912: si se borra la línea del regalo, se va su frase
         End If
 
         ' NestoAPI#593 (c5): pedido nuevo al que se le pone cliente (o se le cambia)
         If e.PropertyName = NameOf(pedido.cliente) Then
             Dim unusedCheque = CargarChequeRegaloAsync()
             Dim unusedCupon = CargarCuponAsync() ' Nesto#518
+            ProponerRegaloBienvenida() ' NestoAPI#912: pedido nuevo al que se le pone (o cambia) el cliente
         End If
 
         ' Sugerencia 1554: otro cliente o contacto, otro móvil y correo para el cobro con tarjeta (sin pisar lo tecleado)

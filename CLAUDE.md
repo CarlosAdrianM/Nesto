@@ -531,6 +531,26 @@ WPF control for customer selection with:
   dice el código de estado.
 - Tests: CanalesExternosTests `CanalesExternosProductosServiceTests` y `CanalesExternosProductosViewModelTests` (región incidencia 1586).
 
+### Regalo de bienvenida en el primer pedido de cada cliente (gemela de NestoAPI#912, Carlos 03/12/26)
+- Contrato en NestoAPI `docs/claude/pedidos-venta.md` («Regalo de bienvenida…»): `GET api/PedidosVenta/RegaloPrimerPedido` → 200 con la
+  línea o 204. Es una PROPUESTA: la API no la añade al guardar. Un solo cliente para los dos sitios: `IServicioRegaloPrimerPedido`
+  (Infrastructure, sin reintentos y 8 s; 204, 404 de API anterior, error o tiempo agotado = null, sin avisos) y el «una vez por cliente»
+  común `PropuestaRegaloPrimerPedido` + textos en `ReglasRegaloPrimerPedido` (Infrastructure/Models/RegaloPrimerPedido.cs).
+- Plantilla (`PlantillaVentaViewModel.RegaloPrimerPedido.vb`): solo desde `SeleccionarElCliente` (pedido nuevo), y DESPUÉS de cargar la
+  plantilla del cliente (si no, la lista nueva la borraría). No al modificar con la plantilla ni al cargar un borrador (van por
+  `SeleccionarClienteParaBorradorAsync`), ni con `NumeroPedidoEnEdicion` o «presupuesto» ya marcado. La línea entra por
+  `cmdActualizarProductosPedido` (precio, stock y sustituciones como una tecleada) con 1 u., 100 % y `motivoDescuento` = motivo;
+  `esRegaloBienvenida` hace que el recálculo de CargarPrecio le conserve el motivo y no le baje el descuento (si lo baja el vendedor,
+  manda el vendedor). Quitada (cantidad 0) no vuelve: solo se pregunta al elegir OTRO cliente (entonces se quita la del anterior).
+  Frase en la cabecera del cliente (`TextoRegaloBienvenida`) y, sin stock, `AvisoStock` de la API en naranja ahí y bajo el % Dto.
+- Detalle (`DetallePedidoViewModel.RegaloPrimerPedido.vb`): solo con `pedido.numero = 0`, al poner el pedido y al cambiar
+  `pedido.cliente`; otro pedido en pantalla reinicia. Línea con 1 u., `DescuentoProducto` 1 y `MotivoDescuento` (almacén, forma de
+  venta y fecha de las demás líneas o del usuario); aviso con «Quitar el regalo» encima del de cheque regalo; borrarla en la rejilla
+  también vale. Sin stock: el aviso de la API en el aviso y bajo «Descuento Producto».
+- El presupuesto se marca al final de la plantilla: si se marca después de proponerlo, la línea se queda (el vendedor la puede quitar).
+- Tests: Infrastructure.Tests `RegaloPrimerPedidoTests`, PlantillaVentaTests `RegaloPrimerPedidoPlantillaTests`, PedidoVentaTests
+  `RegaloPrimerPedidoDetalleTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

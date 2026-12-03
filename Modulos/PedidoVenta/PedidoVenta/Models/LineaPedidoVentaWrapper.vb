@@ -132,8 +132,30 @@ Public Class LineaPedidoVentaWrapper
     <Newtonsoft.Json.JsonIgnore>
     Public ReadOnly Property AyudaMotivoDescuento As String
         Get
+            If EsRegaloBienvenida Then
+                Return Nesto.Infrastructure.Models.ReglasRegaloPrimerPedido.AyudaMotivo(MotivoDescuento) ' NestoAPI#912: este sí se puede quitar
+            End If
             Return ControlesUsuario.Models.ProductoDTO.AyudaMotivoDescuento(MotivoDescuento)
         End Get
+    End Property
+
+    ''' <summary>
+    ''' NestoAPI#912 (Carlos 03/12/26): la línea la ha propuesto el pedido nuevo como regalo de bienvenida del primer pedido del
+    ''' cliente. Solo de pantalla (no se guarda).
+    ''' </summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property EsRegaloBienvenida As Boolean
+
+    Private _avisoRegaloBienvenida As String
+    ''' <summary>NestoAPI#912: el aviso de stock del regalo de bienvenida (solo si no hay); Nothing en lo demás.</summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property AvisoRegaloBienvenida As String
+        Get
+            Return _avisoRegaloBienvenida
+        End Get
+        Set(value As String)
+            SetProperty(_avisoRegaloBienvenida, If(String.IsNullOrWhiteSpace(value), Nothing, value.Trim()))
+        End Set
     End Property
 
     Public ReadOnly Property BaseImponible As Decimal

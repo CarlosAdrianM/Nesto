@@ -493,6 +493,19 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
+                                                <!-- NestoAPI#912: el regalo de bienvenida sin stock, el aviso de la API en pequeño -->
+                                                <TextBlock Text="{Binding AvisoRegaloBienvenida}" FontSize="10" Foreground="#E65100" HorizontalAlignment="Right"
+                                                           TextWrapping="Wrap" MaxWidth="260">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding AvisoRegaloBienvenida}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                             </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -1181,6 +1194,19 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
+                                                <!-- NestoAPI#912: el regalo de bienvenida sin stock, el aviso de la API en pequeño -->
+                                                <TextBlock Text="{Binding AvisoRegaloBienvenida}" FontSize="10" Foreground="#E65100" HorizontalAlignment="Right"
+                                                           TextWrapping="Wrap" MaxWidth="260">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding AvisoRegaloBienvenida}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                             </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -1388,6 +1414,24 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
+                <!-- NestoAPI#912: el regalo de bienvenida que se ha añadido a este pedido nuevo (primer pedido del cliente). Se puede quitar
+                     con el botón o borrando la línea, y no vuelve en este pedido. Sin stock, el aviso de la API debajo, en naranja. -->
+                <Border Margin="5,2" Padding="8,4" BorderThickness="1" CornerRadius="3" HorizontalAlignment="Left"
+                        Background="{DynamicResource {x:Static SystemColors.InfoBrushKey}}"
+                        BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
+                        TextElement.Foreground="{DynamicResource {x:Static SystemColors.InfoTextBrushKey}}"
+                        Visibility="{Binding HayRegaloBienvenida, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Quitar el regalo" Command="{Binding QuitarRegaloBienvenidaCommand}"
+                                Margin="8,0,0,0" Padding="8,1" VerticalAlignment="Center"
+                                ToolTip="Quita la línea del regalo de bienvenida; no se volverá a añadir en este pedido."/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding TextoRegaloBienvenida}" TextWrapping="Wrap" MaxWidth="700"/>
+                            <TextBlock Text="{Binding AvisoStockRegaloBienvenida}" TextWrapping="Wrap" FontSize="11" Foreground="#E65100" MaxWidth="700" Margin="0,2,0,0"
+                                       Visibility="{Binding HayAvisoStockRegaloBienvenida, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
                 <!-- NestoAPI#593 (c5): el cliente tiene un cheque regalo disponible y el pedido no lo lleva. El botón añade la
                      línea (−importe) y la manda el guardado normal; si no llega al mínimo, al guardar se enseña el mensaje de
                      la API. Sin cheque (404, campaña apagada o la API falla) no se ve nada. Colores del sistema. -->

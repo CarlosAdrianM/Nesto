@@ -321,6 +321,9 @@ Public Class LineaPlantillaVenta
     <Newtonsoft.Json.JsonIgnore>
     Public ReadOnly Property ayudaMotivoDescuento As String
         Get
+            If esRegaloBienvenida Then
+                Return Nesto.Infrastructure.Models.ReglasRegaloPrimerPedido.AyudaMotivo(motivoDescuento) ' NestoAPI#912: este sí se puede quitar
+            End If
             Return ControlesUsuario.Models.ProductoDTO.AyudaMotivoDescuento(motivoDescuento)
         End Get
     End Property
@@ -734,6 +737,25 @@ Public Class LineaPlantillaVenta
 
     ' Nesto#518: la línea «virtual» del cupón de descuento en el resumen del pedido (la de verdad, con el código, la manda PrepararPedido).
     Public Property esLineaCupon As Boolean = False
+
+    ''' <summary>
+    ''' NestoAPI#912 (Carlos 03/12/26): la línea la ha propuesto la plantilla como regalo de bienvenida del primer pedido del
+    ''' cliente. Solo de pantalla: el recálculo del precio le conserva el motivo y el 100 % (ver PlantillaVentaViewModel).
+    ''' </summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property esRegaloBienvenida As Boolean
+
+    Private _avisoRegaloBienvenida As String
+    ''' <summary>NestoAPI#912: el aviso de stock del regalo de bienvenida (solo si no hay); Nothing en lo demás.</summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property avisoRegaloBienvenida As String
+        Get
+            Return _avisoRegaloBienvenida
+        End Get
+        Set(value As String)
+            SetProperty(_avisoRegaloBienvenida, If(String.IsNullOrWhiteSpace(value), Nothing, value.Trim()))
+        End Set
+    End Property
 
     Public Function Contains(filtro As String) As Boolean Implements IFiltrableItem.Contains
         Return (Not IsNothing(producto) AndAlso producto.ToLower.Contains(filtro)) OrElse
