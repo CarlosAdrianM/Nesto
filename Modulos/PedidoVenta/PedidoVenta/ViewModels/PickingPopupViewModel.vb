@@ -23,8 +23,9 @@ Public Class PickingPopupViewModel
     Private ReadOnly _servicioInformes As IInformesService
 
 
-    Public Sub New(servicio As IPedidoVentaService, messenger As IMessenger, dialogService As IServicioDialogos, configuracion As IConfiguracion, servicioAutenticacion As IServicioAutenticacion)
-        Me.New(servicio, messenger, dialogService, configuracion, New InformesService(configuracion, servicioAutenticacion))
+    ''' <param name="clienteApiFactory">Nesto#639: la fábrica común del contenedor para los informes. Sin ella, su HttpClient a mano de antes.</param>
+    Public Sub New(servicio As IPedidoVentaService, messenger As IMessenger, dialogService As IServicioDialogos, configuracion As IConfiguracion, servicioAutenticacion As IServicioAutenticacion, Optional clienteApiFactory As IClienteApiFactory = Nothing)
+        Me.New(servicio, messenger, dialogService, configuracion, New InformesService(configuracion, servicioAutenticacion, clienteApiFactory))
         ServicioFestivos = New Global.Nesto.Infrastructure.Services.ServicioFestivos(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion))
     End Sub
 

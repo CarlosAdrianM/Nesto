@@ -15,11 +15,28 @@ namespace Nesto.Infrastructure.Services
     {
         private readonly IConfiguracion _configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public InformesService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        /// <summary>El tiempo de espera de siempre (el de HttpClient por defecto).</summary>
+        internal static readonly TimeSpan TIEMPO_ESPERA = TimeSpan.FromSeconds(100);
+
+        public InformesService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             _configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
+        }
+
+        /// <summary>
+        /// Nesto#639: de la fábrica común (token y aviso de bloqueos), sin reintentos y con el tiempo de espera de siempre: son
+        /// informes que el servidor tarda en generar y no se relanzan. Sin fábrica (tests), a mano como antes. La dirección base, la
+        /// de la configuración.
+        /// </summary>
+        internal HttpClient CrearCliente()
+        {
+            HttpClient client = _clienteApiFactory != null ? _clienteApiFactory.CrearSinReintentos(TIEMPO_ESPERA) : new HttpClient();
+            client.BaseAddress = new Uri(_configuracion.servidorAPI);
+            return client;
         }
 
         public async Task<List<ResumenVentasModel>> LeerResumenVentas(DateTime fechaDesde, DateTime fechaHasta, bool soloFacturas)
@@ -159,9 +176,8 @@ namespace Nesto.Infrastructure.Services
 
         public async Task<PedidoCompraModel> LeerPedidoCompra(string empresa, int pedido)
         {
-            using (var client = new HttpClient())
+            using (var client = CrearCliente())
             {
-                client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client).ConfigureAwait(false))
                     throw new UnauthorizedAccessException("No se pudo configurar la autorización");
 
@@ -188,9 +204,8 @@ namespace Nesto.Infrastructure.Services
 
         private async Task<T> GetAsync<T>(string urlRelativa, string descripcion)
         {
-            using (var client = new HttpClient())
+            using (var client = CrearCliente())
             {
-                client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client).ConfigureAwait(false))
                     throw new UnauthorizedAccessException("No se pudo configurar la autorización");
 
@@ -207,9 +222,8 @@ namespace Nesto.Infrastructure.Services
         // (la API publicada aún no tiene el endpoint) lanza con ese texto en vez del de IIS.
         private async Task<byte[]> GetBytesConTextoDeErrorAsync(string urlRelativa, string mensajeSiNoExiste = null)
         {
-            using (var client = new HttpClient())
+            using (var client = CrearCliente())
             {
-                client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client).ConfigureAwait(false))
                     throw new UnauthorizedAccessException("No se pudo configurar la autorización");
 
@@ -230,9 +244,8 @@ namespace Nesto.Infrastructure.Services
         // Para endpoints que devuelven binario (p.ej. PDFs generados con QuestPDF) en vez de JSON.
         private async Task<byte[]> GetBytesAsync(string urlRelativa, string descripcion)
         {
-            using (var client = new HttpClient())
+            using (var client = CrearCliente())
             {
-                client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client).ConfigureAwait(false))
                     throw new UnauthorizedAccessException("No se pudo configurar la autorización");
 

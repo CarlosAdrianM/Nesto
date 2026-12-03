@@ -78,7 +78,9 @@ Public Class AgenciasViewModel
 
     Private ReadOnly _servicioInformes As InformesService
 
-    Public Sub New(servicio As IAgenciaService, configuracion As IConfiguracion, dialogService As IServicioDialogos, servicioPedidos As IPedidoVentaService, servicioAutenticacion As IServicioAutenticacion)
+    ''' <param name="clienteApiFactory">Nesto#639: la fábrica común del contenedor para los informes. Sin ella (CrearEtiquetaPendiente,
+    ''' tests), su HttpClient a mano de antes.</param>
+    Public Sub New(servicio As IAgenciaService, configuracion As IConfiguracion, dialogService As IServicioDialogos, servicioPedidos As IPedidoVentaService, servicioAutenticacion As IServicioAutenticacion, Optional clienteApiFactory As IClienteApiFactory = Nothing)
         If DesignerProperties.GetIsInDesignMode(New DependencyObject()) Then
             Return
         End If
@@ -89,7 +91,7 @@ Public Class AgenciasViewModel
         _servicioPedidos = servicioPedidos
         _facturadorEtiqueta = New FacturadorPedido(New ServicioFacturacionRutas(configuracion, servicioAutenticacion), New ServicioImpresionDocumentos(), dialogService,
                                                    New ResolutorReembolsosDesfasados(New ServicioReembolsoEnvios(configuracion, servicioAutenticacion), dialogService))
-        _servicioInformes = New InformesService(configuracion, servicioAutenticacion)
+        _servicioInformes = New InformesService(configuracion, servicioAutenticacion, clienteApiFactory)
         ' Nesto#340: comparador de agencias server-side (de momento en "shadow": se compara con el
         ' cálculo local sin afectar a la selección real, para validar el endpoint con datos reales).
         _comparadorAgencias = New ComparadorAgenciasService(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion))

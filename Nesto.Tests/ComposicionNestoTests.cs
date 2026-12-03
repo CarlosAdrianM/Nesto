@@ -186,11 +186,17 @@ namespace Nesto.Tests
         {
             typeof(Nesto.Modulos.PedidoVenta.DetallePedidoViewModel),
             typeof(Nesto.Modulos.PlantillaVenta.PlantillaVentaViewModel),
+            typeof(Nesto.Modulos.PedidoVenta.PickingPopupViewModel),
+            typeof(Nesto.ViewModels.AgenciasViewModel),
+            typeof(Nesto.Modulos.Cajas.ViewModels.CajasViewModel),
+            typeof(Nesto.Modulos.PedidoCompra.ViewModels.DetallePedidoCompraViewModel),
+            typeof(Nesto.Modules.Producto.ViewModels.ProductoViewModel),
         };
 
         private static readonly Type[] ServiciosQueCreanLosViewModels =
         {
             typeof(Nesto.Infrastructure.Services.ServirJunto.IServirJuntoService),
+            typeof(Nesto.Infrastructure.Services.IInformesService),
         };
 
         [TestMethod]

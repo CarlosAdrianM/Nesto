@@ -57,14 +57,14 @@ namespace Nesto.Modules.Producto.ViewModels
 
         private readonly Nesto.Infrastructure.Services.InformesService _servicioInformes;
 
-        public ProductoViewModel(IServicioNavegacion navegacion, IConfiguracion configuracion, IProductoService servicio, IMessenger messenger, IServicioDialogos dialogService, IServicioAutenticacion servicioAutenticacion)
+        public ProductoViewModel(IServicioNavegacion navegacion, IConfiguracion configuracion, IProductoService servicio, IMessenger messenger, IServicioDialogos dialogService, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             _navegacion = navegacion;
             _configuracion = configuracion;
             _servicio = servicio;
             _messenger = messenger;
             _dialogService = dialogService;
-            _servicioInformes = new Nesto.Infrastructure.Services.InformesService(configuracion, servicioAutenticacion);
+            _servicioInformes = new Nesto.Infrastructure.Services.InformesService(configuracion, servicioAutenticacion, clienteApiFactory); // Nesto#639: sin ella (tests), a mano
             ServicioSustituciones = new ServicioSustitucionesProducto(new ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)); // NestoAPI#581
             ServicioEtiquetasProducto = new ServicioEtiquetasProducto(new ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)); // Nesto#534
             ServicioEstadoProductos = new ServicioEstadoProductos(new ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)); // Nesto#624

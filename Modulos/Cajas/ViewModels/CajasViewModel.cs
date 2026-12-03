@@ -40,7 +40,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
         private readonly Nesto.Infrastructure.Services.InformesService _servicioInformes;
 
-        public CajasViewModel(IContabilidadService servicio, IConfiguracion configuracion, IServicioDialogos dialogService, IClientesService clientesService, IServicioAutenticacion servicioAutenticacion)
+        public CajasViewModel(IContabilidadService servicio, IConfiguracion configuracion, IServicioDialogos dialogService, IClientesService clientesService, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory? clienteApiFactory = null)
         {
             Titulo = "Cajas";
             Servicio = servicio;
@@ -48,7 +48,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             _dialogService = dialogService;
             _clientesService = clientesService;
             _fechaCobro = _fechaHasta;
-            _servicioInformes = new Nesto.Infrastructure.Services.InformesService(configuracion, servicioAutenticacion);
+            _servicioInformes = new Nesto.Infrastructure.Services.InformesService(configuracion, servicioAutenticacion, clienteApiFactory); // Nesto#639: sin ella (tests), a mano
 
             ArqueoFondo = new();
             DeudasSeleccionadas = [];
