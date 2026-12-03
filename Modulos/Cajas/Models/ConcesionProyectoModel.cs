@@ -161,6 +161,13 @@ namespace Nesto.Modulos.Cajas.Models
                 : null;
         }
 
+        /// <summary>
+        /// El nº de orden para «Adoptar la que ya está contabilizada»: el campo NumeroOrdenApunte del cuerpo del 409 si viene (API desde
+        /// NestoAPI 078de663); si no, el que se saque del texto del mensaje (API anterior); null si no hay ninguno de los dos.
+        /// </summary>
+        public static int? NumeroOrdenConcesionAMano(int? delCuerpo, string? mensaje)
+            => delCuerpo.HasValue && delCuerpo.Value > 0 ? delCuerpo : NumeroOrdenDelMensaje(mensaje);
+
         /// <summary>Lo que seguro que la API rechaza al registrar la concesión (de usted). Vacío si se puede mandar.</summary>
         public static List<string> MotivosConcesion(string? expediente, DateTime? fecha, decimal? importe, decimal? presupuestoIngresos,
             decimal? horasTotales, int? sesionesTotales, DateTime? fechaDesde, DateTime? fechaHasta, string? concepto)

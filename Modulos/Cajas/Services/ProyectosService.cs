@@ -30,6 +30,11 @@ namespace Nesto.Modulos.Cajas.Services
         public HttpStatusCode Estado { get; }
         /// <summary>La ruta no existe en el servidor (404 «No HTTP resource»): una API anterior a la opción.</summary>
         public bool ServidorAntiguo { get; init; }
+        /// <summary>
+        /// El nº de orden del apunte que da la API como dato en el cuerpo del error (NumeroOrdenApunte; hoy solo en el 409
+        /// CONCESION_A_MANO, NestoAPI 078de663). Null si no viene (otros errores o una API anterior).
+        /// </summary>
+        public int? NumeroOrdenApunte { get; init; }
     }
 
     /// <summary>Proyectos (gemela de NestoAPI#901): api/Proyectos por HTTP (patrón InmovilizadosService).</summary>
@@ -225,7 +230,7 @@ namespace Nesto.Modulos.Cajas.Services
             }
             if (!string.IsNullOrWhiteSpace(detalle))
             {
-                return new ProyectosApiException(detalle!, codigo, estado);
+                return new ProyectosApiException(detalle!, codigo, estado) { NumeroOrdenApunte = LeerNumeroOrdenApunte(body) };
             }
             string porEstado = estado switch
             {
@@ -233,7 +238,30 @@ namespace Nesto.Modulos.Cajas.Services
                 HttpStatusCode.NotFound => MENSAJE_NO_EXISTE,
                 _ => contexto
             };
-            return new ProyectosApiException(porEstado, codigo, estado);
+            return new ProyectosApiException(porEstado, codigo, estado) { NumeroOrdenApunte = LeerNumeroOrdenApunte(body) };
+        }
+
+        /// <summary>El campo NumeroOrdenApunte del cuerpo del error (null si no viene, no es un número o no es positivo).</summary>
+        internal static int? LeerNumeroOrdenApunte(string body)
+        {
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return null;
+            }
+            try
+            {
+                JObject? json = JsonConvert.DeserializeObject<JObject>(body);
+                JToken? valor = json?["NumeroOrdenApunte"] ?? json?["numeroOrdenApunte"];
+                if (valor == null || valor.Type == JTokenType.Null)
+                {
+                    return null;
+                }
+                return int.TryParse(valor.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int numero) && numero > 0 ? numero : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         internal static string? LeerCodigo(string body)

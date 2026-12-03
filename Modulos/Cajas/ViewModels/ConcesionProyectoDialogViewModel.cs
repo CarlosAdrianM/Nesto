@@ -295,7 +295,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
         public bool HayConcesionAMano => !string.IsNullOrWhiteSpace(ConcesionAMano);
 
         private int? _numeroOrdenAMano;
-        /// <summary>El nº de orden del apunte hecho a mano, sacado del mensaje de la API (null si no lo trae: entonces no se ofrece adoptar).</summary>
+        /// <summary>El nº de orden del apunte hecho a mano: el NumeroOrdenApunte del 409 o, con una API anterior, el del texto del mensaje (null si no hay ninguno: entonces no se ofrece adoptar).</summary>
         public int? NumeroOrdenAMano
         {
             get => _numeroOrdenAMano;
@@ -462,7 +462,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 && string.Equals(ex.Codigo, ProyectosService.CODIGO_CONCESION_A_MANO, StringComparison.OrdinalIgnoreCase))
             {
                 ConcesionAMano = ex.Message;
-                NumeroOrdenAMano = ReglasConcesionProyecto.NumeroOrdenDelMensaje(ex.Message);
+                NumeroOrdenAMano = ReglasConcesionProyecto.NumeroOrdenConcesionAMano(ex.NumeroOrdenApunte, ex.Message);
                 Estado = NumeroOrdenAMano.HasValue
                     ? "Ya hay una concesión hecha a mano que puede ser esta: elija si la adopta o si contabiliza otra."
                     : "Ya hay una concesión hecha a mano que puede ser esta: adóptela desde «Adoptar una concesión hecha a mano» o contabilice otra.";

@@ -157,8 +157,11 @@ WPF control for customer selection with:
   Registrada: expediente, fecha, importe, asiento, reconocido, pendiente de ejecutar y de cobrar, y los cobros. Sin registrar: «Registrar la
   concesión…» (diálogo `ConcesionProyectoDialog` + `ConcesionProyectoDialogViewModel`) y el desplegable «Adoptar una concesión hecha a mano…».
 - El diálogo calca «Contabilizar horas…»: «Ver el asiento» (ensayo) y «Contabilizar la concesión» solo con el ensayo de los mismos datos. 409
-  CONCESION_A_MANO no es un error: su mensaje en un recuadro con «Adoptar la que ya está contabilizada» (nº de orden sacado del mensaje,
-  `ReglasConcesionProyecto.NumeroOrdenDelMensaje`) y «Contabilizar de todos modos» (repite el ensayo con Confirmar; luego se contabiliza con él).
+  CONCESION_A_MANO no es un error: su mensaje en un recuadro con «Adoptar la que ya está contabilizada» y «Contabilizar de todos modos»
+  (repite el ensayo con Confirmar; luego se contabiliza con él). El nº de orden para adoptar es el campo `NumeroOrdenApunte` del cuerpo del
+  409 (NestoAPI 078de663; `ProyectosApiException.NumeroOrdenApunte`, null en los demás errores); el texto del mensaje («nº de orden N»,
+  `NumeroOrdenDelMensaje`) solo de respaldo con una API anterior (`ReglasConcesionProyecto.NumeroOrdenConcesionAMano`). Sin ninguno de los
+  dos, el botón se desactiva y el estado manda a «Adoptar una concesión hecha a mano».
 - API anterior: `LeerConcesion` devuelve null con el 404 «No HTTP resource» (`ProyectosApiException.ServidorAntiguo`) y el bloque no sale más
   en esa pantalla. Columnas «Pte. ejecutar» y «Pte. cobrar» en la lista (vacías sin concesión). Tests: CajasTests `ProyectosConcesionTests`.
 

@@ -30,6 +30,16 @@ namespace CajasTests
         }
 
         [TestMethod]
+        public void NumeroOrdenConcesionAMano_ManDaElDelCuerpo_ElTextoSoloDeRespaldo()
+        {
+            Assert.AreEqual(7000002, ReglasConcesionProyecto.NumeroOrdenConcesionAMano(7000002, MENSAJE_A_MANO), "El campo manda sobre el texto");
+            Assert.AreEqual(7000002, ReglasConcesionProyecto.NumeroOrdenConcesionAMano(7000002, "Ya hay una concesión a mano."));
+            Assert.AreEqual(7000001, ReglasConcesionProyecto.NumeroOrdenConcesionAMano(null, MENSAJE_A_MANO), "API anterior: el del texto");
+            Assert.AreEqual(7000001, ReglasConcesionProyecto.NumeroOrdenConcesionAMano(0, MENSAJE_A_MANO));
+            Assert.IsNull(ReglasConcesionProyecto.NumeroOrdenConcesionAMano(null, "Ya hay una concesión a mano (asiento 1200001)."));
+        }
+
+        [TestMethod]
         public void EsCursoSubvencionado_SoloLosCursosDelSepe()
         {
             Assert.IsTrue(ReglasConcesionProyecto.EsCursoSubvencionado(new ProyectoModel { Tipo = "CursoSEPE " }));
@@ -211,7 +221,31 @@ namespace CajasTests
 
             Assert.AreEqual(ProyectosService.CODIGO_CONCESION_A_MANO, ex.Codigo);
             Assert.AreEqual(ReglasConcesionProyectoTests.MENSAJE_A_MANO, ex.Message);
+            Assert.IsNull(ex.NumeroOrdenApunte, "API anterior: el campo no viene");
             Assert.AreEqual(1, servidor.Peticiones.Count);
+        }
+
+        [TestMethod]
+        public async Task RegistrarConcesion_ConcesionAMano_TraeElNumeroDeOrdenDelCuerpo()
+        {
+            var (servicio, _) = Crear(HttpStatusCode.Conflict,
+                JsonConvert.SerializeObject(new { Message = ReglasConcesionProyectoTests.MENSAJE_A_MANO, Codigo = "CONCESION_A_MANO", NumeroOrdenApunte = 7000002 }));
+
+            var ex = await Assert.ThrowsExceptionAsync<ProyectosApiException>(() =>
+                servicio.RegistrarConcesion(7, new PeticionConcesionProyecto { Expediente = "2026/9547", Ensayo = true }));
+
+            Assert.AreEqual(ProyectosService.CODIGO_CONCESION_A_MANO, ex.Codigo);
+            Assert.AreEqual(7000002, ex.NumeroOrdenApunte);
+        }
+
+        [TestMethod]
+        public void LeerNumeroOrdenApunte_SoloUnNumeroPositivo()
+        {
+            Assert.AreEqual(7000002, ProyectosService.LeerNumeroOrdenApunte("{\"Message\":\"x\",\"NumeroOrdenApunte\":7000002}"));
+            Assert.IsNull(ProyectosService.LeerNumeroOrdenApunte("{\"Message\":\"x\",\"NumeroOrdenApunte\":null}"));
+            Assert.IsNull(ProyectosService.LeerNumeroOrdenApunte("{\"Message\":\"x\"}"));
+            Assert.IsNull(ProyectosService.LeerNumeroOrdenApunte("no es json"));
+            Assert.IsNull(ProyectosService.LeerNumeroOrdenApunte(""));
         }
 
         [TestMethod]
@@ -440,7 +474,7 @@ namespace CajasTests
             return vm;
         }
 
-        private void ConcesionAManoEnLaPrimera()
+        private void ConcesionAManoEnLaPrimera(string? mensaje = null, int? numeroOrdenApunte = null)
         {
             int llamadas = 0;
             A.CallTo(() => _servicio.RegistrarConcesion(A<int>._, A<PeticionConcesionProyecto>._))
@@ -449,7 +483,10 @@ namespace CajasTests
                     _peticiones.Add(p);
                     if (llamadas++ == 0 && p.Confirmar != true)
                     {
-                        throw new ProyectosApiException(ReglasConcesionProyectoTests.MENSAJE_A_MANO, "CONCESION_A_MANO", HttpStatusCode.Conflict);
+                        throw new ProyectosApiException(mensaje ?? ReglasConcesionProyectoTests.MENSAJE_A_MANO, "CONCESION_A_MANO", HttpStatusCode.Conflict)
+                        {
+                            NumeroOrdenApunte = numeroOrdenApunte
+                        };
                     }
                     return Task.FromResult(Respuesta(p));
                 });
@@ -592,6 +629,55 @@ namespace CajasTests
             Assert.IsFalse(vm.HayConcesionAMano);
             Assert.AreEqual("Adoptada (no se ha contabilizado nada)", vm.TituloResultado);
             Assert.AreEqual("Adoptado el apunte 7000001 (asiento 1200001).", vm.Estado);
+        }
+
+        /// <summary>El texto del 409 sin «nº de orden» (por si la API lo cambia algún día).</summary>
+        private const string MENSAJE_A_MANO_SIN_NUMERO = "En la 47080001 ya hay una concesión del curso MPE0210 que no está en ningún proyecto.";
+
+        [TestMethod]
+        public async Task ConcesionAMano_ConElCampo_AdoptaConElNumeroDelCuerpo_AunqueElTextoNoLoTraiga()
+        {
+            ConcesionAManoEnLaPrimera(MENSAJE_A_MANO_SIN_NUMERO, 7000002);
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, true)).Returns(true);
+            A.CallTo(() => _servicio.AdoptarConcesion(7, A<PeticionAdoptarConcesion>._))
+                .Returns(Task.FromResult(new ResultadoConcesionProyectoModel { Origen = "Adoptada" }));
+            var vm = Crear();
+            await vm.VerAsientoAsync();
+
+            Assert.AreEqual(7000002, vm.NumeroOrdenAMano);
+            Assert.IsTrue(vm.AdoptarAManoCommand.CanExecute(null));
+            await vm.AdoptarAManoAsync();
+
+            A.CallTo(() => _servicio.AdoptarConcesion(7, A<PeticionAdoptarConcesion>.That.Matches(p => p.NumeroOrdenApunte == 7000002)))
+                .MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task ConcesionAMano_ElCampoMandaSobreElTexto()
+        {
+            ConcesionAManoEnLaPrimera(ReglasConcesionProyectoTests.MENSAJE_A_MANO, 7000002);
+            var vm = Crear();
+
+            await vm.VerAsientoAsync();
+
+            Assert.AreEqual(7000002, vm.NumeroOrdenAMano, "El texto dice 7000001, pero manda el dato");
+        }
+
+        [TestMethod]
+        public async Task ConcesionAMano_SinCampoNiNumeroEnElTexto_NoDejaAdoptarDesdeAqui_YDiceDondeHacerlo()
+        {
+            ConcesionAManoEnLaPrimera(MENSAJE_A_MANO_SIN_NUMERO, null);
+            var vm = Crear();
+
+            await vm.VerAsientoAsync();
+
+            Assert.IsTrue(vm.HayConcesionAMano);
+            Assert.IsNull(vm.NumeroOrdenAMano);
+            Assert.IsFalse(vm.PuedeAdoptarAMano);
+            Assert.IsFalse(vm.AdoptarAManoCommand.CanExecute(null));
+            Assert.IsTrue(vm.ContabilizarDeTodosModosCommand.CanExecute(null));
+            StringAssert.Contains(vm.Estado, "Adoptar una concesión hecha a mano");
+            A.CallTo(() => _dialogos.ShowError(A<string>._)).MustNotHaveHappened();
         }
 
         [TestMethod]
