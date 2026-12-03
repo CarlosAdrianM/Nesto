@@ -96,6 +96,34 @@ Partial Public Class DetallePedidoViewModel
         Return texto & vbCrLf & vbCrLf & "¿Desea crear la factura del pedido?"
     End Function
 
+    ''' <summary>
+    ''' Nesto#658 (comentario de Carlos del 30/11/26): «Crear albarán y factura» también dice qué hace, distinto de «Crear factura».
+    ''' Al albarán van las líneas en curso con fecha de entrega hasta hoy (lo que elige prdCrearAlbaránVta); a la factura, esas y
+    ''' las que ya estaban en albarán; las pendientes o con fecha posterior se quedan fuera. Con lo cargado, sin llamada nueva.
+    ''' </summary>
+    Friend Shared Function TextoConfirmacionCrearAlbaranYFactura(lineas As IEnumerable(Of LineaPedidoVentaDTO), hoy As Date) As String
+        Dim conImporte As List(Of LineaPedidoVentaDTO) = If(lineas, Enumerable.Empty(Of LineaPedidoVentaDTO)()).
+            Where(Function(l) l IsNot Nothing AndAlso Not (l.tipoLinea.HasValue AndAlso l.tipoLinea.Value = 0)).ToList()
+        Dim alAlbaran As List(Of LineaPedidoVentaDTO) = conImporte.Where(Function(l) l.estado = Constantes.LineasPedido.ESTADO_LINEA_EN_CURSO AndAlso
+                                                                           l.fechaEntrega.Date <= hoy.Date).ToList()
+        Dim yaEnAlbaran As List(Of LineaPedidoVentaDTO) = conImporte.Where(Function(l) l.estado = Constantes.LineasPedido.ESTADO_ALBARAN).ToList()
+        Dim quedan As Integer = conImporte.Where(Function(l) l.estado >= Constantes.LineasPedido.ESTADO_LINEA_PENDIENTE AndAlso
+                                                    l.estado < Constantes.LineasPedido.ESTADO_ALBARAN).Count() - alAlbaran.Count
+        Dim enFactura As Integer = alAlbaran.Count + yaEnAlbaran.Count
+        Dim importe As Decimal = alAlbaran.Sum(Function(l) l.Total) + yaEnAlbaran.Sum(Function(l) l.Total)
+        Dim texto As String = $"Primero se creará el albarán de {Plural(alAlbaran.Count, "línea en curso", "líneas en curso")} y después la factura " &
+            $"de {Plural(enFactura, "línea", "líneas")} ({importe.ToString("C", ES)})"
+        If yaEnAlbaran.Count > 0 Then
+            texto &= $", con {If(yaEnAlbaran.Count = 1, "1 que ya estaba", $"{yaEnAlbaran.Count} que ya estaban")} en albarán"
+        End If
+        texto &= "."
+        If quedan > 0 Then
+            texto &= $" {If(quedan = 1, "Queda 1 línea pendiente o con fecha de entrega posterior que no entra",
+                                    $"Quedan {quedan} líneas pendientes o con fecha de entrega posterior que no entran")} en esta factura."
+        End If
+        Return texto & vbCrLf & vbCrLf & "¿Desea crear el albarán y la factura del pedido?"
+    End Function
+
     Private Shared Function Plural(n As Integer, singular As String, varios As String) As String
         Return $"{n} {If(n = 1, singular, varios)}"
     End Function

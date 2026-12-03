@@ -221,8 +221,21 @@ WPF control for customer selection with:
   `FACTURACION_AL_COMPLETAR_CON_PENDIENTES` (y el de la P.O.) se enseña tal cual (`TextoErrorCrearFactura`).
 - Bajo el combo «Facturación»: el motivo de cada modo que no se puede elegir (`SelectorModos.TextoMotivosNoPermitidos`) y
   `Facturacion.AvisoTodoAhora` de OpcionesModos mientras «Todo ahora» siga elegido. «Servir» y «Facturación» llevan su ayuda breve.
-- Nesto#658 punto 1 («modificado por» tras un guardado propio): NO reproducido leyendo el código (el PUT devuelve la versión y Nesto la
-  adopta; ConVersionAlDiaAsync cubre las acciones de después). Sin arreglo inventado.
+- Nesto#658 punto 1 («modificado por Javier» y luego «usted mismo», 03/12/26): la causa es que un «Crear factura» que la API rechaza
+  (p. ej. «Al completar» con líneas sin albarán) YA ha escrito en el pedido (visto bueno y recálculo de las líneas en `ServicioFacturas`)
+  sin cambiar quién ni cuándo: cambia la versión y el 409 se lo atribuye al último que tocó el pedido con nombre. En Nesto
+  (`DetallePedidoViewModel.VersionPedido.vb`, región Nesto#658): tras «Crear albarán», «Crear factura» o «Crear albarán y factura» que
+  fallan, `PonerseAlDiaTrasFalloAlFacturarAsync` mira la versión; con la misma `HuellaContenido` y nada sin guardar, relee el pedido sin
+  decir nada; si no, la banda. Y la banda/el 409 no atribuyen el cambio (`TextoBandaSinAutor`, «no consta quién…») cuando quien da la
+  API ya estaba en la versión de la pantalla: anterior a `VersionConocidaDesde` (hora de antes de cargar, guardar o refrescar, margen
+  `SEGUNDOS_MARGEN_RELOJ` = 30) o el propio último guardado de la pantalla (mismo usuario sin dominio, dentro del guardado). «Crear
+  albarán y factura» confirma con `TextoConfirmacionCrearAlbaranYFactura` (al albarán, las líneas en curso con fecha hasta hoy, como
+  prdCrearAlbaránVta). Tests: PedidoVentaTests `PedidoCambiadoSinAutorTests`. Lo que haría falta de la API para cerrarlo del todo: que el
+  recálculo y el visto bueno de un «Crear factura» rechazado no cambien la versión (o que se deshagan), o que la API diga en el 409 qué
+  ha cambiado.
+- Nesto#658 punto 2, la salida «Poner los plazos de la ficha (1/30) y facturar por entregas»: SIN hacer, la API no da los plazos de la
+  ficha que mira `ModosFacturacionPermitidos`; haría falta, p. ej., `PlazosPagoFicha`/`FormaPagoFicha` en `Facturacion` de POST
+  api/PedidosVenta/OpcionesModos. Mientras, «Facturar lo servido».
 - «Enviar valorado al correo de facturación…» (menú «Más», documentos; incidencia 1534): `POST api/PedidosVenta/{empresa}/{pedido}/
   EnviarValoradoAFacturacion` (ensayo → confirmación con destinatarios y, con `NecesitaConfirmacion`, el `Aviso`; «Cancelar» por defecto →
   `Ensayo` = false, `Confirmado` = true). Servicio `IServicioValoradoFacturacion` en ControlesUsuario. No hay descarga con precios.

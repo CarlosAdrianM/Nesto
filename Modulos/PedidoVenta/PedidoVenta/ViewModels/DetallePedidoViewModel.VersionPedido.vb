@@ -327,8 +327,12 @@ Partial Public Class DetallePedidoViewModel
 
     Private Sub MostrarPedidoCambiadoPorOtro(usuario As String, fecha As Date?, Optional huellaNueva As String = Nothing,
                                              Optional pickingsNuevos As IEnumerable(Of Integer) = Nothing, Optional motivo As String = Nothing)
-        TextoPedidoCambiadoPorOtro = TextoBandaSegunCambio(_huellaContenido, PickingsConocidos(), usuario, fecha, huellaNueva, pickingsNuevos, motivo, Date.Today)
-        If Not String.IsNullOrWhiteSpace(usuario) Then
+        Dim yaIncluida As Boolean = AutoriaYaIncluida(usuario, fecha) ' Nesto#658
+        TextoPedidoCambiadoPorOtro = TextoBandaConAutoria(_huellaContenido, PickingsConocidos(), usuario, fecha, huellaNueva, pickingsNuevos, motivo,
+                                                          Ahora.Invoke().Date, yaIncluida)
+        If yaIncluida Then
+            _usuarioQueLoCambio = Nothing ' Nesto#658: quien sale no es quien lo ha cambiado
+        ElseIf Not String.IsNullOrWhiteSpace(usuario) Then
             _usuarioQueLoCambio = usuario.Trim()
         ElseIf EsCambioSoloDePicking(_huellaContenido, huellaNueva) Then
             _usuarioQueLoCambio = QUIEN_SACA_EL_PICKING_POR_DEFECTO
@@ -418,6 +422,17 @@ Partial Public Class DetallePedidoViewModel
         End If
         Dim quien As String = If(String.IsNullOrWhiteSpace(usuario), QUIEN_SACA_EL_PICKING_POR_DEFECTO, usuario.Trim())
         Return $"{quien} {accion} {TextoPickings(numeros)} de este pedido. Recárguelo antes de guardar."
+    End Function
+
+    ''' <summary>Si lo que ha cambiado se puede contar como «ha sacado / ha quitado el picking» (lo que decide <see cref="TextoBandaSegunCambio"/>).</summary>
+    Private Shared Function HayCambioDePicking(pickingsPropios As IEnumerable(Of Integer), pickingsNuevos As IEnumerable(Of Integer), motivo As String) As Boolean
+        If String.Equals(motivo, MOTIVO_PICKING_SACADO, StringComparison.OrdinalIgnoreCase) OrElse
+            String.Equals(motivo, MOTIVO_PICKING_QUITADO, StringComparison.OrdinalIgnoreCase) Then
+            Return True
+        End If
+        Dim propios As List(Of Integer) = If(pickingsPropios, Enumerable.Empty(Of Integer)()).Where(Function(p) p <> 0).Distinct().ToList()
+        Dim nuevos As List(Of Integer) = If(pickingsNuevos, Enumerable.Empty(Of Integer)()).Where(Function(p) p <> 0).Distinct().ToList()
+        Return nuevos.Except(propios).Any() OrElse propios.Except(nuevos).Any()
     End Function
 
     Private Shared Function TextoPickings(numeros As List(Of Integer)) As String
@@ -543,7 +558,9 @@ Partial Public Class DetallePedidoViewModel
         If ex IsNot Nothing Then
             MostrarPedidoCambiadoPorOtro(ex.Usuario, ex.Fecha, ex.HuellaContenido, ex.Pickings)
             ' Carlos 26/11/26: si solo ha cambiado el picking, el texto de la banda dice la verdad («ha sacado el picking…»)
-            mensaje = If(EsCambioSoloDePicking(_huellaContenido, ex.HuellaContenido), TextoPedidoCambiadoPorOtro, ex.Message)
+            ' Nesto#658: y si quien dice la API ya estaba en la versión de la pantalla, tampoco se le atribuye el cambio
+            mensaje = If(EsCambioSoloDePicking(_huellaContenido, ex.HuellaContenido) OrElse AutoriaYaIncluida(ex.Usuario, ex.Fecha),
+                         TextoPedidoCambiadoPorOtro, ex.Message)
         End If
         ' Nesto#642 (ampliación): lo normal es conservar lo suyo; descartarlo es una opción aparte (y se vuelve a confirmar)
         Dim respuesta As ResultadoBoton = ConfirmacionConBotones.PreguntarTres(dialogService, "Pedido modificado",
@@ -605,9 +622,11 @@ Partial Public Class DetallePedidoViewModel
             Dim resultado As T = Await accion()
             If alDia AndAlso pedido?.Model IsNot Nothing AndAlso pedido.numero = numero AndAlso
                 MismaVersion(pedido.Model.Version, versionPantalla) Then
+                Dim momento As Date = Ahora.Invoke()
                 Dim despues As VersionPedidoModel = Await LeerVersionSinFallarAsync(empresa, numero)
                 If despues IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(despues.Version) Then
                     pedido.Model.Version = despues.Version
+                    _versionConocidaDesde = momento ' Nesto#658
                     RecordarHuella(despues.HuellaContenido, despues.Pickings) ' Carlos 26/11/26
                 End If
             End If
@@ -633,6 +652,159 @@ Partial Public Class DetallePedidoViewModel
             Return Nothing
         End Try
     End Function
+
+#Region "Nesto#658: «modificado por» sin sentido (pedido 931867, Carlos 30/11/26)"
+    ' Un «Crear factura» que la API rechaza (p. ej. «Al completar el pedido» con líneas sin albarán) ya ha escrito en el pedido
+    ' antes de que el procedimiento diga que no: visto bueno de las líneas y recálculo de importes (ServicioFacturas de la API).
+    ' Eso cambia la versión sin cambiar quién ni cuándo, así que el siguiente Guardar daba el 409 atribuyéndoselo al último que
+    ' tocó el pedido con nombre: Javier, tres días antes; después de un guardado propio, «usted mismo».
+    ' - Tras un intento de facturar o albaranear que falla, se mira la versión: si solo ha cambiado lo que el usuario no edita
+    '   (misma huella del contenido) y no hay nada sin guardar, se vuelve a leer el pedido sin decir nada.
+    ' - Si aun así llega el 409 (o la banda) y quien sale ya estaba en la versión que tenía la pantalla, no se le atribuye.
+
+    ''' <summary>El reloj de la pantalla (los tests lo fijan).</summary>
+    Friend Property Ahora As Func(Of Date) = Function() Date.Now
+
+    ''' <summary>Margen por la diferencia de hora entre este PC y el servidor y lo que tarda la respuesta.</summary>
+    Friend Const SEGUNDOS_MARGEN_RELOJ As Integer = 30
+
+    Private _versionConocidaDesde As Date?
+    ''' <summary>
+    ''' Desde cuándo la versión de la pantalla incluye todo lo guardado: la hora de ANTES de pedirla (al cargar, al guardar y al
+    ''' refrescarla tras una acción). Nothing si no se sabe. Friend para los tests.
+    ''' </summary>
+    Friend Property VersionConocidaDesde As Date?
+        Get
+            Return _versionConocidaDesde
+        End Get
+        Set(value As Date?)
+            _versionConocidaDesde = value
+        End Set
+    End Property
+
+    ''' <summary>
+    ''' El último guardado de esta pantalla que devolvió versión (de antes a después del PUT o el POST): lo que escribió ese
+    ''' guardado, con su nombre y su hora, ya va en la versión que devolvió (la API la lee al final).
+    ''' </summary>
+    Private _guardadoPropioDesde As Date?
+    Private _guardadoPropioHasta As Date?
+
+    ''' <summary>Tras guardar: si la API ha devuelto otra versión, desde cuándo vale y el intervalo del guardado propio.</summary>
+    Private Sub AnotarVersionTrasGuardar(versionAntes As String, inicioGuardado As Date)
+        If pedido?.Model IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(pedido.Model.Version) AndAlso
+            Not MismaVersion(versionAntes, pedido.Model.Version) Then
+            _versionConocidaDesde = inicioGuardado
+            _guardadoPropioDesde = inicioGuardado
+            _guardadoPropioHasta = Ahora.Invoke()
+        End If
+    End Sub
+
+    ''' <summary>Al poner en pantalla otro pedido, o el mismo releído: el guardado propio de antes ya no hace falta.</summary>
+    Private Sub OlvidarGuardadoPropio()
+        _guardadoPropioDesde = Nothing
+        _guardadoPropioHasta = Nothing
+    End Sub
+
+    ''' <summary>
+    ''' Si el último cambio con nombre que da la API ya estaba en la versión de la pantalla (es anterior, con margen, a cuando se
+    ''' supo esa versión): entonces lo que ha cambiado después no lleva nombre y no se puede atribuir a nadie.
+    ''' </summary>
+    Friend Shared Function AutoriaAnteriorALaVersion(fecha As Date?, conocidaDesde As Date?) As Boolean
+        Return fecha.HasValue AndAlso fecha.Value > Date.MinValue AndAlso conocidaDesde.HasValue AndAlso
+            fecha.Value < conocidaDesde.Value.AddSeconds(-SEGUNDOS_MARGEN_RELOJ)
+    End Function
+
+    ''' <summary>
+    ''' Si el último cambio con nombre es el propio guardado de esta pantalla (el mismo usuario, sin dominio, y su hora dentro del
+    ''' guardado, con margen): ese cambio ya lo tiene, no es «usted mismo desde otra ventana».
+    ''' </summary>
+    Friend Shared Function EsElGuardadoPropio(usuario As String, fecha As Date?, usuarioPropio As String, desde As Date?, hasta As Date?) As Boolean
+        If Not fecha.HasValue OrElse Not desde.HasValue OrElse Not hasta.HasValue OrElse
+            String.IsNullOrWhiteSpace(usuario) OrElse String.IsNullOrWhiteSpace(usuarioPropio) Then
+            Return False
+        End If
+        If Not String.Equals(SinDominio(usuario), SinDominio(usuarioPropio), StringComparison.OrdinalIgnoreCase) Then
+            Return False
+        End If
+        Return fecha.Value >= desde.Value.AddSeconds(-SEGUNDOS_MARGEN_RELOJ) AndAlso fecha.Value <= hasta.Value.AddSeconds(SEGUNDOS_MARGEN_RELOJ)
+    End Function
+
+    ''' <summary>«NUEVAVISION\Carlos» → «Carlos» (como la API).</summary>
+    Private Shared Function SinDominio(usuario As String) As String
+        Dim limpio As String = If(usuario, String.Empty).Trim()
+        Dim barra As Integer = limpio.LastIndexOf("\"c)
+        Return If(barra >= 0, limpio.Substring(barra + 1).Trim(), limpio)
+    End Function
+
+    ''' <summary>Si quien da la API (usuario y hora) ya estaba en la versión que tiene la pantalla: entonces no se le atribuye.</summary>
+    Friend Function AutoriaYaIncluida(usuario As String, fecha As Date?) As Boolean
+        Return AutoriaAnteriorALaVersion(fecha, _versionConocidaDesde) OrElse
+            EsElGuardadoPropio(usuario, fecha, configuracion?.usuario, _guardadoPropioDesde, _guardadoPropioHasta)
+    End Function
+
+    ''' <summary>
+    ''' La banda sin atribuir el cambio: «Este pedido ha cambiado en el servidor, pero no consta quién: el último cambio con nombre
+    ''' (Javier, el 27/11/2026 a las 12:56) ya lo tenía usted. …». Con la misma huella, que no ha cambiado nada de lo que edita.
+    ''' </summary>
+    Friend Shared Function TextoBandaSinAutor(usuario As String, fecha As Date?, hoy As Date, contenidoIgual As Boolean) As String
+        Dim texto As String = "Este pedido ha cambiado en el servidor, pero no consta quién"
+        If Not String.IsNullOrWhiteSpace(usuario) AndAlso fecha.HasValue Then
+            Dim cuando As String = If(fecha.Value.Date = hoy.Date,
+                                      $"a las {fecha.Value:HH\:mm}",
+                                      $"el {fecha.Value:dd\/MM\/yyyy} a las {fecha.Value:HH\:mm}")
+            texto &= $": el último cambio con nombre ({usuario.Trim()}, {cuando}) ya lo tenía usted"
+        End If
+        texto &= ". Puede ser un proceso automático, como un intento de facturar que no ha salido."
+        If contenidoIgual Then
+            texto &= " No ha cambiado nada de lo que usted edita (cabecera, líneas, prepagos ni efectos)."
+        End If
+        Return texto & " Recárguelo antes de guardar."
+    End Function
+
+    ''' <summary>
+    ''' El texto de la banda: si quien da la API ya estaba en la versión de la pantalla, sin atribuírselo (salvo que lo que haya
+    ''' cambiado sea el picking, que se cuenta como siempre pero sin nombre: «Almacén ha sacado…»); si no, el de siempre.
+    ''' </summary>
+    Friend Shared Function TextoBandaConAutoria(huellaPropia As String, pickingsPropios As IEnumerable(Of Integer), usuario As String, fecha As Date?,
+                                                huellaNueva As String, pickingsNuevos As IEnumerable(Of Integer), motivo As String, hoy As Date,
+                                                autoriaYaIncluida As Boolean) As String
+        If Not autoriaYaIncluida Then
+            Return TextoBandaSegunCambio(huellaPropia, pickingsPropios, usuario, fecha, huellaNueva, pickingsNuevos, motivo, hoy)
+        End If
+        Dim contenidoIgual As Boolean = EsCambioSoloDePicking(huellaPropia, huellaNueva)
+        If contenidoIgual AndAlso HayCambioDePicking(pickingsPropios, pickingsNuevos, motivo) Then
+            Return TextoBandaSegunCambio(huellaPropia, pickingsPropios, Nothing, Nothing, huellaNueva, pickingsNuevos, motivo, hoy)
+        End If
+        Return TextoBandaSinAutor(usuario, fecha, hoy, contenidoIgual)
+    End Function
+
+    ''' <summary>
+    ''' Tras un «Crear albarán», «Crear factura» o «Crear albarán y factura» que no ha salido: la API puede haber escrito en el
+    ''' pedido igualmente. Si la versión ya no es la de la pantalla y lo que edita el usuario sigue igual (misma huella) y no hay
+    ''' nada sin guardar, se vuelve a leer el pedido sin más; si no, la banda. Nunca lanza.
+    ''' </summary>
+    Friend Async Function PonerseAlDiaTrasFalloAlFacturarAsync() As Task
+        Try
+            If pedido?.Model Is Nothing OrElse pedido.numero <= 0 OrElse String.IsNullOrWhiteSpace(pedido.Model.Version) OrElse PedidoCambiadoPorOtro Then
+                Return
+            End If
+            Dim empresa As String = pedido.empresa
+            Dim numero As Integer = pedido.numero
+            Dim actual As VersionPedidoModel = Await LeerVersionSinFallarAsync(empresa, numero)
+            If actual Is Nothing OrElse String.IsNullOrWhiteSpace(actual.Version) OrElse pedido?.Model Is Nothing OrElse
+                pedido.numero <> numero OrElse MismaVersion(actual.Version, pedido.Model.Version) Then
+                Return
+            End If
+            If EsCambioSoloDePicking(_huellaContenido, actual.HuellaContenido) AndAlso Not TieneCambiosSinGuardar Then
+                Await CargarPedidoAsync(New ResumenPedido With {.empresa = empresa, .numero = numero})
+            Else
+                MostrarPedidoCambiadoPorOtro(actual.Usuario, actual.Fecha, actual.HuellaContenido, actual.Pickings)
+            End If
+        Catch
+            ' Es una ayuda: si falla, el 409 del servidor lo para al guardar
+        End Try
+    End Function
+#End Region
 
     Private Shared Function MismaVersion(a As String, b As String) As Boolean
         Return String.Equals(If(a, String.Empty).Trim(), If(b, String.Empty).Trim(), StringComparison.OrdinalIgnoreCase)

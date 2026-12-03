@@ -1607,6 +1607,8 @@ Public Class DetallePedidoViewModel
                     Titulo = "Nuevo Pedido"
                     pedido = Await CrearPedidoVentaWrapperNuevo(resumen.empresa)
                     _fotoAlCargar = Nothing ' Nesto#642
+                    _versionConocidaDesde = Nothing ' Nesto#658
+                    OlvidarGuardadoPropio()
                     fechaEntrega = Date.Today
                     ListaEnlacesSeguimiento = New List(Of EnvioAgenciaDTO)()
                     RecogerProducto = False
@@ -1617,6 +1619,7 @@ Public Class DetallePedidoViewModel
 
                     ' CASO 2: Pedido existente
                 ElseIf resumen.numero > 0 Then
+                    Dim momentoLectura As Date = Ahora.Invoke() ' Nesto#658: la versión que llega incluye todo lo guardado hasta aquí
                     Dim pedidoDTO As PedidoVentaDTO = Await servicio.cargarPedido(resumen.empresa, resumen.numero)
                     ' Nesto#642: la foto del pedido tal como está guardado, para separar luego los cambios del usuario
                     Dim foto As PedidoVentaDTO = FusionCambiosPedido.ClonarPedido(pedidoDTO)
@@ -1640,6 +1643,8 @@ Public Class DetallePedidoViewModel
                         pedido.Lineas.Add(New LineaPedidoVentaWrapper(nueva))
                     Next
                     _fotoAlCargar = foto
+                    _versionConocidaDesde = If(String.IsNullOrWhiteSpace(pedidoDTO.Version), CType(Nothing, Date?), momentoLectura) ' Nesto#658
+                    OlvidarGuardadoPropio()
                     ' Carlos 04/12/25: Guardar snapshot para detectar cambios sin guardar (Issue #254)
                     _snapshotPedidoGuardado = pedidoDTO.CrearSnapshot()
                     ListaEnlacesSeguimiento = Await servicio.CargarEnlacesSeguimiento(resumen.empresa, resumen.numero)
@@ -2046,6 +2051,7 @@ Public Class DetallePedidoViewModel
         If Not dialogService.ShowConfirmationAnswer("Crear albarán", "¿Desea crear el albarán del pedido?") Then
             Return
         End If
+        Dim fallo As Boolean = False
         Try
             Dim albaran As Integer = Await servicio.CrearAlbaranVenta(pedido.empresa.ToString, pedido.numero.ToString)
             dialogService.ShowNotification($"Albarán {albaran} creado correctamente")
@@ -2056,11 +2062,15 @@ Public Class DetallePedidoViewModel
             cmdCargarPedido.Execute(New ResumenPedido With {.empresa = pedido.empresa, .numero = pedido.numero})
         Catch ex As Exception
             dialogService.ShowError($"No se ha podido crear el albarán: {ex.Message}")
+            fallo = True
         Finally
             CrearAlbaranVentaCommand.NotifyCanExecuteChanged()
             CrearFacturaVentaCommand.NotifyCanExecuteChanged()
             CrearAlbaranYFacturaVentaCommand.NotifyCanExecuteChanged()
         End Try
+        If fallo Then
+            Await PonerseAlDiaTrasFalloAlFacturarAsync() ' Nesto#658: la API puede haber escrito en el pedido aunque no haya salido
+        End If
     End Sub
 
     Friend ReadOnly Property EsNotaEntrega As Boolean
@@ -2134,6 +2144,11 @@ Public Class DetallePedidoViewModel
     End Function
 
     Private Async Sub OnCrearFacturaVenta()
+        Await CrearFacturaVentaAsync()
+    End Sub
+
+    ''' <summary>«Crear factura» (Friend Function para los tests y para que las excepciones sean observables, Nesto#447).</summary>
+    Friend Async Function CrearFacturaVentaAsync() As Task
         ' Carlos 04/12/25: Verificar cambios sin guardar antes de crear factura (Issue #254)
         If Not Await VerificarYGuardarCambiosPendientes() Then
             Return
@@ -2147,6 +2162,7 @@ Public Class DetallePedidoViewModel
         If Not dialogService.ShowConfirmationAnswer("Crear factura", TextoConfirmacionCrearFactura(pedido.Model?.Lineas)) Then
             Return
         End If
+        Dim fallo As Boolean = False
         Try
             Dim cliente As String = pedido.cliente ' Nesto#645: para el cobro en caja (el pedido se recarga)
             Dim contacto As String = pedido.contacto
@@ -2165,11 +2181,17 @@ Public Class DetallePedidoViewModel
             Await TrasCrearFacturaAsync(resultado, cliente, contacto) ' Nesto#645: avisos, cobro en caja e impresión (Nesto#620)
         Catch ex As Exception
             dialogService.ShowError(TextoErrorCrearFactura(ex)) ' NestoAPI#915: el de «Al completar» tal cual
+            fallo = True
         Finally
             CrearFacturaVentaCommand.NotifyCanExecuteChanged()
             CrearAlbaranYFacturaVentaCommand.NotifyCanExecuteChanged()
         End Try
-    End Sub
+        If fallo Then
+            ' Nesto#658 (pedido 931867): la API ya ha escrito en el pedido (visto bueno, recálculo) antes de decir que no; sin
+            ' esto, el siguiente Guardar daba el 409 «lo ha modificado Javier» (o «usted mismo»)
+            Await PonerseAlDiaTrasFalloAlFacturarAsync()
+        End If
+    End Function
     Private _imprimirFacturaCommand As RelayCommand
     Public Property ImprimirFacturaCommand As RelayCommand
         Get
@@ -2386,6 +2408,11 @@ Public Class DetallePedidoViewModel
     End Function
 
     Private Async Sub OnCrearAlbaranYFacturaVenta()
+        Await CrearAlbaranYFacturaVentaAsync()
+    End Sub
+
+    ''' <summary>«Crear albarán y factura» (Friend Function para los tests, Nesto#447).</summary>
+    Friend Async Function CrearAlbaranYFacturaVentaAsync() As Task
         ' Carlos 04/12/25: Verificar cambios sin guardar antes de crear albarán y factura (Issue #254)
         If Not Await VerificarYGuardarCambiosPendientes() Then
             Return
@@ -2400,9 +2427,11 @@ Public Class DetallePedidoViewModel
             Return
         End If
 
-        If Not dialogService.ShowConfirmationAnswer("Crear albarán y factura", "¿Desea crear la factura del pedido directamente?") Then
+        ' Nesto#658: como en «Crear factura», qué va al albarán, qué entra en la factura y qué se queda fuera
+        If Not dialogService.ShowConfirmationAnswer("Crear albarán y factura", TextoConfirmacionCrearAlbaranYFactura(pedido.Model?.Lineas, Hoy.Invoke())) Then
             Return
         End If
+        Dim falloAlbaran As Boolean = False
         Try
             Dim cliente As String = pedido.cliente ' Nesto#645: para el cobro en caja (el pedido se recarga)
             Dim contacto As String = pedido.contacto
@@ -2435,10 +2464,14 @@ Public Class DetallePedidoViewModel
                     "Corrija el problema y use 'Crear factura' para reintentar solo la factura.")
             End Try
         Catch ex As Exception
-            ' Aquí no llegó a crearse el albarán: no hay nada que recargar.
+            ' Aquí no llegó a crearse el albarán; aun así la API pudo escribir en el pedido (Nesto#658): se mira después.
             dialogService.ShowError($"No se ha podido crear el albarán: {ex.Message}")
+            falloAlbaran = True
         End Try
-    End Sub
+        If falloAlbaran Then
+            Await PonerseAlDiaTrasFalloAlFacturarAsync()
+        End If
+    End Function
 
     ''' <summary>
     ''' NestoAPI#327: los avisos de la facturación (p. ej. NIF no registrado en la AEAT) le
@@ -3187,6 +3220,8 @@ Public Class DetallePedidoViewModel
         PrepararServirPendienteParaGuardar() ' NestoAPI#688
         Dim guardado As Boolean = False ' NestoAPI#606
         EmpezarGuardadoPedido() ' Nesto#642
+        Dim inicioGuardado As Date = Ahora.Invoke() ' Nesto#658: la versión que devuelva incluye todo lo guardado hasta aquí
+        Dim versionAntesDeGuardar As String = pedido.Model.Version
         Dim recogeEnTiendaTocado As Boolean = pedido.Model.RecogeEnTiendaTocado ' Nesto#503: tras guardar se vuelve a leer
         pedido.Model.ConfirmarFechaEntregaLejana = False ' NestoAPI#712: cada guardado vuelve a preguntar si hace falta
         Dim quitoDescuentoSoloEnStock As Boolean = False ' NestoAPI#889
@@ -3259,6 +3294,7 @@ Public Class DetallePedidoViewModel
                 _snapshotPedidoGuardado = pedido.Model.CrearSnapshot()
                 _fotoAlCargar = FotoTrasGuardar() ' Nesto#642: recién creado, sus líneas no tienen Nº de orden: sin foto
                 adoptadoTrasGuardar = AdoptarPedidoGuardadoSiLoHay() ' Nesto#642 (ampliación): salvo que la API devuelva el pedido creado
+                AnotarVersionTrasGuardar(versionAntesDeGuardar, inicioGuardado) ' Nesto#658
                 AlCambiarElPedidoEnPantalla() ' Nesto#642: ya tiene número: al grupo de SignalR del pedido nuevo
                 Catch ex As Exception
                     falloTrasCrear = ex
@@ -3295,6 +3331,7 @@ Public Class DetallePedidoViewModel
                 _snapshotPedidoGuardado = pedido.Model.CrearSnapshot()
                 _fotoAlCargar = FotoTrasGuardar() ' Nesto#642
                 adoptadoTrasGuardar = AdoptarPedidoGuardadoSiLoHay() ' Nesto#642 (ampliación): el pedido tal como ha quedado
+                AnotarVersionTrasGuardar(versionAntesDeGuardar, inicioGuardado) ' Nesto#658
                 messenger.Send(New PedidoModificadoMensaje(pedido.Model))
                 ' Nesto#420: avisos operativos del servidor (p. ej. reembolso del envío sin ajustar)
                 Await ProcesarAvisosModificacion(avisosModificacion)
