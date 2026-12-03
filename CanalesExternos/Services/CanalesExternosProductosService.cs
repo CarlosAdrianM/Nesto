@@ -15,16 +15,22 @@ namespace Nesto.Modulos.CanalesExternos.Services
     {
         private readonly IConfiguracion _configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public CanalesExternosProductosService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public CanalesExternosProductosService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             _configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
+
+        // Nesto#639: el HttpClient sale de la fábrica común (token, reintentos de los GET y aviso de bloqueos); sin ella (tests), a mano
+        // como antes. La dirección base y la autorización las sigue poniendo cada llamada.
+        private HttpClient CrearHttpClient() => _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
 
         public async Task<ProductoCanalExterno> AddProductoAsync(string productoId)
         {
-            using (var client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 await _servicioAutenticacion.ConfigurarAutorizacion(client);
@@ -61,7 +67,7 @@ namespace Nesto.Modulos.CanalesExternos.Services
                 return null;
             }
 
-            using (var client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 await _servicioAutenticacion.ConfigurarAutorizacion(client);
@@ -88,7 +94,7 @@ namespace Nesto.Modulos.CanalesExternos.Services
 
         public async Task<IEnumerable<ProductoCanalExterno>> GetProductosSinVistoBuenoNumeroAsync()
         {
-            using (var client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 await _servicioAutenticacion.ConfigurarAutorizacion(client);
@@ -113,7 +119,7 @@ namespace Nesto.Modulos.CanalesExternos.Services
 
         public async Task SaveProductoAsync(ProductoCanalExterno producto)
         {
-            using (var client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 await _servicioAutenticacion.ConfigurarAutorizacion(client);

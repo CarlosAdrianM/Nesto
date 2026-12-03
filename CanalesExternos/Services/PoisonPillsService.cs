@@ -17,19 +17,25 @@ namespace Nesto.Modulos.CanalesExternos.Services
     {
         private readonly IConfiguracion _configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public PoisonPillsService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public PoisonPillsService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             _configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
+
+        // Nesto#639: el HttpClient sale de la fábrica común (token, reintentos de los GET y aviso de bloqueos); sin ella (tests), a mano
+        // como antes. La dirección base y la autorización las sigue poniendo cada llamada.
+        private HttpClient CrearHttpClient() => _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
 
         /// <summary>
         /// Obtiene la lista de poison pills con filtros opcionales
         /// </summary>
         public async Task<List<PoisonPillModel>> ObtenerPoisonPillsAsync(string status = null, string tabla = null, int limit = 100)
         {
-            using (var client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
 
@@ -89,7 +95,7 @@ namespace Nesto.Modulos.CanalesExternos.Services
         /// </summary>
         public async Task<bool> CambiarEstadoAsync(string messageId, string newStatus)
         {
-            using (var client = new HttpClient())
+            using (HttpClient client = CrearHttpClient())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
 
