@@ -11,6 +11,17 @@ namespace ControlesUsuario.Services
 {
     public class SelectorClienteService : ISelectorClienteService
     {
+        private readonly IClienteApiFactory _clienteApiFactory;
+
+        /// <param name="clienteApiFactory">Nesto#639: la fábrica común del contenedor (token, reintentos de los GET y aviso de
+        /// bloqueos). Sin ella (tests), el HttpClient a mano de antes. La configuración y la autenticación, del contenedor como siempre.</param>
+        public SelectorClienteService(IClienteApiFactory clienteApiFactory = null)
+        {
+            _clienteApiFactory = clienteApiFactory;
+        }
+
+        private HttpClient CrearCliente() => _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
+
         public Task<ObservableCollection<ClienteDTO>> BuscarClientes(string empresa, string vendedor, string filtro)
             => BuscarClientes(empresa, vendedor, filtro, false);
 
@@ -20,7 +31,7 @@ namespace ControlesUsuario.Services
 
         private async Task<ObservableCollection<ClienteDTO>> BuscarClientes(string empresa, string vendedor, string filtro, bool contactoTelefonicoPrimero)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearCliente())
             {
                 IConfiguracion configuracion = Contenedor.Actual.Resolver<IConfiguracion>();
                 IServicioAutenticacion servicioAutenticacion = Contenedor.Actual.Resolver<IServicioAutenticacion>();
@@ -119,7 +130,7 @@ namespace ControlesUsuario.Services
 
         private async Task<ClienteDTO> CargarCliente(string empresa, string cliente, string contacto, string vendedorTelefonico)
         {
-            using (HttpClient client = new HttpClient())
+            using (HttpClient client = CrearCliente())
             {
                 IConfiguracion configuracion = Contenedor.Actual.Resolver<IConfiguracion>();
                 IServicioAutenticacion servicioAutenticacion = Contenedor.Actual.Resolver<IServicioAutenticacion>();
