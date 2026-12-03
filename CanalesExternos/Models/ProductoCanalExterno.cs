@@ -139,5 +139,12 @@ namespace Nesto.Modulos.CanalesExternos.Models
             set => SetProperty(ref _isDirty, value);
         }
         public ProductoModel ProductoCompleto { get; set; }
+
+        /// <summary>
+        /// Incidencia 1586: el aviso de la API al añadir el producto (guardado, pero no se publica en la tienda). Solo de lectura para
+        /// Nesto: no se manda de vuelta en el PUT.
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public string Aviso { get; set; }
     }
 }

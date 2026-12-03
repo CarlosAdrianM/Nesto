@@ -518,6 +518,19 @@ WPF control for customer selection with:
   cuántas filas no vigentes no se ven (`Filas - Vigentes`). Cerrar/Borrar van por nombre en la API y alcanzan a todas sus filas.
 - Tests: OfertasCombinadasTests `CampanasViewModelTests` (región «Solo activas»), `OfertasProductoViewModelTests`, `OfertasCombinadasViewModelTests`.
 
+### Canales externos › ficha de tienda: el aviso de la API y el 409 al añadir (incidencia 1586, Laura; NestoAPI 3dc0f49b, 03/12/26)
+- Caso: Laura rellenó los cursos 90079 y 90080, pulsó actualizar, Nesto dijo «actualizado» y nunca llegaron a PrestaShop: la API guardaba
+  la ficha, la puerta de publicación los rechazaba y lo decía en `Aviso` del PUT/POST de `api/PrestashopProductos`, que Nesto ignoraba.
+- `CanalesExternosProductosService.SaveProductoAsync` devuelve ahora ese `Aviso` (null si no viene, vacío o la respuesta no es JSON:
+  `LeerAviso`) y `AddProductoAsync` lo deja en `ProductoCanalExterno.Aviso` ([JsonIgnore], no se manda en el PUT).
+  `ICanalExternoProductos.ActualizarProducto` devuelve el aviso del canal (Miravia, null).
+- Actualizar / Guardar cambios / Añadir con aviso: ventana «Atención: revise la tienda» con el texto de la API, nunca «actualizado» ni
+  «guardado correctamente»; con varios canales, «canal: aviso» y «Sí se ha actualizado en: …» para el resto.
+- Añadir con 409: `ProductoYaEnListaTiendaException`; el ViewModel abre su ficha (`GetProductoAsync`) y lo dice; si no puede leerla,
+  «El producto N ya está en la lista de la tienda. Escríbalo en «Buscar» y pulse Intro para abrir su ficha.». Otro error sin cuerpo
+  dice el código de estado.
+- Tests: CanalesExternosTests `CanalesExternosProductosServiceTests` y `CanalesExternosProductosViewModelTests` (región incidencia 1586).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

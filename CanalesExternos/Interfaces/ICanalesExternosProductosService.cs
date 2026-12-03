@@ -8,7 +8,8 @@ namespace Nesto.Modulos.CanalesExternos.Interfaces
     {
         Task<ProductoCanalExterno> GetProductoAsync(string productoId);
         Task<IEnumerable<ProductoCanalExterno>> GetProductosSinVistoBuenoNumeroAsync();
-        Task SaveProductoAsync(ProductoCanalExterno producto);
+        /// <returns>El aviso de la API (no se publica en la tienda, o se actualizará más tarde); null si no hay.</returns>
+        Task<string> SaveProductoAsync(ProductoCanalExterno producto);
         Task<ProductoCanalExterno> AddProductoAsync(string productoId);
     }
 }

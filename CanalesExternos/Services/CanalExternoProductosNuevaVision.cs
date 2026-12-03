@@ -15,9 +15,6 @@ namespace Nesto.Modulos.CanalesExternos.Services
 
         public string Nombre => "Servidores Nueva Visión";
 
-        public async Task ActualizarProducto(ProductoCanalExterno producto)
-        {
-            await _servicio.SaveProductoAsync(producto);
-        }
+        public Task<string> ActualizarProducto(ProductoCanalExterno producto) => _servicio.SaveProductoAsync(producto);
     }
 }

@@ -143,17 +143,47 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
 
         public RelayCommand<ProductoCanalExterno> ActualizarProductoCommand { get; private set; }
         public bool CanActualizarProducto(ProductoCanalExterno producto) => CanalesSeleccionados != null && CanalesSeleccionados.Any() && producto != null && !producto.IsDirty;
-        private async void OnActualizarProducto(ProductoCanalExterno producto)
+        private async void OnActualizarProducto(ProductoCanalExterno producto) => await OnActualizarProductoAsync(producto);
+
+        /// <summary>Título de la ventana cuando lo guardado no ha quedado publicado tal cual (incidencia 1586).</summary>
+        internal const string TITULO_AVISO_TIENDA = "Atención: revise la tienda";
+
+        internal async Task OnActualizarProductoAsync(ProductoCanalExterno producto)
         {
             try
             {
                 producto.ProductoCompleto ??= await _servicioProducto.LeerProducto(producto.ProductoId);
-                foreach (var canal in CanalesSeleccionados)
+                // Incidencia 1586 (Laura, cursos 90079 y 90080): la API guardaba la ficha pero no publicaba el producto, lo decía en
+                // «Aviso» y Nesto contestaba igualmente «actualizado». Ahora el canal con aviso no se da por actualizado.
+                var actualizados = new System.Collections.Generic.List<string>();
+                var avisos = new System.Collections.Generic.List<(string Canal, string Aviso)>();
+                foreach (var canal in CanalesSeleccionados.ToList())
                 {
-                    await canal.ActualizarProducto(producto);
+                    string aviso = await canal.ActualizarProducto(producto);
+                    if (string.IsNullOrWhiteSpace(aviso))
+                    {
+                        actualizados.Add(canal.Nombre);
+                    }
+                    else
+                    {
+                        avisos.Add((canal.Nombre, aviso.Trim()));
+                    }
                 }
-                var canales = string.Join(", ", CanalesSeleccionados.Select(c => c.Nombre));
-                _dialogService.ShowNotification($"Producto {producto.ProductoId} actualizado en: {canales}");
+
+                if (!avisos.Any())
+                {
+                    _dialogService.ShowNotification($"Producto {producto.ProductoId} actualizado en: {string.Join(", ", actualizados)}");
+                    return;
+                }
+
+                string texto = avisos.Count == 1 && !actualizados.Any()
+                    ? avisos[0].Aviso
+                    : string.Join(Environment.NewLine + Environment.NewLine, avisos.Select(a => $"{a.Canal}: {a.Aviso}"));
+                if (actualizados.Any())
+                {
+                    texto += $"{Environment.NewLine}{Environment.NewLine}Sí se ha actualizado en: {string.Join(", ", actualizados)}";
+                }
+                _dialogService.ShowNotification(TITULO_AVISO_TIENDA, texto);
             }
             catch (Exception ex)
             {
@@ -184,6 +214,31 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
                 ProductosSinVistoBueno.Add(productoNuevo);
                 ProductoSeleccionado = productoNuevo;
                 ProductoBuscar = string.Empty;
+                // Incidencia 1586: el alta también pasa por la puerta de publicación de la tienda.
+                if (!string.IsNullOrWhiteSpace(productoNuevo?.Aviso))
+                {
+                    _dialogService.ShowNotification(TITULO_AVISO_TIENDA, productoNuevo.Aviso);
+                }
+            }
+            catch (ProductoYaEnListaTiendaException ex)
+            {
+                // Incidencia 1586: ya estaba en la lista (409). En vez de dar error, se abre su ficha como con Intro en «Buscar»;
+                // si no se puede leer, se le dice cómo abrirla.
+                ProductoCanalExterno existente = null;
+                try
+                {
+                    existente = await _servicio.GetProductoAsync(ex.ProductoId);
+                }
+                catch (Exception)
+                {
+                }
+                if (existente == null)
+                {
+                    _dialogService.ShowError(ex.Message);
+                    return;
+                }
+                ProductoSeleccionado = existente;
+                _dialogService.ShowNotification($"El producto {ex.ProductoId} ya estaba en la lista de la tienda: se ha abierto su ficha.");
             }
             catch (Exception ex)
             {
@@ -227,11 +282,19 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
 
         public RelayCommand<ProductoCanalExterno> GuardarCambiosCommand { get; private set; }
         private bool CanGuardarCambios(ProductoCanalExterno producto) => producto?.IsDirty ?? false;
-        private async void OnGuardarCambios(ProductoCanalExterno producto)
+        private async void OnGuardarCambios(ProductoCanalExterno producto) => await OnGuardarCambiosAsync(producto);
+
+        internal async Task OnGuardarCambiosAsync(ProductoCanalExterno producto)
         {
             try
             {
-                await _servicio.SaveProductoAsync(producto);
+                // Incidencia 1586: guardar también publica en la tienda; si la API avisa de que no, se dice.
+                string aviso = await _servicio.SaveProductoAsync(producto);
+                if (!string.IsNullOrWhiteSpace(aviso))
+                {
+                    _dialogService.ShowNotification(TITULO_AVISO_TIENDA, aviso);
+                    return;
+                }
                 _dialogService.ShowNotification($"Producto {producto.ProductoId} guardado correctamente");
             }
             catch (Exception ex)

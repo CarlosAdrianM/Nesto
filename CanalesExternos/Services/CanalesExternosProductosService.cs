@@ -3,8 +3,10 @@ using Nesto.Infrastructure.Shared;
 using Nesto.Modulos.CanalesExternos.Interfaces;
 using Nesto.Modulos.CanalesExternos.Models;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
@@ -41,14 +43,21 @@ namespace Nesto.Modulos.CanalesExternos.Services
 
                 var response = await client.PostAsync("PrestashopProductos", content);
 
+                // Incidencia 1586: la API contesta 409 sin cuerpo cuando el producto ya está en la lista; antes salía
+                // «Error al añadir producto N: » con el motivo en blanco.
+                if (response.StatusCode == HttpStatusCode.Conflict)
+                {
+                    throw new ProductoYaEnListaTiendaException(productoId);
+                }
+
                 if (!response.IsSuccessStatusCode)
                 {
-                    var error = await response.Content.ReadAsStringAsync();
-                    throw new Exception($"Error al añadir producto {productoId}: {error}");
+                    throw new Exception(await MensajeError($"Error al añadir producto {productoId}", response));
                 }
 
                 var respuesta = await response.Content.ReadAsStringAsync();
                 var resultado = JsonConvert.DeserializeObject<ProductoCanalExterno>(respuesta);
+                resultado.Aviso = LeerAviso(respuesta);
                 resultado.IsDirty = false;
                 return resultado;
             }
@@ -117,7 +126,11 @@ namespace Nesto.Modulos.CanalesExternos.Services
             }
         }
 
-        public async Task SaveProductoAsync(ProductoCanalExterno producto)
+        /// <returns>
+        /// Incidencia 1586: el <c>Aviso</c> de la respuesta (guardado, pero el producto no se publica en la tienda, o la tienda se
+        /// actualizará más tarde); null si no viene, que es «publicado» como hasta ahora.
+        /// </returns>
+        public async Task<string> SaveProductoAsync(ProductoCanalExterno producto)
         {
             using (HttpClient client = CrearHttpClient())
             {
@@ -131,12 +144,64 @@ namespace Nesto.Modulos.CanalesExternos.Services
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    var error = await response.Content.ReadAsStringAsync();
-                    throw new Exception($"Error al guardar producto {producto.ProductoId}: {error}");
+                    throw new Exception(await MensajeError($"Error al guardar producto {producto.ProductoId}", response));
                 }
 
+                string aviso = LeerAviso(await response.Content.ReadAsStringAsync());
                 producto.IsDirty = false;
+                return aviso;
             }
         }
+
+        /// <summary>
+        /// Incidencia 1586: el campo <c>Aviso</c> de la respuesta del PUT/POST de api/PrestashopProductos. Null si no viene, si viene
+        /// vacío o si la respuesta no es un objeto JSON (una API anterior no lo manda).
+        /// </summary>
+        internal static string LeerAviso(string cuerpo)
+        {
+            if (string.IsNullOrWhiteSpace(cuerpo))
+            {
+                return null;
+            }
+            try
+            {
+                if (JToken.Parse(cuerpo) is JObject objeto)
+                {
+                    JToken aviso = objeto.GetValue("Aviso", StringComparison.OrdinalIgnoreCase);
+                    if (aviso != null && aviso.Type == JTokenType.String)
+                    {
+                        string texto = ((string)aviso)?.Trim();
+                        return string.IsNullOrEmpty(texto) ? null : texto;
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+            }
+            return null;
+        }
+
+        /// <summary>El motivo de la API o, si no manda ninguno, al menos el código de estado.</summary>
+        private static async Task<string> MensajeError(string prefijo, HttpResponseMessage response)
+        {
+            string error = response.Content == null ? null : await response.Content.ReadAsStringAsync();
+            if (string.IsNullOrWhiteSpace(error))
+            {
+                return $"{prefijo}: la API ha contestado {(int)response.StatusCode} ({response.ReasonPhrase ?? response.StatusCode.ToString()}) sin más detalle.";
+            }
+            return $"{prefijo}: {error}";
+        }
+    }
+
+    /// <summary>Incidencia 1586: la API contesta 409 al añadir porque el producto ya está en la lista de la tienda.</summary>
+    public class ProductoYaEnListaTiendaException : Exception
+    {
+        public ProductoYaEnListaTiendaException(string productoId)
+            : base($"El producto {productoId?.Trim()} ya está en la lista de la tienda. Escríbalo en «Buscar» y pulse Intro para abrir su ficha.")
+        {
+            ProductoId = productoId?.Trim();
+        }
+
+        public string ProductoId { get; }
     }
 }

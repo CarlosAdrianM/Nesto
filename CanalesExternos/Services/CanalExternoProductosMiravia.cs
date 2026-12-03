@@ -14,7 +14,7 @@ namespace Nesto.Modulos.CanalesExternos.Services
     {
         public string Nombre => "Miravia";
 
-        public async Task ActualizarProducto(ProductoCanalExterno producto)
+        public async Task<string> ActualizarProducto(ProductoCanalExterno producto)
         {
             GetProduct();
 
@@ -30,6 +30,7 @@ namespace Nesto.Modulos.CanalesExternos.Services
 
             Console.WriteLine(response.IsError());
             Console.WriteLine(response.Body);
+            return null; // como hasta ahora: Miravia no devuelve aviso
         }
 
         private string CrearPayloadProducto(ProductoCanalExterno producto)

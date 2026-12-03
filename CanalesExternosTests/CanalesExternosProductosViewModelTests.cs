@@ -4,6 +4,7 @@ using Nesto.Infrastructure.Contracts;
 using Nesto.Modules.Producto;
 using Nesto.Modulos.CanalesExternos.Interfaces;
 using Nesto.Modulos.CanalesExternos.Models;
+using Nesto.Modulos.CanalesExternos.Services;
 using Nesto.Modulos.CanalesExternos.ViewModels;
 using System;
 using System.Threading.Tasks;
@@ -122,6 +123,108 @@ namespace CanalesExternosTests
 
             Assert.IsNull(vm.ProductoSeleccionado);
             A.CallTo(() => _servicio.GetProductoAsync(A<string>._)).MustHaveHappenedOnceExactly();
+        }
+
+        // ================================================================== incidencia 1586 (Laura, cursos 90079 y 90080)
+
+        private const string AVISO = "Guardado en Nesto, pero el producto 90079 no se publica en la tienda: no está en Tienda.CursosPublicables.";
+
+        [TestMethod]
+        public async Task Actualizar_ConAviso_NoDiceActualizadoYEnseñaElAviso()
+        {
+            var vm = CrearVm();
+            var producto = new ProductoCanalExterno { ProductoId = "90079" };
+            A.CallTo(() => _servicio.SaveProductoAsync(producto)).Returns(Task.FromResult(AVISO));
+
+            await vm.OnActualizarProductoAsync(producto);
+
+            A.CallTo(() => _dialogService.ShowNotification(CanalesExternosProductosViewModel.TITULO_AVISO_TIENDA, AVISO)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _dialogService.ShowNotification(A<string>.That.Contains("actualizado"))).MustNotHaveHappened();
+            A.CallTo(() => _dialogService.ShowError(A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task Actualizar_SinAviso_DiceActualizadoComoHastaAhora()
+        {
+            var vm = CrearVm();
+            var producto = new ProductoCanalExterno { ProductoId = "90079" };
+            A.CallTo(() => _servicio.SaveProductoAsync(producto)).Returns(Task.FromResult<string>(null));
+
+            await vm.OnActualizarProductoAsync(producto);
+
+            A.CallTo(() => _dialogService.ShowNotification("Producto 90079 actualizado en: Servidores Nueva Visión")).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _dialogService.ShowNotification(A<string>._, A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task GuardarCambios_ConAviso_NoDiceGuardadoCorrectamente()
+        {
+            var vm = CrearVm();
+            var producto = new ProductoCanalExterno { ProductoId = "90079" };
+            A.CallTo(() => _servicio.SaveProductoAsync(producto)).Returns(Task.FromResult(AVISO));
+
+            await vm.OnGuardarCambiosAsync(producto);
+
+            A.CallTo(() => _dialogService.ShowNotification(CanalesExternosProductosViewModel.TITULO_AVISO_TIENDA, AVISO)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _dialogService.ShowNotification(A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task GuardarCambios_SinAviso_ComoHastaAhora()
+        {
+            var vm = CrearVm();
+            var producto = new ProductoCanalExterno { ProductoId = "90079" };
+            A.CallTo(() => _servicio.SaveProductoAsync(producto)).Returns(Task.FromResult<string>(null));
+
+            await vm.OnGuardarCambiosAsync(producto);
+
+            A.CallTo(() => _dialogService.ShowNotification("Producto 90079 guardado correctamente")).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task Annadir_ConAviso_LoAnnadeYEnseñaElAviso()
+        {
+            var vm = CrearVm();
+            vm.ProductoBuscar = "90079";
+            var creado = new ProductoCanalExterno { ProductoId = "90079", Aviso = AVISO };
+            A.CallTo(() => _servicio.AddProductoAsync("90079")).Returns(Task.FromResult(creado));
+
+            await vm.OnAnnadirProductoAsync();
+
+            Assert.AreSame(creado, vm.ProductoSeleccionado);
+            A.CallTo(() => _dialogService.ShowNotification(CanalesExternosProductosViewModel.TITULO_AVISO_TIENDA, AVISO)).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task Annadir_YaEnLaLista_AbreSuFichaEnVezDeDarError()
+        {
+            var vm = CrearVm();
+            vm.ProductoBuscar = "90079";
+            var existente = new ProductoCanalExterno { ProductoId = "90079" };
+            A.CallTo(() => _servicio.AddProductoAsync("90079")).ThrowsAsync(new ProductoYaEnListaTiendaException("90079"));
+            A.CallTo(() => _servicio.GetProductoAsync("90079")).Returns(Task.FromResult(existente));
+
+            await vm.OnAnnadirProductoAsync();
+
+            Assert.AreSame(existente, vm.ProductoSeleccionado);
+            A.CallTo(() => _dialogService.ShowError(A<string>._)).MustNotHaveHappened();
+            A.CallTo(() => _dialogService.ShowNotification(A<string>.That.Contains("ya estaba en la lista"))).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task Annadir_YaEnLaListaPeroNoSePuedeLeer_DiceComoAbrirla()
+        {
+            var vm = CrearVm();
+            vm.ProductoBuscar = "90079";
+            var conflicto = new ProductoYaEnListaTiendaException("90079");
+            A.CallTo(() => _servicio.AddProductoAsync("90079")).ThrowsAsync(conflicto);
+            A.CallTo(() => _servicio.GetProductoAsync("90079")).ThrowsAsync(new InvalidOperationException("API caída"));
+
+            await vm.OnAnnadirProductoAsync();
+
+            Assert.IsNull(vm.ProductoSeleccionado);
+            A.CallTo(() => _dialogService.ShowError(
+                "El producto 90079 ya está en la lista de la tienda. Escríbalo en «Buscar» y pulse Intro para abrir su ficha.")).MustHaveHappenedOnceExactly();
         }
     }
 }
