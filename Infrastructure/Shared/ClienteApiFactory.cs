@@ -42,15 +42,36 @@ namespace Nesto.Infrastructure.Shared
         }
 
         /// <summary>
-        /// La cadena de manejadores, de fuera adentro: avisos de bloqueo → reintentos → token → <paramref name="transporte"/>
-        /// (el HttpClientHandler; en los tests, uno de mentira).
+        /// Nesto#639 (segunda tanda): el cliente de las llamadas largas, con su tiempo de espera y sin reintentos (token y aviso de
+        /// bloqueos, como todos). El tiempo de espera de HttpClient cubre la llamada entera.
         /// </summary>
-        internal HttpMessageHandler CrearCadena(HttpMessageHandler transporte)
+        public HttpClient CrearSinReintentos(TimeSpan tiempoEspera)
+        {
+            return new HttpClient(CrearCadena(new HttpClientHandler(), conReintentos: false))
+            {
+                BaseAddress = new Uri(_baseUrl),
+                Timeout = tiempoEspera
+            };
+        }
+
+        /// <summary>
+        /// La cadena de manejadores, de fuera adentro: avisos de bloqueo → reintentos → token → <paramref name="transporte"/>
+        /// (el HttpClientHandler; en los tests, uno de mentira). Con <paramref name="conReintentos"/> = false, sin el de reintentos.
+        /// </summary>
+        internal HttpMessageHandler CrearCadena(HttpMessageHandler transporte, bool conReintentos = true)
         {
             var authHandler = new AuthTokenHandler(_servicioAutenticacion)
             {
                 InnerHandler = transporte
             };
+
+            if (!conReintentos)
+            {
+                return new AvisoBloqueosHandler(_canalAvisosBloqueo)
+                {
+                    InnerHandler = authHandler
+                };
+            }
 
             // El handler de resiliencia va por FUERA del de auth: cada reintento vuelve a pasar
             // por AuthTokenHandler y sale con token fresco.

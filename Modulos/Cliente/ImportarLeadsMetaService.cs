@@ -24,11 +24,16 @@ namespace Nesto.Modulos.Cliente
 
         private readonly IConfiguracion configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public ImportarLeadsMetaService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        /// <summary>Tiempo de espera de la importación, el de siempre.</summary>
+        internal static readonly TimeSpan TIEMPO_ESPERA = TimeSpan.FromMinutes(5);
+
+        public ImportarLeadsMetaService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             this.configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
 
         internal static string Url(string origen, bool ensayo)
@@ -36,7 +41,10 @@ namespace Nesto.Modulos.Cliente
 
         public async Task<ResultadoImportacionLeadsModel> Importar(string origen, bool ensayo, byte[] fichero, string nombreFichero)
         {
-            using var client = new HttpClient { BaseAddress = new Uri(configuracion.servidorAPI), Timeout = TimeSpan.FromMinutes(5) };
+            // Nesto#639: de la fábrica común, con sus 5 minutos y sin reintentos (es un POST que escribe; token y aviso de bloqueos);
+            // sin ella (tests), a mano como antes. La dirección base, la de la configuración.
+            using HttpClient client = _clienteApiFactory != null ? _clienteApiFactory.CrearSinReintentos(TIEMPO_ESPERA) : new HttpClient { Timeout = TIEMPO_ESPERA };
+            client.BaseAddress = new Uri(configuracion.servidorAPI);
             if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
             {
                 throw new UnauthorizedAccessException("No se pudo configurar la autorización");

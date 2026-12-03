@@ -110,6 +110,33 @@ namespace CajasTests
         }
 
         [TestMethod]
+        public void MayorCuenta_PideALaFabricaSinReintentos_ConSusCientoVeinteSegundos()
+        {
+            // Segunda tanda: el Mayor en PDF tiene su propio tiempo de espera; un GET pesado no se relanza
+            var (configuracion, autenticacion, fabrica, grabador) = Dependencias("");
+            A.CallTo(() => fabrica.CrearSinReintentos(A<TimeSpan>._))
+                .ReturnsLazily((TimeSpan espera) => new HttpClient(grabador) { BaseAddress = new Uri("https://otra/api/"), Timeout = espera });
+
+            using HttpClient cliente = new Nesto.Modulos.Cajas.ViewModels.MayorCuentaViewModel(configuracion, A.Fake<IServicioDialogos>(), autenticacion, fabrica).CrearCliente();
+
+            A.CallTo(() => fabrica.CrearSinReintentos(TimeSpan.FromSeconds(120))).MustHaveHappenedOnceExactly();
+            A.CallTo(() => fabrica.Crear()).MustNotHaveHappened();
+            Assert.AreEqual(TimeSpan.FromSeconds(120), cliente.Timeout);
+            Assert.AreEqual(new Uri(SERVIDOR), cliente.BaseAddress);
+        }
+
+        [TestMethod]
+        public void MayorCuenta_SinFabrica_ComoAntes()
+        {
+            var (configuracion, autenticacion, _, _) = Dependencias("");
+
+            using HttpClient cliente = new Nesto.Modulos.Cajas.ViewModels.MayorCuentaViewModel(configuracion, A.Fake<IServicioDialogos>(), autenticacion).CrearCliente();
+
+            Assert.AreEqual(TimeSpan.FromSeconds(120), cliente.Timeout);
+            Assert.AreEqual(new Uri(SERVIDOR), cliente.BaseAddress);
+        }
+
+        [TestMethod]
         public async Task SinFabrica_SinAutorizacion_ComoAntes()
         {
             // Sin fábrica (tests antiguos): el cliente a mano y, si no hay autorización, la misma excepción de siempre

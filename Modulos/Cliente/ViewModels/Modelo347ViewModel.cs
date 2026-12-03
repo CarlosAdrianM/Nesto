@@ -22,15 +22,21 @@ namespace Nesto.Modulos.Cliente
         private readonly IConfiguracion _configuracion;
         private readonly IServicioDialogos _dialogService;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
+
+        /// <summary>Tiempo de espera del certificado en PDF, el de siempre.</summary>
+        internal static readonly TimeSpan TIEMPO_ESPERA = TimeSpan.FromSeconds(60);
 
         public Modelo347ViewModel(
             IConfiguracion configuracion,
             IServicioDialogos dialogService,
-            IServicioAutenticacion servicioAutenticacion)
+            IServicioAutenticacion servicioAutenticacion,
+            IClienteApiFactory clienteApiFactory = null)
         {
             _configuracion = configuracion ?? throw new ArgumentNullException(nameof(configuracion));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _servicioAutenticacion = servicioAutenticacion ?? throw new ArgumentNullException(nameof(servicioAutenticacion));
+            _clienteApiFactory = clienteApiFactory;
 
             Debug.WriteLine("Modelo347ViewModel: Constructor iniciado");
 
@@ -122,9 +128,7 @@ namespace Nesto.Modulos.Cliente
                 EstaOcupado = true;
                 MensajeEstado = "Descargando certificado...";
 
-                using var client = new HttpClient();
-                client.BaseAddress = new Uri(_configuracion.servidorAPI);
-                client.Timeout = TimeSpan.FromSeconds(60);
+                using var client = CrearCliente();
 
                 Debug.WriteLine($"Modelo347ViewModel: BaseAddress = {_configuracion.servidorAPI}");
 
@@ -188,6 +192,17 @@ namespace Nesto.Modulos.Cliente
         #endregion
 
         #region Métodos auxiliares
+
+        /// <summary>
+        /// Nesto#639: de la fábrica común, con su tiempo de espera de 60 s y sin reintentos (token y aviso de bloqueos); sin ella
+        /// (tests), a mano como antes. La dirección base, la de la configuración.
+        /// </summary>
+        internal HttpClient CrearCliente()
+        {
+            HttpClient client = _clienteApiFactory != null ? _clienteApiFactory.CrearSinReintentos(TIEMPO_ESPERA) : new HttpClient { Timeout = TIEMPO_ESPERA };
+            client.BaseAddress = new Uri(_configuracion.servidorAPI);
+            return client;
+        }
 
         [DllImport("shell32.dll")]
         private static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid rfid, uint dwFlags, IntPtr hToken, out IntPtr ppszPath);

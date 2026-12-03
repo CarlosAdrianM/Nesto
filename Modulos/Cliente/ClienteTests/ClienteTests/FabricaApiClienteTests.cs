@@ -92,6 +92,52 @@ namespace ClienteTests
             ComprobarQuePasaPorLaFabrica("Clientes/DiaReparto");
         }
 
+        // ---- Segunda tanda: los que tienen su propio tiempo de espera, sin reintentos ----
+
+        private void PrepararSinReintentos(string cuerpo)
+        {
+            Preparar(cuerpo);
+            A.CallTo(() => _fabrica.CrearSinReintentos(A<TimeSpan>._))
+                .ReturnsLazily((TimeSpan espera) => new HttpClient(_grabador) { BaseAddress = new Uri("https://otra/api/"), Timeout = espera });
+        }
+
+        [TestMethod]
+        public async Task ImportarLeadsMeta_PasaPorLaFabricaSinReintentos_ConSusCincoMinutos()
+        {
+            PrepararSinReintentos("{}");
+
+            await new ImportarLeadsMetaService(_configuracion, _autenticacion, _fabrica).Importar("META", true, new byte[] { 1 }, "leads.csv");
+
+            A.CallTo(() => _fabrica.CrearSinReintentos(TimeSpan.FromMinutes(5))).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _fabrica.Crear()).MustNotHaveHappened();
+            A.CallTo(() => _autenticacion.ConfigurarAutorizacion(A<HttpClient>._)).MustHaveHappened();
+            Assert.AreEqual(1, _grabador.Urls.Count);
+            StringAssert.StartsWith(_grabador.Urls[0].ToString(), SERVIDOR + "Clientes/Origenes/ImportarLeads?origen=META&ensayo=true");
+        }
+
+        [TestMethod]
+        public void Modelo347_PideALaFabricaSinReintentos_ConSusSesentaSegundos()
+        {
+            PrepararSinReintentos("");
+
+            using HttpClient cliente = new Modelo347ViewModel(_configuracion, A.Fake<IServicioDialogos>(), _autenticacion, _fabrica).CrearCliente();
+
+            A.CallTo(() => _fabrica.CrearSinReintentos(TimeSpan.FromSeconds(60))).MustHaveHappenedOnceExactly();
+            Assert.AreEqual(TimeSpan.FromSeconds(60), cliente.Timeout);
+            Assert.AreEqual(new Uri(SERVIDOR), cliente.BaseAddress);
+        }
+
+        [TestMethod]
+        public void SinFabrica_LosDeTiempoPropio_ConservanSuTiempo()
+        {
+            Preparar("");
+
+            using HttpClient cliente = new Modelo347ViewModel(_configuracion, A.Fake<IServicioDialogos>(), _autenticacion).CrearCliente();
+
+            Assert.AreEqual(TimeSpan.FromSeconds(60), cliente.Timeout);
+            Assert.AreEqual(TimeSpan.FromMinutes(5), ImportarLeadsMetaService.TIEMPO_ESPERA);
+        }
+
         [TestMethod]
         public async Task SinFabrica_SinAutorizacion_ComoAntes()
         {
