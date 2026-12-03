@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Nesto.Modulos.CanalesExternos
@@ -19,8 +20,8 @@ namespace Nesto.Modulos.CanalesExternos
     ///
     /// Solo se ajusta si: el pago no es en euros; el pedido no tiene devoluciones en este pago; se conoce su prepago; y la diferencia
     /// no pasa de <see cref="TOPE_PORCENTAJE"/> del prepago (si pasa no es cambio: liquidación parcial, pedido en dos pagos, prepago
-    /// mal…; no se ajusta y se avisa). Regla pura: el prepago de cada pedido lo tiene que traer quien la llama (hoy no hay endpoint en
-    /// la API que lo dé: ver CLAUDE.md, «Diferencia de cambio al liquidar»).
+    /// mal…; no se ajusta y se avisa). Regla pura: el prepago de cada pedido lo trae quien la llama (POST api/Prepagos/CanalExterno/Buscar,
+    /// <see cref="PrepagosAjustables"/>; ver CLAUDE.md, «Diferencia de cambio al liquidar»).
     /// </summary>
     internal static class ReglaDiferenciaCambioAmazon
     {
@@ -52,7 +53,110 @@ namespace Nesto.Modulos.CanalesExternos
         {
             internal List<AjusteCambio> Ajustes { get; } = new List<AjusteCambio>();
             internal List<string> Avisos { get; } = new List<string>();
+
+            /// <summary>Lo que se pierde (prepago &gt; liquidado): va al DEBE de 66800001.</summary>
+            internal decimal TotalNegativas => Ajustes.Where(a => a.Diferencia > 0).Sum(a => a.Diferencia);
+
+            /// <summary>Lo que se gana (prepago &lt; liquidado): va al HABER de 76800000.</summary>
+            internal decimal TotalPositivas => Ajustes.Where(a => a.Diferencia < 0).Sum(a => -a.Diferencia);
         }
+
+        /// <summary>Cuántos avisos se enseñan en la confirmación; el resto, «y N más».</summary>
+        internal const int MAXIMO_AVISOS_A_LA_VISTA = 15;
+
+        /// <summary>
+        /// Los prepagos de la API (Carlos 03/12/26, POST api/Prepagos/CanalExterno/Buscar) que se pueden usar para ajustar: los ids con
+        /// varios prepagos (<see cref="PrepagosAmazonLeidos.ConVariosPrepagos"/>) y los apuntados en otra cuenta que la del pago no se
+        /// ajustan a ciegas: quedan fuera con su aviso en <paramref name="avisos"/>. Los no encontrados no se dan: <see cref="Calcular"/> ya
+        /// avisa de cada pedido del pago sin prepago. Null si no se han podido leer.
+        /// </summary>
+        /// <param name="excluidos">Los ids que quedan fuera con su aviso ya dado (para <see cref="Calcular"/>, que no repite el suyo).</param>
+        internal static IReadOnlyDictionary<string, decimal> PrepagosAjustables(PrepagosAmazonLeidos leidos, IEnumerable<DetallePagoCanalExterno> detalles,
+            List<string> avisos, out HashSet<string> excluidos)
+        {
+            excluidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (leidos == null || !leidos.Leidos)
+            {
+                return null;
+            }
+            var varios = new HashSet<string>(leidos.ConVariosPrepagos ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> cuentaDelPago = (detalles ?? Enumerable.Empty<DetallePagoCanalExterno>())
+                .Where(d => OrderId(d.ExternalId) != null)
+                .GroupBy(d => OrderId(d.ExternalId))
+                .ToDictionary(g => g.Key, g => g.First().CuentaContablePago?.Trim(), StringComparer.OrdinalIgnoreCase);
+            var resultado = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            foreach (KeyValuePair<string, PrepagoCanalExternoModel> par in leidos.Prepagos)
+            {
+                string id = par.Key;
+                if (!cuentaDelPago.TryGetValue(id, out string cuenta))
+                {
+                    continue; // no está en este pago
+                }
+                if (varios.Contains(id) || par.Value.NumeroPrepagos > 1)
+                {
+                    avisos?.Add($"{id}: tiene {Math.Max(2, par.Value.NumeroPrepagos)} prepagos apuntados; la diferencia de cambio no se ajusta: hay que mirarlo.");
+                    excluidos.Add(id);
+                    continue;
+                }
+                string cuentaPrepago = par.Value.CuentaContable?.Trim();
+                if (!string.IsNullOrEmpty(cuentaPrepago) && !string.IsNullOrEmpty(cuenta) && cuentaPrepago != cuenta)
+                {
+                    avisos?.Add($"{id}: el prepago está en la cuenta {cuentaPrepago} y el pago en la {cuenta}; la diferencia de cambio no se ajusta.");
+                    excluidos.Add(id);
+                    continue;
+                }
+                resultado[id] = par.Value.Importe;
+            }
+            return resultado;
+        }
+
+        /// <summary>
+        /// La parte de la confirmación de «Contabilizar pago» sobre la diferencia de cambio: lo que se va a apuntar (cuántos pedidos, total
+        /// de diferencias negativas y positivas) y los avisos; o por qué no se ajusta nada. Null con un pago en euros.
+        /// </summary>
+        internal static string TextoConfirmacion(string monedaPago, Resultado resultado, string motivoSinLeer)
+        {
+            if (string.IsNullOrWhiteSpace(monedaPago) || string.Equals(monedaPago.Trim(), MONEDA_CONTABILIDAD, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            CultureInfo es = new CultureInfo("es-ES");
+            var texto = new StringBuilder();
+            if (!string.IsNullOrWhiteSpace(motivoSinLeer))
+            {
+                texto.Append($"Diferencia de cambio: NO se ajusta ninguna, porque {motivoSinLeer.Trim()} Se contabiliza como hasta ahora.");
+                return texto.ToString();
+            }
+            resultado ??= new Resultado();
+            if (resultado.Ajustes.Count == 0)
+            {
+                texto.Append("Diferencia de cambio: no se ajusta ningún pedido.");
+            }
+            else
+            {
+                int pedidos = resultado.Ajustes.Count;
+                texto.Append($"Diferencia de cambio: se ajusta{(pedidos == 1 ? "" : "n")} {pedidos} pedido{(pedidos == 1 ? "" : "s")}:");
+                texto.Append($"\n  · Diferencias negativas: {resultado.TotalNegativas.ToString("C", es)} al debe de {CUENTA_DIFERENCIA_NEGATIVA_CAMBIO} " +
+                    $"({Pedidos(resultado.Ajustes.Count(a => a.Diferencia > 0))}).");
+                texto.Append($"\n  · Diferencias positivas: {resultado.TotalPositivas.ToString("C", es)} al haber de {CUENTA_DIFERENCIA_POSITIVA_CAMBIO} " +
+                    $"({Pedidos(resultado.Ajustes.Count(a => a.Diferencia < 0))}).");
+            }
+            if (resultado.Avisos.Count > 0)
+            {
+                texto.Append($"\n\nAvisos ({resultado.Avisos.Count}; en esos pedidos no se ajusta nada):");
+                foreach (string aviso in resultado.Avisos.Take(MAXIMO_AVISOS_A_LA_VISTA))
+                {
+                    texto.Append("\n  · ").Append(aviso);
+                }
+                if (resultado.Avisos.Count > MAXIMO_AVISOS_A_LA_VISTA)
+                {
+                    texto.Append($"\n  · … y {resultado.Avisos.Count - MAXIMO_AVISOS_A_LA_VISTA} más.");
+                }
+            }
+            return texto.ToString();
+        }
+
+        private static string Pedidos(int n) => n == 1 ? "1 pedido" : $"{n} pedidos";
 
         /// <summary>El AmazonOrderId (123-1234567-1234567) de un texto («FBA 406-…», «Amazon.co.uk 202-…»); null si no hay.</summary>
         internal static string OrderId(string texto)
@@ -64,7 +168,9 @@ namespace Nesto.Modulos.CanalesExternos
         /// <param name="monedaPago">Moneda original del pago de Amazon (PagoCanalExterno.MonedaOriginal).</param>
         /// <param name="detalles">Detalles del pago, con los importes ya pasados a euros al cambio del pago.</param>
         /// <param name="prepagos">AmazonOrderId → prepago en euros apuntado para ese pedido (null: no se sabe, no se ajusta nada).</param>
-        internal static Resultado Calcular(string monedaPago, IEnumerable<DetallePagoCanalExterno> detalles, IReadOnlyDictionary<string, decimal> prepagos)
+        /// <param name="excluidos">Ids que no se ajustan y de los que ya se ha avisado (<see cref="PrepagosAjustables"/>): se saltan sin otro aviso.</param>
+        internal static Resultado Calcular(string monedaPago, IEnumerable<DetallePagoCanalExterno> detalles, IReadOnlyDictionary<string, decimal> prepagos,
+            ISet<string> excluidos = null)
         {
             var resultado = new Resultado();
             if (string.IsNullOrWhiteSpace(monedaPago) || string.Equals(monedaPago.Trim(), MONEDA_CONTABILIDAD, StringComparison.OrdinalIgnoreCase)
@@ -82,6 +188,10 @@ namespace Nesto.Modulos.CanalesExternos
             foreach (var grupo in detalles.Where(d => OrderId(d.ExternalId) != null).GroupBy(d => OrderId(d.ExternalId)))
             {
                 string orderId = grupo.Key;
+                if (excluidos != null && excluidos.Contains(orderId))
+                {
+                    continue;
+                }
                 if (grupo.Any(d => d.Importe < 0))
                 {
                     if (grupo.Any(d => d.Importe > 0))

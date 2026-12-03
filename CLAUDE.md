@@ -330,7 +330,7 @@ WPF control for customer selection with:
 - `CanalesExternosPedidosViewModel.EsFba`: FBA por `PedidoCanalId` (o comentarios), porque el texto fiscal va delante de «FBA …».
 - Tests: `ReglaImpuestoRecaudadoAmazonTests`, `ReglaFiscalImpuestoRecaudadoAmazonTests`.
 
-### Amazon: diferencia de cambio al liquidar pedidos en otra divisa (Carlos 03/12/26) — regla hecha, SIN enganchar
+### Amazon: diferencia de cambio al liquidar pedidos en otra divisa (Carlos 03/12/26) — enganchada el 03/12/26 (ver al final)
 - Carlos: «lo que deberíamos hacer es un ajuste contra la cuenta de "cambios de divisa" cuando contabilizamos y vemos que el cambio de
   Amazon no coincide con el nuestro». El prepago se apunta en € al cambio del día del pedido (DEBE «Prepago Amazon.xx {OrderId}» en la
   440 del marketplace); la ventana de pagos (`CanalesExternosPagosViewModel.GenerarApuntesContables`) liquida cada pedido en € al cambio
@@ -342,13 +342,17 @@ WPF control for customer selection with:
   confirmadas por Carlos el 03/12/26: `CUENTA_DIFERENCIA_NEGATIVA_CAMBIO` 66800001 y `CUENTA_DIFERENCIA_POSITIVA_CAMBIO` 76800000 (las
   usa también el asiento 1). `GenerarApuntesContables(pago, ajustesCambio)`: por pedido, en el asiento 2, pérdida → HABER 440 / DEBE
   66800001; ganancia → DEBE 440 / HABER 76800000; concepto «Dif. cambio Pedido {OrderId}» (el cuadre por AmazonOrderId salda).
-- SIN ENGANCHAR: falta el prepago en € de cada AmazonOrderId y la API no tiene endpoint que lo dé (`SaldoCuenta555` carga el año entero
-  de la cuenta, solo ve lo ya facturado y no sirve a caballo de dos años). Endpoint que haría falta (solo lectura): `POST
-  api/Prepagos/CanalExterno/Buscar` con cuerpo `{ Empresa, AmazonOrderIds: [...] }` (POST por ser cientos de ids) → `[{ AmazonOrderId,
-  Importe, CuentaContable, Pedido, Facturado }]`, Importe = Σ `Prepagos.Importe` cuyo `ConceptoAdicional` contiene el OrderId (con o sin
-  «FBA »), sin filtrar por `Origen` (los de antes del 01/12/26 no lo llevan). Con eso, en `OnContabilizarPago` (comentario en el sitio):
-  Calcular → enseñar `Avisos` en la confirmación → pasar `Ajustes` a `GenerarApuntesContables`.
-- Tests: `ReglaDiferenciaCambioAmazonTests`.
+- ENGANCHADA (03/12/26): `ContabilizarPagoAsync` (lo llama `OnContabilizarPago`), solo con un pago que no es en EUR: ANTES de la
+  confirmación pide `ICanalesExternosPagosService.BuscarPrepagosAmazon` (`POST api/Prepagos/CanalExterno/Buscar`, contrato en NestoAPI
+  `docs/claude/prepagos.md`: `{ Empresa: "1", AmazonOrderIds }`, de 500 en 500 ids distintos sin «FBA »; si un trozo falla no se da nada por
+  leído). `ReglaDiferenciaCambioAmazon.PrepagosAjustables` deja fuera, con su aviso, los `ConVariosPrepagos` (o `NumeroPrepagos` > 1) y los
+  que tienen el prepago en otra cuenta que la del pago; `Calcular` (con esos `excluidos`, sin repetir aviso) avisa de los no encontrados y
+  de los que pasan del 3 %. La confirmación (`TextoConfirmacion`) dice cuántos pedidos se ajustan, el total de diferencias negativas
+  (66800001) y positivas (76800000) y los avisos (15 a la vista, «y N más»); el resumen final, lo apuntado. Con 404 (API sin el endpoint),
+  403 (no es Administración, Dirección o Informática) o cualquier error: `PrepagosAmazonLeidos.Leidos` = false con el motivo, se contabiliza
+  como antes SIN ajuste y se dice en la confirmación y en el resumen. Tras contabilizar se relee la lista con `RecargarPagosTrasContabilizar`
+  (en los tests, nada: no se llama a Amazon).
+- Tests: `ReglaDiferenciaCambioAmazonTests`, `DiferenciaCambioContabilizarPagoTests` (servicio, regla y ViewModel).
 
 ### Selector de clientes sin resultados y alta desde el pedido nuevo (sugerencia 1538, 01/12/26)
 - `SelectorClienteViewModel`: sin resultados (lista vacía o error de la búsqueda) → `TextoNoEncontrado` («No se ha encontrado ningún

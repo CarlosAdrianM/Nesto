@@ -175,9 +175,66 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
         }
         private async void OnContabilizarPago()
         {
-            bool continuar = dialogService.ShowConfirmationAnswer("Contabilizar pago", "¿Desea contabilizar el pago?");
+            await ContabilizarPagoAsync(PagoSeleccionado);
+        }
 
-            if (!continuar)
+        internal const string TITULO_CONTABILIZAR = "Contabilizar pago";
+        internal const string PREGUNTA_CONTABILIZAR = "¿Desea contabilizar el pago?";
+
+        /// <summary>Tras contabilizar se vuelve a leer la lista de pagos de Amazon (en los tests, otra cosa: no se llama a Amazon).</summary>
+        internal Action RecargarPagosTrasContabilizar { get; set; }
+
+        /// <summary>
+        /// Diferencia de cambio (Carlos 03/12/26): con un pago en otra divisa, antes de preguntar se leen de la API los prepagos en euros
+        /// de los pedidos del pago (POST api/Prepagos/CanalExterno/Buscar) y se calcula el ajuste con <see cref="ReglaDiferenciaCambioAmazon"/>
+        /// (tope del 3 % del prepago; los pedidos con varios prepagos, sin prepago o con el prepago en otra cuenta no se ajustan y se
+        /// avisa). La confirmación enseña el ajuste y los avisos; si la API no deja leerlos (404, 403, error) se contabiliza como antes,
+        /// sin ajuste, y se dice. Friend para los tests.
+        /// </summary>
+        internal async Task ContabilizarPagoAsync(PagoCanalExterno pago)
+        {
+            if (pago == null)
+            {
+                return;
+            }
+
+            ReglaDiferenciaCambioAmazon.Resultado cambio = null;
+            string motivoSinLeer = null;
+            bool enOtraDivisa = !string.IsNullOrWhiteSpace(pago.MonedaOriginal) &&
+                !string.Equals(pago.MonedaOriginal.Trim(), ReglaDiferenciaCambioAmazon.MONEDA_CONTABILIDAD, StringComparison.OrdinalIgnoreCase);
+            if (enOtraDivisa && pago.DetallesPago != null)
+            {
+                try
+                {
+                    EstaOcupado = true;
+                    List<string> ids = pago.DetallesPago.Select(d => ReglaDiferenciaCambioAmazon.OrderId(d.ExternalId)).Where(id => id != null).Distinct().ToList();
+                    PrepagosAmazonLeidos leidos = ids.Count == 0 ? new PrepagosAmazonLeidos { Leidos = true } : await _servicio.BuscarPrepagosAmazon(ids);
+                    if (leidos == null || !leidos.Leidos)
+                    {
+                        motivoSinLeer = leidos?.Motivo ?? "no se han podido leer los prepagos.";
+                    }
+                    else
+                    {
+                        var avisos = new List<string>();
+                        IReadOnlyDictionary<string, decimal> prepagos = ReglaDiferenciaCambioAmazon.PrepagosAjustables(leidos, pago.DetallesPago, avisos, out HashSet<string> excluidos);
+                        cambio = ReglaDiferenciaCambioAmazon.Calcular(pago.MonedaOriginal, pago.DetallesPago, prepagos, excluidos);
+                        cambio.Avisos.InsertRange(0, avisos);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    cambio = null;
+                    motivoSinLeer = $"no se han podido leer los prepagos: {ex.Message}";
+                }
+                finally
+                {
+                    EstaOcupado = false;
+                }
+            }
+
+            string textoCambio = ReglaDiferenciaCambioAmazon.TextoConfirmacion(pago.MonedaOriginal, cambio, motivoSinLeer);
+            string pregunta = string.IsNullOrEmpty(textoCambio) ? PREGUNTA_CONTABILIZAR : textoCambio + "\n\n" + PREGUNTA_CONTABILIZAR;
+            if (!dialogService.ShowConfirmationAnswer(TITULO_CONTABILIZAR, pregunta))
             {
                 return;
             }
@@ -191,13 +248,9 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
                 // en PreContabilidad y el error queda en ELMAH con el diagnóstico de quién bloquea.
                 // (El flujo antiguo con TransactionScope + Task.Run no cubría el SaveChanges:
                 // faltaba TransactionScopeAsyncFlowOption y los apuntes se confirmaban sueltos.)
-                // Diferencia de cambio por pedido (Carlos 03/12/26): ReglaDiferenciaCambioAmazon.Calcular necesita el prepago en
-                // euros de cada AmazonOrderId y hoy la API no tiene endpoint que lo dé (ver CLAUDE.md). Cuando lo tenga:
-                //   var cambio = ReglaDiferenciaCambioAmazon.Calcular(PagoSeleccionado.MonedaOriginal, PagoSeleccionado.DetallesPago, prepagos);
-                //   avisar de cambio.Avisos y pasar cambio.Ajustes aquí abajo.
-                List<PreContabilidadDTO> apuntes = GenerarApuntesContables(PagoSeleccionado);
+                List<PreContabilidadDTO> apuntes = GenerarApuntesContables(pago, cambio?.Ajustes);
                 _ = await _contabilidadService.Contabilizar(apuntes);
-                CargarPagosCommand.Execute(null);
+                (RecargarPagosTrasContabilizar ?? (() => CargarPagosCommand.Execute(null)))();
             }
             catch (Exception ex)
             {
@@ -210,8 +263,28 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
             // A desarrollar cuando ya todo lo pendiente del proveedor hecho automático
 
             EstaOcupado = false;
-            dialogService.ShowNotification("Pago contabilizado", "Se ha contabilizado correctamente el pago");
+            dialogService.ShowNotification("Pago contabilizado", TextoPagoContabilizado(enOtraDivisa, cambio, motivoSinLeer));
+        }
 
+        internal static string TextoPagoContabilizado(bool enOtraDivisa, ReglaDiferenciaCambioAmazon.Resultado cambio, string motivoSinLeer)
+        {
+            const string HECHO = "Se ha contabilizado correctamente el pago";
+            if (!enOtraDivisa)
+            {
+                return HECHO;
+            }
+            if (!string.IsNullOrWhiteSpace(motivoSinLeer))
+            {
+                return $"{HECHO}, sin ajustar la diferencia de cambio de los pedidos: {motivoSinLeer.Trim()}";
+            }
+            int pedidos = cambio?.Ajustes.Count ?? 0;
+            if (pedidos == 0)
+            {
+                return $"{HECHO}. No se ha ajustado la diferencia de cambio de ningún pedido.";
+            }
+            var es = new System.Globalization.CultureInfo("es-ES");
+            return $"{HECHO}, con la diferencia de cambio de {pedidos} pedido{(pedidos == 1 ? "" : "s")}: " +
+                $"{cambio.TotalNegativas.ToString("C", es)} a {CUENTA_DIFERENCIA_NEGATIVA_CAMBIO} y {cambio.TotalPositivas.ToString("C", es)} a {CUENTA_DIFERENCIA_POSITIVA_CAMBIO}.";
         }
 
         /// <param name="ajustesCambio">Diferencias de cambio por pedido (ReglaDiferenciaCambioAmazon); null o vacío = ninguna.</param>
