@@ -9,7 +9,7 @@ namespace Nesto.Modulos.CanalesExternos
 {
     /// <summary>
     /// Impuesto que recauda y remite Amazon (Carlos 03/12/26, caso 932434, novedad 1545).
-    /// Cuando una línea viene con TaxCollection.Model = MarketplaceFacilitator (Suiza, a veces Reino Unido…), Amazon cobra al
+    /// Cuando una línea viene con TaxCollection.Model = MarketplaceFacilitator o LowValueGoods (Suiza, a veces Reino Unido…), Amazon cobra al
     /// cliente el impuesto del país de destino, lo ingresa él y no nos lo paga: ItemPrice/ShippingPrice vienen CON ese impuesto y
     /// el OrderTotal también. El prepago tiene que ser lo que nos pagan (OrderTotal − impuesto recaudado) y las líneas se calculan
     /// sobre el importe sin ese impuesto. En las líneas sin facilitador no cambia nada.
@@ -19,11 +19,14 @@ namespace Nesto.Modulos.CanalesExternos
     {
         internal const string PREFIJO_COMENTARIO = "IVA recaudado por Amazon:";
 
-        /// <summary>Amazon recauda el impuesto de esta línea (TaxCollection.Model = MarketplaceFacilitator).</summary>
+        /// <summary>Amazon recauda el impuesto de esta línea: TaxCollection.Model = MarketplaceFacilitator o LowValueGoods.</summary>
         internal static bool LoRecaudaAmazon(OrderItem linea)
         {
-            // Model es un enum en la librería (MarketplaceFacilitator, LowValueGoods): la comparación por enum ya no depende de mayúsculas.
-            return linea?.TaxCollection?.Model == TaxCollection.ModelEnum.MarketplaceFacilitator;
+            // Model es un enum en la librería (FikaAmazonAPI 1.9.23: TaxCollection.ModelEnum solo tiene MarketplaceFacilitator y
+            // LowValueGoods). Carlos 03/12/26: LowValueGoods (envíos de poco valor en que Amazon también recauda) se trata IGUAL
+            // que el facilitador: el prepago y las líneas sin ese impuesto.
+            TaxCollection.ModelEnum? modelo = linea?.TaxCollection?.Model;
+            return modelo == TaxCollection.ModelEnum.MarketplaceFacilitator || modelo == TaxCollection.ModelEnum.LowValueGoods;
         }
 
         /// <summary>ItemTax + ShippingTax − ShippingDiscountTax − PromotionDiscountTax de la línea si lo recauda Amazon; si no, 0.

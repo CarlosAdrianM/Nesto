@@ -19,7 +19,8 @@ namespace CanalesExternosTests
     {
         private static OrderItem Linea(string sku, int cantidad, string precio, string impuesto = null, string portes = null,
             string impuestoPortes = null, bool facilitador = false, string divisa = "EUR",
-            string descuentoPortes = null, string impuestoDescuentoPortes = null, string impuestoPromocion = null)
+            string descuentoPortes = null, string impuestoDescuentoPortes = null, string impuestoPromocion = null,
+            TaxCollection.ModelEnum modelo = TaxCollection.ModelEnum.MarketplaceFacilitator)
         {
             Money M(string importe) => importe == null ? null : new Money { Amount = importe, CurrencyCode = divisa };
             var linea = new OrderItem(
@@ -37,7 +38,7 @@ namespace CanalesExternosTests
                 promotionDiscountTax: M(impuestoPromocion));
             if (facilitador)
             {
-                linea.TaxCollection = new TaxCollection(TaxCollection.ModelEnum.MarketplaceFacilitator, TaxCollection.ResponsiblePartyEnum.AmazonServicesInc);
+                linea.TaxCollection = new TaxCollection(modelo, TaxCollection.ResponsiblePartyEnum.AmazonServicesInc);
             }
             return linea;
         }
@@ -163,6 +164,46 @@ namespace CanalesExternosTests
             };
 
             Assert.AreEqual(4.46M, ReglaImpuestoRecaudadoAmazon.ImpuestoRecaudado(lineas));
+        }
+
+        // ---------- LowValueGoods igual que el facilitador (Carlos 03/12/26) ----------
+
+        [TestMethod]
+        public void LowValueGoods_SeTrataIgualQueElFacilitador()
+        {
+            var linea = Linea("12345", 1, "15.31", "2.55", "4.49", "0.75", facilitador: true, divisa: "GBP", modelo: TaxCollection.ModelEnum.LowValueGoods);
+
+            Assert.IsTrue(ReglaImpuestoRecaudadoAmazon.LoRecaudaAmazon(linea));
+            Assert.AreEqual(3.30M, ReglaImpuestoRecaudadoAmazon.ImpuestoRecaudado(new List<OrderItem> { linea }));
+            Assert.AreEqual(12.76M, ReglaImpuestoRecaudadoAmazon.PrecioProducto(linea));
+            Assert.AreEqual(3.74M, ReglaImpuestoRecaudadoAmazon.PrecioPortes(linea));
+        }
+
+        [TestMethod]
+        public void LowValueGoods_TransformarLineas_BaseSinElImpuesto()
+        {
+            var lineas = CrearCanal().TransformarLineas(
+                new List<OrderItem> { Linea("17404", 1, "59.57", "4.46", facilitador: true, modelo: TaxCollection.ModelEnum.LowValueGoods) }, "ALG", "G21", "EUR");
+
+            Assert.AreEqual(45.55M, lineas.Single().PrecioUnitario);
+        }
+
+        [TestMethod]
+        public void TodosLosModelosDeLaLibreria_LosRecaudaAmazon()
+        {
+            // Si una versión nueva de FikaAmazonAPI trae otro modelo, que esta prueba obligue a decidir qué se hace con él
+            foreach (TaxCollection.ModelEnum modelo in System.Enum.GetValues(typeof(TaxCollection.ModelEnum)))
+            {
+                Assert.IsTrue(ReglaImpuestoRecaudadoAmazon.LoRecaudaAmazon(Linea("1", 1, "1.00", facilitador: true, modelo: modelo)), modelo.ToString());
+            }
+            Assert.AreEqual(2, System.Enum.GetValues(typeof(TaxCollection.ModelEnum)).Length);
+        }
+
+        [TestMethod]
+        public void SinTaxCollection_NoLoRecaudaAmazon()
+        {
+            Assert.IsFalse(ReglaImpuestoRecaudadoAmazon.LoRecaudaAmazon(Linea("1", 1, "1.00")));
+            Assert.IsFalse(ReglaImpuestoRecaudadoAmazon.LoRecaudaAmazon(null));
         }
 
         // ---------- Prepago y comentario del pedido ----------
