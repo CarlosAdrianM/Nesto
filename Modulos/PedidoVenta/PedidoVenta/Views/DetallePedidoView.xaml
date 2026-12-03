@@ -848,13 +848,28 @@
                                     ToolTip="Seleccione el CCC para el recibo bancario. Auto-selecciona según forma de pago."/>
                             </StackPanel>
                             <TextBlock></TextBlock>
-                            <TextBox Text="{Binding pedido.iva}" IsReadOnly="True">
-                                <i:Interaction.Triggers>
-                                    <i:EventTrigger EventName="MouseDoubleClick" >
-                                        <i:InvokeCommandAction Command="{Binding cmdCambiarIva}" />
-                                    </i:EventTrigger>
-                                </i:Interaction.Triggers>
-                            </TextBox>
+                            <!-- Carlos 03/12/26: el IVA del pedido con su etiqueta y la ayuda del doble clic (cmdCambiarIva alterna entre el
+                                 IVA original y ninguno); sin IVA se lee «(sin IVA)» en vez de una caja en blanco. El comportamiento no cambia. -->
+                            <DockPanel ToolTip="Doble clic para quitar o volver a poner el IVA del pedido">
+                                <TextBlock DockPanel.Dock="Left" Text="IVA:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBox IsReadOnly="True" Cursor="Hand">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="Text" Value="{Binding pedido.iva, Mode=OneWay, TargetNullValue='(sin IVA)'}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding pedido.iva}" Value="">
+                                                    <Setter Property="Text" Value="(sin IVA)"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                    <i:Interaction.Triggers>
+                                        <i:EventTrigger EventName="MouseDoubleClick" >
+                                            <i:InvokeCommandAction Command="{Binding cmdCambiarIva}" />
+                                        </i:EventTrigger>
+                                    </i:Interaction.Triggers>
+                                </TextBox>
+                            </DockPanel>
                             <TextBlock></TextBlock>
                             <Grid>
                                 <Grid.RowDefinitions>
