@@ -35,6 +35,12 @@ namespace Nesto.Modulos.CanalesExternos
         // Solo lo informa Amazon; en el resto de canales queda a false y el badge no se pinta.
         public bool EsPedidoEmpresa { get; set; }
 
+        // Caso 932434 (Carlos 03/12/26): OrderTotal de Amazon en la divisa del pedido y el cambio con el que se hizo el prepago.
+        // Con ellos GetLineas recalcula el prepago sin el impuesto que recauda Amazon (ReglaImpuestoRecaudadoAmazon) siempre
+        // desde el total original, para que llamarlo dos veces no reste dos veces. Solo los informa Amazon.
+        internal decimal? TotalPedidoDivisa { get; set; }
+        internal decimal CambioDivisasPedido { get; set; } = 1;
+
         // Nesto#434: estado de la factura subida a Amazon. Con INPC (solo estas propiedades)
         // para que la columna del grid se refresque al subir sin recargar la lista.
         private string _numeroFactura;

@@ -273,6 +273,15 @@ WPF control for customer selection with:
   de siempre (`InterpretarRespuestaError`), con su texto.
 - Tests: PedidoVentaTests (`PrepagoAutomaticoTests`), CanalesExternosTests (`CanalExternoPedidosPrestashopTiendasTests`).
 
+### Amazon: impuesto que recauda Amazon fuera del prepago (caso 932434, novedad 1545, Carlos 03/12/26)
+- En las líneas con `TaxCollection.Model = MarketplaceFacilitator` (Suiza, Reino Unido a veces) Amazon cobra y remite el impuesto del
+  destino: `ItemPrice`/`ShippingPrice` y el `OrderTotal` lo llevan, pero no nos lo paga. `ReglaImpuestoRecaudadoAmazon` (CanalesExternos):
+  impuesto = suma en esas líneas de `ItemTax + ShippingTax − ShippingDiscountTax − PromotionDiscountTax` (la librería no trae GiftWrapTax).
+- `GetLineas` ajusta el prepago a `ROUND((OrderTotal − impuesto) × cambio, 2)` con el total y el cambio guardados en `TransformarPedido`
+  (`PedidoCanalExterno.TotalPedidoDivisa`/`CambioDivisasPedido`; idempotente) y añade «IVA recaudado por Amazon: X DIV (no forma parte del
+  prepago)» al comentario. `TransformarLineas` calcula esas líneas sobre el importe sin el impuesto. Sin facilitador, todo como antes.
+- No se cambia el IVA del pedido ni se ponen textos fiscales: eso lo hace Administración a mano. Tests: `ReglaImpuestoRecaudadoAmazonTests`.
+
 ### Selector de clientes sin resultados y alta desde el pedido nuevo (sugerencia 1538, 01/12/26)
 - `SelectorClienteViewModel`: sin resultados (lista vacía o error de la búsqueda) → `TextoNoEncontrado` («No se ha encontrado ningún
   cliente con «X».») y se vacían los `FiltrosPuestos` (la «píldora» parecía un cliente elegido). Indicador `cargando` en todo

@@ -185,6 +185,9 @@ namespace Nesto.Modulos.CanalesExternos
                 }
                 pedidoExterno.Almacen = order.FulfillmentChannel == FulfillmentChannelEnum.AFN ? ALMACEN_AMAZON : ALMACEN_NV;
                 pedidoExterno.EsPedidoEmpresa = order.IsBusinessOrder == true;
+                // Caso 932434: para quitar del prepago el impuesto que recauda Amazon cuando se lean las líneas (GetLineas)
+                pedidoExterno.TotalPedidoDivisa = order.OrderTotal == null ? (decimal?)null : Convert.ToDecimal(order.OrderTotal.Amount);
+                pedidoExterno.CambioDivisasPedido = CambioDivisas;
 
                 PrepagoDTO prepago = new PrepagoDTO
                 {
@@ -287,7 +290,8 @@ namespace Nesto.Modulos.CanalesExternos
                     {
                         porcentajeIva = PORCENTAJE_IVA_GENERAL;
                     }
-                    decimal baseImponible = Math.Round(Convert.ToDecimal(orderItem.ItemPrice?.Amount) / porcentajeIva * CambioDivisas, 2, MidpointRounding.AwayFromZero);
+                    // Caso 932434: si Amazon recauda el impuesto de la línea (facilitador), la base sale de ItemPrice − ItemTax
+                    decimal baseImponible = Math.Round(ReglaImpuestoRecaudadoAmazon.PrecioProducto(orderItem) / porcentajeIva * CambioDivisas, 2, MidpointRounding.AwayFromZero);
                     short cantidad = ProcesarCantidad(orderItem);
                     LineaPedidoVentaDTO lineaNesto = new LineaPedidoVentaDTO
                     {
@@ -318,7 +322,7 @@ namespace Nesto.Modulos.CanalesExternos
 
                     if (Convert.ToDecimal(orderItem.ShippingPrice?.Amount) != 0)
                     {
-                        decimal baseImponiblePortes = Math.Round(Convert.ToDecimal(orderItem.ShippingPrice.Amount) / porcentajeIva * CambioDivisas, 2, MidpointRounding.AwayFromZero);
+                        decimal baseImponiblePortes = Math.Round(ReglaImpuestoRecaudadoAmazon.PrecioPortes(orderItem) / porcentajeIva * CambioDivisas, 2, MidpointRounding.AwayFromZero);
                         LineaPedidoVentaDTO lineaPortes = new LineaPedidoVentaDTO
                         {
                             almacen = almacen,
@@ -342,7 +346,7 @@ namespace Nesto.Modulos.CanalesExternos
 
                     if (Convert.ToDecimal(orderItem.ShippingDiscount?.Amount) != 0)
                     {
-                        decimal baseImponibleDescuentoPortes = Math.Round(Convert.ToDecimal(orderItem.ShippingDiscount.Amount) / porcentajeIva * CambioDivisas, 2, MidpointRounding.AwayFromZero);
+                        decimal baseImponibleDescuentoPortes = Math.Round(ReglaImpuestoRecaudadoAmazon.DescuentoPortes(orderItem) / porcentajeIva * CambioDivisas, 2, MidpointRounding.AwayFromZero);
                         LineaPedidoVentaDTO lineaDescuentoPortes = new LineaPedidoVentaDTO
                         {
                             almacen = almacen,
@@ -466,11 +470,13 @@ namespace Nesto.Modulos.CanalesExternos
         public async Task<ICollection<LineaPedidoVentaDTO>> GetLineas(PedidoCanalExterno pedido)
         {
             ObservableCollection<LineaPedidoVentaDTO> lineas;
+            List<OrderItem> lineasAmazon;
+            string divisa;
             try
             {
-                List<OrderItem> lineasAmazon = await AmazonApiOrdersService.CargarLineas(pedido.PedidoCanalId);
+                lineasAmazon = await AmazonApiOrdersService.CargarLineas(pedido.PedidoCanalId);
                 var lineaDivisa = lineasAmazon.Where(l => l.ItemPrice != null).FirstOrDefault();
-                var divisa = lineaDivisa is null ? Constantes.Empresas.MONEDA_CONTABILIDAD : lineaDivisa.ItemPrice.CurrencyCode;
+                divisa = lineaDivisa is null ? Constantes.Empresas.MONEDA_CONTABILIDAD : lineaDivisa.ItemPrice.CurrencyCode;
                 lineas = TransformarLineas(lineasAmazon, pedido.Almacen, pedido.Pedido.iva, divisa);
             }
             catch (Exception ex)
@@ -479,6 +485,8 @@ namespace Nesto.Modulos.CanalesExternos
             }
             // Novedades 548: fuera del try para que el aviso se vea tal cual y no como error genérico
             ComprobarQueTieneLineas(lineas, pedido.PedidoCanalId);
+            // Caso 932434 (Carlos 03/12/26): el prepago sin el impuesto que recauda Amazon, y una línea informativa en el comentario
+            ReglaImpuestoRecaudadoAmazon.AplicarAlPedido(pedido, lineasAmazon, divisa);
             return lineas.ToList();
         }
 
