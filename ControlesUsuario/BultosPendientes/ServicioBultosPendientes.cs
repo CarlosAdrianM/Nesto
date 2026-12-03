@@ -82,16 +82,20 @@ namespace ControlesUsuario.BultosPendientes
 
         private readonly IConfiguracion _configuracion;
         private readonly IServicioAutenticacion _autenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public ServicioBultosPendientes(IConfiguracion configuracion, IServicioAutenticacion autenticacion)
+        public ServicioBultosPendientes(IConfiguracion configuracion, IServicioAutenticacion autenticacion, IClienteApiFactory clienteApiFactory = null)
         {
             _configuracion = configuracion;
             _autenticacion = autenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
 
         private async Task<HttpClient> Cliente()
         {
-            var client = new HttpClient { BaseAddress = new Uri(_configuracion.servidorAPI) };
+            // Nesto#639: de la fábrica común (token, reintentos de los GET y aviso de bloqueos); sin ella (tests), a mano como antes
+            var client = _clienteApiFactory != null ? _clienteApiFactory.Crear() : new HttpClient();
+            client.BaseAddress = new Uri(_configuracion.servidorAPI);
             if (!await _autenticacion.ConfigurarAutorizacion(client))
             {
                 client.Dispose();
