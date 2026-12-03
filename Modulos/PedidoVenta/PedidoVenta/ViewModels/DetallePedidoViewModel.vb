@@ -33,7 +33,13 @@ Public Class DetallePedidoViewModel
     ' Nesto#490 (4C.5, tramo 3a): el contenedor solo servía para abrir el pedido de origen de la nota de entrega
     Private ReadOnly abridorPedidos As IAbridorPedidos
 
+    ' El IVA que devuelve el doble clic (OnCambiarIva) a un pedido sin IVA. Carlos 03/12/26: en un pedido nuevo se quedaba siempre en
+    ' «G21» aunque la ficha del contacto tuviera otro (R52…) y, con el IVA "" o con espacios, no se podía volver a poner. Ahora es el
+    ' primero no vacío de: el IVA del pedido al cargarlo, el de la dirección de entrega/contacto (la fuente del pedido nuevo) y el
+    ' de por defecto (CalcularIvaOriginal).
     Private ivaOriginal As String
+    ''' <summary>El IVA del pedido tal como se cargó (Nothing si venía vacío o es nuevo): manda sobre el de la ficha.</summary>
+    Private _ivaPedidoAlCargar As String
 
     Private Const IVA_POR_DEFECTO = "G21"
     Private Const EMPRESA_POR_DEFECTO = "1"
@@ -307,6 +313,10 @@ Public Class DetallePedidoViewModel
         End Get
         Set(value As DireccionesEntregaCliente)
             If SetProperty(_direccionEntregaSeleccionada, value) Then
+                ' Carlos 03/12/26: el IVA del doble clic sigue al contacto si el pedido no traía IVA al cargarlo (o es nuevo)
+                If pedido IsNot Nothing AndAlso value IsNot Nothing Then
+                    ivaOriginal = CalcularIvaOriginal(_ivaPedidoAlCargar, value.iva)
+                End If
                 ' Carlos 20/11/24: Logs deshabilitados - Ahora el SelectorCCC maneja el CCC
                 ' LOG: Detectar cambios de dirección de entrega
                 'Dim cccAnterior As String = If(IsNothing(pedido), "NULL", If(String.IsNullOrEmpty(pedido.ccc), "EMPTY", pedido.ccc))
@@ -1573,9 +1583,42 @@ Public Class DetallePedidoViewModel
         If IsNothing(pedido) Then
             Return
         End If
-        pedido.iva = IIf(IsNothing(pedido.iva), ivaOriginal, Nothing)
+        pedido.iva = If(String.IsNullOrWhiteSpace(pedido.iva), CalcularIvaOriginal(ivaOriginal, Nothing), Nothing)
         OnPropertyChanged(NameOf(pedido))
     End Sub
+
+    ''' <summary>El IVA que pone el doble clic: el primero no vacío (sin espacios) de los dos o, si no, el de por defecto (G21).</summary>
+    Friend Shared Function CalcularIvaOriginal(ivaPedido As String, ivaContacto As String) As String
+        For Each candidato As String In {ivaPedido, ivaContacto}
+            If Not String.IsNullOrWhiteSpace(candidato) Then
+                Return candidato.Trim()
+            End If
+        Next
+        Return IVA_POR_DEFECTO
+    End Function
+
+    ''' <summary>Apunta el IVA del pedido al cargarlo (o Nothing en uno nuevo) y calcula con él el del doble clic.</summary>
+    Private Sub RecordarIvaOriginal(ivaPedidoAlCargar As String, ivaContacto As String)
+        _ivaPedidoAlCargar = If(String.IsNullOrWhiteSpace(ivaPedidoAlCargar), Nothing, ivaPedidoAlCargar.Trim())
+        ivaOriginal = CalcularIvaOriginal(_ivaPedidoAlCargar, ivaContacto)
+    End Sub
+
+    ''' <summary>El IVA de la dirección de entrega elegida, solo si es la del contacto del pedido (al cargar puede quedar la del anterior).</summary>
+    Private Function IvaDireccionDelPedido() As String
+        Dim direccion As DireccionesEntregaCliente = DireccionEntregaSeleccionada
+        If direccion Is Nothing OrElse pedido Is Nothing OrElse
+            Not String.Equals(direccion.contacto?.Trim(), pedido.contacto?.Trim(), StringComparison.OrdinalIgnoreCase) Then
+            Return Nothing
+        End If
+        Return direccion.iva
+    End Function
+
+    ''' <summary>Para los tests: el IVA que pondría ahora el doble clic en un pedido sin IVA.</summary>
+    Friend ReadOnly Property IvaDelDobleClic As String
+        Get
+            Return CalcularIvaOriginal(ivaOriginal, Nothing)
+        End Get
+    End Property
 
     Private _cmdCargarPedido As RelayCommand(Of ResumenPedido)
     Public Property cmdCargarPedido As RelayCommand(Of ResumenPedido)
@@ -1614,7 +1657,8 @@ Public Class DetallePedidoViewModel
                     ListaEnlacesSeguimiento = New List(Of EnvioAgenciaDTO)()
                     RecogerProducto = False
                     If Not IsNothing(pedido) Then
-                        ivaOriginal = IVA_POR_DEFECTO
+                        ' El de la ficha llega al elegir la dirección de entrega (DireccionEntregaSeleccionada)
+                        RecordarIvaOriginal(Nothing, Nothing)
                         CobroTarjetaImporte = 0
                     End If
 
@@ -1651,7 +1695,7 @@ Public Class DetallePedidoViewModel
                     ListaEnlacesSeguimiento = Await servicio.CargarEnlacesSeguimiento(resumen.empresa, resumen.numero)
                     RecogerProducto = TieneEtiquetaRecogida(ListaEnlacesSeguimiento)
                     If Not IsNothing(pedido) Then
-                        ivaOriginal = IIf(IsNothing(pedido.iva), IVA_POR_DEFECTO, pedido.iva)
+                        RecordarIvaOriginal(pedido.iva, IvaDireccionDelPedido())
                         CobroTarjetaImporte = pedido.Total
                     End If
                 End If

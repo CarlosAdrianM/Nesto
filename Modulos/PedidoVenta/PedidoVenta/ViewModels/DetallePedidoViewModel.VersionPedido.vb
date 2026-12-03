@@ -86,7 +86,8 @@ Partial Public Class DetallePedidoViewModel
         _fotoAlCargar = FusionCambiosPedido.ClonarPedido(guardado)
         pedido = New PedidoVentaWrapper(guardado)
         _snapshotPedidoGuardado = guardado.CrearSnapshot()
-        ivaOriginal = If(String.IsNullOrEmpty(pedido.iva), IVA_POR_DEFECTO, pedido.iva)
+        ' Solo el IVA del doble clic: pedido.iva no se toca (ni se le quitan los espacios), así que no hay falso «el pedido ha cambiado»
+        RecordarIvaOriginal(pedido.iva, IvaDireccionDelPedido())
         CobroTarjetaImporte = pedido.Total
         If idSeleccionada > 0 Then
             lineaActual = pedido.Lineas.FirstOrDefault(Function(l) l.id = idSeleccionada)

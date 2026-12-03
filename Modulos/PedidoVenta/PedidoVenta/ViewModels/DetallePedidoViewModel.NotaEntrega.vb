@@ -547,7 +547,7 @@ Partial Public Class DetallePedidoViewModel
             fechaEntrega = Date.Today
             ListaEnlacesSeguimiento = New List(Of EnvioAgenciaDTO)()
             RecogerProducto = False
-            ivaOriginal = IVA_POR_DEFECTO
+            RecordarIvaOriginal(Nothing, pedido.iva) ' nota nueva: el IVA que acaba de copiar de la ficha (o del pedido anterior)
             CobroTarjetaImporte = 0
 
             Dim linea As New LineaPedidoVentaWrapper() With {

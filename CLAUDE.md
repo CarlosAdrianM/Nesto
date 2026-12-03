@@ -492,6 +492,14 @@ WPF control for customer selection with:
   1/41223/»): sin datos, como con cualquier respuesta que no sea 200. Al tener contacto se pregunta. Tests: PedidoVentaTests
   `ContactoCobroTarjetaDetalleTests` y `ContactoCobroTarjetaServicioTests`.
 
+### Detalle del pedido: el doble clic del IVA devuelve el IVA de verdad (Carlos 03/12/26)
+- `cmdCambiarIva` quita el IVA y, otra vez, pone `ivaOriginal` = `CalcularIvaOriginal`: el primero no vacío (con Trim) del IVA del
+  pedido al cargarlo (`_ivaPedidoAlCargar`), el de la dirección de entrega/contacto (`DireccionEntregaSeleccionada.iva`, la fuente del
+  pedido nuevo; al cargar, solo si es la del contacto del pedido) y G21. Se recalcula al cambiar la dirección (manda el del pedido si
+  lo traía). Antes: pedido nuevo siempre G21 aunque la ficha dijera R52, y con "" o espacios no se podía volver a poner (miraba IsNothing).
+- `pedido.iva` no se toca al cargar ni tras guardar (`AdoptarPedidoGuardadoSiLoHay`): sin falso «el pedido ha cambiado» (la foto y la
+  fusión comparan con Trim). Tests: PedidoVentaTests `IvaDobleClicDetalleTests`.
+
 ### Agencias › Incidentados: «Cambiar decisión…» también aquí (Carlos 03/12/26)
 - Caso: David apuntó «Reenviar» en cinco incidentados sin la devolución solicitada (no salían en Devueltos) y Aida no podía deshacerlo.
 - Botón «Cambiar decisión…» en la franja «Cuando llegue:» y en el menú contextual de la rejilla (`CambiarDecisionIncidentadoCommand`,
