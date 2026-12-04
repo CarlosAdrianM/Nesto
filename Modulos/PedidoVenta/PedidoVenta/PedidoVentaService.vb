@@ -220,6 +220,7 @@ Public Class PedidoVentaService
                             pedido.tieneFechasFuturas = avisos?.tieneFechasFuturas ' Nesto#588
                             If Not String.IsNullOrWhiteSpace(avisos?.Version) Then
                                 pedido.Version = avisos.Version ' Nesto#642: para seguir guardando sin recargar
+                                pedido.UltimaModificacion = avisos.UltimaModificacion ' Carlos 04/12/26: la de esa versión
                             End If
                             pedido.GuardadoEnServidor = PedidoGuardadoValido(avisos?.Pedido, pedido.numero) ' Nesto#642 (ampliación)
                             If avisos?.Avisos IsNot Nothing Then
@@ -1412,6 +1413,22 @@ Public Class PedidoVentaService
     End Function
 
     ''' <summary>Nesto#642 (NestoAPI#873): la «Version» del cuerpo del POST (el pedido creado), o Nothing.</summary>
+    ''' <summary>Carlos 04/12/26: «UltimaModificacion» del cuerpo del POST (Nothing si no viene o no se entiende).</summary>
+    Friend Shared Function LeerUltimaModificacion(cuerpo As String) As Date?
+        If String.IsNullOrWhiteSpace(cuerpo) Then
+            Return Nothing
+        End If
+        Try
+            Dim valor = TryCast(JToken.Parse(cuerpo), JObject)?("UltimaModificacion")
+            If valor Is Nothing OrElse valor.Type <> JTokenType.Date Then
+                Return Nothing
+            End If
+            Return valor.Value(Of Date)()
+        Catch
+            Return Nothing
+        End Try
+    End Function
+
     Friend Shared Function LeerVersion(cuerpo As String) As String
         If String.IsNullOrWhiteSpace(cuerpo) Then
             Return Nothing
@@ -1521,6 +1538,7 @@ Public Class PedidoVentaService
                     Dim cuerpoCreado As String = Await response.Content.ReadAsStringAsync()
                     pedido.tieneFechasFuturas = LeerTieneFechasFuturas(cuerpoCreado) ' Nesto#588
                     pedido.Version = LeerVersion(cuerpoCreado) ' Nesto#642: para poder modificarlo sin recargar
+                    pedido.UltimaModificacion = LeerUltimaModificacion(cuerpoCreado) ' Carlos 04/12/26
                     ' El número del pedido viene en el Location header
                     Dim pathNumeroPedido = response.Headers.Location.LocalPath
                     Dim numeroPedidoStr = pathNumeroPedido.Substring(pathNumeroPedido.LastIndexOf("/") + 1)

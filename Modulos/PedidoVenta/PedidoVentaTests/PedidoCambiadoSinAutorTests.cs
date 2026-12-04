@@ -102,7 +102,8 @@ namespace PedidoVentaTests
         {
             string texto = DetallePedidoViewModel.TextoBandaConAutoria("h1", new List<int>(), "Javier", JAVIER, "h2", new List<int>(), null, HOY, true);
 
-            Assert.AreEqual("Este pedido ha cambiado en el servidor, pero no consta quién: el último cambio con nombre (Javier, el 27/11/2026 a las 12:56) " +
+            // Carlos 04/12/26: sin el nombre (antes «(Javier, el 27/11/2026 a las 12:56)»): un nombre en la banda se lee como «ha sido él»
+            Assert.AreEqual("Este pedido ha cambiado en el servidor, pero no consta quién: el último cambio con nombre " +
                 "ya lo tenía usted. Puede ser un proceso automático, como un intento de facturar que no ha salido. Recárguelo antes de guardar.", texto);
         }
 
@@ -111,7 +112,8 @@ namespace PedidoVentaTests
         {
             string texto = DetallePedidoViewModel.TextoBandaConAutoria("h1", new List<int>(), "Carlos", HOY.AddHours(17).AddMinutes(10), "h1", new List<int>(), null, HOY, true);
 
-            StringAssert.Contains(texto, "no consta quién: el último cambio con nombre (Carlos, a las 17:10)");
+            StringAssert.Contains(texto, "no consta quién: el último cambio con nombre ya lo tenía usted");
+            Assert.IsFalse(texto.Contains("Carlos"), texto);
             StringAssert.Contains(texto, "No ha cambiado nada de lo que usted edita");
         }
 

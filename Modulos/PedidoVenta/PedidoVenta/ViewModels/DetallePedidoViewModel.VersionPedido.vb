@@ -331,8 +331,15 @@ Partial Public Class DetallePedidoViewModel
         Dim yaIncluida As Boolean = AutoriaYaIncluida(usuario, fecha) ' Nesto#658
         TextoPedidoCambiadoPorOtro = TextoBandaConAutoria(_huellaContenido, PickingsConocidos(), usuario, fecha, huellaNueva, pickingsNuevos, motivo,
                                                           Ahora.Invoke().Date, yaIncluida)
+        Dim deUstedMismo As Boolean = Not yaIncluida AndAlso EsUsuarioPropio(usuario, configuracion?.usuario) AndAlso
+            Not EsCambioSoloDePicking(_huellaContenido, huellaNueva)
+        If deUstedMismo Then
+            TextoPedidoCambiadoPorOtro = TextoBandaUstedMismo(fecha, Ahora.Invoke().Date) ' Carlos 04/12/26
+        End If
         If yaIncluida Then
             _usuarioQueLoCambio = Nothing ' Nesto#658: quien sale no es quien lo ha cambiado
+        ElseIf deUstedMismo Then
+            _usuarioQueLoCambio = "Usted mismo (desde otra ventana)"
         ElseIf Not String.IsNullOrWhiteSpace(usuario) Then
             _usuarioQueLoCambio = usuario.Trim()
         ElseIf EsCambioSoloDePicking(_huellaContenido, huellaNueva) Then
@@ -627,6 +634,7 @@ Partial Public Class DetallePedidoViewModel
                 Dim despues As VersionPedidoModel = Await LeerVersionSinFallarAsync(empresa, numero)
                 If despues IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(despues.Version) Then
                     pedido.Model.Version = despues.Version
+                    pedido.Model.UltimaModificacion = despues.Fecha ' Carlos 04/12/26: el último con nombre de esa versión
                     _versionConocidaDesde = momento ' Nesto#658
                     RecordarHuella(despues.HuellaContenido, despues.Pickings) ' Carlos 26/11/26
                 End If
@@ -739,21 +747,54 @@ Partial Public Class DetallePedidoViewModel
 
     ''' <summary>Si quien da la API (usuario y hora) ya estaba en la versión que tiene la pantalla: entonces no se le atribuye.</summary>
     Friend Function AutoriaYaIncluida(usuario As String, fecha As Date?) As Boolean
-        Return AutoriaAnteriorALaVersion(fecha, _versionConocidaDesde) OrElse
+        Return AutoriaYaEnLaVersion(fecha, pedido?.Model?.UltimaModificacion) OrElse
+            AutoriaAnteriorALaVersion(fecha, _versionConocidaDesde) OrElse
             EsElGuardadoPropio(usuario, fecha, configuracion?.usuario, _guardadoPropioDesde, _guardadoPropioHasta)
     End Function
 
+    ''' <summary>Margen al comparar dos horas del servidor (redondeos al viajar en JSON).</summary>
+    Friend Const SEGUNDOS_MARGEN_AUTORIA As Integer = 1
+
     ''' <summary>
-    ''' La banda sin atribuir el cambio: «Este pedido ha cambiado en el servidor, pero no consta quién: el último cambio con nombre
-    ''' (Javier, el 27/11/2026 a las 12:56) ya lo tenía usted. …». Con la misma huella, que no ha cambiado nada de lo que edita.
+    ''' Carlos 04/12/26 («Carlos ha modificado este pedido» al volver de una reunión sin haber tocado nada): la versión cambia con
+    ''' cualquier escritura (picking, procedimientos, jobs…), pero quién y cuándo solo con las que los ponen. La API da, con la versión,
+    ''' el último cambio con nombre que ya incluye (<see cref="PedidoVentaDTO.UltimaModificacion"/>, hora del SERVIDOR: sin depender del
+    ''' reloj de este PC). Si el que da ahora no es posterior, es el mismo que ya se tenía: no se atribuye a nadie.
+    ''' </summary>
+    Friend Shared Function AutoriaYaEnLaVersion(fecha As Date?, ultimaModificacionConocida As Date?) As Boolean
+        Return fecha.HasValue AndAlso ultimaModificacionConocida.HasValue AndAlso
+            fecha.Value <= ultimaModificacionConocida.Value.AddSeconds(SEGUNDOS_MARGEN_AUTORIA)
+    End Function
+
+    ''' <summary>Si es el usuario de esta sesión (sin dominio).</summary>
+    Friend Shared Function EsUsuarioPropio(usuario As String, usuarioPropio As String) As Boolean
+        Return Not String.IsNullOrWhiteSpace(usuario) AndAlso Not String.IsNullOrWhiteSpace(usuarioPropio) AndAlso
+            String.Equals(SinDominio(usuario), SinDominio(usuarioPropio), StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>
+    ''' Carlos 04/12/26: al propio usuario nunca «Carlos ha modificado este pedido»: si el cambio con nombre es suyo y posterior a lo
+    ''' que tiene la pantalla, es de otra ventana u otra acción suya.
+    ''' </summary>
+    Friend Shared Function TextoBandaUstedMismo(fecha As Date?, hoy As Date) As String
+        Dim cuando As String = String.Empty
+        If fecha.HasValue AndAlso fecha.Value > Date.MinValue Then
+            cuando = If(fecha.Value.Date = hoy.Date,
+                        $" a las {fecha.Value:HH\:mm}",
+                        $" el {fecha.Value:dd\/MM\/yyyy} a las {fecha.Value:HH\:mm}")
+        End If
+        Return $"Usted mismo ha modificado este pedido{cuando} desde otra ventana o con otra acción. Recárguelo antes de guardar."
+    End Function
+
+    ''' <summary>
+    ''' La banda sin atribuir el cambio: «Este pedido ha cambiado en el servidor, pero no consta quién: el último cambio con nombre ya
+    ''' lo tenía usted. …». Con la misma huella, que no ha cambiado nada de lo que edita. Carlos 04/12/26: SIN el nombre del último
+    ''' cambio con nombre (antes «(Javier, el 27/11/2026 a las 12:56)»): un nombre en la banda se lee como «ha sido él».
     ''' </summary>
     Friend Shared Function TextoBandaSinAutor(usuario As String, fecha As Date?, hoy As Date, contenidoIgual As Boolean) As String
         Dim texto As String = "Este pedido ha cambiado en el servidor, pero no consta quién"
         If Not String.IsNullOrWhiteSpace(usuario) AndAlso fecha.HasValue Then
-            Dim cuando As String = If(fecha.Value.Date = hoy.Date,
-                                      $"a las {fecha.Value:HH\:mm}",
-                                      $"el {fecha.Value:dd\/MM\/yyyy} a las {fecha.Value:HH\:mm}")
-            texto &= $": el último cambio con nombre ({usuario.Trim()}, {cuando}) ya lo tenía usted"
+            texto &= ": el último cambio con nombre ya lo tenía usted"
         End If
         texto &= ". Puede ser un proceso automático, como un intento de facturar que no ha salido."
         If contenidoIgual Then

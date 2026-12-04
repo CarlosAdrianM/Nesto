@@ -176,6 +176,14 @@ Public Class PedidoVentaDTO
     ''' No cuenta como cambio sin guardar (no está en Equals).</summary>
     <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
     Public Property Version As String
+    ''' <summary>
+    ''' Carlos 04/12/26 (NestoAPI, aditivo): la fecha del último cambio CON NOMBRE que ya incluye <see cref="Version"/>, en la hora del
+    ''' servidor. La traen el GET y las respuestas de crear y modificar; va en el PUT para que el 409 no atribuya a nadie un cambio sin
+    ''' autor (picking, procedimientos, jobs). La banda de «pedido cambiado» la usa igual. Nothing = API antigua (como antes). No cuenta
+    ''' como cambio sin guardar.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property UltimaModificacion As Date?
     ''' <summary>Nesto#642 (NestoAPI#873, ampliación): el pedido tal como ha quedado en el servidor tras el último PUT o POST
     ''' («?devolverPedido=true»: con los Nº de orden de las líneas nuevas y su versión). Lo pone el servicio; no viaja.</summary>
     <Newtonsoft.Json.JsonIgnore>

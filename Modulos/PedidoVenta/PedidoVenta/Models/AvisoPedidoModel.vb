@@ -12,6 +12,8 @@ Public Class RespuestaModificacionPedidoModel
     Public Property Version As String
     ''' <summary>Nesto#642 (NestoAPI#873, ampliación): con «?devolverPedido=true», el pedido tal como ha quedado (Nothing si no).</summary>
     Public Property Pedido As Nesto.Models.PedidoVentaDTO
+    ''' <summary>Carlos 04/12/26: el último cambio con nombre del pedido tal como ha quedado (Nothing = la API no lo manda).</summary>
+    Public Property UltimaModificacion As Date?
 End Class
 
 ''' <summary>Nesto#642 (NestoAPI#873): GET api/PedidosVenta/{empresa}/{numero}/Version: la versión de ahora y quién lo tocó el último.</summary>
