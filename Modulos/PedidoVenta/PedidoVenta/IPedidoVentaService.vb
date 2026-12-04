@@ -59,6 +59,11 @@ Public Interface IPedidoVentaService
     Function LeerPendienteDocumento(empresa As String, cliente As String, documento As String) As Task(Of Decimal)
     ''' <summary>NestoAPI#582: pone la fecha de entrega a una nota de entrega (y le quita el aviso de «sin fecha»).</summary>
     Function PonerFechaEntregaNota(empresa As String, nota As Integer, fechaEntrega As Date) As Task
+    ''' <summary>
+    ''' Sugerencia 1608: POST api/PedidosVenta/{empresa}/{nota}/EntregarAhora. Da por entregada hoy una nota de entrega sin picking (se
+    ''' entrega en mano): fecha de hoy y proceso de la nota en un paso. Si la API no puede, lanza con su motivo.
+    ''' </summary>
+    Function EntregarNotaAhora(empresa As String, nota As Integer) As Task
     ''' <summary>Nesto#552: las líneas pendientes de entregar de todos los almacenes (filtros opcionales).</summary>
     Function LeerPendientesEntregar(empresa As String, almacen As String, producto As String, vendedor As String) As Task(Of List(Of LineaPendienteEntregar))
     ''' <summary>Nesto#552: las mismas líneas en Excel (.xlsx), generado por la API.</summary>

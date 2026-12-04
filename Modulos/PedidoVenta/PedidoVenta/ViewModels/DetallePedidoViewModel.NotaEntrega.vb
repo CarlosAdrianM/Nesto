@@ -44,6 +44,8 @@ Partial Public Class DetallePedidoViewModel
     Public Property ImprimirNotaCommand As AsyncRelayCommand
     Public Property VerNotaCommand As AsyncRelayCommand
     Public Property EtiquetasRecogidaCommand As AsyncRelayCommand
+    ''' <summary>Sugerencia 1608: «Entregar ahora» una nota de entrega que se da en mano.</summary>
+    Public Property EntregarNotaAhoraCommand As AsyncRelayCommand
 
     Private Sub InicializarNotaEntrega()
         EsGrupoQuePuedeCrearNotas = PuedeCrearNotas(configuracion)
@@ -56,6 +58,7 @@ Partial Public Class DetallePedidoViewModel
         ImprimirNotaCommand = New AsyncRelayCommand(AddressOf ImprimirNotaAsync, Function() PuedeImprimirNota)
         VerNotaCommand = New AsyncRelayCommand(AddressOf VerNotaAsync, Function() PuedeImprimirNota)
         EtiquetasRecogidaCommand = New AsyncRelayCommand(AddressOf ImprimirEtiquetasRecogidaAsync, Function() PuedeImprimirEtiquetasRecogida)
+        EntregarNotaAhoraCommand = New AsyncRelayCommand(AddressOf EntregarNotaAhoraAsync, Function() PuedeEntregarNotaAhora)
     End Sub
 
 #Region "Casilla «Nota de entrega»"
@@ -329,6 +332,8 @@ Partial Public Class DetallePedidoViewModel
         ImprimirNotaCommand?.NotifyCanExecuteChanged()
         VerNotaCommand?.NotifyCanExecuteChanged()
         EtiquetasRecogidaCommand?.NotifyCanExecuteChanged()
+        OnPropertyChanged(NameOf(PuedeEntregarNotaAhora)) ' sugerencia 1608
+        EntregarNotaAhoraCommand?.NotifyCanExecuteChanged()
         NotificarCambioAnularRecogida() ' Carlos 20/11/26
         If Not EsNotaRecogida AndAlso _mostrarSelectorFacturaOriginal Then
             MostrarSelectorFacturaOriginal = False
@@ -400,11 +405,23 @@ Partial Public Class DetallePedidoViewModel
         If Not dialogService.ShowConfirmationAnswer("Imprimir nota", $"¿Desea imprimir la {NombreNota} {numero} directamente en la impresora (2 copias)?") Then
             Return
         End If
+        Dim errorImpresion As String = Await ImprimirNotaSinPreguntarAsync(empresa, numero).ConfigureAwait(True)
+        If errorImpresion Is Nothing Then
+            dialogService.ShowNotification($"Nota {numero} enviada a la impresora")
+        Else
+            dialogService.ShowError(errorImpresion)
+        End If
+    End Function
+
+    ''' <summary>
+    ''' El núcleo de «Imprimir nota», sin preguntar: pide el PDF a la API e imprime 2 copias en la bandeja Middle. Lo usan «Imprimir
+    ''' nota» y «Entregar ahora» (sugerencia 1608). Devuelve Nothing si ha ido bien o la frase del error.
+    ''' </summary>
+    Private Async Function ImprimirNotaSinPreguntarAsync(empresa As String, numero As Integer) As Task(Of String)
         Try
             Dim bytesPdf As Byte() = Await servicio.CargarDocumentoNotaEntrega(empresa, numero).ConfigureAwait(True)
             If bytesPdf Is Nothing OrElse bytesPdf.Length = 0 Then
-                dialogService.ShowError($"No se ha podido obtener el documento de la nota {numero}.")
-                Return
+                Return $"No se ha podido obtener el documento de la nota {numero}."
             End If
             Dim nota As New NotaEntregaCreadaDTO With {
                 .Empresa = empresa,
@@ -418,14 +435,73 @@ Partial Public Class DetallePedidoViewModel
             }
             Dim resultado As ResultadoImpresion = Await ServicioImpresion.ImprimirNotasEntrega({nota}).ConfigureAwait(True)
             If resultado IsNot Nothing AndAlso resultado.TieneErrores Then
-                dialogService.ShowError($"No se ha podido imprimir la nota: {resultado.Errores.First().MensajeError}")
-            Else
-                dialogService.ShowNotification($"Nota {numero} enviada a la impresora")
+                Return $"No se ha podido imprimir la nota: {resultado.Errores.First().MensajeError}"
             End If
+            Return Nothing
         Catch ex As Exception
             Dim mensajeError As String = If(ex.InnerException Is Nothing, ex.Message, ex.InnerException.Message)
-            dialogService.ShowError($"No se ha podido imprimir la nota: {mensajeError}")
+            Return $"No se ha podido imprimir la nota: {mensajeError}"
         End Try
+    End Function
+
+    ' --- Entregar ahora (sugerencia 1608) ---
+
+    ''' <summary>
+    ''' Sugerencia 1608 (incidencia 1607, Carlos 04/12/26): una nota de ENTREGA grabada con líneas en curso y ninguna con picking se
+    ''' puede dar por entregada ahora (se entrega en mano en la tienda), para los grupos que facturan. La API comprueba lo demás (envío
+    ''' grabado, reparto propio) y dice el motivo si no se puede.
+    ''' </summary>
+    Public ReadOnly Property PuedeEntregarNotaAhora As Boolean
+        Get
+            Return EsNotaEntrega AndAlso Not EsNotaRecogida AndAlso pedido IsNot Nothing AndAlso pedido.numero <> 0 AndAlso
+                EsGrupoQuePuedeFacturar AndAlso HayQueEntregarNotaAhora(pedido.Model?.Lineas)
+        End Get
+    End Property
+
+    ''' <summary>Alguna línea en curso y ninguna en curso con picking (el picking, del modelo: el del wrapper no se rellena).</summary>
+    Friend Shared Function HayQueEntregarNotaAhora(lineas As IEnumerable(Of LineaPedidoVentaDTO)) As Boolean
+        If lineas Is Nothing Then
+            Return False
+        End If
+        Dim enCurso As List(Of LineaPedidoVentaDTO) = lineas.Where(Function(l) l IsNot Nothing AndAlso
+            l.estado = Constantes.LineasPedido.ESTADO_LINEA_EN_CURSO).ToList()
+        Return enCurso.Any() AndAlso enCurso.All(Function(l) l.picking = 0)
+    End Function
+
+    ''' <summary>
+    ''' «Entregar ahora»: una confirmación, POST api/PedidosVenta/{empresa}/{nota}/EntregarAhora (fecha de hoy y proceso de la nota en
+    ''' un paso), la impresión de la nota (como «Imprimir nota», sin volver a preguntar) y la recarga del pedido. Si la impresión falla,
+    ''' la nota ya está entregada y se dice.
+    ''' </summary>
+    Friend Async Function EntregarNotaAhoraAsync() As Task
+        If Not PuedeEntregarNotaAhora Then
+            Return
+        End If
+        If Not Await VerificarYGuardarCambiosPendientes() Then
+            Return
+        End If
+        Dim empresa As String = pedido.empresa
+        Dim numero As Integer = pedido.numero
+        If Not dialogService.ShowConfirmationAnswer("Entregar ahora",
+                $"Se va a dar por entregada la nota {numero}: se da de baja del stock lo que ya estaba facturado. ¿Continuar?") Then
+            Return
+        End If
+        Try
+            Await servicio.EntregarNotaAhora(empresa, numero).ConfigureAwait(True)
+        Catch ex As Exception
+            Dim mensajeError As String = If(ex.InnerException Is Nothing, ex.Message, ex.InnerException.Message)
+            dialogService.ShowError($"No se ha podido dar por entregada la nota {numero}: {mensajeError}")
+            Return
+        End Try
+
+        Dim errorImpresion As String = Await ImprimirNotaSinPreguntarAsync(empresa, numero).ConfigureAwait(True)
+        If errorImpresion Is Nothing Then
+            dialogService.ShowNotification($"Nota {numero} entregada y enviada a la impresora")
+        Else
+            dialogService.ShowError($"La nota {numero} ha quedado entregada. {errorImpresion}" & vbCrLf &
+                "Puede imprimirla luego con «Imprimir nota».")
+        End If
+        cmdCargarPedido?.Execute(New ResumenPedido With {.empresa = empresa, .numero = numero})
     End Function
 
     ''' <summary>Abre el PDF de la nota en pantalla (como los demás PDF del detalle).</summary>

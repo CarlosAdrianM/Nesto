@@ -1179,6 +1179,16 @@ Public Class PedidoVentaService
         End Using
     End Function
 
+    Public Async Function EntregarNotaAhora(empresa As String, nota As Integer) As Task Implements IPedidoVentaService.EntregarNotaAhora
+        Using client As HttpClient = _clienteApiFactory.Crear()
+            Dim content As HttpContent = New StringContent(String.Empty, Encoding.UTF8, "application/json")
+            Dim response As HttpResponseMessage = Await client.PostAsync($"PedidosVenta/{empresa?.Trim()}/{nota}/EntregarAhora", content)
+            If Not response.IsSuccessStatusCode Then
+                Throw New Exception(HttpErrorHelper.ParsearErrorHttp(Await response.Content.ReadAsStringAsync()))
+            End If
+        End Using
+    End Function
+
     Public Function CrearFacturaVenta(empresa As String, numeroPedido As Integer) As Task(Of CrearFacturaResponseDTO) Implements IPedidoVentaService.CrearFacturaVenta
         Return CrearFacturaVenta(empresa, numeroPedido, Nothing)
     End Function

@@ -208,6 +208,10 @@
                                                     ToolTip="Abrir en pantalla el documento de la nota, con su código de barras"/>
                                             <Button Content="Imprimir nota" Padding="6,1" Margin="0,0,5,0" Command="{Binding ImprimirNotaCommand}"
                                                     ToolTip="Imprimir 2 copias del documento de la nota, con su código de barras"/>
+                                            <!-- Sugerencia 1608: la nota que se da en mano (tienda), sin picking: fecha de hoy, se procesa y se imprime -->
+                                            <Button Content="Entregar ahora" Padding="6,1" Margin="0,0,5,0" Command="{Binding EntregarNotaAhoraCommand}"
+                                                    Visibility="{Binding PuedeEntregarNotaAhora, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                    ToolTip="Dar por entregada hoy la nota (se entrega en mano): se da de baja del stock lo ya facturado y se imprime la nota"/>
                                             <Button Content="Etiquetas de recogida" Padding="6,1" Command="{Binding EtiquetasRecogidaCommand}"
                                                     Visibility="{Binding PuedeImprimirEtiquetasRecogida, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                     ToolTip="Imprimir por la Zebra una etiqueta por bulto para pegar en lo que se recoge"/>
