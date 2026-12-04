@@ -11,7 +11,8 @@
              xmlns:models="clr-namespace:Nesto.Models;assembly=Models"
              xmlns:converters="clr-namespace:ControlesUsuario.Converters;assembly=ControlesUsuario"
              xmlns:globos="clr-namespace:ControlesUsuario.Globos;assembly=ControlesUsuario"
-             xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit" d:DataContext="{d:DesignInstance Type=local:DetallePedidoViewModel}"
+             xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib" d:DataContext="{d:DesignInstance Type=local:DetallePedidoViewModel}"
              mc:Ignorable="d"
              d:DesignHeight="300" d:DesignWidth="300">
 
@@ -1049,6 +1050,25 @@
                                         </Style>
                                     </DataGridTextColumn.EditingElementStyle>
                                 </DataGridTextColumn>
+                                <!-- Carlos 04/12/26: la fecha real del cobro (Prepagos.FechaCobro, #860), con la que se contabiliza al facturar.
+                                     Siempre visible; se cambia solo en los puestos a mano y sin facturar (PuedeCambiarFechaCobro), para poner la
+                                     del banco y que cuadre al conciliar. El nuevo nace con la de hoy. Nunca posterior a hoy (la API da 400). -->
+                                <DataGridTemplateColumn Header="Fecha cobro" Width="Auto" MinWidth="95" SortMemberPath="FechaCobro">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding FechaCobro, StringFormat=dd/MM/yyyy}" VerticalAlignment="Center" Margin="2,0"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <DatePicker SelectedDate="{Binding FechaCobro, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                        IsEnabled="{Binding PuedeCambiarFechaCobro, Mode=OneWay}"
+                                                        DisplayDateStart="2000-01-01"
+                                                        DisplayDateEnd="{Binding Source={x:Static sys:DateTime.Today}}"
+                                                        VerticalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Factura" Binding="{Binding Factura}" IsReadOnly="True" Width="*"/>
                                 <DataGridTextColumn Header="Origen" Binding="{Binding TextoOrigen, Mode=OneWay}" IsReadOnly="True" Width="Auto"/>
                             </DataGrid.Columns>

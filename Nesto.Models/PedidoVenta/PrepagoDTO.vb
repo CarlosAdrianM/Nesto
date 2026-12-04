@@ -19,6 +19,25 @@
     ''' </summary>
     Public Property Origen As String
 
+    ''' <summary>
+    ''' NestoAPI#860 (Carlos 04/12/26, en el Detalle del pedido): el día real del cobro (Prepagos.FechaCobro), con el que se contabiliza al
+    ''' facturar. Nothing = sin fecha (al contabilizar, la de la factura). Se reenvía tal cual en el PUT: la API no lo cambia si es el mismo
+    ''' día. Solo se puede cambiar en los puestos a mano y sin facturar (<see cref="PuedeCambiarFechaCobro"/>); nunca posterior a hoy (400).
+    ''' </summary>
+    Public Property FechaCobro As Date?
+
+    ''' <summary>
+    ''' Carlos 04/12/26: la fecha de cobro solo se toca en un prepago puesto a mano (las transferencias que apunta Aida, para que cuadre con
+    ''' el banco al conciliar) y sin facturar. Los automáticos traen la del banco y los facturados ya están contabilizados (la API rechaza
+    ''' con 400 que se cambie la de unos u otros).
+    ''' </summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public ReadOnly Property PuedeCambiarFechaCobro As Boolean
+        Get
+            Return Not EsAutomatico AndAlso String.IsNullOrWhiteSpace(Factura)
+        End Get
+    End Property
+
     ''' <summary>Los orígenes que la API conoce (OrigenesPrepago.TODOS); uno desconocido la API lo trata como puesto a mano.</summary>
     Public Shared ReadOnly OrigenesAutomaticos As String() = {"APP", "ENLACE_TPV", "PAGO_PLAZOS", ORIGEN_CANAL_EXTERNO}
 

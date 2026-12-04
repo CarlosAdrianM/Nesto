@@ -537,10 +537,15 @@ Public Class PedidoVentaWrapper
     ''' nace con el concepto «por TRN pedido NNNNNN» y la cuenta 57200013; si es otra cosa, se cambia.
     ''' Solo rellena lo que venga vacío. El concepto es lo que identifica el prepago al guardar (la API
     ''' actualiza el que tenga el mismo concepto), así que si ya hay otro con ese texto se numera.
+    ''' Carlos 04/12/26: el prepago nuevo a mano nace con la fecha de cobro de hoy, que se puede cambiar antes de guardar (la del banco).
     ''' </summary>
-    Public Shared Sub RellenarPrepagoPorDefecto(prepago As PrepagoDTO, numeroPedido As Integer, prepagos As IEnumerable(Of PrepagoDTO))
+    Public Shared Sub RellenarPrepagoPorDefecto(prepago As PrepagoDTO, numeroPedido As Integer, prepagos As IEnumerable(Of PrepagoDTO),
+                                                Optional hoy As Date? = Nothing)
         If IsNothing(prepago) Then
             Return
+        End If
+        If Not prepago.FechaCobro.HasValue AndAlso prepago.PuedeCambiarFechaCobro Then
+            prepago.FechaCobro = If(hoy, Date.Today).Date
         End If
         If String.IsNullOrWhiteSpace(prepago.CuentaContable) Then
             prepago.CuentaContable = Global.Nesto.Infrastructure.Shared.Constantes.Cuentas.CAIXABANK

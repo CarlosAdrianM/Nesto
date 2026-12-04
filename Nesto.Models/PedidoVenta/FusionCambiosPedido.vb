@@ -321,7 +321,7 @@ Public Module FusionCambiosPedido
         For Each nuevo In mios.Where(Function(m) Not deFoto.Any(Function(f) clave(f) = clave(m)))
             If Not servidor.Prepagos.Any(Function(s) s.Factura Is Nothing AndAlso clave(s) = clave(nuevo)) Then
                 servidor.Prepagos.Add(New PrepagoDTO With {.Importe = nuevo.Importe, .CuentaContable = nuevo.CuentaContable,
-                    .ConceptoAdicional = nuevo.ConceptoAdicional, .Pedido = servidor.numero, .Origen = nuevo.Origen})
+                    .ConceptoAdicional = nuevo.ConceptoAdicional, .Pedido = servidor.numero, .Origen = nuevo.Origen, .FechaCobro = nuevo.FechaCobro})
                 resultado.CambiosAplicados += 1
             End If
         Next
@@ -339,6 +339,7 @@ Public Module FusionCambiosPedido
                 End If
                 Continue For
             End If
+            FusionarFechaCobro(k, antes, enMio, enServidor, resultado)
             If enMio.Importe = antes.Importe Then
                 Continue For
             End If
@@ -353,6 +354,29 @@ Public Module FusionCambiosPedido
                     .AplicarLoDeUsted = Sub() suyo.Importe = nuevoImporte})
             End If
         Next
+    End Sub
+
+    ''' <summary>
+    ''' Carlos 04/12/26: la fecha de cobro de un prepago a mano que el usuario ha cambiado, como el importe: si el otro no la ha tocado (o
+    ''' ha puesto la misma), se lleva la del usuario; si ha puesto otra, conflicto. Solo el día cuenta.
+    ''' </summary>
+    Private Sub FusionarFechaCobro(k As String, antes As PrepagoDTO, enMio As PrepagoDTO, enServidor As PrepagoDTO, resultado As ResultadoFusionPedido)
+        Dim dia As Func(Of Date?, Date?) = Function(f) If(f.HasValue, f.Value.Date, CType(Nothing, Date?))
+        Dim fechaAntes = dia(antes.FechaCobro), fechaMia = dia(enMio.FechaCobro), fechaSuya = dia(enServidor.FechaCobro)
+        If Nullable.Equals(fechaMia, fechaAntes) Then
+            Return
+        End If
+        If Nullable.Equals(fechaSuya, fechaAntes) OrElse Nullable.Equals(fechaSuya, fechaMia) Then
+            enServidor.FechaCobro = fechaMia
+            resultado.CambiosAplicados += 1
+        Else
+            Dim suyo = enServidor
+            resultado.Conflictos.Add(New ConflictoPedido With {
+                .Tipo = TipoConflictoPedido.Prepago, .Etiqueta = $"la fecha de cobro del prepago «{k}»",
+                .ValorUsted = If(fechaMia.HasValue, fechaMia.Value.ToString("dd/MM/yyyy"), "(sin fecha)"),
+                .ValorOtro = If(fechaSuya.HasValue, fechaSuya.Value.ToString("dd/MM/yyyy"), "(sin fecha)"),
+                .AplicarLoDeUsted = Sub() suyo.FechaCobro = fechaMia})
+        End If
     End Sub
 
     Private Sub FusionarEfectos(foto As PedidoVentaDTO, mio As PedidoVentaDTO, servidor As PedidoVentaDTO, resultado As ResultadoFusionPedido)
