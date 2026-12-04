@@ -22,7 +22,7 @@ namespace PedidoVentaTests
         private static (ListaPedidosVentaViewModel vm, IServicioNavegacion navegacion) Crear(IServicioAutorizacionesPendientes autorizaciones)
         {
             var servicio = A.Fake<IPedidoVentaService>();
-            A.CallTo(() => servicio.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._))
+            A.CallTo(() => servicio.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._, A<bool>._))
                 .Returns(new ObservableCollection<ResumenPedido> { new ResumenPedido { empresa = "1", numero = 900001, baseImponible = 10M, total = 12.1M } });
             var navegacion = A.Fake<IServicioNavegacion>();
             var vm = new ListaPedidosVentaViewModel(A.Fake<IConfiguracion>(), servicio, new WeakReferenceMessenger(), A.Fake<IServicioDialogos>(), navegacion,

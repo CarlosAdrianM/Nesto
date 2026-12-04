@@ -32,7 +32,7 @@ namespace PedidoVentaTests
 
         private void CargarLista(params ResumenPedido[] pedidos)
         {
-            A.CallTo(() => servicio.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._)).Returns(new ObservableCollection<ResumenPedido>(pedidos));
+            A.CallTo(() => servicio.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._, A<bool>._)).Returns(new ObservableCollection<ResumenPedido>(pedidos));
             vm.cmdCargarListaPedidos.Execute(null);
         }
 

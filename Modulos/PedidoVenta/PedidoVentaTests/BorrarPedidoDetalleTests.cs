@@ -137,7 +137,7 @@ namespace PedidoVentaTests
             var navegacion = A.Fake<IServicioNavegacion>();
             var lista = new ListaPedidosVentaViewModel(A.Fake<IConfiguracion>(), servicioLista, messenger, A.Fake<IServicioDialogos>(), A.Fake<IServicioNavegacion>());
             lista.NavegacionAmbito = navegacion;
-            A.CallTo(() => servicioLista.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._)).Returns(
+            A.CallTo(() => servicioLista.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._, A<bool>._)).Returns(
                 new ObservableCollection<ResumenPedido>(numeros.Select(n => new ResumenPedido { empresa = "1", numero = n, cliente = "1000" + n % 2 })));
             lista.cmdCargarListaPedidos.Execute(null);
             return (lista, navegacion);

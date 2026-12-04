@@ -19,7 +19,7 @@ namespace PedidoVentaTests
             IMessenger messenger = new WeakReferenceMessenger();
             IServicioDialogos dialogService = A.Fake<IServicioDialogos>();
             var pedido = A.Fake<ResumenPedido>();
-            A.CallTo(() => servicio.cargarListaPedidos("", false, false)).Returns(new ObservableCollection<ResumenPedido> { pedido });
+            A.CallTo(() => servicio.cargarListaPedidos("", false, false, false)).Returns(new ObservableCollection<ResumenPedido> { pedido });
             var vm = new ListaPedidosVentaViewModel(configuracion, servicio, messenger, dialogService, A.Fake<IServicioNavegacion>());
 
             vm.cmdCargarListaPedidos.Execute(null);

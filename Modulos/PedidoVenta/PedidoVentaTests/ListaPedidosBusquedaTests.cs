@@ -31,7 +31,7 @@ namespace PedidoVentaTests
         {
             servicio = A.Fake<IPedidoVentaService>();
             dialogos = A.Fake<IServicioDialogos>();
-            A.CallTo(() => servicio.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._)).Returns(new ObservableCollection<ResumenPedido>
+            A.CallTo(() => servicio.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._, A<bool>._)).Returns(new ObservableCollection<ResumenPedido>
             {
                 new ResumenPedido { empresa = "1", numero = 930001, cliente = "10001", nombre = "PELUQUERÍA LOLA" },
                 new ResumenPedido { empresa = "1", numero = 930002, cliente = "10002", nombre = "ESTÉTICA ANA" }
