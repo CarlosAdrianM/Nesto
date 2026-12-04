@@ -40,7 +40,7 @@ Public Class PedidoVentaService
         _clienteApiFactory = clienteApiFactory
     End Sub
 
-    Private Async Function cargarListaPedidos(vendedor As String, verTodosLosVendedores As Boolean, mostrarPresupuestos As Boolean) As Task(Of ObservableCollection(Of ResumenPedido)) Implements IPedidoVentaService.cargarListaPedidos
+    Private Async Function cargarListaPedidos(vendedor As String, verTodosLosVendedores As Boolean, mostrarPresupuestos As Boolean, Optional soloMiCartera As Boolean = False) As Task(Of ObservableCollection(Of ResumenPedido)) Implements IPedidoVentaService.cargarListaPedidos
 
         Using client As HttpClient = _clienteApiFactory.Crear()
             Dim response As HttpResponseMessage
@@ -52,12 +52,7 @@ Public Class PedidoVentaService
             End If
 
             Try
-                Dim urlConsulta As String = "PedidosVenta"
-                urlConsulta += "?vendedor=" + vendedorConsulta
-
-                If mostrarPresupuestos Then
-                    urlConsulta += "&estado=-3"
-                End If
+                Dim urlConsulta As String = UrlListaPedidos(vendedorConsulta, mostrarPresupuestos, soloMiCartera)
 
                 response = Await client.GetAsync(urlConsulta)
 
@@ -74,6 +69,21 @@ Public Class PedidoVentaService
             Return listaPedidos
 
         End Using
+    End Function
+
+    ''' <summary>
+    ''' La URL de la lista de pedidos. Sugerencia 1606: «soloCartera=true» solo si se marca «Solo mi cartera»; sin marcar, la URL de
+    ''' siempre (la API no lo nota).
+    ''' </summary>
+    Friend Shared Function UrlListaPedidos(vendedor As String, mostrarPresupuestos As Boolean, soloMiCartera As Boolean) As String
+        Dim urlConsulta As String = "PedidosVenta?vendedor=" + vendedor
+        If mostrarPresupuestos Then
+            urlConsulta += "&estado=-3"
+        End If
+        If soloMiCartera Then
+            urlConsulta += "&soloCartera=true"
+        End If
+        Return urlConsulta
     End Function
     Public Async Function cargarPedido(empresa As String, numero As Integer) As Task(Of PedidoVentaDTO) Implements IPedidoVentaService.cargarPedido
         Using client As HttpClient = _clienteApiFactory.Crear()

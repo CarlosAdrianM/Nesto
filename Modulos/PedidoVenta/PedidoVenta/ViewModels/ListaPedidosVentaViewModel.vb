@@ -382,6 +382,28 @@ Public Class ListaPedidosVentaViewModel
         End Set
     End Property
 
+    ''' <summary>
+    ''' Sugerencia 1606 (Paloma, Carlos 04/12/26): desde el 02/12/26 la lista trae también los pedidos que CREÓ el usuario aunque el
+    ''' vendedor sea otro. Marcada, la API no los añade (soloCartera=true) y se vuelve a pedir la lista, como «Mostrar Presupuestos».
+    ''' Por defecto desmarcada (como siempre). No se guarda: las otras casillas tampoco. No cambia permisos ni la búsqueda.
+    ''' </summary>
+    Private _mostrarSoloMiCartera As Boolean = False
+    Public Property mostrarSoloMiCartera As Boolean
+        Get
+            Return _mostrarSoloMiCartera
+        End Get
+        Set(value As Boolean)
+            If value <> _mostrarSoloMiCartera Then
+                Dim unused = SetProperty(_mostrarSoloMiCartera, value)
+                ListaPedidos.ListaOriginal = Nothing
+                mostrarSoloPendientes = False
+                mostrarSoloPicking = False
+                mostrarSoloRetenidos = False
+                cmdCargarListaPedidos.Execute(Nothing)
+            End If
+        End Set
+    End Property
+
     Private _mostrarSoloPendientes As Boolean = False
     Public Property mostrarSoloPendientes As Boolean
         Get
@@ -741,7 +763,7 @@ Public Class ListaPedidosVentaViewModel
                     vendedor = String.Empty
                 End If
             End If
-            ListaPedidos.ListaOriginal = New ObservableCollection(Of IFiltrableItem)(Await servicio.cargarListaPedidos(vendedor, verTodosLosVendedores, mostrarPresupuestos))
+            ListaPedidos.ListaOriginal = New ObservableCollection(Of IFiltrableItem)(Await servicio.cargarListaPedidos(vendedor, verTodosLosVendedores, mostrarPresupuestos, mostrarSoloMiCartera))
         Catch ex As Exception
             dialogService.ShowError(ex.Message)
         Finally

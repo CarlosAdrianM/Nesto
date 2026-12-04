@@ -186,6 +186,9 @@
             <CheckBox Grid.Row="6" IsChecked="{Binding mostrarSoloPicking}">Mostrar Sólo Picking</CheckBox>
             <!-- Sugerencia 1184: solo los pedidos retenidos (NestoAPI#698) -->
             <CheckBox Grid.Row="7" IsChecked="{Binding mostrarSoloRetenidos}">Mostrar Sólo Retenidos</CheckBox>
+            <!-- Sugerencia 1606: sin los pedidos que solo salen por haberlos creado usted (los de su cartera, como antes del 02/12/26) -->
+            <CheckBox Grid.Row="8" IsChecked="{Binding mostrarSoloMiCartera}"
+                      ToolTip="Quitar de la lista los pedidos de otros vendedores que salen solo porque los creó usted">Solo mi cartera</CheckBox>
 
         </Grid>
         </xctk:BusyIndicator>

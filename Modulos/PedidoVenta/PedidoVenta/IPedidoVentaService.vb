@@ -5,7 +5,8 @@ Imports Nesto.Modulos.PedidoVenta.Models.Rectificativas
 Imports Nesto.Modulos.PedidoVenta.PedidoVentaModel
 
 Public Interface IPedidoVentaService
-    Function cargarListaPedidos(vendedor As String, verTodosLosVendedores As Boolean, mostrarPresupuestos As Boolean) As Task(Of ObservableCollection(Of ResumenPedido))
+    ''' <summary>La lista de pedidos. Sugerencia 1606: con <paramref name="soloMiCartera"/>, sin los que solo salen por haberlos creado el usuario.</summary>
+    Function cargarListaPedidos(vendedor As String, verTodosLosVendedores As Boolean, mostrarPresupuestos As Boolean, Optional soloMiCartera As Boolean = False) As Task(Of ObservableCollection(Of ResumenPedido))
     Function cargarPedido(empresa As String, numero As Integer) As Task(Of PedidoVentaDTO)
     ''' <summary>
     ''' Sugerencia 1557: GET PedidosVenta/Buscar?empresa=&amp;texto= (número de cliente, trozo del nombre o teléfono; el alcance lo decide
