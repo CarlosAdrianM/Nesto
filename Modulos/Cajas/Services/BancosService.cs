@@ -615,6 +615,29 @@ namespace Nesto.Modulos.Cajas.Services
             return JsonConvert.DeserializeObject<SubvencionExpedienteDTO>(resultado);
         }
 
+        public async Task<PagoMetaPendienteDTO> LeerPagoMetaPendiente(decimal importe, DateTime fecha, string empresa = null)
+        {
+            using HttpClient client = CrearCliente();
+            client.BaseAddress = new Uri(_configuracion.servidorAPI);
+
+            if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+            {
+                throw new UnauthorizedAccessException("No se pudo configurar la autorización");
+            }
+
+            string urlConsulta = $"Bancos/PagoMetaPendiente?importe={importe.ToString(CultureInfo.InvariantCulture)}" +
+                $"&fecha={fecha:yyyy-MM-dd}" +
+                (string.IsNullOrWhiteSpace(empresa) ? string.Empty : $"&empresa={Uri.EscapeDataString(empresa.Trim())}");
+
+            HttpResponseMessage response = await client.GetAsync(urlConsulta);
+            string resultado = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new ErrorApiCajasException(ErroresApiCajas.Mensaje("No se ha podido buscar la factura de Meta pendiente de pago", resultado));
+            }
+            return JsonConvert.DeserializeObject<PagoMetaPendienteDTO>(resultado);
+        }
+
         public async Task<decimal> SaldoBancoFinal(string entidad, string oficina, string cuenta, DateTime fecha)
         {
             using HttpClient client = CrearCliente();

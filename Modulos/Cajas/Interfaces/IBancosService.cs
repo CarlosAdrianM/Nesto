@@ -28,6 +28,8 @@ namespace Nesto.Modulos.Cajas.Interfaces
         Task<ExtractoProveedorDTO> PagoPendienteUnico(string proveedor, decimal importe); // devuelve nº orden de ExtractoProveedor
         /// <summary>GET api/Bancos/SubvencionExpediente: datos para contabilizar el cobro de una subvención de curso de la Comunidad de Madrid.</summary>
         Task<SubvencionExpedienteDTO> LeerSubvencionExpediente(string empresa, string expediente, decimal importe);
+        /// <summary>GET api/Bancos/PagoMetaPendiente: la factura de Meta pendiente de ese importe cerca de esa fecha (solo lectura).</summary>
+        Task<PagoMetaPendienteDTO> LeerPagoMetaPendiente(decimal importe, DateTime fecha, string empresa = null);
 
         // Cuando exista un servicio de extracto de proveedor hay que mover estos
         Task<List<ExtractoProveedorDTO>> LeerExtractoProveedorAsiento(string empresa, int asiento);

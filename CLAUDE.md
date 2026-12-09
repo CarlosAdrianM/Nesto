@@ -593,6 +593,16 @@ WPF control for customer selection with:
   no está en ella. La ficha e inscritos de abajo son los mismos para las dos.
 - Tests: ClienteTests `EventosPestanasEnCursoPasadosTests`.
 
+### Cuadre de banco: «Pago de publicidad de Meta» en PayPal (gemela de NestoAPI `GET api/Bancos/PagoMetaPendiente`, Carlos 09/12/26)
+- `ReglaPagoMeta` (Cajas/Models/ReglasContabilizacion), LA PRIMERA de `BancosViewModel._reglasContabilizacion`. Reconoce SOLO por el texto
+  (sin llamar a la API): un movimiento de banco, ninguno de contabilidad, de PayPal (`ConceptoPropio` «PPA»), cargo (clave «1», importe < 0),
+  no la fila de comisión («17»), con `paypal-ads-ireland1@fb.com` o «Meta Platforms» en los registros de concepto (juntos y sin espacios,
+  sin mayúsculas). `ReglaPaypal` ya no toma ese cargo por la comisión de una venta.
+- Al pulsar, `IBancosService.LeerPagoMetaPendiente(importe, fecha)` y la línea es la de `ReglaPagoProveedor.CrearLineaPago` (extraída, sin
+  cambios): PAGO al proveedor 1252, `N/Pago S/Fra.{FBADS…} - {Documento}`, Liquidado = NumeroOrden, Debe = cargo, contra el banco.
+  Sin factura, dudosa o con la API caída: excepción con el mensaje de usted (la enseña `OnContabilizarApunte`) y nada contabilizado.
+- Tests: CajasTests `ReglaPagoMetaTests` (también orden de reglas y regresión de `ReglaPaypal`/`ReglaPagoProveedor`).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

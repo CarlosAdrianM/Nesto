@@ -108,7 +108,20 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
                 throw new Exception("No hay pagos pendientes de ese proveedor por ese importe");
             }
 
-            var lineas = new List<PreContabilidadDTO>();
+            ReglaContabilizacionResponse response = new()
+            {
+                Lineas = [CrearLineaPago(pagoPendiente, apunteBancario, banco)]
+            };
+
+            return response;
+        }
+
+        /// <summary>
+        /// La línea del pago de una factura de proveedor pendiente, contra el banco. La comparte la regla de Meta
+        /// (<see cref="ReglaPagoMeta"/>, Carlos 09/12/26) para que los dos pagos se contabilicen igual.
+        /// </summary>
+        internal static PreContabilidadDTO CrearLineaPago(ExtractoProveedorDTO pagoPendiente, ApunteBancarioDTO apunteBancario, BancoDTO banco)
+        {
             var linea1 = BancosViewModel.CrearPrecontabilidadDefecto();
             linea1.Diario = "_ConcBanco";
             linea1.TipoApunte = Constantes.TiposApunte.PAGO;
@@ -134,14 +147,7 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
                 linea1.Liquidado = pagoPendiente.Id;
             }
             linea1.Contrapartida = banco.CuentaContable;
-            lineas.Add(linea1);
-
-            ReglaContabilizacionResponse response = new()
-            {
-                Lineas = lineas
-            };
-
-            return response;
+            return linea1;
         }
 
 

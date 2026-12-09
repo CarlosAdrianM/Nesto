@@ -83,6 +83,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
             _reglasContabilizacion =
             [
+                // Carlos 09/12/26: la primera, solo reconoce el cargo de Meta en PayPal por su texto y no llama a la API
+                new ReglaPagoMeta(_bancosService),
                 new ReglaFinanciacionLineaRiesgo(dialogServiceReglas, _recursosHumanosService),
                 new ReglaAdelantosNomina(),
                 new ReglaComisionesBanco(),
@@ -682,6 +684,9 @@ namespace Nesto.Modulos.Cajas.ViewModels
         // reglas se evalúan una vez por selección, en un hilo del pool, y CanExecute lee el resultado.
         private IReglaContabilizacion? _reglaContabilizableSeleccion;
         private int _versionEvaluacionReglas;
+
+        /// <summary>Las reglas en el orden en que se prueban (gana la primera). Para tests.</summary>
+        internal IReadOnlyList<IReglaContabilizacion> ReglasContabilizacion => _reglasContabilizacion;
 
         /// <summary>La evaluación de reglas en curso (o la última). Para tests.</summary>
         internal Task EvaluacionReglasContabilizacion { get; private set; } = Task.CompletedTask;

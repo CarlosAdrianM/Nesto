@@ -77,6 +77,12 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
                 return false;
             }
 
+            // Carlos 09/12/26: el cargo de Meta Ads no es la comisión de ninguna venta: es de ReglaPagoMeta
+            if (apuntesBancarios.Any(ReglaPagoMeta.EsCargoMeta))
+            {
+                return false;
+            }
+
             if (apuntesBancarios.Count() == 1) // es un traspaso automático de Paypal CV a Caixabanl
             {
                 ApunteBancarioDTO apunteBancario = apuntesBancarios.Single();
