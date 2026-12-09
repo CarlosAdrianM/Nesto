@@ -320,11 +320,14 @@ WPF control for customer selection with:
 - Reglas de carrito nuevas, por PREFIJO y sin mirar mayúsculas: `NM-{Id}-…` (oferta N+M de OfertasPermitidas; una fila por aplicación,
   la unidad regalada viene dentro de la cantidad de la línea) y `CLUBP_…` / `CLUBO_…` (portes condonados al 100 % / 50 % por el club
   Platino / Oro). Las filas de valor 0 no cuentan. Cualquier otro código sigue el camino de siempre (`AplicarDescuentoCupon`).
-- LA REGLA (pura) `ReglaOfertasYClubTienda` (CanalesExternos): N+M = la ÚNICA línea de producto en la que una fila vale M unidades enteras
-  (sin IVA o con IVA, 0,01 € por unidad) y quedan unidades de pago; se pasan a regalo con la forma de la plantilla (`PasarUnidadesARegalo`:
+- LA REGLA (pura) `ReglaOfertasYClubTienda` (CanalesExternos): la tienda manda UNA FILA POR UNIDAD REGALADA (pedidos reales, 09/12/26);
+  N+M = la ÚNICA línea de producto en la que CADA fila vale unidades enteras a su unit_price (ya con el reduction_percent de la clienta;
+  sin IVA o con IVA, 0,01 € por unidad), regalo = la suma, y quedan unidades de pago; se pasan a regalo con la forma de la plantilla (`PasarUnidadesARegalo`:
   línea de pago y línea a precio 0 con el mismo `oferta`). Club = `DescuentoLinea` 1 o 0,5 en la línea de portes (62400003) con el texto
   «GASTOS DE TRANSPORTE - CLUB PLATINO (GRATIS)» / «… - CLUB ORO (50 %)», si la regla vale ese porcentaje de los portes. Lo aplicado se resta
-  de total_discounts antes del cheque, el cupón y el reparto de siempre. Lo dudoso (ninguna línea o varias, importes distintos, dos ofertas en
+  de total_discounts antes del cheque, el cupón y el reparto de siempre; si lo que queda es solo el redondeo de PHP (1 céntimo por fila
+  aplicada, `SoloQuedaRedondeo`; club Oro 4,24 en la fila y 4,23 en el total) no se mete un TiCKET de 1 céntimo. El céntimo entre la
+  base de Nesto y la de la tienda (7 × 5,8984 = 41,29 frente a 41,30) no se reparte, como hoy. Lo dudoso (ninguna línea o varias, importes distintos, dos ofertas en
   la misma línea, toda la línea de regalo, club sin portes o con otro importe, dos reglas del club) se importa como antes y deja «REVISAR
   OFERTA N+M: …» o «REVISAR CLUB: …» en los comentarios.
 - Solo con las reglas leídas (`LeerReglasCarritoAsync`: tienda que canjea cheques o cupones y pedido con descuento). Tests:

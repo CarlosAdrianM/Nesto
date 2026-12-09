@@ -609,6 +609,13 @@ namespace Nesto.Modulos.CanalesExternos
                 AplicarOfertasYClub(pedidoSalida, productosTienda.Select(p => p.Linea).ToList(), lineaPortes, ofertasClub);
                 totalDescuentosSinIva -= ofertasClub.DescuentoSinIva;
                 totalDescuentosConIva -= ofertasClub.DescuentoConIva;
+                if (ReglaOfertasYClubTienda.SoloQuedaRedondeo(ofertasClub, totalDescuentosSinIva, totalDescuentosConIva))
+                {
+                    // Lo que queda es el redondeo de PHP entre las filas y el total (club Oro: 4,24 en la fila y 4,23 en el total):
+                    // no es otro descuento, no se mete un TiCKET de 1 céntimo
+                    totalDescuentosSinIva = 0;
+                    totalDescuentosConIva = 0;
+                }
 
                 DecisionChequeRegaloPrestashop cheque = await DecidirChequeRegaloAsync(pedidoSalida, pedidoEntrada);
                 totalDescuentosSinIva -= cheque.DescuentoSinIva;

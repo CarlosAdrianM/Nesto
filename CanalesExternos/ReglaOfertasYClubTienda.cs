@@ -24,12 +24,12 @@ namespace Nesto.Modulos.CanalesExternos
     {
         public int Indice { get; set; }
         public string Producto { get; set; }
-        /// <summary>Unidades de regalo en total (aplicaciones × M).</summary>
+        /// <summary>Unidades de regalo en total (la suma de lo que vale cada fila en unidades de la línea).</summary>
         public int Unidades { get; set; }
         /// <summary>El Id de la oferta en OfertasPermitidas (el de NM-{Id}-…).</summary>
         public int IdOferta { get; set; }
-        /// <summary>Cuántas veces la ha aplicado la tienda (filas de la regla).</summary>
-        public int Aplicaciones { get; set; }
+        /// <summary>Filas de la regla con valor (una por unidad regalada en la tienda de Nueva Visión).</summary>
+        public int Filas { get; set; }
     }
 
     /// <summary>La condonación de los portes por el club de clientas.</summary>
@@ -63,7 +63,7 @@ namespace Nesto.Modulos.CanalesExternos
     /// NestoAPI#877 y NestoAPI#918 (club Oro y Platino, en vigor el 01/01/2027): dos reglas de carrito nuevas de la tienda PrestaShop.
     /// <list type="bullet">
     /// <item><c>NM-{Id}-xxxxxxxxxxxx</c>: oferta N+M de OfertasPermitidas (Id). La unidad regalada viene dentro de la cantidad de la línea
-    /// y el descuento como regla de carrito; una fila por cada aplicación de la oferta (M unidades cada una). Las unidades se pasan a
+    /// y el descuento como regla de carrito, UNA FILA POR UNIDAD REGALADA (equipo de la tienda, 09/12/26). Las unidades se pasan a
     /// regalo con la forma de la plantilla de venta (línea de pago y línea de oferta a precio 0 con el mismo número de oferta).</item>
     /// <item><c>CLUBP_xxxxxxxxxxxx</c> (Platino, 100 % de los portes) y <c>CLUBO_xxxxxxxxxxxx</c> (Oro, 50 %): condonación de los portes.</item>
     /// </list>
@@ -168,7 +168,7 @@ namespace Nesto.Modulos.CanalesExternos
                     Producto = unica.Linea.Producto,
                     Unidades = unica.Unidades,
                     IdOferta = unica.IdOferta,
-                    Aplicaciones = unica.Filas.Count
+                    Filas = unica.Filas.Count
                 });
                 decision.DescuentoSinIva += unica.Filas.Sum(f => f.ValorSinIva);
                 decision.DescuentoConIva += unica.Filas.Sum(f => f.ValorConIva);
@@ -181,19 +181,26 @@ namespace Nesto.Modulos.CanalesExternos
         {
             linea = null;
             unidades = 0;
-            ReglaCarritoPrestashop primera = filas[0];
-            if (filas.Any(f => Math.Abs(f.ValorSinIva - primera.ValorSinIva) > TOLERANCIA && Math.Abs(f.ValorConIva - primera.ValorConIva) > TOLERANCIA))
-            {
-                return "las aplicaciones de la oferta tienen importes distintos (¿se regalan productos distintos?)";
-            }
-            int aplicaciones = filas.Count;
+            // La tienda manda una fila por unidad regalada (equipo de la tienda, 09/12/26), pero se admite una fila de varias: las unidades
+            // son la suma, fila a fila, de lo que vale cada una en unidades enteras de la MISMA línea. Si alguna fila no cuadra con esa
+            // línea (p. ej. un mezclado de familia, que regala de otra referencia), la línea no es candidata.
             var candidatas = new List<(LineaProductoTienda Linea, int Unidades)>();
             foreach (LineaProductoTienda l in productos.Where(l => l.Cantidad >= 2 && l.PrecioSinIva > 0))
             {
-                int m = UnidadesPorAplicacion(l, primera);
-                if (m >= 1 && m * aplicaciones < l.Cantidad)
+                int total = 0;
+                foreach (ReglaCarritoPrestashop fila in filas)
                 {
-                    candidatas.Add((l, m * aplicaciones));
+                    int m = UnidadesPorAplicacion(l, fila);
+                    if (m < 1)
+                    {
+                        total = 0;
+                        break;
+                    }
+                    total += m;
+                }
+                if (total >= 1 && total < l.Cantidad)
+                {
+                    candidatas.Add((l, total));
                 }
             }
             if (candidatas.Count == 0)
@@ -209,7 +216,7 @@ namespace Nesto.Modulos.CanalesExternos
             return null;
         }
 
-        /// <summary>M: cuántas unidades de la línea vale UNA aplicación (sin IVA o con IVA, con la tolerancia por unidad); 0 si no cuadra.</summary>
+        /// <summary>Cuántas unidades de la línea (a su unit_price, ya con el descuento de la clienta) vale UNA fila, sin IVA o con IVA y 1 céntimo por unidad; 0 si no cuadra.</summary>
         private static int UnidadesPorAplicacion(LineaProductoTienda linea, ReglaCarritoPrestashop fila)
         {
             if (fila.ValorSinIva > 0)
@@ -280,6 +287,21 @@ namespace Nesto.Modulos.CanalesExternos
             decision.Portes = new CondonacionPortesClub { Nivel = nivel, Porcentaje = porcentaje, Codigo = regla.Codigo.Trim() };
             decision.DescuentoSinIva += regla.ValorSinIva;
             decision.DescuentoConIva += regla.ValorConIva;
+        }
+
+        /// <summary>
+        /// ¿Lo que queda del descuento de la tienda tras restar lo aplicado aquí es solo el redondeo de PHP (1 céntimo por fila aplicada
+        /// como mucho, sin y con IVA)? Entonces no hay otro descuento que repartir. Sin nada aplicado, false: el camino de siempre.
+        /// </summary>
+        public static bool SoloQuedaRedondeo(DecisionOfertasYClubTienda decision, decimal restoSinIva, decimal restoConIva)
+        {
+            int filas = (decision?.Regalos.Sum(r => r.Filas) ?? 0) + (decision?.Portes != null ? 1 : 0);
+            if (filas == 0)
+            {
+                return false;
+            }
+            decimal tolerancia = TOLERANCIA * filas;
+            return Math.Abs(Redondear(restoSinIva)) <= tolerancia && Math.Abs(Redondear(restoConIva)) <= tolerancia;
         }
 
         /// <summary>El texto de la línea de portes con la condonación del club (cabe en los 50 caracteres del texto).</summary>

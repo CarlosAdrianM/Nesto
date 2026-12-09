@@ -61,7 +61,7 @@ namespace CanalesExternosTests
             Assert.AreEqual(0, regalo.Indice);
             Assert.AreEqual(1, regalo.Unidades);
             Assert.AreEqual(25, regalo.IdOferta);
-            Assert.AreEqual(1, regalo.Aplicaciones);
+            Assert.AreEqual(1, regalo.Filas);
             Assert.AreEqual(10M, d.DescuentoSinIva);
             Assert.AreEqual(12.10M, d.DescuentoConIva);
             Assert.IsFalse(d.Avisos.Any());
@@ -78,7 +78,7 @@ namespace CanalesExternosTests
 
             RegaloOfertaTienda regalo = d.Regalos.Single();
             Assert.AreEqual(2, regalo.Unidades, "6+1 dos veces: 12 de pago y 2 de regalo");
-            Assert.AreEqual(2, regalo.Aplicaciones);
+            Assert.AreEqual(2, regalo.Filas);
             Assert.AreEqual(20M, d.DescuentoSinIva);
         }
 
@@ -100,7 +100,7 @@ namespace CanalesExternosTests
             DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
 
             Assert.AreEqual(1, d.Regalos.Single().Unidades);
-            Assert.AreEqual(1, d.Regalos.Single().Aplicaciones);
+            Assert.AreEqual(1, d.Regalos.Single().Filas);
 
             DecisionOfertasYClubTienda soloCero = ReglaOfertasYClubTienda.Decidir(lineas,
                 new[] { Regla("NM-25-ABCDEFGHIJKL", 0M), Regla("CLUBP_ABCDEFGHIJKL", 0M) }, 5M, 6.05M);
@@ -272,11 +272,23 @@ namespace CanalesExternosTests
             new XElement("unit_price_tax_excl", Importe(sinIva)),
             new XElement("unit_price_tax_incl", Importe(Math.Round(sinIva * 1.21M, 6))));
 
+        /// <summary>Una fila como las de los pedidos reales de la tienda: el unitario ya con el descuento de la clienta (reduction_percent).</summary>
+        private static XElement FilaReal(string producto, int cantidad, decimal productPrice, decimal reduccion, decimal unitarioSinIva, decimal unitarioConIva) => new("order_row",
+            new XElement("product_reference", producto),
+            new XElement("product_name", "Producto " + producto),
+            new XElement("product_quantity", cantidad.ToString(CultureInfo.InvariantCulture)),
+            new XElement("product_price", Importe(productPrice)),
+            new XElement("reduction_percent", reduccion.ToString("0.00", CultureInfo.InvariantCulture)),
+            new XElement("unit_price_tax_excl", Importe(unitarioSinIva)),
+            new XElement("unit_price_tax_incl", Importe(unitarioConIva)));
+
         private static PedidoPrestashop Pedido(decimal portesSinIva, decimal descuentoSinIva, decimal descuentoConIva, params XElement[] filas)
+            => PedidoConPortes(portesSinIva, Math.Round(portesSinIva * 1.21M, 2, MidpointRounding.AwayFromZero), descuentoSinIva, descuentoConIva, filas);
+
+        private static PedidoPrestashop PedidoConPortes(decimal portesSinIva, decimal portesConIva, decimal descuentoSinIva, decimal descuentoConIva, params XElement[] filas)
         {
             decimal productosSinIva = filas.Sum(f => decimal.Parse(f.Element("unit_price_tax_excl").Value, CultureInfo.InvariantCulture)
                 * int.Parse(f.Element("product_quantity").Value, CultureInfo.InvariantCulture));
-            decimal portesConIva = Math.Round(portesSinIva * 1.21M, 2, MidpointRounding.AwayFromZero);
             var pedido = new XElement("order",
                 new XElement("id", "4713"),
                 new XElement("reference", "NMPRUEBA"),
@@ -440,6 +452,120 @@ namespace CanalesExternosTests
                 List<LineaPedidoVentaDTO> lineasSinReglas = (await canal.AnadirLineasAsync(pedido, sinReglas)).ToList();
                 Assert.AreEqual(Foto(lineasAntes), Foto(lineasSinReglas));
             }
+        }
+
+        // ---------- Pedidos reales que ha mandado el equipo de la tienda (09/12/26) ----------
+
+        private static ReglaCarritoPrestashop FilaRegla(string codigo, decimal conIva, decimal sinIva)
+            => new() { Codigo = codigo, Nombre = codigo, ValorConIva = conIva, ValorSinIva = sinIva };
+
+        [TestMethod]
+        public async Task Real_7Mas2_UnaFilaPorUnidadRegalada_7DePagoY2DeRegalo()
+        {
+            // product_price 6,50825, reduction_percent 9,37 → unit_price_tax_excl 5,898427; 9 unidades; 2 filas de 7,14 / 5,90
+            PedidoPrestashop entrada = Pedido(0, 11.80M, 14.28M, FilaReal("37800", 9, 6.50825M, 9.37M, 5.898427M, 7.137097M));
+
+            var (lineas, comentarios) = await Importar(entrada,
+                FilaRegla("NM-25-ABCDEFGHIJKL", 7.14M, 5.90M), FilaRegla("NM-25-MNOPQRSTUVWX", 7.14M, 5.90M));
+
+            Assert.AreEqual(2, lineas.Count);
+            Assert.AreEqual((short)7, lineas[0].Cantidad);
+            Assert.AreEqual(5.8984M, lineas[0].PrecioUnitario, "El precio que el importador pone hoy a la línea (ya con el 9,37 %)");
+            Assert.AreEqual(0M, lineas[0].DescuentoLinea, "Sin más descuento: el de la clienta ya va en el precio, como hoy");
+            Assert.AreEqual((short)2, lineas[1].Cantidad);
+            Assert.AreEqual(0M, lineas[1].PrecioUnitario);
+            Assert.AreEqual(lineas[0].oferta, lineas[1].oferta);
+            Assert.IsNotNull(lineas[0].oferta);
+            Assert.IsFalse(lineas.Any(l => l.Producto == "TiCKET"));
+            Assert.IsFalse(comentarios.Contains("REVISAR"));
+            // 7 × 5,8984 = 41,29 (la tienda: 53,10 − 2 × 5,90 = 41,30). El céntimo no se reparte: como hoy con cualquier descuento
+            Assert.AreEqual(41.29M, BaseTotal(lineas));
+        }
+
+        [TestMethod]
+        public async Task Real_2Mas1_UnaFila_2DePagoY1DeRegalo()
+        {
+            PedidoPrestashop entrada = Pedido(0, 42.85M, 51.85M, FilaReal("41000", 3, 42.85M, 0M, 42.85M, 51.8485M));
+
+            var (lineas, _) = await Importar(entrada, FilaRegla("NM-30-ABCDEFGHIJKL", 51.85M, 42.85M));
+
+            Assert.AreEqual((short)2, lineas[0].Cantidad);
+            Assert.AreEqual((short)1, lineas[1].Cantidad);
+            Assert.AreEqual(0M, lineas[1].PrecioUnitario);
+            Assert.AreEqual(85.70M, BaseTotal(lineas));
+        }
+
+        [TestMethod]
+        public async Task Real_7Mas2_Con10Unidades_8DePagoY2DeRegalo()
+        {
+            PedidoPrestashop entrada = Pedido(0, 11.80M, 14.28M, FilaReal("37800", 10, 6.50825M, 9.37M, 5.898427M, 7.137097M));
+
+            var (lineas, _) = await Importar(entrada,
+                FilaRegla("NM-25-ABCDEFGHIJKL", 7.14M, 5.90M), FilaRegla("NM-25-MNOPQRSTUVWX", 7.14M, 5.90M));
+
+            Assert.AreEqual((short)8, lineas[0].Cantidad);
+            Assert.AreEqual((short)2, lineas[1].Cantidad);
+            Assert.AreEqual(0M, lineas[1].PrecioUnitario);
+        }
+
+        [TestMethod]
+        public async Task Real_ClubPlatino_FreeShippingConLosPortesEnteros_NoEsDudoso()
+        {
+            PedidoPrestashop entrada = PedidoConPortes(7M, 8.47M, 7M, 8.47M, Fila("37800", 1, 100M));
+
+            var (lineas, comentarios) = await Importar(entrada, FilaRegla("CLUBP_ABCDEFGHIJKL", 8.47M, 7.00M));
+
+            LineaPedidoVentaDTO portes = lineas.Single(l => l.Producto == "62400003");
+            Assert.AreEqual(7M, Math.Round(portes.PrecioUnitario, 4));
+            Assert.AreEqual(1M, portes.DescuentoLinea);
+            Assert.IsFalse(lineas.Any(l => l.Producto == "TiCKET"));
+            Assert.IsFalse(comentarios.Contains("REVISAR"));
+            Assert.AreEqual(100M, BaseTotal(lineas));
+        }
+
+        [TestMethod]
+        public async Task Real_ClubOro_TotalConIvaUnCentimoMenos_SinTicketDeUnCentimo()
+        {
+            // Fila 4,24 / 3,50 y total_discounts 4,23 / 3,50: cuadra por value_tax_excl
+            PedidoPrestashop entrada = PedidoConPortes(7M, 8.47M, 3.50M, 4.23M, Fila("37800", 1, 100M));
+
+            var (lineas, comentarios) = await Importar(entrada, FilaRegla("CLUBO_ABCDEFGHIJKL", 4.24M, 3.50M));
+
+            Assert.AreEqual(2, lineas.Count, "El producto y los portes; nada de un TiCKET de 1 céntimo");
+            Assert.AreEqual(0.5M, lineas[1].DescuentoLinea);
+            Assert.AreEqual("GASTOS DE TRANSPORTE - CLUB ORO (50 %)", lineas[1].texto);
+            Assert.AreEqual(0M, lineas[0].DescuentoLinea);
+            Assert.IsFalse(comentarios.Contains("REVISAR"));
+            Assert.AreEqual(103.50M, BaseTotal(lineas));
+        }
+
+        [TestMethod]
+        public async Task Real_ClubConValorCero_SinEfectoNiAviso()
+        {
+            // Portes ya gratis por importe: la fila del club llega a 0
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 100M) },
+                new[] { FilaRegla("CLUBP_ABCDEFGHIJKL", 0M, 0M) }, 0, 0);
+            Assert.IsFalse(d.HayAlgo);
+
+            // Con otro descuento en el pedido (se leen las reglas): el pedido sale como con ese descuento solo, sin aviso
+            var (lineasAntes, comentariosAntes) = await Importar(Pedido(0, 10M, 12.10M, Fila("37800", 1, 100M)), Regla("OTRO", 10M));
+            var (lineas, comentarios) = await Importar(Pedido(0, 10M, 12.10M, Fila("37800", 1, 100M)),
+                Regla("OTRO", 10M), FilaRegla("CLUBO_ABCDEFGHIJKL", 0M, 0M));
+            Assert.AreEqual(Foto(lineasAntes), Foto(lineas));
+            Assert.AreEqual(comentariosAntes, comentarios);
+            Assert.IsFalse(comentarios.Contains("REVISAR"));
+        }
+
+        [TestMethod]
+        public async Task Real_MezcladoDeFamilia_SigueDudoso()
+        {
+            // 6 de A + 1 de B (la más barata, de regalo): la regla vale B, que no deja unidades de pago
+            PedidoPrestashop entrada = Pedido(0, 8M, 9.68M, Fila("37800", 6, 10M), Fila("41000", 1, 8M));
+
+            var (lineas, comentarios) = await Importar(entrada, FilaRegla("NM-40-ABCDEFGHIJKL", 9.68M, 8M));
+
+            Assert.IsFalse(lineas.Any(l => l.PrecioUnitario == 0 && l.oferta != null && l.Producto == "37800"), "No se inventa el regalo");
+            StringAssert.Contains(comentarios, "REVISAR OFERTA N+M: ");
         }
     }
 }
