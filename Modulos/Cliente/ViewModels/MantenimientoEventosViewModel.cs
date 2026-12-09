@@ -683,11 +683,61 @@ namespace Nesto.Modulos.Cliente
             Formatos.FirstOrDefault(f => string.Equals(f.Valor, valor?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? Formatos[0];
         public List<string> FormasPago { get; }
 
+        /// <summary>Todos los eventos leídos (de las dos pestañas).</summary>
         private ObservableCollection<EventoModel> _eventos = new();
         public ObservableCollection<EventoModel> Eventos
         {
             get => _eventos;
-            private set => SetProperty(ref _eventos, value);
+            private set
+            {
+                if (SetProperty(ref _eventos, value ?? new ObservableCollection<EventoModel>()))
+                {
+                    ActualizarEventosVisibles();
+                }
+            }
+        }
+
+        // ---------------- Pestañas «En curso» y «Pasados» (sugerencia 1617) ----------------
+
+        private int _pestanaSeleccionada = ReglasPestanasEventos.PESTANA_EN_CURSO;
+        /// <summary>0 = «En curso» (por defecto), 1 = «Pasados». Ver ReglasPestanasEventos.</summary>
+        public int PestanaSeleccionada
+        {
+            get => _pestanaSeleccionada;
+            set
+            {
+                int pestana = value == ReglasPestanasEventos.PESTANA_PASADOS ? ReglasPestanasEventos.PESTANA_PASADOS : ReglasPestanasEventos.PESTANA_EN_CURSO;
+                if (SetProperty(ref _pestanaSeleccionada, pestana))
+                {
+                    ActualizarEventosVisibles();
+                    // El seleccionado que no está en la pestaña nueva deja de estarlo (la lista no puede enseñarlo).
+                    if (Seleccionado != null && !EventosVisibles.Contains(Seleccionado))
+                    {
+                        Seleccionado = null;
+                    }
+                }
+            }
+        }
+
+        private ObservableCollection<EventoModel> _eventosVisibles = new();
+        /// <summary>Los eventos de la pestaña elegida, en su orden.</summary>
+        public ObservableCollection<EventoModel> EventosVisibles
+        {
+            get => _eventosVisibles;
+            private set => SetProperty(ref _eventosVisibles, value);
+        }
+
+        public string TextoPestanaEnCurso => ReglasPestanasEventos.TextoPestana("En curso",
+            ReglasPestanasEventos.EnCurso(Eventos, Ahora()).Count);
+
+        public string TextoPestanaPasados => ReglasPestanasEventos.TextoPestana("Pasados",
+            ReglasPestanasEventos.Pasados(Eventos, Ahora()).Count);
+
+        private void ActualizarEventosVisibles()
+        {
+            EventosVisibles = new ObservableCollection<EventoModel>(ReglasPestanasEventos.DePestana(Eventos, PestanaSeleccionada, Ahora()));
+            OnPropertyChanged(nameof(TextoPestanaEnCurso));
+            OnPropertyChanged(nameof(TextoPestanaPasados));
         }
 
         private EventoModel _seleccionado;
@@ -696,6 +746,14 @@ namespace Nesto.Modulos.Cliente
             get => _seleccionado;
             set
             {
+                // Un evento elegido desde el código (al recargar o al guardar, p. ej. uno nuevo o con la fecha cambiada) que es
+                // de la otra pestaña: se pasa a esa pestaña antes, para que la lista lo pueda enseñar seleccionado.
+                if (value != null && !ReferenceEquals(value, _seleccionado) && !EventosVisibles.Contains(value) && Eventos.Contains(value))
+                {
+                    _pestanaSeleccionada = ReglasPestanasEventos.Pestana(value, Ahora());
+                    OnPropertyChanged(nameof(PestanaSeleccionada));
+                    ActualizarEventosVisibles();
+                }
                 if (SetProperty(ref _seleccionado, value))
                 {
                     InscribirCommand.NotifyCanExecuteChanged();

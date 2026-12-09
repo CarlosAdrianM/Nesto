@@ -551,6 +551,16 @@ WPF control for customer selection with:
 - Tests: Infrastructure.Tests `RegaloPrimerPedidoTests`, PlantillaVentaTests `RegaloPrimerPedidoPlantillaTests`, PedidoVentaTests
   `RegaloPrimerPedidoDetalleTests`.
 
+### Eventos: pestañas «En curso» y «Pasados» (sugerencia 1617, OK de Carlos 09/12/26)
+- Solo en Nesto, sin cambiar la API: `MantenimientoEventosViewModel` sigue leyendo todos (`LeerEventos(false)`) y los reparte con la regla
+  pura `Models/ReglasPestanasEventos.cs`: pasado = `Fecha.Date < hoy` (el de hoy sigue «En curso» todo el día; el evento solo tiene una
+  fecha, la API no da fecha de fin). «En curso» del más cercano al más lejano, «Pasados» del más reciente al más antiguo. «Activo» (la
+  casilla, que es lo que filtra `soloActivos` en la API) no cuenta: un desactivado sale por su fecha, en gris.
+- `Eventos` = todos; la rejilla enseña `EventosVisibles` según `PestanaSeleccionada` (por defecto 0, «En curso»); cabeceras con el número.
+  Elegir desde el código uno de la otra pestaña (al recargar o al guardar) cambia de pestaña; cambiar de pestaña deja sin seleccionado si
+  no está en ella. La ficha e inscritos de abajo son los mismos para las dos.
+- Tests: ClienteTests `EventosPestanasEnCursoPasadosTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

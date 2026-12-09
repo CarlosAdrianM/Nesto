@@ -52,36 +52,47 @@
                 </StackPanel>
             </DockPanel>
 
-            <DataGrid Grid.Row="2" ItemsSource="{Binding Eventos}" AutoGenerateColumns="False"
-                      SelectedItem="{Binding Seleccionado}" FrozenColumnCount="2"
-                      HorizontalScrollBarVisibility="Auto" MinColumnWidth="40"
-                      CanUserAddRows="False" IsReadOnly="True" SelectionMode="Single">
-                <DataGrid.RowStyle>
-                    <Style TargetType="DataGridRow">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Activo}" Value="False">
-                                <Setter Property="Foreground" Value="Gray"/>
-                                <Setter Property="FontStyle" Value="Italic"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </DataGrid.RowStyle>
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=dd/MM/yyyy}" Width="80"/>
-                    <DataGridTextColumn Header="Título" Binding="{Binding Titulo}" Width="3*" MinWidth="220"/>
-                    <DataGridTextColumn Header="Horario" Binding="{Binding TextoHorario}" Width="95"/>
-                    <DataGridTextColumn Header="Tienda" Binding="{Binding NombreTienda}" Width="90"/>
-                    <DataGridTextColumn Header="Plazas" Binding="{Binding TextoPlazas}" Width="60"/>
-                    <DataGridTextColumn Header="Señal (reemb. / no reemb.)" Binding="{Binding TextoSenales}" Width="150"/>
-                    <DataGridTextColumn Header="Curso" Binding="{Binding ProductoCurso}" Width="100"/>
-                    <DataGridTextColumn Header="Ponente" Binding="{Binding Ponente}" Width="*" MinWidth="120"/>
-                    <DataGridTextColumn Header="Lugar" Binding="{Binding Lugar}" Width="*" MinWidth="110"/>
-                    <DataGridCheckBoxColumn Header="Activo" Binding="{Binding Activo}" Width="50"/>
-                    <DataGridTextColumn Header="Lista pasada" Binding="{Binding FechaListaAsistencia, StringFormat=g}" Width="110"/>
-                    <DataGridTextColumn Header="Modificado por" Binding="{Binding Usuario}" Width="130"/>
-                    <DataGridTextColumn Header="El" Binding="{Binding FechaModificacion, StringFormat=g}" Width="110"/>
-                </DataGrid.Columns>
-            </DataGrid>
+            <!-- Sugerencia 1617 (09/12/26): «En curso» (de hoy en adelante, el más cercano primero) y «Pasados» (del más reciente
+                 al más antiguo), como las pestañas de otras pantallas (SelectedIndex = PestanaSeleccionada). Las dos pestañas
+                 enseñan la misma lista (EventosVisibles cambia con la pestaña) y todo lo de abajo sirve igual para las dos. -->
+            <TabControl Grid.Row="2" SelectedIndex="{Binding PestanaSeleccionada}" Background="White">
+                <TabItem Header="{Binding TextoPestanaEnCurso}" Content="{Binding}"/>
+                <TabItem Header="{Binding TextoPestanaPasados}" Content="{Binding}"/>
+                <TabControl.ContentTemplate>
+                    <DataTemplate>
+                        <DataGrid ItemsSource="{Binding EventosVisibles}" AutoGenerateColumns="False"
+                                  SelectedItem="{Binding Seleccionado}" FrozenColumnCount="2"
+                                  HorizontalScrollBarVisibility="Auto" MinColumnWidth="40"
+                                  CanUserAddRows="False" IsReadOnly="True" SelectionMode="Single">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Activo}" Value="False">
+                                            <Setter Property="Foreground" Value="Gray"/>
+                                            <Setter Property="FontStyle" Value="Italic"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=dd/MM/yyyy}" Width="80"/>
+                                <DataGridTextColumn Header="Título" Binding="{Binding Titulo}" Width="3*" MinWidth="220"/>
+                                <DataGridTextColumn Header="Horario" Binding="{Binding TextoHorario}" Width="95"/>
+                                <DataGridTextColumn Header="Tienda" Binding="{Binding NombreTienda}" Width="90"/>
+                                <DataGridTextColumn Header="Plazas" Binding="{Binding TextoPlazas}" Width="60"/>
+                                <DataGridTextColumn Header="Señal (reemb. / no reemb.)" Binding="{Binding TextoSenales}" Width="150"/>
+                                <DataGridTextColumn Header="Curso" Binding="{Binding ProductoCurso}" Width="100"/>
+                                <DataGridTextColumn Header="Ponente" Binding="{Binding Ponente}" Width="*" MinWidth="120"/>
+                                <DataGridTextColumn Header="Lugar" Binding="{Binding Lugar}" Width="*" MinWidth="110"/>
+                                <DataGridCheckBoxColumn Header="Activo" Binding="{Binding Activo}" Width="50"/>
+                                <DataGridTextColumn Header="Lista pasada" Binding="{Binding FechaListaAsistencia, StringFormat=g}" Width="110"/>
+                                <DataGridTextColumn Header="Modificado por" Binding="{Binding Usuario}" Width="130"/>
+                                <DataGridTextColumn Header="El" Binding="{Binding FechaModificacion, StringFormat=g}" Width="110"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DataTemplate>
+                </TabControl.ContentTemplate>
+            </TabControl>
 
             <GridSplitter x:Name="separadorEventos" Grid.Row="3" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                           ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="#E0E0E0" Margin="0,4,0,0"
