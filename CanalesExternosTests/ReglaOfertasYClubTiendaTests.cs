@@ -1,0 +1,445 @@
+using FakeItEasy;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Nesto.Infrastructure.Contracts;
+using Nesto.Models;
+using Nesto.Modulos.CanalesExternos;
+using Nesto.Modulos.CanalesExternos.ApisExternas;
+using Nesto.Modulos.CanalesExternos.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Xml.Linq;
+
+namespace CanalesExternosTests
+{
+    /// <summary>
+    /// NestoAPI#877 (ofertas N+M en el carrito de la tienda, reglas NM-{Id}-…) y NestoAPI#918 (portes del club Oro y Platino, reglas
+    /// CLUBO_…/CLUBP_…): la regla pura y el importador. Un pedido sin esos códigos se importa exactamente como antes.
+    /// </summary>
+    [TestClass]
+    public class ReglaOfertasYClubTiendaTests
+    {
+        private IConfiguracion configuracion;
+        private IClientesPorTelefonoService clientesLookup;
+        private CultureInfo culturaAnterior;
+
+        [TestInitialize]
+        public void Initialize()
+        {
+            configuracion = A.Fake<IConfiguracion>();
+            clientesLookup = A.Fake<IClientesPorTelefonoService>();
+            A.CallTo(() => clientesLookup.LeerIvaProductoAsync(A<string>._, A<string>._)).Returns(Task.FromResult("G21"));
+            culturaAnterior = CultureInfo.CurrentCulture;
+            CultureInfo.CurrentCulture = new CultureInfo("es-ES");
+        }
+
+        [TestCleanup]
+        public void Cleanup()
+        {
+            CultureInfo.CurrentCulture = culturaAnterior;
+        }
+
+        // ---------- La regla pura ----------
+
+        private static LineaProductoTienda Linea(int indice, string producto, int cantidad, decimal sinIva)
+            => new() { Indice = indice, Producto = producto, Cantidad = cantidad, PrecioSinIva = sinIva, PrecioConIva = Math.Round(sinIva * 1.21M, 6) };
+
+        private static ReglaCarritoPrestashop Regla(string codigo, decimal sinIva)
+            => new() { Codigo = codigo, Nombre = codigo, ValorSinIva = sinIva, ValorConIva = Math.Round(sinIva * 1.21M, 2, MidpointRounding.AwayFromZero) };
+
+        [TestMethod]
+        public void Oferta_UnaAplicacion_UnaUnidadDeRegaloDeLaLineaQueCasa()
+        {
+            var lineas = new[] { Linea(0, "37800", 7, 10M), Linea(1, "41000", 2, 25M) };
+            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M) };
+
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
+
+            RegaloOfertaTienda regalo = d.Regalos.Single();
+            Assert.AreEqual(0, regalo.Indice);
+            Assert.AreEqual(1, regalo.Unidades);
+            Assert.AreEqual(25, regalo.IdOferta);
+            Assert.AreEqual(1, regalo.Aplicaciones);
+            Assert.AreEqual(10M, d.DescuentoSinIva);
+            Assert.AreEqual(12.10M, d.DescuentoConIva);
+            Assert.IsFalse(d.Avisos.Any());
+            Assert.IsNull(d.Portes);
+        }
+
+        [TestMethod]
+        public void Oferta_VariasAplicaciones_SeCuentanLasFilas()
+        {
+            var lineas = new[] { Linea(0, "37800", 14, 10M) };
+            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("NM-25-MNOPQRSTUVWX", 10M) };
+
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
+
+            RegaloOfertaTienda regalo = d.Regalos.Single();
+            Assert.AreEqual(2, regalo.Unidades, "6+1 dos veces: 12 de pago y 2 de regalo");
+            Assert.AreEqual(2, regalo.Aplicaciones);
+            Assert.AreEqual(20M, d.DescuentoSinIva);
+        }
+
+        [TestMethod]
+        public void Oferta_MDeVariasUnidades_SeSacaDelImporte()
+        {
+            // 8+2: una aplicación de 2 unidades de 10 €
+            var lineas = new[] { Linea(0, "37800", 10, 10M) };
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("NM-7-ABCDEFGHIJKL", 20M) }, 0, 0);
+            Assert.AreEqual(2, d.Regalos.Single().Unidades);
+        }
+
+        [TestMethod]
+        public void Oferta_FilasDeValorCero_NoCuentan()
+        {
+            var lineas = new[] { Linea(0, "37800", 14, 10M) };
+            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("NM-25-MNOPQRSTUVWX", 0M) };
+
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
+
+            Assert.AreEqual(1, d.Regalos.Single().Unidades);
+            Assert.AreEqual(1, d.Regalos.Single().Aplicaciones);
+
+            DecisionOfertasYClubTienda soloCero = ReglaOfertasYClubTienda.Decidir(lineas,
+                new[] { Regla("NM-25-ABCDEFGHIJKL", 0M), Regla("CLUBP_ABCDEFGHIJKL", 0M) }, 5M, 6.05M);
+            Assert.IsFalse(soloCero.HayAlgo, "Solo filas a 0: como si no estuvieran");
+            Assert.AreEqual(0M, soloCero.DescuentoConIva);
+        }
+
+        [TestMethod]
+        public void Oferta_SinLineaQueCase_DudosoConAviso_YNoSeQuitaDelDescuento()
+        {
+            var lineas = new[] { Linea(0, "37800", 7, 10M) };
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("NM-25-ABCDEFGHIJKL", 7.5M) }, 0, 0);
+
+            Assert.IsFalse(d.Regalos.Any());
+            Assert.AreEqual(0M, d.DescuentoSinIva, "Se queda en el descuento de la tienda, como antes");
+            string aviso = d.Avisos.Single();
+            StringAssert.StartsWith(aviso, "REVISAR OFERTA N+M: ");
+            StringAssert.Contains(aviso, "oferta 25");
+            StringAssert.Contains(aviso, "revise usted el regalo a mano");
+        }
+
+        [TestMethod]
+        public void Oferta_TodasLasUnidadesDeLaLinea_Dudoso()
+        {
+            // Una sola unidad de 10 € y regalo de 10 €: no queda ninguna de pago (¿oferta de familia mezclada?)
+            var lineas = new[] { Linea(0, "37800", 1, 10M), Linea(1, "41000", 6, 30M) };
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("NM-25-ABCDEFGHIJKL", 10M) }, 0, 0);
+            Assert.IsFalse(d.Regalos.Any());
+            Assert.AreEqual(1, d.Avisos.Count);
+        }
+
+        [TestMethod]
+        public void Oferta_VariasLineasPosibles_Dudoso()
+        {
+            var lineas = new[] { Linea(0, "37800", 7, 10M), Linea(1, "41000", 7, 10M) };
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("NM-25-ABCDEFGHIJKL", 10M) }, 0, 0);
+            Assert.IsFalse(d.Regalos.Any());
+            StringAssert.Contains(d.Avisos.Single(), "37800, 41000");
+        }
+
+        [TestMethod]
+        public void Oferta_DosOfertasEnLaMismaLinea_Dudosas()
+        {
+            var lineas = new[] { Linea(0, "37800", 20, 10M) };
+            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("NM-26-ABCDEFGHIJKL", 20M) };
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
+            Assert.IsFalse(d.Regalos.Any());
+            Assert.AreEqual(2, d.Avisos.Count);
+            Assert.AreEqual(0M, d.DescuentoSinIva);
+        }
+
+        [TestMethod]
+        public void Oferta_DosOfertasEnLineasDistintas_SeAplicanLasDos()
+        {
+            var lineas = new[] { Linea(0, "37800", 7, 10M), Linea(1, "41000", 4, 33M) };
+            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("NM-30-ABCDEFGHIJKL", 33M) };
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
+            Assert.AreEqual(2, d.Regalos.Count);
+            Assert.AreEqual(25, d.Regalos[0].IdOferta);
+            Assert.AreEqual(30, d.Regalos[1].IdOferta);
+            Assert.AreEqual(43M, d.DescuentoSinIva);
+        }
+
+        [TestMethod]
+        public void Club_Platino_PortesAl100()
+        {
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 100M) },
+                new[] { Regla("CLUBP_ABCDEFGHIJKL", 5M) }, 5M, 6.05M);
+
+            Assert.AreEqual(1M, d.Portes.Porcentaje);
+            Assert.AreEqual("PLATINO", d.Portes.Nivel);
+            Assert.AreEqual(5M, d.DescuentoSinIva);
+            Assert.AreEqual(6.05M, d.DescuentoConIva);
+            Assert.IsFalse(d.Avisos.Any());
+            Assert.AreEqual("GASTOS DE TRANSPORTE - CLUB PLATINO (GRATIS)", ReglaOfertasYClubTienda.TextoPortes(d.Portes));
+        }
+
+        [TestMethod]
+        public void Club_Oro_PortesAl50()
+        {
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 100M) },
+                new[] { Regla("clubo_abcdefghijkl", 2.5M) }, 5M, 6.05M);
+
+            Assert.AreEqual(0.5M, d.Portes.Porcentaje);
+            Assert.AreEqual("ORO", d.Portes.Nivel);
+            Assert.AreEqual(2.5M, d.DescuentoSinIva);
+            Assert.AreEqual("GASTOS DE TRANSPORTE - CLUB ORO (50 %)", ReglaOfertasYClubTienda.TextoPortes(d.Portes));
+        }
+
+        [TestMethod]
+        public void Club_ImporteQueNoCuadra_Dudoso()
+        {
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 100M) },
+                new[] { Regla("CLUBO_ABCDEFGHIJKL", 5M) }, 5M, 6.05M);
+            Assert.IsNull(d.Portes);
+            Assert.AreEqual(0M, d.DescuentoSinIva);
+            StringAssert.StartsWith(d.Avisos.Single(), "REVISAR CLUB: ");
+            StringAssert.Contains(d.Avisos.Single(), "ORO");
+        }
+
+        [TestMethod]
+        public void Club_SinPortes_Dudoso()
+        {
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 100M) },
+                new[] { Regla("CLUBP_ABCDEFGHIJKL", 5M) }, 0, 0);
+            Assert.IsNull(d.Portes);
+            StringAssert.Contains(d.Avisos.Single(), "no lleva portes");
+        }
+
+        [TestMethod]
+        public void Club_DosReglas_Dudoso()
+        {
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 100M) },
+                new[] { Regla("CLUBP_ABCDEFGHIJKL", 5M), Regla("CLUBO_ABCDEFGHIJKL", 2.5M) }, 5M, 6.05M);
+            Assert.IsNull(d.Portes);
+            Assert.AreEqual(1, d.Avisos.Count);
+        }
+
+        [TestMethod]
+        public void ClubYOferta_ALaVez()
+        {
+            var lineas = new[] { Linea(0, "37800", 7, 10M) };
+            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("CLUBP_ABCDEFGHIJKL", 5M), Regla("OTONO10", 6M) };
+
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 5M, 6.05M);
+
+            Assert.AreEqual(1, d.Regalos.Single().Unidades);
+            Assert.AreEqual(1M, d.Portes.Porcentaje);
+            Assert.AreEqual(15M, d.DescuentoSinIva, "Solo lo suyo; el OTONO10 sigue su camino");
+        }
+
+        [TestMethod]
+        public void SinNadaNuevo_NoHaceNada()
+        {
+            var lineas = new[] { Linea(0, "37800", 7, 10M) };
+            var reglas = new[]
+            {
+                Regla("VERANO10", 7M), Regla("EV-2610-7K3Q", 10M), Regla("MN-2610-AB2C", 10M), Regla("NVCHEQUE-CHEQUE50_OCT_2026-15191", 10M),
+                Regla("NMX-25-ABCDEFGHIJKL", 10M), Regla("NM25-ABCDEFGHIJKL", 10M), Regla("NM-AB-CDEFGHIJKL", 10M), Regla("NM-25", 10M),
+                Regla("CLUB_ABCDEFGHIJKL", 5M), Regla("CLUBPLATINO", 5M), Regla("XCLUBP_ABC", 5M), Regla(null, 5M)
+            };
+
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 5M, 6.05M);
+
+            Assert.IsFalse(d.HayAlgo);
+            Assert.AreEqual(0M, d.DescuentoSinIva);
+            Assert.AreEqual(0M, d.DescuentoConIva);
+            Assert.IsFalse(ReglaOfertasYClubTienda.Decidir(lineas, null, 5M, 6.05M).HayAlgo);
+        }
+
+        [TestMethod]
+        public void Prefijos_SinMirarMayusculas()
+        {
+            Assert.AreEqual(25, ReglaOfertasYClubTienda.IdOferta(" nm-25-abcdefghijkl "));
+            Assert.IsNull(ReglaOfertasYClubTienda.IdOferta("NM--abc"));
+            Assert.IsTrue(ReglaOfertasYClubTienda.EsCodigoClubPlatino("clubp_x"));
+            Assert.IsTrue(ReglaOfertasYClubTienda.EsCodigoClubOro("ClubO_x"));
+            Assert.IsFalse(ReglaOfertasYClubTienda.EsCodigoClub("CLUB_x"));
+        }
+
+        // ---------- El importador ----------
+
+        private static string Importe(decimal d) => d.ToString("0.000000", CultureInfo.InvariantCulture);
+
+        private static XElement Fila(string producto, int cantidad, decimal sinIva) => new("order_row",
+            new XElement("product_reference", producto),
+            new XElement("product_name", "Producto " + producto),
+            new XElement("product_quantity", cantidad.ToString(CultureInfo.InvariantCulture)),
+            new XElement("unit_price_tax_excl", Importe(sinIva)),
+            new XElement("unit_price_tax_incl", Importe(Math.Round(sinIva * 1.21M, 6))));
+
+        private static PedidoPrestashop Pedido(decimal portesSinIva, decimal descuentoSinIva, decimal descuentoConIva, params XElement[] filas)
+        {
+            decimal productosSinIva = filas.Sum(f => decimal.Parse(f.Element("unit_price_tax_excl").Value, CultureInfo.InvariantCulture)
+                * int.Parse(f.Element("product_quantity").Value, CultureInfo.InvariantCulture));
+            decimal portesConIva = Math.Round(portesSinIva * 1.21M, 2, MidpointRounding.AwayFromZero);
+            var pedido = new XElement("order",
+                new XElement("id", "4713"),
+                new XElement("reference", "NMPRUEBA"),
+                new XElement("total_paid", Importe(productosSinIva * 1.21M + portesConIva - descuentoConIva)),
+                new XElement("total_products_wt", Importe(productosSinIva * 1.21M)),
+                new XElement("total_products", Importe(productosSinIva)),
+                new XElement("date_add", "2027-01-02 10:00:00"),
+                new XElement("payment", "Pago con tarjeta Redsys"),
+                new XElement("total_shipping_tax_incl", Importe(portesConIva)),
+                new XElement("total_shipping_tax_excl", Importe(portesSinIva)),
+                new XElement("total_wrapping_tax_incl", "0.000000"),
+                new XElement("total_discounts_tax_incl", Importe(descuentoConIva)),
+                new XElement("total_discounts_tax_excl", Importe(descuentoSinIva)),
+                new XElement("associations", new XElement("order_rows", filas)));
+            return new PedidoPrestashop
+            {
+                Pedido = pedido,
+                Direccion = new XElement("address",
+                    new XElement("firstname", "Ana"), new XElement("lastname", "Prueba"), new XElement("address1", "Calle Falsa 1"),
+                    new XElement("address2", ""), new XElement("postcode", "28001"), new XElement("city", "Madrid"),
+                    new XElement("phone", ""), new XElement("phone_mobile", "600000000"), new XElement("dni", "B12345678")),
+                Cliente = new XElement("customer", new XElement("email", "ana@example.com")),
+                Pais = new XElement("country", new XElement("iso_code", "ES")),
+                Provincia = new XElement("state", new XElement("name", "Madrid"))
+            };
+        }
+
+        private async Task<(List<LineaPedidoVentaDTO> Lineas, string Comentarios)> Importar(PedidoPrestashop entrada, params ReglaCarritoPrestashop[] reglas)
+        {
+            entrada.ReglasCarrito = reglas.ToList();
+            var canal = new CanalExternoPedidosPrestashopNuevaVision(configuracion, clientesLookup);
+            PedidoCanalExterno pedido = canal.TransformarPedido(entrada, new ClientePorTelefono
+            {
+                Cliente = "15191", Contacto = "0", ContactoDefecto = "0", ContactoCobro = "0", Vendedor = "NV", Iva = "G21"
+            });
+            pedido.PedidoCanalId = "NMPRUEBA";
+            List<LineaPedidoVentaDTO> lineas = (await canal.AnadirLineasAsync(pedido, entrada)).ToList();
+            return (lineas, pedido.Pedido.comentarios);
+        }
+
+        private static string Foto(IEnumerable<LineaPedidoVentaDTO> lineas) => string.Join(Environment.NewLine, lineas.Select(l =>
+            $"{l.Producto}|{l.Cantidad}|{l.PrecioUnitario.ToString(CultureInfo.InvariantCulture)}|{l.DescuentoLinea.ToString(CultureInfo.InvariantCulture)}|" +
+            $"{l.oferta}|{l.texto}|{l.tipoLinea}|{l.iva}|{l.PorcentajeIva.ToString(CultureInfo.InvariantCulture)}|{l.AplicarDescuento}|{l.CodigoCupon}"));
+
+        private static decimal BaseTotal(IEnumerable<LineaPedidoVentaDTO> lineas)
+            => lineas.Sum(l => Math.Round(l.PrecioUnitario * l.Cantidad * (1 - l.DescuentoLinea), 2, MidpointRounding.AwayFromZero));
+
+        [TestMethod]
+        public async Task Importar_6Mas1_LineaDePagoYLineaDeRegaloConLaMismaOferta()
+        {
+            PedidoPrestashop entrada = Pedido(0, 10M, 12.10M, Fila("37800", 7, 10M));
+
+            var (lineas, comentarios) = await Importar(entrada, Regla("NM-25-ABCDEFGHIJKL", 10M));
+
+            Assert.AreEqual(2, lineas.Count);
+            Assert.AreEqual("37800", lineas[0].Producto);
+            Assert.AreEqual((short)6, lineas[0].Cantidad);
+            Assert.AreEqual(10M, lineas[0].PrecioUnitario);
+            Assert.AreEqual(1, lineas[0].oferta);
+            Assert.AreEqual("37800", lineas[1].Producto);
+            Assert.AreEqual((short)1, lineas[1].Cantidad);
+            Assert.AreEqual(0M, lineas[1].PrecioUnitario);
+            Assert.AreEqual(1, lineas[1].oferta);
+            Assert.AreEqual(0M, lineas[0].DescuentoLinea);
+            Assert.AreEqual(0M, lineas[1].DescuentoLinea);
+            Assert.IsFalse(lineas.Any(l => l.Producto == "TiCKET"));
+            Assert.AreEqual(60M, BaseTotal(lineas), "Lo mismo que ha cobrado la tienda sin IVA");
+            Assert.IsFalse(comentarios.Contains("REVISAR"));
+        }
+
+        [TestMethod]
+        public async Task Importar_ClubPlatino_PortesConDescuentoDel100()
+        {
+            PedidoPrestashop entrada = Pedido(5M, 5M, 6.05M, Fila("37800", 1, 100M));
+
+            var (lineas, comentarios) = await Importar(entrada, Regla("CLUBP_ABCDEFGHIJKL", 5M));
+
+            Assert.AreEqual(2, lineas.Count);
+            LineaPedidoVentaDTO portes = lineas[1];
+            Assert.AreEqual("62400003", portes.Producto);
+            Assert.AreEqual((byte)2, portes.tipoLinea);
+            Assert.AreEqual(5M, Math.Round(portes.PrecioUnitario, 4));
+            Assert.AreEqual(1M, portes.DescuentoLinea);
+            Assert.AreEqual("GASTOS DE TRANSPORTE - CLUB PLATINO (GRATIS)", portes.texto);
+            Assert.AreEqual(0M, lineas[0].DescuentoLinea, "El producto no se toca");
+            Assert.IsFalse(lineas.Any(l => l.Producto == "TiCKET"));
+            Assert.AreEqual(100M, BaseTotal(lineas));
+            Assert.IsFalse(comentarios.Contains("REVISAR"));
+        }
+
+        [TestMethod]
+        public async Task Importar_ClubOroYOferta_PortesAl50YRegalo()
+        {
+            PedidoPrestashop entrada = Pedido(5M, 12.5M, 15.13M, Fila("37800", 7, 10M));
+
+            var (lineas, _) = await Importar(entrada, Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("CLUBO_ABCDEFGHIJKL", 2.5M));
+
+            Assert.AreEqual(3, lineas.Count);
+            Assert.AreEqual((short)6, lineas[0].Cantidad);
+            Assert.AreEqual(0M, lineas[1].PrecioUnitario);
+            Assert.AreEqual(0.5M, lineas[2].DescuentoLinea);
+            Assert.AreEqual("GASTOS DE TRANSPORTE - CLUB ORO (50 %)", lineas[2].texto);
+            Assert.IsFalse(lineas.Any(l => l.Producto == "TiCKET"));
+            Assert.AreEqual(62.5M, BaseTotal(lineas));
+        }
+
+        [TestMethod]
+        public async Task Importar_OfertaDudosa_ComoAntesYConAviso()
+        {
+            // 7,50 € de regalo sobre una línea de 10 €: no cuadra con unidades enteras
+            PedidoPrestashop entrada = Pedido(0, 7.5M, 9.08M, Fila("37800", 7, 10M));
+            PedidoPrestashop igual = Pedido(0, 7.5M, 9.08M, Fila("37800", 7, 10M));
+
+            var (lineas, comentarios) = await Importar(entrada, Regla("NM-25-ABCDEFGHIJKL", 7.5M));
+            var (lineasAntes, comentariosAntes) = await Importar(igual, Regla("OTRO", 7.5M));
+
+            Assert.AreEqual(Foto(lineasAntes), Foto(lineas), "Las líneas, como antes");
+            Assert.AreEqual(comentariosAntes + Environment.NewLine + comentarios.Split(Environment.NewLine).Last(), comentarios);
+            StringAssert.Contains(comentarios, "REVISAR OFERTA N+M: ");
+        }
+
+        /// <summary>
+        /// Regresión: con códigos que se PARECEN a los nuevos pero no tienen su prefijo exacto, o con los nuevos a 0, el pedido sale
+        /// exactamente igual que con un código cualquiera (el camino de siempre: porcentaje, regalo detectado por importe, línea entera
+        /// o TiCKET).
+        /// </summary>
+        [TestMethod]
+        public async Task Regresion_SinLosCodigosNuevos_ElPedidoSaleIgualQueAntes()
+        {
+            var casos = new List<(Func<PedidoPrestashop> Pedido, decimal Valor)>
+            {
+                (() => Pedido(0, 10M, 12.10M, Fila("37800", 7, 10M)), 10M),                       // N+M detectado por importe (feria 11/26)
+                (() => Pedido(0, 7M, 8.47M, Fila("37800", 7, 10M)), 7M),                          // 10 %: porcentaje
+                (() => Pedido(5M, 7.5M, 9.08M, Fila("37800", 7, 10M)), 7.5M),                     // TiCKET
+                (() => Pedido(5M, 25M, 30.25M, Fila("37800", 2, 50M), Fila("41000", 1, 25M)), 25M), // línea entera de regalo (#350)
+                (() => Pedido(5M, 5M, 6.05M, Fila("37800", 1, 100M)), 5M)                         // un descuento del importe de los portes
+            };
+            string[] parecidos = { "NMX-25-ABCDEFGHIJKL", "NM25-ABCDEFGHIJKL", "NM-AB-CDEFGHIJKL", "CLUB_ABCDEFGHIJKL", "CLUBPLATINO", "XCLUBO_ABC" };
+
+            foreach (var caso in casos)
+            {
+                var (lineasAntes, comentariosAntes) = await Importar(caso.Pedido(), Regla("OTRO", caso.Valor));
+                foreach (string codigo in parecidos)
+                {
+                    var (lineas, comentarios) = await Importar(caso.Pedido(), Regla(codigo, caso.Valor));
+                    Assert.AreEqual(Foto(lineasAntes), Foto(lineas), codigo);
+                    Assert.AreEqual(comentariosAntes, comentarios, codigo);
+                }
+                // Los nuevos con valor 0 junto al descuento de siempre: tampoco cambian nada
+                var (lineasCero, comentariosCero) = await Importar(caso.Pedido(), Regla("OTRO", caso.Valor),
+                    Regla("NM-25-ABCDEFGHIJKL", 0M), Regla("CLUBP_ABCDEFGHIJKL", 0M));
+                Assert.AreEqual(Foto(lineasAntes), Foto(lineasCero));
+                Assert.AreEqual(comentariosAntes, comentariosCero);
+                // Y sin reglas leídas (la tienda no las lee o han fallado), lo mismo que con un código cualquiera
+                PedidoPrestashop sinReglas = caso.Pedido();
+                var canal = new CanalExternoPedidosPrestashopNuevaVision(configuracion, clientesLookup);
+                PedidoCanalExterno pedido = canal.TransformarPedido(sinReglas, new ClientePorTelefono
+                {
+                    Cliente = "15191", Contacto = "0", ContactoDefecto = "0", ContactoCobro = "0", Vendedor = "NV", Iva = "G21"
+                });
+                List<LineaPedidoVentaDTO> lineasSinReglas = (await canal.AnadirLineasAsync(pedido, sinReglas)).ToList();
+                Assert.AreEqual(Foto(lineasAntes), Foto(lineasSinReglas));
+            }
+        }
+    }
+}

@@ -316,6 +316,20 @@ WPF control for customer selection with:
   de siempre (`InterpretarRespuestaError`), con su texto.
 - Tests: PedidoVentaTests (`PrepagoAutomaticoTests`), CanalesExternosTests (`CanalExternoPedidosPrestashopTiendasTests`).
 
+### Tienda PrestaShop: ofertas N+M y portes del club en el carrito (NestoAPI#877 y #918, 09/12/26; inerte hasta que la tienda mande los códigos)
+- Reglas de carrito nuevas, por PREFIJO y sin mirar mayúsculas: `NM-{Id}-…` (oferta N+M de OfertasPermitidas; una fila por aplicación,
+  la unidad regalada viene dentro de la cantidad de la línea) y `CLUBP_…` / `CLUBO_…` (portes condonados al 100 % / 50 % por el club
+  Platino / Oro). Las filas de valor 0 no cuentan. Cualquier otro código sigue el camino de siempre (`AplicarDescuentoCupon`).
+- LA REGLA (pura) `ReglaOfertasYClubTienda` (CanalesExternos): N+M = la ÚNICA línea de producto en la que una fila vale M unidades enteras
+  (sin IVA o con IVA, 0,01 € por unidad) y quedan unidades de pago; se pasan a regalo con la forma de la plantilla (`PasarUnidadesARegalo`:
+  línea de pago y línea a precio 0 con el mismo `oferta`). Club = `DescuentoLinea` 1 o 0,5 en la línea de portes (62400003) con el texto
+  «GASTOS DE TRANSPORTE - CLUB PLATINO (GRATIS)» / «… - CLUB ORO (50 %)», si la regla vale ese porcentaje de los portes. Lo aplicado se resta
+  de total_discounts antes del cheque, el cupón y el reparto de siempre. Lo dudoso (ninguna línea o varias, importes distintos, dos ofertas en
+  la misma línea, toda la línea de regalo, club sin portes o con otro importe, dos reglas del club) se importa como antes y deja «REVISAR
+  OFERTA N+M: …» o «REVISAR CLUB: …» en los comentarios.
+- Solo con las reglas leídas (`LeerReglasCarritoAsync`: tienda que canjea cheques o cupones y pedido con descuento). Tests:
+  CanalesExternosTests (`ReglaOfertasYClubTiendaTests`, con la regresión de los pedidos sin estos códigos).
+
 ### Amazon: impuesto que recauda Amazon fuera del prepago (caso 932434, novedad 1545, Carlos 03/12/26)
 - En las líneas con `TaxCollection.Model` = `MarketplaceFacilitator` o `LowValueGoods` (los dos únicos valores del enum en FikaAmazonAPI
   1.9.23; Carlos 03/12/26: LowValueGoods se trata IGUAL) Amazon cobra y remite el impuesto del destino (Suiza, Reino Unido a veces):

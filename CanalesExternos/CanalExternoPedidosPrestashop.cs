@@ -452,6 +452,8 @@ namespace Nesto.Modulos.CanalesExternos
             // añadir líneas
             var listaLineasXML = pedidoEntrada.Pedido.Element("associations").Element("order_rows").Elements();
             var avisosIva = new List<string>();
+            // NestoAPI#877: las líneas de producto con los precios de la tienda, para ReglaOfertasYClubTienda
+            var productosTienda = new List<(LineaPedidoVentaDTO Linea, LineaProductoTienda Tienda)>();
             foreach (var linea in listaLineasXML)
             {
                 decimal porcentajeIva;
@@ -513,6 +515,17 @@ namespace Nesto.Modulos.CanalesExternos
                 }
 
                 pedidoSalida.Lineas.Add(lineaNesto);
+                if (tipoLineaProducto == 1)
+                {
+                    productosTienda.Add((lineaNesto, new LineaProductoTienda
+                    {
+                        Indice = productosTienda.Count,
+                        Producto = productoRef,
+                        Cantidad = lineaNesto.Cantidad,
+                        PrecioSinIva = importeSinIva,
+                        PrecioConIva = importeConIva
+                    }));
+                }
             }
 
             if (avisosIva.Any())
@@ -524,10 +537,11 @@ namespace Nesto.Modulos.CanalesExternos
             }
 
             // Añadir portes
+            LineaPedidoVentaDTO lineaPortes = null;
             if (Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_shipping_tax_incl").Value) != 0)
             {
                 decimal totalPortes = Math.Round(Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_shipping_tax_incl")?.Value) / 1000000, 4);
-                LineaPedidoVentaDTO lineaPortes = new()
+                lineaPortes = new()
                 {
                     almacen = "ALG",
                     AplicarDescuento = false,
@@ -590,6 +604,12 @@ namespace Nesto.Modulos.CanalesExternos
                 decimal totalDescuentosConIva = Math.Round(Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_discounts_tax_incl")?.Value) / 1000000, 4);
                 decimal totalProductosSinIva = Math.Round(Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_products")?.Value) / 1000000, 4);
 
+                // NestoAPI#877 y #918: ofertas N+M (NM-{Id}-…) y portes del club (CLUBP_…/CLUBO_…). Sin esos códigos no hace nada.
+                DecisionOfertasYClubTienda ofertasClub = DecidirOfertasYClub(pedidoEntrada, productosTienda.Select(p => p.Tienda));
+                AplicarOfertasYClub(pedidoSalida, productosTienda.Select(p => p.Linea).ToList(), lineaPortes, ofertasClub);
+                totalDescuentosSinIva -= ofertasClub.DescuentoSinIva;
+                totalDescuentosConIva -= ofertasClub.DescuentoConIva;
+
                 DecisionChequeRegaloPrestashop cheque = await DecidirChequeRegaloAsync(pedidoSalida, pedidoEntrada);
                 totalDescuentosSinIva -= cheque.DescuentoSinIva;
                 totalDescuentosConIva -= cheque.DescuentoConIva;
@@ -630,6 +650,54 @@ namespace Nesto.Modulos.CanalesExternos
                 return;
             }
             pedido.comentarios = string.IsNullOrWhiteSpace(pedido.comentarios) ? aviso : pedido.comentarios + Environment.NewLine + aviso;
+        }
+
+        /// <summary>
+        /// NestoAPI#877 y #918: la decisión de <see cref="ReglaOfertasYClubTienda"/> con las reglas de carrito ya leídas y los portes del
+        /// pedido. Sin reglas leídas (no hay descuento, la tienda no las lee o no se han podido leer), nada.
+        /// </summary>
+        internal static DecisionOfertasYClubTienda DecidirOfertasYClub(PedidoPrestashop pedidoEntrada, IEnumerable<LineaProductoTienda> productos)
+        {
+            if (pedidoEntrada?.ReglasCarrito == null)
+            {
+                return DecisionOfertasYClubTienda.Ninguna;
+            }
+            decimal portesConIva = Math.Round(Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_shipping_tax_incl")?.Value) / 1000000, 4);
+            // Sin total_shipping_tax_incl no hay línea de portes: tampoco nada que condonar
+            decimal portesSinIva = portesConIva == 0 ? 0
+                : Math.Round(Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_shipping_tax_excl")?.Value) / 1000000, 4);
+            return ReglaOfertasYClubTienda.Decidir(productos, pedidoEntrada.ReglasCarrito, portesSinIva, portesConIva);
+        }
+
+        /// <summary>
+        /// Aplica lo que dice <see cref="ReglaOfertasYClubTienda"/>: las unidades de regalo de cada N+M con la forma de la plantilla de venta
+        /// (<see cref="PasarUnidadesARegalo"/>), la condonación del club en la línea de portes y los avisos de lo dudoso.
+        /// </summary>
+        internal static void AplicarOfertasYClub(PedidoVentaDTO pedidoSalida, IList<LineaPedidoVentaDTO> productos, LineaPedidoVentaDTO lineaPortes,
+            DecisionOfertasYClubTienda decision)
+        {
+            if (decision == null || !decision.HayAlgo)
+            {
+                return;
+            }
+            if (decision.Regalos.Any())
+            {
+                int siguienteOferta = pedidoSalida.Lineas.Where(l => l.oferta.HasValue).Select(l => l.oferta.Value).DefaultIfEmpty(0).Max() + 1;
+                foreach (RegaloOfertaTienda regalo in decision.Regalos)
+                {
+                    PasarUnidadesARegalo(pedidoSalida.Lineas, productos[regalo.Indice], regalo.Unidades, siguienteOferta++);
+                }
+            }
+            if (decision.Portes != null)
+            {
+                // La regla solo condona si el pedido lleva portes, que es cuando existe la línea
+                lineaPortes.DescuentoLinea = decision.Portes.Porcentaje;
+                lineaPortes.texto = ReglaOfertasYClubTienda.TextoPortes(decision.Portes);
+            }
+            foreach (string aviso in decision.Avisos)
+            {
+                AnadirAviso(pedidoSalida, aviso);
+            }
         }
 
         /// <summary>
