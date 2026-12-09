@@ -43,5 +43,14 @@ namespace Nesto.Modulos.Cajas.Interfaces
         Task<ResultadoConcesionProyectoModel> RegistrarConcesion(int id, PeticionConcesionProyecto peticion);
         /// <summary>Registra una concesión ya contabilizada a mano (apunte de la 47080001 al debe), sin contabilizar nada.</summary>
         Task<ResultadoConcesionProyectoModel> AdoptarConcesion(int id, PeticionAdoptarConcesion peticion);
+
+        // Coste de la profesora en nómina (NestoAPI#901 corte 2c, Carlos 09/12/26)
+        /// <summary>Lo ya imputado y las horas de las ejecuciones por mes; NULL con una API anterior (la pantalla no ofrece la opción).</summary>
+        Task<CostesProfesoraProyectoModel?> LeerCostesProfesora(int id);
+        /// <summary>
+        /// Con Ensayo = true no escribe nada. Los 409 llevan su código (COSTE_YA_IMPUTADO, APUNTES_NOMINA_DUDOSOS con los candidatos en
+        /// <see cref="Services.ProyectosApiException.Candidatos"/>, APUNTE_YA_IMPUTADO_AL_PROYECTO, PASA_DEL_PENDIENTE, HORAS_DE_MAS…). Nunca se reintenta.
+        /// </summary>
+        Task<ResultadoCosteProfesoraModel> ImputarCosteProfesora(int id, PeticionCosteProfesora peticion);
     }
 }

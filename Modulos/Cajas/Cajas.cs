@@ -44,6 +44,9 @@ namespace Nesto.Modulos.Cajas
             // Concesión de un curso subvencionado (Carlos 03/12/26): datos iniciales y asiento 47080001/52200000, o adoptar la hecha a mano
             registro.RegistrarDialogo<ConcesionProyectoDialog, ViewModels.ConcesionProyectoDialogViewModel>(ViewModels.ConcesionProyectoDialogViewModel.NOMBRE);
             registro.Transitorio<ViewModels.ConcesionProyectoDialogViewModel>();
+            // Coste de la profesora en nómina (NestoAPI#901 corte 2c, Carlos 09/12/26): imputarlo al curso por horas
+            registro.RegistrarDialogo<CosteProfesoraProyectoDialog, ViewModels.CosteProfesoraProyectoDialogViewModel>(ViewModels.CosteProfesoraProyectoDialogViewModel.NOMBRE);
+            registro.Transitorio<ViewModels.CosteProfesoraProyectoDialogViewModel>();
             // Calidad: tablero de KPI (NestoAPI#914), solo lectura
             registro.Vista<TableroKpiView>(TABLERO_KPI_VIEW);
             registro.Transitorio<Interfaces.ITableroKpiService, Services.TableroKpiService>();

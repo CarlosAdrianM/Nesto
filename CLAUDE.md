@@ -165,6 +165,21 @@ WPF control for customer selection with:
 - API anterior: `LeerConcesion` devuelve null con el 404 «No HTTP resource» (`ProyectosApiException.ServidorAntiguo`) y el bloque no sale más
   en esa pantalla. Columnas «Pte. ejecutar» y «Pte. cobrar» en la lista (vacías sin concesión). Tests: CajasTests `ProyectosConcesionTests`.
 
+### Proyectos: el coste de la profesora en nómina (gemela de NestoAPI#901 corte 2c, Carlos 09/12/26)
+- Contrato en NestoAPI `docs/claude/facturacion-contabilidad.md` («el coste de la profesora en nómina»): coste hora = (Coste Cargo E + Prorrata
+  Mes) / Hor. Trabajada, por las horas del curso, repartido en los apuntes NOMINA de sueldo, prorrata (64000000) y SS (64200000) del mes.
+- Botón «Imputar el coste de la profesora…» en la pestaña «Proyectos» (solo `CursoSEPE` abierto) → diálogo `CosteProfesoraProyectoDialog` +
+  `CosteProfesoraProyectoDialogViewModel`: mes (el anterior por defecto), profesora y delegación (de la ficha), las cuatro cifras del «Resumen
+  Nómina» y las horas de curso (las de las ejecuciones de ese mes, de `GET …/CostesProfesora` → `HorasPorMes`; las escritas a mano no se cambian
+  al cambiar el mes). «Ver el reparto» (ensayo: coste hora, los tres apuntes y lo que va desde cada uno) e «Imputar» solo con el ensayo de los
+  mismos datos; al cerrar tras imputar se refresca la lista.
+- Los 409 no son ventanas: su mensaje en un recuadro. COSTE_YA_IMPUTADO → casilla «Sustituir lo ya imputado» (también sale si `Costes` ya tiene
+  ese mes); APUNTE_YA_IMPUTADO_AL_PROYECTO → «Imputar aunque…» (Confirmar); APUNTES_NOMINA_DUDOSOS → los candidatos
+  (`ProyectosApiException.Candidatos`, del campo `Candidatos` del cuerpo) con «Usar este», que pone el nº de orden en su parte.
+- Ficha: Profesora y «Delegación de la profesora»; al editar, vaciarlas manda "" (la API las quita), en un alta null. Reglas puras en
+  `ReglasCosteProfesora` (Models/CosteProfesoraProyectoModel.cs). API anterior: `LeerCostesProfesora` = null y el diálogo lo dice. Tests:
+  CajasTests `ProyectosCostesProfesoraTests`.
+
 ### Facturar fin de mes: vista previa de las empresas 1 y 3 antes de facturar (sugerencia 1522, gemela de la API, 01/12/26)
 - Por qué: el fin de mes del 30/11/26 salió mal y Facturación (Alfredo) quiere verlo todo antes de facturar, sobre todo para cambiar plazos
   de pago. Contrato en NestoAPI `docs/claude/facturacion-contabilidad.md` («Fin de mes: una factura por contacto…»).

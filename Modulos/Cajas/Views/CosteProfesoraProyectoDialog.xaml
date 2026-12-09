@@ -1,0 +1,220 @@
+<UserControl x:Class="Nesto.Modulos.Cajas.Views.CosteProfesoraProyectoDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:viewmodels="clr-namespace:Nesto.Modulos.Cajas.ViewModels"
+             xmlns:local="clr-namespace:Nesto.Modulos.Cajas.Views"
+             d:DataContext="{d:DesignInstance Type=viewmodels:CosteProfesoraProyectoDialogViewModel}"
+             mc:Ignorable="d"
+             MinWidth="660" MaxWidth="900"
+             Background="White">
+    <!-- Coste de la profesora en nómina (NestoAPI#901 corte 2c, Carlos 09/12/26): las cifras del «Resumen Nómina» del mes y las horas de
+         curso. «Ver el reparto» hace el ensayo; «Imputar», solo tras un ensayo con los mismos datos. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleCosteProfesora"/>
+        <Style x:Key="EtiquetaCosteProfesora" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="DimGray"/>
+            <Setter Property="Margin" Value="0,4,10,4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CifraCosteProfesora" TargetType="TextBox">
+            <Setter Property="Width" Value="110"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="760">
+        <Grid Margin="15">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" TextWrapping="Wrap"/>
+                <TextBlock Foreground="DimGray" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="Escriba las cifras de la profesora en el «Resumen Nómina» del mes. Se reparte el coste hora entre los apuntes de sueldo, prorrata y Seguridad Social de esa nómina."/>
+            </StackPanel>
+
+            <!-- Los datos de la nómina -->
+            <Grid Grid.Row="1" IsEnabled="{Binding Hecho, Converter={x:Static local:ProyectosView.Negar}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Mes de la nómina" Style="{StaticResource EtiquetaCosteProfesora}"/>
+                <DatePicker Grid.Row="0" Grid.Column="1" SelectedDate="{Binding Mes}" Width="140" HorizontalAlignment="Left" Margin="0,2"
+                            ToolTip="Cualquier día del mes: se usa el mes"/>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Profesora" Style="{StaticResource EtiquetaCosteProfesora}"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Width="200" HorizontalAlignment="Left" Margin="0,2" MaxLength="50"
+                         Text="{Binding Profesora, UpdateSourceTrigger=PropertyChanged}" ToolTip="Se propone la de la ficha del proyecto"/>
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="Delegación" Style="{StaticResource EtiquetaCosteProfesora}" Margin="16,4,10,4"/>
+                <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal">
+                    <TextBox Width="50" Margin="0,2" MaxLength="3" CharacterCasing="Upper"
+                             Text="{Binding DelegacionProfesora, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="La de los apuntes de su nómina (ALC, ALG…)"/>
+                    <TextBlock Text="{Binding TextoDelegacionPorDefecto}" Foreground="DimGray" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </StackPanel>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Coste Cargo E" Style="{StaticResource EtiquetaCosteProfesora}"/>
+                <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource CifraCosteProfesora}"
+                         Text="{Binding CosteCargoEmpresa, UpdateSourceTrigger=PropertyChanged, TargetNullValue='', ConverterCulture=es-ES}"
+                         ToolTip="Sueldo más la Seguridad Social de la empresa"/>
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="Coste SS Emp" Style="{StaticResource EtiquetaCosteProfesora}" Margin="16,4,10,4"/>
+                <TextBox Grid.Row="2" Grid.Column="3" Style="{StaticResource CifraCosteProfesora}"
+                         Text="{Binding CosteSSEmpresa, UpdateSourceTrigger=PropertyChanged, TargetNullValue='', ConverterCulture=es-ES}"/>
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Prorrata Mes" Style="{StaticResource EtiquetaCosteProfesora}"/>
+                <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource CifraCosteProfesora}"
+                         Text="{Binding Prorrata, UpdateSourceTrigger=PropertyChanged, TargetNullValue='', ConverterCulture=es-ES}"
+                         ToolTip="Vacía o 0 si no tiene (por ejemplo, si cobra por horas)"/>
+                <TextBlock Grid.Row="3" Grid.Column="2" Text="Hor. Trabajada" Style="{StaticResource EtiquetaCosteProfesora}" Margin="16,4,10,4"/>
+                <TextBox Grid.Row="3" Grid.Column="3" Style="{StaticResource CifraCosteProfesora}"
+                         Text="{Binding HorasTrabajadas, UpdateSourceTrigger=PropertyChanged, TargetNullValue='', ConverterCulture=es-ES}"
+                         ToolTip="Las horas del mes de esa nómina"/>
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Horas de este curso" Style="{StaticResource EtiquetaCosteProfesora}"/>
+                <TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource CifraCosteProfesora}"
+                         Text="{Binding HorasCurso, UpdateSourceTrigger=PropertyChanged, TargetNullValue='', ConverterCulture=es-ES}"
+                         ToolTip="Se proponen las horas ejecutadas registradas de ese mes"/>
+                <TextBlock Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="2" Text="{Binding TextoHorasPropuestas}" Foreground="DimGray"
+                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="16,0,0,0"/>
+
+                <StackPanel Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="4" Margin="0,6,0,0">
+                    <TextBlock Text="{Binding TextoYaImputado}" TextWrapping="Wrap" Foreground="DarkGoldenrod"
+                               Visibility="{Binding HayYaImputado, Converter={StaticResource VisibleCosteProfesora}}"/>
+                    <CheckBox Content="Sustituir lo ya imputado de esa profesora y mes" IsChecked="{Binding Sustituir}" Margin="0,4,0,0"
+                              Visibility="{Binding OfrecerSustituir, Converter={StaticResource VisibleCosteProfesora}}"/>
+                    <CheckBox Content="Imputar aunque el apunte ya tenga algo imputado a este curso" IsChecked="{Binding Confirmar}" Margin="0,4,0,0"
+                              Visibility="{Binding OfrecerConfirmar, Converter={StaticResource VisibleCosteProfesora}}"
+                              ToolTip="Por ejemplo, si lo imputado a mano es otra cosa. Si era este mismo coste, quítelo antes desde «Apuntes por imputar»"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Los apuntes elegidos a mano -->
+            <Expander Grid.Row="2" Header="Elegir los apuntes de nómina a mano…" IsExpanded="{Binding ApuntesAManoAbierto}" Margin="0,8,0,0"
+                      Foreground="DimGray" IsEnabled="{Binding Hecho, Converter={x:Static local:ProyectosView.Negar}}"
+                      ToolTip="Solo si el servidor no encuentra el apunte o hay más de uno. Vacío: el que encuentre el servidor">
+                <StackPanel Margin="0,4,0,0">
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,10,4">
+                            <TextBlock Text="Nº de orden del sueldo (64000000)" Foreground="Black"/>
+                            <TextBox Text="{Binding NumeroOrdenSueldo, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="120"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,4">
+                            <TextBlock Text="Nº de orden de la prorrata (64000000)" Foreground="Black"/>
+                            <TextBox Text="{Binding NumeroOrdenProrrata, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="120"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,4">
+                            <TextBlock Text="Nº de orden de la Seguridad Social (64200000)" Foreground="Black"/>
+                            <TextBox Text="{Binding NumeroOrdenSS, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="120"/>
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+            </Expander>
+
+            <!-- Un 409 de la API: su mensaje y, si los hay, los apuntes candidatos -->
+            <Border Grid.Row="3" Background="#FFF8E1" BorderBrush="#FFC107" BorderThickness="1" Padding="8" Margin="0,10,0,0"
+                    Visibility="{Binding HayProblema, Converter={StaticResource VisibleCosteProfesora}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Problema}" TextWrapping="Wrap"/>
+                    <DataGrid ItemsSource="{Binding Candidatos}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" Margin="0,6,0,0" MaxHeight="180"
+                              Visibility="{Binding HayCandidatos, Converter={StaticResource VisibleCosteProfesora}}">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Usar este" Padding="6,0"
+                                                Command="{Binding DataContext.UsarCandidatoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Parte" Binding="{Binding Parte}"/>
+                            <DataGridTextColumn Header="Nº orden" Binding="{Binding NumeroOrden}" FontWeight="Bold"/>
+                            <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}"/>
+                            <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="*"/>
+                            <DataGridTextColumn Header="Importe" Binding="{Binding ImporteApunte, StringFormat={}{0:N2} €, ConverterCulture=es-ES}">
+                                <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Deleg." Binding="{Binding Delegacion}"/>
+                            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=dd/MM/yyyy}"/>
+                            <DataGridTextColumn Header="Documento" Binding="{Binding Documento}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- El ensayo o lo imputado -->
+            <Border Grid.Row="4" BorderBrush="LightGray" BorderThickness="1" Padding="10" Margin="0,10,0,0"
+                    Visibility="{Binding HayResultado, Converter={StaticResource VisibleCosteProfesora}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding TituloResultado}" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding TextoCosteHora}" Margin="0,0,0,6"/>
+                    <DataGrid ItemsSource="{Binding Apuntes}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" Margin="0,0,0,6">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Parte" Binding="{Binding Parte}" FontWeight="Bold"/>
+                            <DataGridTextColumn Header="Nº orden" Binding="{Binding NumeroOrden}"/>
+                            <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}"/>
+                            <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="*"/>
+                            <DataGridTextColumn Header="Apunte" Binding="{Binding ImporteApunte, StringFormat={}{0:N2} €, ConverterCulture=es-ES}">
+                                <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Ya imputado" Binding="{Binding ImputadoAntes, StringFormat={}{0:N2} €, ConverterCulture=es-ES}">
+                                <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Al curso" Binding="{Binding Importe, StringFormat={}{0:N2} €, ConverterCulture=es-ES}" FontWeight="Bold">
+                                <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Queda sin imputar" Binding="{Binding PendienteDespues, StringFormat={}{0:N2} €, ConverterCulture=es-ES}">
+                                <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style></DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Text="{Binding TextoTotal}" FontWeight="Bold"/>
+                    <Border Background="#FFF8E1" BorderBrush="#FFC107" BorderThickness="1" Padding="6" Margin="0,8,0,0"
+                            Visibility="{Binding HayAvisos, Converter={StaticResource VisibleCosteProfesora}}">
+                        <ItemsControl ItemsSource="{Binding Avisos}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Grid.Row="5" Text="{Binding Estado}" FontWeight="Bold" TextWrapping="Wrap" Margin="0,8,0,0"/>
+
+            <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <Button Content="Ver el reparto" Command="{Binding VerRepartoCommand}" Padding="15,3" IsDefault="True"
+                        ToolTip="Ensayo: enseña el coste hora y lo que va al curso desde cada apunte sin imputar nada"/>
+                <Button Content="Imputar" Command="{Binding ImputarCommand}" Padding="15,3" Margin="8,0,0,0" FontWeight="Bold"
+                        ToolTip="Imputa de verdad (solo tras «Ver el reparto» con estos mismos datos)"/>
+                <Button Content="Cerrar" Command="{Binding CerrarCommand}" IsCancel="True" Padding="15,3" Margin="8,0,0,0"/>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

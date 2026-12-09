@@ -58,6 +58,14 @@ namespace Nesto.Modulos.Cajas.Models
         /// <summary>Concedido − cobrado: lo que queda en la 47080001.</summary>
         public decimal? PendienteCobrar { get; set; }
 
+        // Coste de la profesora en nómina (NestoAPI#901 corte 2c, Carlos 09/12/26). Null con una API anterior o sin poner.
+        /// <summary>
+        /// La profesora del curso. En el PUT: null = no tocar, "" = quitarla (una API anterior lo ignora).
+        /// </summary>
+        public string? Profesora { get; set; }
+        /// <summary>La delegación de sus nóminas (vacía: la del proyecto). En el PUT, como <see cref="Profesora"/>.</summary>
+        public string? DelegacionProfesora { get; set; }
+
         /// <summary>«Ejecutado: 20 de 360 h (5,6 %) · reconocido 2.553,00 € de 45.954,00 €»; vacío sin horas totales.</summary>
         public string TextoEjecutado => ReglasEjecucionesProyecto.TextoEjecutado(HorasTotales, HorasEjecutadas, PorcentajeEjecutado,
             ImporteReconocido, PresupuestoIngresos);

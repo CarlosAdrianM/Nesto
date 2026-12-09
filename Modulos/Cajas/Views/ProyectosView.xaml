@@ -113,6 +113,8 @@
                             <Button Content="Cuenta de explotación" Command="{Binding VerCuentaCommand}" Padding="12,3" Margin="0,0,6,0"/>
                             <Button Content="Contabilizar horas…" Command="{Binding ContabilizarHorasCommand}" Padding="12,3" Margin="0,0,18,0"
                                     ToolTip="Cursos subvencionados: contabiliza como ingreso la parte del presupuesto de las horas impartidas"/>
+                            <Button Content="Imputar el coste de la profesora…" Command="{Binding ImputarCosteProfesoraCommand}" Padding="12,3" Margin="0,0,18,0"
+                                    ToolTip="Cursos subvencionados: imputa al curso la parte de la nómina de la profesora por las horas del curso"/>
                             <Button Content="Cerrar proyecto" Command="{Binding CerrarCommand}" Padding="12,3" Margin="0,0,6,0"
                                     ToolTip="Cerrado no admite cambios ni imputaciones nuevas"/>
                             <Button Content="Reabrir" Command="{Binding ReabrirCommand}" Padding="12,3" Margin="0,0,18,0"
@@ -291,6 +293,12 @@
                                     <TextBlock Text="Delegación (opcional)" Style="{StaticResource Etiqueta}"/>
                                     <TextBox Text="{Binding Delegacion, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" MaxLength="3"
                                              ToolTip="La de los asientos de las horas (por ejemplo, ALG). Vacía: la propone el servidor"/>
+                                    <TextBlock Text="Profesora (cursos subvencionados)" Style="{StaticResource Etiqueta}"/>
+                                    <TextBox Text="{Binding Profesora, UpdateSourceTrigger=PropertyChanged}" MaxLength="50"
+                                             ToolTip="La que se propone al imputar el coste de su nómina al curso"/>
+                                    <TextBlock Text="Delegación de la profesora (opcional)" Style="{StaticResource Etiqueta}"/>
+                                    <TextBox Text="{Binding DelegacionProfesora, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" MaxLength="3"
+                                             ToolTip="La de los apuntes de su nómina (por ejemplo, ALC). Vacía: la del proyecto"/>
                                     <TextBlock Text="Comentarios" Style="{StaticResource Etiqueta}"/>
                                     <TextBox Text="{Binding Comentarios, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
                                              MinHeight="60" MaxLength="1000"/>

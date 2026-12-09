@@ -67,6 +67,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
             ContabilizarHorasCommand = new AsyncRelayCommand(ContabilizarHorasAsync,
                 () => ProyectoSeleccionado != null && !ProyectoSeleccionado.EstaCerrado && !EstaOcupado);
             AdoptarApunteCommand = new RelayCommand<ApunteProyectoModel?>(AdoptarApunte, a => a != null);
+            ImputarCosteProfesoraCommand = new AsyncRelayCommand(ImputarCosteProfesoraAsync,
+                () => ReglasConcesionProyecto.EsCursoSubvencionado(ProyectoSeleccionado) && !ProyectoSeleccionado!.EstaCerrado && !EstaOcupado);
         }
 
         public string Titulo { get; }
@@ -419,6 +421,37 @@ namespace Nesto.Modulos.Cajas.ViewModels
             await BuscarAsync();
         }
 
+        // ---------- Coste de la profesora en nómina (NestoAPI#901 corte 2c, Carlos 09/12/26) ----------
+
+        public IAsyncRelayCommand ImputarCosteProfesoraCommand { get; }
+
+        /// <summary>
+        /// «Imputar el coste de la profesora…»: el diálogo con las cifras de la nómina, el ensayo y la imputación. Solo cursos
+        /// subvencionados abiertos (la API también lo diría). Al cerrar, si se ha imputado, se refresca.
+        /// </summary>
+        public async Task ImputarCosteProfesoraAsync()
+        {
+            ProyectoModel? proyecto = ProyectoSeleccionado;
+            if (proyecto == null || !ReglasConcesionProyecto.EsCursoSubvencionado(proyecto))
+            {
+                return;
+            }
+            ResultadoDialogo? resultado = null;
+            try
+            {
+                resultado = await _dialogos.ShowDialogAsync(CosteProfesoraProyectoDialogViewModel.NOMBRE,
+                    new ParametrosDialogo { { CosteProfesoraProyectoDialogViewModel.PARAMETRO_PROYECTO, proyecto } });
+            }
+            catch (Exception ex)
+            {
+                _dialogos.ShowError(ex.Message);
+            }
+            if (resultado?.Result == ResultadoBoton.OK)
+            {
+                await BuscarAsync();
+            }
+        }
+
         public IRelayCommand<ApunteProyectoModel?> AdoptarApunteCommand { get; }
 
         /// <summary>
@@ -450,6 +483,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private void NotificarComandos()
         {
             ContabilizarHorasCommand?.NotifyCanExecuteChanged();
+            ImputarCosteProfesoraCommand?.NotifyCanExecuteChanged();
             BuscarCommand.NotifyCanExecuteChanged();
             NuevoCommand.NotifyCanExecuteChanged();
             EditarCommand.NotifyCanExecuteChanged();
@@ -491,6 +525,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 _horasTotales = original.HorasTotales;
                 _sesionesTotales = original.SesionesTotales;
                 _delegacion = original.Delegacion?.Trim();
+                _profesora = original.Profesora?.Trim();
+                _delegacionProfesora = original.DelegacionProfesora?.Trim();
             }
         }
 
@@ -538,11 +574,23 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private string? _delegacion;
         public string? Delegacion { get => _delegacion; set => SetProperty(ref _delegacion, value); }
 
+        // Coste de la profesora en nómina (NestoAPI#901 corte 2c, Carlos 09/12/26)
+        private string? _profesora;
+        public string? Profesora { get => _profesora; set => SetProperty(ref _profesora, value); }
+
+        private string? _delegacionProfesora;
+        /// <summary>La de los apuntes de su nómina; vacía: la del proyecto.</summary>
+        public string? DelegacionProfesora { get => _delegacionProfesora; set => SetProperty(ref _delegacionProfesora, value); }
+
         public List<string> Motivos()
         {
             List<string> motivos = ReglasPantallaProyectos.MotivosProyectoNoValido(Codigo, Nombre, Tipo?.Codigo, FechaDesde, FechaHasta,
                 PresupuestoIngresos, PresupuestoGastos);
             motivos.AddRange(ReglasEjecucionesProyecto.MotivosHorasTotales(HorasTotales, SesionesTotales));
+            if ((Profesora?.Trim().Length ?? 0) > 50)
+            {
+                motivos.Add("El nombre de la profesora no puede pasar de 50 caracteres.");
+            }
             return motivos;
         }
 
@@ -563,7 +611,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
             Comentarios = string.IsNullOrWhiteSpace(Comentarios) ? null : Comentarios.Trim(),
             HorasTotales = HorasTotales,
             SesionesTotales = SesionesTotales,
-            Delegacion = string.IsNullOrWhiteSpace(Delegacion) ? null : Delegacion.Trim().ToUpperInvariant()
+            Delegacion = string.IsNullOrWhiteSpace(Delegacion) ? null : Delegacion.Trim().ToUpperInvariant(),
+            // En la API, null = no tocar y "" = quitarla: al editar, vaciar la casilla la quita; en un alta, vacía es null
+            Profesora = string.IsNullOrWhiteSpace(Profesora) ? (EsNuevo ? null : string.Empty) : Profesora.Trim(),
+            DelegacionProfesora = string.IsNullOrWhiteSpace(DelegacionProfesora) ? (EsNuevo ? null : string.Empty) : DelegacionProfesora.Trim().ToUpperInvariant()
         };
     }
 }

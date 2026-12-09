@@ -35,6 +35,11 @@ namespace Nesto.Modulos.Cajas.Services
         /// CONCESION_A_MANO, NestoAPI 078de663). Null si no viene (otros errores o una API anterior).
         /// </summary>
         public int? NumeroOrdenApunte { get; init; }
+        /// <summary>
+        /// Los apuntes de nómina entre los que la API no sabe elegir (Candidatos; hoy solo en el 409 APUNTES_NOMINA_DUDOSOS del coste
+        /// de la profesora, NestoAPI#901 corte 2c). Vacía si no vienen.
+        /// </summary>
+        public List<ApunteNominaModel> Candidatos { get; init; } = new List<ApunteNominaModel>();
     }
 
     /// <summary>Proyectos (gemela de NestoAPI#901): api/Proyectos por HTTP (patrón InmovilizadosService).</summary>
@@ -48,6 +53,9 @@ namespace Nesto.Modulos.Cajas.Services
         public const string CODIGO_HORAS_DE_MAS = "HORAS_DE_MAS";
         public const string CODIGO_EJECUCION_REPETIDA = "EJECUCION_REPETIDA";
         public const string CODIGO_CONCESION_A_MANO = "CONCESION_A_MANO";
+        public const string CODIGO_COSTE_YA_IMPUTADO = "COSTE_YA_IMPUTADO";
+        public const string CODIGO_APUNTES_NOMINA_DUDOSOS = "APUNTES_NOMINA_DUDOSOS";
+        public const string CODIGO_APUNTE_YA_IMPUTADO_AL_PROYECTO = "APUNTE_YA_IMPUTADO_AL_PROYECTO";
         internal const string MENSAJE_SIN_TABLA = "Los proyectos todavía no están activados en el servidor.";
         internal const string MENSAJE_SIN_PERMISO = "Solo Administración, Dirección o Informática pueden ver y cambiar los proyectos.";
         internal const string MENSAJE_NO_EXISTE = "Ese proyecto o ese apunte ya no existe.";
@@ -161,6 +169,23 @@ namespace Nesto.Modulos.Cajas.Services
             => Enviar<ResultadoConcesionProyectoModel>(HttpMethod.Post, $"Proyectos/{id}/Concesion/Adoptar", peticion,
                 "No se ha podido adoptar la concesión.");
 
+        public async Task<CostesProfesoraProyectoModel?> LeerCostesProfesora(int id)
+        {
+            try
+            {
+                return await Get<CostesProfesoraProyectoModel>($"Proyectos/{id}/CostesProfesora", "No se ha podido leer el coste de la profesora del curso.");
+            }
+            catch (ProyectosApiException ex) when (ex.ServidorAntiguo)
+            {
+                // Una API anterior no lo tiene: la pantalla no ofrece la opción
+                return null;
+            }
+        }
+
+        public Task<ResultadoCosteProfesoraModel> ImputarCosteProfesora(int id, PeticionCosteProfesora peticion)
+            => Enviar<ResultadoCosteProfesoraModel>(HttpMethod.Post, $"Proyectos/{id}/CostesProfesora", peticion,
+                peticion?.Ensayo == true ? "No se ha podido calcular el reparto del coste de la profesora." : "No se ha podido imputar el coste de la profesora.");
+
         internal static string UrlListar(string empresa, bool soloAbiertos, string? tipo, string? filtro)
         {
             var url = new StringBuilder($"Proyectos?empresa={Uri.EscapeDataString(empresa ?? string.Empty)}&soloAbiertos={(soloAbiertos ? "true" : "false")}");
@@ -230,7 +255,7 @@ namespace Nesto.Modulos.Cajas.Services
             }
             if (!string.IsNullOrWhiteSpace(detalle))
             {
-                return new ProyectosApiException(detalle!, codigo, estado) { NumeroOrdenApunte = LeerNumeroOrdenApunte(body) };
+                return new ProyectosApiException(detalle!, codigo, estado) { NumeroOrdenApunte = LeerNumeroOrdenApunte(body), Candidatos = LeerCandidatos(body) };
             }
             string porEstado = estado switch
             {
@@ -238,7 +263,30 @@ namespace Nesto.Modulos.Cajas.Services
                 HttpStatusCode.NotFound => MENSAJE_NO_EXISTE,
                 _ => contexto
             };
-            return new ProyectosApiException(porEstado, codigo, estado) { NumeroOrdenApunte = LeerNumeroOrdenApunte(body) };
+            return new ProyectosApiException(porEstado, codigo, estado) { NumeroOrdenApunte = LeerNumeroOrdenApunte(body), Candidatos = LeerCandidatos(body) };
+        }
+
+        /// <summary>El campo Candidatos del cuerpo del error (vacía si no viene o no se entiende).</summary>
+        internal static List<ApunteNominaModel> LeerCandidatos(string body)
+        {
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return new List<ApunteNominaModel>();
+            }
+            try
+            {
+                JObject? json = JsonConvert.DeserializeObject<JObject>(body);
+                JToken? valor = json?["Candidatos"] ?? json?["candidatos"];
+                if (valor == null || valor.Type != JTokenType.Array)
+                {
+                    return new List<ApunteNominaModel>();
+                }
+                return valor.ToObject<List<ApunteNominaModel>>()?.Where(c => c != null && c.NumeroOrden > 0).ToList() ?? new List<ApunteNominaModel>();
+            }
+            catch (Exception)
+            {
+                return new List<ApunteNominaModel>();
+            }
         }
 
         /// <summary>El campo NumeroOrdenApunte del cuerpo del error (null si no viene, no es un número o no es positivo).</summary>
