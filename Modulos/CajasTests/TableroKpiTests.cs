@@ -66,6 +66,19 @@ namespace CajasTests
         // ---------- Visibilidad: el parámetro Calidad.VerTableroKpi ----------
 
         [TestMethod]
+        public void TextoDeNota_EnEspanolYElColorSigueConLaClave()
+        {
+            // Carlos 09/12/26: se enseña Mal, Regular, Bien, Excelente; el color sigue eligiéndose con la clave de la API
+            Assert.AreEqual("Mal", ReglasTableroKpi.TextoDeNota("POOR"));
+            Assert.AreEqual("Regular", ReglasTableroKpi.TextoDeNota("fair"));
+            Assert.AreEqual("Bien", ReglasTableroKpi.TextoDeNota(" GOOD "));
+            Assert.AreEqual("Excelente", ReglasTableroKpi.TextoDeNota("FANTASTIC"));
+            Assert.AreEqual("Excelente", ReglasTableroKpi.TextoNota("FANTASTIC", null, false, false));
+            Assert.AreEqual("FANTASTIC", ReglasTableroKpi.ColorNota("FANTASTIC", false, false));
+            Assert.AreEqual(ReglasTableroKpi.SIN_UMBRAL, ReglasTableroKpi.TextoNota(null, null, false, false));
+        }
+
+        [TestMethod]
         public void PuedeVerTablero_SoloConUno()
         {
             Assert.IsTrue(ReglasTableroKpi.PuedeVerTablero("1"));
@@ -146,7 +159,7 @@ namespace CajasTests
             FilaValorKpi alg = perdida.Filas[0];
             Assert.AreEqual("Almacen ALG", alg.DuenoParaMostrar);
             Assert.AreEqual("1.234 €", alg.Valor);
-            Assert.AreEqual("FAIR", alg.Nota);
+            Assert.AreEqual("Regular", alg.Nota);
             Assert.AreEqual("FAIR", alg.ColorNota);
             Assert.AreEqual("sin umbral", perdida.Filas[1].Nota, "Sin nota: «sin umbral»");
             Assert.IsNull(perdida.Filas[1].ColorNota);
@@ -163,7 +176,7 @@ namespace CajasTests
             StringAssert.StartsWith(pedidoPerfecto.Estado, "Provisional");
             FilaValorKpi je = pedidoPerfecto.Filas.Single();
             Assert.AreEqual("92,5 %", je.Valor);
-            Assert.AreEqual("GOOD (provisional)", je.Nota);
+            Assert.AreEqual("Bien (provisional)", je.Nota);
             Assert.AreEqual(ReglasTableroKpi.COLOR_PROVISIONAL, je.ColorNota, "Sin el color de una nota definitiva");
         }
 
@@ -189,7 +202,7 @@ namespace CajasTests
             });
 
             StringAssert.StartsWith(vista.Estado, "En curso");
-            Assert.AreEqual("POOR (en curso)", vista.Filas[0].Nota);
+            Assert.AreEqual("Mal (en curso)", vista.Filas[0].Nota);
             Assert.AreEqual(ReglasTableroKpi.COLOR_PROVISIONAL, vista.Filas[0].ColorNota);
         }
 
@@ -329,17 +342,17 @@ namespace CajasTests
             StringAssert.Contains(vm.TituloEvolucion, "Pedido perfecto · Vendedor JE");
             Assert.AreEqual(12, vm.SemanasEvolucion.Count, "Las últimas 12 cerradas");
             Assert.AreEqual("02/11/2026", vm.SemanasEvolucion[0].TextoSemana, "De la más nueva a la más antigua");
-            Assert.AreEqual("GOOD", vm.SemanasEvolucion[0].Nota);
+            Assert.AreEqual("Bien", vm.SemanasEvolucion[0].Nota);
             Assert.AreEqual("81,0 %", vm.SemanasEvolucion[0].Valor);
 
             Assert.AreEqual(2, vm.ProvisionalesEvolucion.Count, "Las provisionales, aparte");
             Assert.AreEqual("09/11/2026", vm.ProvisionalesEvolucion[0].TextoSemana);
             Assert.AreEqual("sin umbral (provisional)", vm.ProvisionalesEvolucion[0].Nota);
-            Assert.AreEqual("FANTASTIC (provisional)", vm.ProvisionalesEvolucion[1].Nota);
+            Assert.AreEqual("Excelente (provisional)", vm.ProvisionalesEvolucion[1].Nota);
             Assert.AreEqual(ReglasTableroKpi.COLOR_PROVISIONAL, vm.ProvisionalesEvolucion[1].ColorNota);
             StringAssert.Contains(vm.ProvisionalesEvolucion[1].Detalle, "Puede cambiar hasta el 14/12/2026");
 
-            Assert.AreEqual("Cortes: POOR/FAIR 70,0 % · FAIR/GOOD 80,0 % · GOOD/FANTASTIC 90,0 % (vigentes desde el 03/01/2000)", vm.UmbralesEvolucion);
+            Assert.AreEqual("Cortes: Mal/Regular 70,0 % · Regular/Bien 80,0 % · Bien/Excelente 90,0 % (vigentes desde el 03/01/2000)", vm.UmbralesEvolucion);
         }
 
         [TestMethod]
@@ -353,7 +366,7 @@ namespace CajasTests
 
             await vm.CargarEvolucionAsync(new FilaValorKpi { Kpi = "PedidoPerfecto", NombreKpi = "Pedido perfecto", TipoDueno = "Vendedor", Dueno = "JE" });
 
-            Assert.AreEqual("GOOD (en curso)", vm.ProvisionalesEvolucion.Single().Nota);
+            Assert.AreEqual("Bien (en curso)", vm.ProvisionalesEvolucion.Single().Nota);
         }
 
         [TestMethod]

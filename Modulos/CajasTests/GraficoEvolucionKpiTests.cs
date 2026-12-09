@@ -295,7 +295,7 @@ namespace CajasTests
             Assert.AreEqual("FAIR", serie.Puntos[0].ClaveColor);
             Assert.IsTrue(serie.Puntos[3].EsProvisional);
             Assert.AreEqual(ReglasTableroKpi.COLOR_PROVISIONAL, serie.Puntos[3].ClaveColor);
-            Assert.AreEqual("Semana del 02/11/2026: 91,0 % · FANTASTIC", serie.Puntos[2].Descripcion);
+            Assert.AreEqual("Semana del 02/11/2026: 91,0 % · Excelente", serie.Puntos[2].Descripcion);
             Assert.AreEqual("MasEsMejor", serie.Sentido);
             Assert.AreEqual(90M, serie.Umbrales!.CorteGoodFantastic);
             Assert.AreEqual("Vendedor JE", vm.LeyendaSerie);

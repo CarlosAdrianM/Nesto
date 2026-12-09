@@ -182,18 +182,35 @@ namespace Nesto.Modulos.Cajas.Models
         }
 
         /// <summary>
-        /// La nota que se escribe. Definitiva: POOR, FAIR, GOOD o FANTASTIC; sin ella, «sin umbral». Lo provisional o en curso lleva
-        /// su rótulo («GOOD (provisional)», «sin umbral (en curso)») y nunca se confunde con una nota definitiva.
+        /// La nota que se escribe, en español (Mal, Regular, Bien o Excelente); sin ella, «sin umbral». Lo provisional o en curso lleva
+        /// su rótulo («Bien (provisional)», «sin umbral (en curso)») y nunca se confunde con una nota definitiva.
         /// </summary>
         public static string TextoNota(string? nota, string? notaProvisional, bool provisional, bool enCurso)
         {
             if (provisional || enCurso)
             {
                 string rotulo = enCurso ? ROTULO_EN_CURSO : ROTULO_PROVISIONAL;
-                string texto = string.IsNullOrWhiteSpace(notaProvisional) ? SIN_UMBRAL : notaProvisional!.Trim().ToUpperInvariant();
+                string texto = string.IsNullOrWhiteSpace(notaProvisional) ? SIN_UMBRAL : TextoDeNota(notaProvisional);
                 return $"{texto} ({rotulo})";
             }
-            return string.IsNullOrWhiteSpace(nota) ? SIN_UMBRAL : nota!.Trim().ToUpperInvariant();
+            return string.IsNullOrWhiteSpace(nota) ? SIN_UMBRAL : TextoDeNota(nota);
+        }
+
+        /// <summary>
+        /// Carlos 09/12/26: las notas se enseñan en español. La API manda la clave (POOR…FANTASTIC, con la que se elige el color) y
+        /// aquí se traduce, así que no hace falta ninguna versión mínima de la API. Una clave que no se conoce sale tal cual.
+        /// </summary>
+        public static string TextoDeNota(string? clave)
+        {
+            string limpia = clave?.Trim().ToUpperInvariant() ?? string.Empty;
+            return limpia switch
+            {
+                NOTA_POOR => "Mal",
+                NOTA_FAIR => "Regular",
+                NOTA_GOOD => "Bien",
+                NOTA_FANTASTIC => "Excelente",
+                _ => clave?.Trim() ?? string.Empty
+            };
         }
 
         /// <summary>La clave con la que la vista elige el color: la nota definitiva, o «Provisional» (sin color de nota), o null.</summary>
@@ -240,15 +257,15 @@ namespace Nesto.Modulos.Cajas.Models
             return aviso;
         }
 
-        /// <summary>«Cortes: POOR/FAIR 5,0 % · FAIR/GOOD 3,0 % · GOOD/FANTASTIC 1,0 % (vigentes desde el 03/01/2000)».</summary>
+        /// <summary>«Cortes: Mal/Regular 5,0 % · Regular/Bien 3,0 % · Bien/Excelente 1,0 % (vigentes desde el 03/01/2000)».</summary>
         public static string TextoUmbrales(UmbralesKpiModel? umbrales, string? unidad)
         {
             if (umbrales == null)
             {
                 return "Sin umbrales aprobados: las semanas salen sin nota.";
             }
-            return $"Cortes: POOR/FAIR {Valor(umbrales.CortePoorFair, unidad)} · FAIR/GOOD {Valor(umbrales.CorteFairGood, unidad)} · " +
-                $"GOOD/FANTASTIC {Valor(umbrales.CorteGoodFantastic, unidad)} (vigentes desde el {Dia(umbrales.VigenteDesde)})";
+            return $"Cortes: Mal/Regular {Valor(umbrales.CortePoorFair, unidad)} · Regular/Bien {Valor(umbrales.CorteFairGood, unidad)} · " +
+                $"Bien/Excelente {Valor(umbrales.CorteGoodFantastic, unidad)} (vigentes desde el {Dia(umbrales.VigenteDesde)})";
         }
     }
 }
