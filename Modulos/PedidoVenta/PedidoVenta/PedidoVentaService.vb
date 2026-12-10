@@ -1200,6 +1200,19 @@ Public Class PedidoVentaService
         End Using
     End Function
 
+    Public Async Function PagarTodoYServirLoQueFalta(empresa As String, pedido As Integer, entrega As String, ensayo As Boolean) As Task(Of ResultadoPagarTodoYServirLoQueFaltaDTO) Implements IPedidoVentaService.PagarTodoYServirLoQueFalta
+        Using client As HttpClient = _clienteApiFactory.Crear()
+            Dim cuerpoPeticion = New With {.Entrega = entrega, .Ensayo = ensayo}
+            Dim content As HttpContent = New StringContent(JsonConvert.SerializeObject(cuerpoPeticion), Encoding.UTF8, "application/json")
+            Dim response As HttpResponseMessage = Await client.PostAsync($"PedidosVenta/{empresa?.Trim()}/{pedido}/PagarTodoYServirLoQueFalta", content)
+            Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
+            If Not response.IsSuccessStatusCode Then
+                Throw New Exception(HttpErrorHelper.ParsearErrorHttp(cuerpo))
+            End If
+            Return JsonConvert.DeserializeObject(Of ResultadoPagarTodoYServirLoQueFaltaDTO)(cuerpo)
+        End Using
+    End Function
+
     Public Function CrearFacturaVenta(empresa As String, numeroPedido As Integer) As Task(Of CrearFacturaResponseDTO) Implements IPedidoVentaService.CrearFacturaVenta
         Return CrearFacturaVenta(empresa, numeroPedido, Nothing)
     End Function

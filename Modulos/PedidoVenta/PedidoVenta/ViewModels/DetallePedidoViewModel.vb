@@ -178,6 +178,7 @@ Public Class DetallePedidoViewModel
         EsGrupoQuePuedeFacturar = configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.ALMACEN) OrElse configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.TIENDAS) OrElse
             configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.ADMINISTRACION)
         InicializarNotaEntrega() ' Nesto#579
+        InicializarPagarTodo() ' Novedad 1564
         InicializarAbonoRecogida() ' Nesto#581
         InicializarFacturarLoServido() ' Carlos 01/12/26
         InicializarValoradoFacturacion(servicioAutenticacion) ' Incidencia 1534
@@ -390,6 +391,7 @@ Public Class DetallePedidoViewModel
             If SetProperty(_esGrupoAlmacen, value) Then
                 OnPropertyChanged(NameOf(MostrarBotonesFacturacion))
                 OnPropertyChanged(NameOf(MostrarCopiarFactura))
+                NotificarPagarTodo() ' Novedad 1564
             End If
         End Set
     End Property
@@ -845,6 +847,7 @@ Public Class DetallePedidoViewModel
             End If
             Dim unused = SetProperty(_pedido, value)
             ComprobadorSustitucion?.Olvidar() ' NestoAPI#581: en otro pedido se vuelve a avisar de todo
+            ReiniciarPagarTodo() ' Novedad 1564: en otro pedido se vuelve a elegir cómo se sirve lo que falta
             If _abonoRecogida IsNot Nothing AndAlso (value Is Nothing OrElse value.numero <> _abonoRecogida.Pedido) Then
                 _abonoRecogida = Nothing ' Nesto#581 (revisión 30/10/26): el modo abono solo vale para el pedido del abono; en otro, las líneas nacen en positivo
                 NotificarCambioAbonoRecogida()

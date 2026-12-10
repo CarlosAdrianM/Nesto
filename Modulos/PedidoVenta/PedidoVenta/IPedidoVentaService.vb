@@ -65,6 +65,11 @@ Public Interface IPedidoVentaService
     ''' entrega en mano): fecha de hoy y proceso de la nota en un paso. Si la API no puede, lanza con su motivo.
     ''' </summary>
     Function EntregarNotaAhora(empresa As String, nota As Integer) As Task
+    ''' <summary>
+    ''' Novedad 1564: POST api/PedidosVenta/{empresa}/{pedido}/PagarTodoYServirLoQueFalta {Entrega, Ensayo}. Con ensayo solo calcula
+    ''' qué se lleva hoy la clienta y qué queda; sin él lo escribe. Si la API no puede, lanza con su motivo.
+    ''' </summary>
+    Function PagarTodoYServirLoQueFalta(empresa As String, pedido As Integer, entrega As String, ensayo As Boolean) As Task(Of ResultadoPagarTodoYServirLoQueFaltaDTO)
     ''' <summary>Nesto#552: las líneas pendientes de entregar de todos los almacenes (filtros opcionales).</summary>
     Function LeerPendientesEntregar(empresa As String, almacen As String, producto As String, vendedor As String) As Task(Of List(Of LineaPendienteEntregar))
     ''' <summary>Nesto#552: las mismas líneas en Excel (.xlsx), generado por la API.</summary>

@@ -1352,6 +1352,22 @@
                         Visibility="{Binding EsModoAbonoRecogida, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <TextBlock Text="{Binding TextoAvisoAbonoRecogida}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#7A3A00"/>
                 </Border>
+                <!-- Novedad 1564: pedido de tienda en el que falta stock. La clienta paga todo, se lleva lo que hay y lo que falta se le
+                     sirve cuando haya. La API calcula lo que se lleva y lo que queda («A recoger» sigue de solo lectura). -->
+                <Border Background="White" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3" Padding="6,3" Margin="0,0,0,2"
+                        Visibility="{Binding PuedePagarTodoYServirLoQueFalta, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Lo que falta en la tienda:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <RadioButton GroupName="EntregaLoQueFalta" IsChecked="{Binding EntregaRecogeEnTienda}" Content="Lo recoge en la tienda"
+                                     VerticalAlignment="Center" Margin="0,0,8,0"
+                                     ToolTip="Le llega en la siguiente reposición de Algete a la tienda y se le entrega allí."/>
+                        <RadioButton GroupName="EntregaLoQueFalta" IsChecked="{Binding EntregaPorRuta}" Content="Se le envía por ruta"
+                                     VerticalAlignment="Center" Margin="0,0,8,0"
+                                     ToolTip="Sale de Algete por la ruta de su ficha en cuanto haya stock de todo."/>
+                        <Button Content="Pagar todo y servir lo que falta" Padding="6,1" Command="{Binding PagarTodoYServirLoQueFaltaCommand}"
+                                ToolTip="Se factura y se cobra todo el pedido; hoy se entrega lo que hay en la tienda. Antes de hacerlo le dirá qué se lleva y qué queda."/>
+                    </StackPanel>
+                </Border>
                 <!-- Nesto#485: barra de facturación común a todas las pestañas (antes solo en Cabecera), para
                      facturar desde Líneas sin volver a Cabecera. Mismos comandos y reglas de visibilidad.
                      ConfirmarEdicionLineas_Click confirma antes la celda en edición de Líneas (el Click se

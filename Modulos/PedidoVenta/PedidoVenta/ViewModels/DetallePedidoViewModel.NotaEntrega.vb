@@ -334,6 +334,7 @@ Partial Public Class DetallePedidoViewModel
         EtiquetasRecogidaCommand?.NotifyCanExecuteChanged()
         OnPropertyChanged(NameOf(PuedeEntregarNotaAhora)) ' sugerencia 1608
         EntregarNotaAhoraCommand?.NotifyCanExecuteChanged()
+        NotificarPagarTodo() ' Novedad 1564
         NotificarCambioAnularRecogida() ' Carlos 20/11/26
         If Not EsNotaRecogida AndAlso _mostrarSelectorFacturaOriginal Then
             MostrarSelectorFacturaOriginal = False
