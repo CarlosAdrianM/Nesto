@@ -37,8 +37,13 @@ namespace Nesto.Modulos.CanalesExternos
     {
         /// <summary>«PLATINO» u «ORO».</summary>
         public string Nivel { get; set; }
-        /// <summary>1 (Platino, portes gratis) o 0,5 (Oro).</summary>
+        /// <summary>1 (Platino, portes gratis) o 0,5 (Oro); en un Oro recortado por la tienda (<see cref="Parcial"/>), lo que de verdad descontó.</summary>
         public decimal Porcentaje { get; set; }
+        /// <summary>
+        /// Carlos 10/12/26: Oro «recortado». En pedidos muy pequeños PrestaShop no puede descontar el 50 % de los portes entero (lo recorta
+        /// a lo que queda de productos tras los demás descuentos): se aplica el descuento que de verdad hizo la tienda.
+        /// </summary>
+        public bool Parcial { get; set; }
         public string Codigo { get; set; }
     }
 
@@ -272,6 +277,18 @@ namespace Nesto.Modulos.CanalesExternos
             {
                 bool cuadraSinIva = portesSinIva > 0 && Math.Abs(Redondear(regla.ValorSinIva) - Redondear(portesSinIva * porcentaje)) <= TOLERANCIA;
                 bool cuadraConIva = portesConIva > 0 && Math.Abs(Redondear(regla.ValorConIva) - Redondear(portesConIva * porcentaje)) <= TOLERANCIA;
+                // Carlos 10/12/26: Oro recortado por la tienda (menos del 50 %, nunca más): vale el descuento real
+                bool recortado = !platino && !cuadraSinIva && !cuadraConIva
+                    && ((portesSinIva > 0 && regla.ValorSinIva > 0 && Redondear(regla.ValorSinIva) < Redondear(portesSinIva * porcentaje))
+                        || (portesSinIva <= 0 && portesConIva > 0 && regla.ValorConIva > 0 && Redondear(regla.ValorConIva) < Redondear(portesConIva * porcentaje)));
+                if (recortado)
+                {
+                    decimal real = portesSinIva > 0 ? regla.ValorSinIva / portesSinIva : regla.ValorConIva / portesConIva;
+                    decision.Portes = new CondonacionPortesClub { Nivel = nivel, Porcentaje = Math.Round(real, 6, MidpointRounding.AwayFromZero), Codigo = regla.Codigo.Trim(), Parcial = true };
+                    decision.DescuentoSinIva += regla.ValorSinIva;
+                    decision.DescuentoConIva += regla.ValorConIva;
+                    return;
+                }
                 if (!cuadraSinIva && !cuadraConIva)
                 {
                     motivo = $"la tienda ha descontado {regla.ValorConIva.ToString("0.00", es)} € IVA incl. y el {porcentaje.ToString("P0", es)} de los portes " +
@@ -306,6 +323,7 @@ namespace Nesto.Modulos.CanalesExternos
 
         /// <summary>El texto de la línea de portes con la condonación del club (cabe en los 50 caracteres del texto).</summary>
         public static string TextoPortes(CondonacionPortesClub portes)
-            => portes.Porcentaje == 1M ? "GASTOS DE TRANSPORTE - CLUB PLATINO (GRATIS)" : "GASTOS DE TRANSPORTE - CLUB ORO (50 %)";
+            => portes.Porcentaje == 1M ? "GASTOS DE TRANSPORTE - CLUB PLATINO (GRATIS)"
+                : portes.Parcial ? "GASTOS DE TRANSPORTE - CLUB ORO (PARCIAL)" : "GASTOS DE TRANSPORTE - CLUB ORO (50 %)";
     }
 }

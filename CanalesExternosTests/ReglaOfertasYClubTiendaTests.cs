@@ -191,8 +191,34 @@ namespace CanalesExternosTests
         }
 
         [TestMethod]
+        public void Club_OroRecortadoPorLaTienda_SeAplicaElDescuentoReal()
+        {
+            // Carlos 10/12/26: en un pedido muy pequeño PrestaShop recorta el 50 % a lo que queda de productos (aquí 1,20 € de 2,50 €)
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 1.20M) },
+                new[] { Regla("CLUBO_ABCDEFGHIJKL", 1.2M) }, 5M, 6.05M);
+
+            Assert.IsNotNull(d.Portes);
+            Assert.IsTrue(d.Portes.Parcial);
+            Assert.AreEqual(0.24M, d.Portes.Porcentaje, "1,20 de 5,00 € de portes");
+            Assert.AreEqual(1.2M, d.DescuentoSinIva);
+            Assert.IsFalse(d.Avisos.Any(), "Ya no hay que revisarlo a mano");
+            Assert.AreEqual("GASTOS DE TRANSPORTE - CLUB ORO (PARCIAL)", ReglaOfertasYClubTienda.TextoPortes(d.Portes));
+            Assert.IsTrue(ReglaOfertasYClubTienda.TextoPortes(d.Portes).Length <= 50);
+        }
+
+        [TestMethod]
+        public void Club_PlatinoConMenosDelTotal_SigueDudoso()
+        {
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 100M) },
+                new[] { Regla("CLUBP_ABCDEFGHIJKL", 2M) }, 5M, 6.05M);
+            Assert.IsNull(d.Portes, "El recorte solo se acepta en Oro");
+            StringAssert.StartsWith(d.Avisos.Single(), "REVISAR CLUB: ");
+        }
+
+        [TestMethod]
         public void Club_ImporteQueNoCuadra_Dudoso()
         {
+            // Más del 50 % en Oro nunca es un recorte de la tienda: sigue siendo dudoso
             DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 100M) },
                 new[] { Regla("CLUBO_ABCDEFGHIJKL", 5M) }, 5M, 6.05M);
             Assert.IsNull(d.Portes);
