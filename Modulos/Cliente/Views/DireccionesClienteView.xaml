@@ -7,7 +7,8 @@
              d:DesignHeight="200" d:DesignWidth="800"
              Background="White">
     <!-- NestoAPI#879 (corte 3): las direcciones del cliente. Facturación = la ficha principal; entrega por defecto = el ContactoDefecto de
-         la principal. «Usar como entrega por defecto» la cambia al momento (con confirmación). La de facturación no se cambia aquí. -->
+         la principal. «Usar como entrega por defecto» la cambia al momento (con confirmación). «Usar como dirección de facturación»
+         (sugerencia 1518) solo sale a quien la API deja (Administración, Dirección e Informática). -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
     </UserControl.Resources>
@@ -38,6 +39,19 @@
                                     Command="{Binding DataContext.HacerEntregaPorDefectoCommand, ElementName=Raiz}" CommandParameter="{Binding}"
                                     Visibility="{Binding PuedeSerEntregaPorDefecto, Converter={StaticResource BooleanToVisibilityConverter}}"
                                     ToolTip="Hace que esta dirección sea la de entrega por defecto del cliente. La de facturación no cambia."/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <!-- Sugerencia 1518: solo si la API dice que el usuario puede (Administración, Dirección e Informática); confirma con el ensayo. -->
+                <DataGridTemplateColumn Width="Auto">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Grid Visibility="{Binding DataContext.PuedeCambiarFacturacion, ElementName=Raiz, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Button Content="Usar como dirección de facturación" Padding="6,0" Margin="2,1"
+                                        Command="{Binding DataContext.HacerFacturacionCommand, ElementName=Raiz}" CommandParameter="{Binding}"
+                                        Visibility="{Binding PuedeSerFacturacion, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        ToolTip="Hace que esta dirección sea la de facturación del cliente: las facturas nuevas saldrán con ella. Antes le dice qué cambia y le pide confirmación."/>
+                            </Grid>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>

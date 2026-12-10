@@ -144,6 +144,173 @@ namespace ClienteTests
             StringAssert.Contains(texto, "La dirección de facturación no cambia.");
         }
 
+        // ---------- Sugerencia 1518: dirección de facturación ----------
+
+        private static ResultadoDireccionFacturacionModel EnsayoFacturacion(bool hayCambios = true, params string[] avisos) => new()
+        {
+            Contacto = "1",
+            Ensayo = true,
+            HayCambios = hayCambios,
+            Mensaje = hayCambios
+                ? "La dirección de facturación del cliente 42143 dejará de ser la del contacto 0 (CALLE MAYOR, 3, 28001 MADRID) y pasará a ser la del contacto 1 (CALLE MENOR, 5). Las facturas nuevas saldrán con esta dirección; las ya emitidas no cambian."
+                : "El contacto 1 ya es la dirección de facturación del cliente 42143: no hay nada que cambiar.",
+            Avisos = avisos.ToList()
+        };
+
+        private async Task<DireccionesClienteViewModel> PestanaConPermiso(bool puede = true)
+        {
+            A.CallTo(() => servicio.PuedeCambiarFacturacion()).Returns(new PermisoDireccionFacturacionModel
+            {
+                PuedeCambiar = puede,
+                Motivo = puede ? null : "La dirección de facturación de un cliente solo la cambian Administración, Dirección e Informática. Pídaselo a Administración."
+            });
+            DireccionesClienteViewModel vm = Pestana();
+            await vm.CargarAsync("1", "42143");
+            return vm;
+        }
+
+        [TestMethod]
+        public async Task Facturacion_SinPermiso_NoSeEnsenaNiSePuede()
+        {
+            A.CallTo(() => servicio.Leer("1", "42143")).Returns(Direcciones42143());
+            DireccionesClienteViewModel vm = await PestanaConPermiso(puede: false);
+
+            Assert.IsFalse(vm.PuedeCambiarFacturacion);
+            StringAssert.Contains(vm.MotivoNoCambiarFacturacion, "Administración");
+            Assert.IsFalse(vm.HacerFacturacionCommand.CanExecute(vm.Direcciones[1]));
+            await vm.HacerFacturacionAsync(vm.Direcciones[1]);
+            A.CallTo(() => servicio.CambiarFacturacion(A<string>._, A<string>._, A<string>._, A<bool>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task Facturacion_PermisoQueFalla_SinBotonYConElPorque()
+        {
+            A.CallTo(() => servicio.Leer("1", "42143")).Returns(Direcciones42143());
+            A.CallTo(() => servicio.PuedeCambiarFacturacion()).ThrowsAsync(new Exception("sin red"));
+            DireccionesClienteViewModel vm = Pestana();
+
+            await vm.CargarAsync("1", "42143");
+
+            Assert.IsFalse(vm.PuedeCambiarFacturacion);
+            StringAssert.Contains(vm.MotivoNoCambiarFacturacion, "sin red");
+            Assert.AreEqual(2, vm.Direcciones.Count, "Las direcciones se cargan igual");
+        }
+
+        [TestMethod]
+        public async Task Facturacion_ElPermisoSeLeeUnaVez()
+        {
+            A.CallTo(() => servicio.Leer(A<string>._, A<string>._)).Returns(Direcciones42143());
+            DireccionesClienteViewModel vm = await PestanaConPermiso();
+            await vm.CargarAsync("1", "42144");
+            A.CallTo(() => servicio.PuedeCambiarFacturacion()).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task Facturacion_LaQueYaLoEs_SinBoton()
+        {
+            A.CallTo(() => servicio.Leer("1", "42143")).Returns(Direcciones42143());
+            DireccionesClienteViewModel vm = await PestanaConPermiso();
+
+            Assert.IsFalse(vm.Direcciones[0].PuedeSerFacturacion);
+            Assert.IsFalse(vm.HacerFacturacionCommand.CanExecute(vm.Direcciones[0]));
+            Assert.IsTrue(vm.HacerFacturacionCommand.CanExecute(vm.Direcciones[1]));
+        }
+
+        [TestMethod]
+        public async Task Facturacion_Confirmado_EnsayoConfirmacionCambioYRecarga()
+        {
+            List<DireccionClienteModel> despues = Direcciones42143();
+            despues[0].clientePrincipal = false;
+            despues[1].clientePrincipal = true;
+            A.CallTo(() => servicio.Leer("1", "42143")).ReturnsNextFromSequence(Direcciones42143(), despues);
+            A.CallTo(() => servicio.CambiarFacturacion("1", "42143", "1", true)).Returns(EnsayoFacturacion());
+            A.CallTo(() => servicio.CambiarFacturacion("1", "42143", "1", false)).Returns(new ResultadoDireccionFacturacionModel
+            {
+                Contacto = "1", HayCambios = true, Cambiado = true,
+                Mensaje = "La dirección de facturación del cliente 42143 es ahora la del contacto 1 (CALLE MENOR, 5)."
+            });
+            string confirmacion = null;
+            A.CallTo(() => dialogos.ShowConfirmationAsync(A<string>._, A<string>._)).Invokes((string t, string m) => confirmacion = m).Returns(true);
+            DireccionesClienteViewModel vm = await PestanaConPermiso();
+
+            await vm.HacerFacturacionAsync(vm.Direcciones[1]);
+
+            StringAssert.Contains(confirmacion, "dejará de ser la del contacto 0");
+            StringAssert.Contains(confirmacion, "Las facturas nuevas saldrán con esta dirección");
+            A.CallTo(() => servicio.CambiarFacturacion("1", "42143", "1", true)).MustHaveHappenedOnceExactly()
+                .Then(A.CallTo(() => servicio.CambiarFacturacion("1", "42143", "1", false)).MustHaveHappenedOnceExactly());
+            Assert.IsTrue(vm.Direcciones[1].EsFacturacion, "Se ha vuelto a leer");
+            Assert.IsFalse(vm.Direcciones[0].EsFacturacion);
+            StringAssert.Contains(vm.Mensaje, "es ahora la del contacto 1");
+            Assert.AreEqual(0, errores.Count);
+            Assert.IsFalse(vm.EstaOcupado);
+        }
+
+        [TestMethod]
+        public async Task Facturacion_SinConfirmar_SoloElEnsayo()
+        {
+            A.CallTo(() => servicio.Leer("1", "42143")).Returns(Direcciones42143());
+            A.CallTo(() => servicio.CambiarFacturacion("1", "42143", "1", true)).Returns(EnsayoFacturacion());
+            A.CallTo(() => dialogos.ShowConfirmationAsync(A<string>._, A<string>._)).Returns(false);
+            DireccionesClienteViewModel vm = await PestanaConPermiso();
+
+            await vm.HacerFacturacionAsync(vm.Direcciones[1]);
+
+            A.CallTo(() => servicio.CambiarFacturacion(A<string>._, A<string>._, A<string>._, false)).MustNotHaveHappened();
+            Assert.IsFalse(vm.EstaOcupado);
+        }
+
+        [TestMethod]
+        public async Task Facturacion_EnsayoSinCambios_NoPreguntaYLoDice()
+        {
+            A.CallTo(() => servicio.Leer("1", "42143")).Returns(Direcciones42143());
+            A.CallTo(() => servicio.CambiarFacturacion("1", "42143", "1", true)).Returns(EnsayoFacturacion(hayCambios: false));
+            DireccionesClienteViewModel vm = await PestanaConPermiso();
+
+            await vm.HacerFacturacionAsync(vm.Direcciones[1]);
+
+            A.CallTo(() => dialogos.ShowConfirmationAsync(A<string>._, A<string>._)).MustNotHaveHappened();
+            A.CallTo(() => servicio.CambiarFacturacion(A<string>._, A<string>._, A<string>._, false)).MustNotHaveHappened();
+            StringAssert.Contains(vm.Mensaje, "no hay nada que cambiar");
+        }
+
+        [TestMethod]
+        public async Task Facturacion_LaApiLoRechaza_ErrorDeUsted()
+        {
+            A.CallTo(() => servicio.Leer("1", "42143")).Returns(Direcciones42143());
+            A.CallTo(() => servicio.CambiarFacturacion(A<string>._, A<string>._, A<string>._, true))
+                .ThrowsAsync(new Exception("El contacto 1 del cliente 42143 está anulado: no puede ser la dirección de facturación."));
+            DireccionesClienteViewModel vm = await PestanaConPermiso();
+
+            await vm.HacerFacturacionAsync(vm.Direcciones[1]);
+
+            Assert.AreEqual(1, errores.Count);
+            StringAssert.StartsWith(errores[0], "No se ha podido preparar el cambio de la dirección de facturación: El contacto 1");
+            A.CallTo(() => dialogos.ShowConfirmationAsync(A<string>._, A<string>._)).MustNotHaveHappened();
+            Assert.IsFalse(vm.EstaOcupado);
+        }
+
+        [TestMethod]
+        public void Facturacion_TextoConfirmacion_ConAvisos()
+        {
+            string texto = DireccionesClienteViewModel.TextoConfirmacionFacturacion(EnsayoFacturacion(true, "El contacto 1 no tiene NIF: las facturas saldrían sin él."));
+
+            StringAssert.StartsWith(texto, "La dirección de facturación del cliente 42143 dejará de ser");
+            StringAssert.Contains(texto, "• El contacto 1 no tiene NIF");
+            StringAssert.EndsWith(texto, "¿Quiere cambiar la dirección de facturación?");
+        }
+
+        [TestMethod]
+        public void Facturacion_Servicio_UrlYRutaDesconocida()
+        {
+            Assert.AreEqual("Clientes/1/42143/DireccionFacturacion?ensayo=true", DireccionesClienteService.UrlCambiarFacturacion(" 1", "42143 ", true));
+            Assert.AreEqual("Clientes/1/42143/DireccionFacturacion?ensayo=false", DireccionesClienteService.UrlCambiarFacturacion(null, "42143", false));
+            Assert.IsTrue(DireccionesClienteService.EsRutaDesconocida(System.Net.HttpStatusCode.NotFound,
+                "{\"Message\":\"No HTTP resource was found that matches the request URI\"}"));
+            Assert.IsFalse(DireccionesClienteService.EsRutaDesconocida(System.Net.HttpStatusCode.NotFound, "{\"Message\":\"El contacto 7 no es del cliente 42143.\"}"));
+            Assert.IsFalse(DireccionesClienteService.EsRutaDesconocida(System.Net.HttpStatusCode.Forbidden, ""));
+        }
+
         [TestMethod]
         public void Servicio_UrlYMensajes()
         {

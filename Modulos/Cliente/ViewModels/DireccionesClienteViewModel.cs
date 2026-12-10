@@ -39,27 +39,59 @@ namespace Nesto.Modulos.Cliente
             .Where(m => m != null));
 
         public bool PuedeSerEntregaPorDefecto => !EsEntregaPorDefecto;
+
+        /// <summary>Sugerencia 1518: el botón «Usar como dirección de facturación» (si además el usuario puede, lo dice la API).</summary>
+        public bool PuedeSerFacturacion => !EsFacturacion;
     }
 
     /// <summary>
     /// NestoAPI#879 (corte 3, Carlos 19/11/26): pestaña «Direcciones» de la ficha del cliente. Enseña todos sus contactos activos con la
     /// dirección completa y marca la de FACTURACIÓN (la ficha principal) y la de ENTREGA POR DEFECTO (el ContactoDefecto de la
-    /// principal); permite elegir otra como entrega por defecto (PUT api/Clientes/ContactoDefecto). No cambia la de facturación.
+    /// principal); permite elegir otra como entrega por defecto (PUT api/Clientes/ContactoDefecto). Sugerencia 1518 (Carlos 10/12/26): y como
+    /// dirección de FACTURACIÓN (POST api/Clientes/{empresa}/{cliente}/DireccionFacturacion, primero en ensayo para la confirmación), solo si la
+    /// API dice que el usuario puede (Administración, Dirección e Informática).
     /// </summary>
     public class DireccionesClienteViewModel : ObservableObject
     {
         private readonly IDireccionesClienteService _servicio;
         private readonly IServicioDialogos _dialogos;
         private int _version;
+        private bool _permisoFacturacionLeido;
 
         public DireccionesClienteViewModel(IDireccionesClienteService servicio, IServicioDialogos dialogos)
         {
             _servicio = servicio;
             _dialogos = dialogos;
             HacerEntregaPorDefectoCommand = new AsyncRelayCommand<DireccionClienteFila>(HacerEntregaPorDefectoAsync, PuedeHacerEntregaPorDefecto);
+            HacerFacturacionCommand = new AsyncRelayCommand<DireccionClienteFila>(HacerFacturacionAsync, PuedeHacerFacturacion);
         }
 
         public AsyncRelayCommand<DireccionClienteFila> HacerEntregaPorDefectoCommand { get; }
+
+        /// <summary>Sugerencia 1518: «Usar como dirección de facturación».</summary>
+        public AsyncRelayCommand<DireccionClienteFila> HacerFacturacionCommand { get; }
+
+        private bool _puedeCambiarFacturacion;
+        /// <summary>Lo dice la API (GET …/DireccionFacturacion/PuedeCambiar), no los grupos aquí. Sin él, el botón no se enseña.</summary>
+        public bool PuedeCambiarFacturacion
+        {
+            get => _puedeCambiarFacturacion;
+            private set
+            {
+                if (SetProperty(ref _puedeCambiarFacturacion, value))
+                {
+                    HacerFacturacionCommand.NotifyCanExecuteChanged();
+                }
+            }
+        }
+
+        private string _motivoNoCambiarFacturacion;
+        /// <summary>Por qué no puede cambiar la dirección de facturación (de usted), o null.</summary>
+        public string MotivoNoCambiarFacturacion
+        {
+            get => _motivoNoCambiarFacturacion;
+            private set => SetProperty(ref _motivoNoCambiarFacturacion, value);
+        }
 
         public string Empresa { get; private set; }
         public string Cliente { get; private set; }
@@ -81,6 +113,7 @@ namespace Nesto.Modulos.Cliente
                 if (SetProperty(ref _estaOcupado, value))
                 {
                     HacerEntregaPorDefectoCommand.NotifyCanExecuteChanged();
+                    HacerFacturacionCommand.NotifyCanExecuteChanged();
                 }
             }
         }
@@ -114,6 +147,7 @@ namespace Nesto.Modulos.Cliente
                 return;
             }
             EstaOcupado = true;
+            await LeerPermisoFacturacionAsync();
             try
             {
                 var leidas = await _servicio.Leer(Empresa, Cliente);
@@ -172,6 +206,100 @@ namespace Nesto.Modulos.Cliente
             EstaOcupado = false;
             await CargarAsync(Empresa, Cliente);
             Mensaje = $"La dirección de entrega por defecto es ahora la del contacto {fila.Contacto}.";
+        }
+
+        /// <summary>El permiso se lee una vez (no cambia al cambiar de cliente). Si falla, sin botón y con el porqué.</summary>
+        private async Task LeerPermisoFacturacionAsync()
+        {
+            if (_permisoFacturacionLeido || _servicio == null)
+            {
+                return;
+            }
+            try
+            {
+                PermisoDireccionFacturacionModel permiso = await _servicio.PuedeCambiarFacturacion();
+                PuedeCambiarFacturacion = permiso?.PuedeCambiar == true;
+                MotivoNoCambiarFacturacion = PuedeCambiarFacturacion ? null : permiso?.Motivo;
+                _permisoFacturacionLeido = true;
+            }
+            catch (Exception ex)
+            {
+                // No se guarda como leído: se vuelve a preguntar con el siguiente cliente.
+                PuedeCambiarFacturacion = false;
+                MotivoNoCambiarFacturacion = $"No se ha podido saber si puede cambiar la dirección de facturación: {ex.Message}";
+            }
+        }
+
+        private bool PuedeHacerFacturacion(DireccionClienteFila fila) =>
+            fila != null && fila.PuedeSerFacturacion && PuedeCambiarFacturacion && HayCliente && !EstaOcupado;
+
+        /// <summary>El texto de la confirmación: lo que dice el ensayo de la API y sus avisos.</summary>
+        internal static string TextoConfirmacionFacturacion(ResultadoDireccionFacturacionModel ensayo)
+        {
+            string texto = ensayo?.Mensaje?.Trim();
+            var avisos = (ensayo?.Avisos ?? new()).Where(a => !string.IsNullOrWhiteSpace(a)).ToList();
+            if (avisos.Any())
+            {
+                texto += Environment.NewLine + Environment.NewLine + "Atención:" + Environment.NewLine
+                    + string.Join(Environment.NewLine, avisos.Select(a => "• " + a.Trim()));
+            }
+            return texto + Environment.NewLine + Environment.NewLine + "¿Quiere cambiar la dirección de facturación?";
+        }
+
+        /// <summary>
+        /// Sugerencia 1518: primero el ensayo (qué dirección deja de ser la de facturación y cuál pasa a serlo), la confirmación con ese texto y,
+        /// si acepta, el cambio de verdad y la recarga.
+        /// </summary>
+        public async Task HacerFacturacionAsync(DireccionClienteFila fila)
+        {
+            if (!PuedeHacerFacturacion(fila))
+            {
+                return;
+            }
+            string cliente = Cliente;
+            EstaOcupado = true;
+            ResultadoDireccionFacturacionModel ensayo;
+            try
+            {
+                ensayo = await _servicio.CambiarFacturacion(Empresa, cliente, fila.Contacto, ensayo: true);
+            }
+            catch (Exception ex)
+            {
+                EstaOcupado = false;
+                _dialogos?.ShowError($"No se ha podido preparar el cambio de la dirección de facturación: {ex.Message}");
+                return;
+            }
+            EstaOcupado = false;
+            if (ensayo == null || !ensayo.HayCambios)
+            {
+                Mensaje = ensayo?.Mensaje ?? $"El contacto {fila.Contacto} ya es la dirección de facturación.";
+                return;
+            }
+            if (_dialogos != null && !await _dialogos.ShowConfirmationAsync("Dirección de facturación", TextoConfirmacionFacturacion(ensayo)))
+            {
+                return;
+            }
+            if (cliente != Cliente)
+            {
+                return; // Ha cambiado de cliente mientras se confirmaba.
+            }
+            EstaOcupado = true;
+            ResultadoDireccionFacturacionModel resultado;
+            try
+            {
+                resultado = await _servicio.CambiarFacturacion(Empresa, cliente, fila.Contacto, ensayo: false);
+            }
+            catch (Exception ex)
+            {
+                EstaOcupado = false;
+                _dialogos?.ShowError($"No se ha podido cambiar la dirección de facturación: {ex.Message}");
+                return;
+            }
+            EstaOcupado = false;
+            await CargarAsync(Empresa, cliente);
+            string mensaje = resultado?.Mensaje ?? $"La dirección de facturación es ahora la del contacto {fila.Contacto}.";
+            var avisos = (resultado?.Avisos ?? new()).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList();
+            Mensaje = avisos.Any() ? mensaje + " " + string.Join(" ", avisos) : mensaje;
         }
     }
 }
