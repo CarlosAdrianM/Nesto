@@ -213,6 +213,85 @@
         </Grid>
         <StackPanel Grid.Column="1" Grid.Row="1" Grid.RowSpan="3" Margin="3">
             <TextBox Text="{Binding Pedido.Model.Comentarios, UpdateSourceTrigger=PropertyChanged}" Background="LightYellow" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"></TextBox>
+            <!-- Carlos 10/12/26: documentos de proveedor del pedido. Solo si la API deja ver algún ámbito; todo pasa por la API. -->
+            <Border DataContext="{Binding Documentos}" Background="White" BorderBrush="LightGray" BorderThickness="1" Margin="0,3,0,0" Padding="3">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Visible}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="Adjuntos" FontWeight="Bold" Margin="0,0,0,3"/>
+                    <ItemsControl ItemsSource="{Binding Documentos}" MaxHeight="150">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,1">
+                                    <Button DockPanel.Dock="Right" Content="Quitar" Margin="3,0,0,0" Padding="4,0"
+                                            Command="{Binding DataContext.QuitarCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PuedeQuitar}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <TextBlock>
+                                        <Hyperlink Command="{Binding DataContext.AbrirCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                   CommandParameter="{Binding}">
+                                            <Run Text="{Binding Nombre, Mode=OneWay}"/>
+                                        </Hyperlink>
+                                        <Run Text="{Binding Ambito, Mode=OneWay, StringFormat=' ({0})'}" Foreground="DarkSlateGray"/>
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Este pedido no tiene adjuntos." Foreground="Gray">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HayDocumentos}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <DockPanel Margin="0,3,0,0">
+                        <Button DockPanel.Dock="Right" Content="Añadir…" Padding="6,0" Command="{Binding AnadirCommand}"/>
+                        <ComboBox ItemsSource="{Binding Ambitos}" SelectedItem="{Binding AmbitoElegido}" Margin="0,0,3,0" ToolTip="Quién podrá ver el documento">
+                            <ComboBox.Style>
+                                <Style TargetType="ComboBox">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PuedeElegirAmbito}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ComboBox.Style>
+                        </ComboBox>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </Grid>
 </UserControl>

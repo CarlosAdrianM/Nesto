@@ -10,6 +10,8 @@ namespace Nesto.Modulos.PedidoCompra
         {
             registro.Vista<PedidoCompraView>("PedidoCompraView");
             registro.Transitorio<IPedidoCompraService, PedidoCompraService>();
+            // Carlos 10/12/26: documentos de proveedor del pedido (sección «Adjuntos» del detalle)
+            registro.Transitorio<IServicioDocumentosProveedor, ServicioDocumentosProveedor>();
             registro.Vista<DetallePedidoCompraView>("DetallePedidoCompraView");
             registro.Vista<ListaPedidosCompraView>("ListaPedidosCompraView");
 

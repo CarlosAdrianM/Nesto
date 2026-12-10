@@ -30,7 +30,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
 
         private readonly Nesto.Infrastructure.Services.InformesService _servicioInformes;
 
-        public DetallePedidoCompraViewModel(IPedidoCompraService servicio, IServicioDialogos dialogService, IServicioNavegacion navegacion, InteractiveBrowserCredential interactiveBrowserCredential, IConfiguracion configuracion, IMessenger messenger, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null)
+        public DetallePedidoCompraViewModel(IPedidoCompraService servicio, IServicioDialogos dialogService, IServicioNavegacion navegacion, InteractiveBrowserCredential interactiveBrowserCredential, IConfiguracion configuracion, IMessenger messenger, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null, IServicioDocumentosProveedor servicioDocumentos = null)
         {
             Servicio = servicio;
             DialogService = dialogService;
@@ -51,7 +51,15 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             ImprimirPedidoCommand = new RelayCommand<PedidoCompraWrapper>(OnImprimirPedido); 
             InsertarLineaCommand = new RelayCommand(OnInsertarLinea);
             PedidoAmpliarCommand = new RelayCommand<string>(OnPedidoAmpliar, CanPedidoAmpliar);
+            // Carlos 10/12/26: sección «Adjuntos» (documentos de proveedor); sin el servicio (tests viejos), oculta
+            Documentos = new DocumentosPedidoCompraViewModel(servicioDocumentos, dialogService);
         }
+
+        /// <summary>Sección «Adjuntos» del pedido: solo visible si la API deja ver algún ámbito.</summary>
+        public DocumentosPedidoCompraViewModel Documentos { get; }
+
+        /// <summary>Carga los adjuntos del pedido que se enseña (nunca lanza; mismo pedido, no vuelve a preguntar).</summary>
+        internal Task CargarDocumentos() => Documentos.Cargar(Pedido?.Model?.Empresa, Pedido?.Id ?? 0);
 
         bool ampliadoHastaStockMaximo;
 
@@ -92,6 +100,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 SetProperty(ref _pedido, value);
                 ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
                 ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
+                _ = CargarDocumentos();
             }
         }
 
@@ -295,6 +304,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 // para que nada de lo que haga la lista al recibir el mensaje deje el botón de enviar sin habilitar.
                 ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
                 ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
+                _ = CargarDocumentos();
                 DialogService.ShowNotification($"Pedido {Pedido.Id} guardado correctamente");
                 Messenger.Send(new PedidoCompraModificadoMensaje(Pedido.Model));
             }
