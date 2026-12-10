@@ -106,6 +106,11 @@
             // CARGADO, se actualiza ese mismo borrador en vez de crear otro (y se puede elegir «guardarlo como uno nuevo»).
             // Cualquier otro valor, sin fila o si no se puede leer = como siempre (se crea otro). Empresa 1; «(defecto)» a '0'.
             public const string PlantillaBorradorActualizarCargado = "PlantillaBorradorActualizarCargado";
+            // Sugerencia 1628 (Carlos 10/12/26): "1" (Parametros.EsSi) = en «Lista de Rapports», la búsqueda por una palabra trae los rapports
+            // de todos los vendedores (solo si la API dice que puede: GET api/SeguimientosClientes/PuedeVerTodosLosVendedores). Cualquier otro
+            // valor, sin fila o si no se puede leer = solo los de sus clientes. Lo guarda el interruptor de la pantalla. No es un permiso.
+            // Fila «(defecto)» = '0': Scripts/Sugerencia1628_RapportsVerTodosLosVendedores.sql (NestoAPI).
+            public const string RapportsVerTodosLosVendedores = "RapportsVerTodosLosVendedores";
             public const string RutaPedidosCmp = "RutaPedidosCmp";
             // Nesto#388: "1" = el panel de contactos/direcciones del SelectorCliente aparece
             // desplegado al seleccionar un cliente; cualquier otro valor (o ausencia) = colapsado.

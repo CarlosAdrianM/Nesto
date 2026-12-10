@@ -1038,6 +1038,7 @@ Public Class ListaRapportsViewModel
     ''' CommunityToolkit, un NotifyCanExecuteChanged desde un hilo del pool toca los botones fuera de su hilo.
     ''' </summary>
     Public Async Function CargarListaRapportsAsync() As Task
+        Await LeerAlcanceAsync() ' Sugerencia 1628: para pintar el interruptor al abrir la pantalla (una vez)
         If IsNothing(vendedor) Then
             vendedor = Await configuracion.leerParametro(_empresaPorDefecto, "Vendedor")
         End If
@@ -1091,21 +1092,124 @@ Public Class ListaRapportsViewModel
     Private Function CanCargarListaRapportsFiltrada() As Boolean
         Return Not IsNothing(Filtro)
     End Function
-    Private Async Sub OnCargarListaRapportsFiltrada()
-        Dim todosLosClientes As String = Await configuracion.leerParametro(_empresaPorDefecto, Parametros.Claves.PermitirVerClientesTodosLosVendedores)
+    Private Sub OnCargarListaRapportsFiltrada()
+        UltimaBusqueda = CargarListaRapportsFiltradaAsync()
+    End Sub
+
+    ''' <summary>La última búsqueda lanzada por el comando o por el interruptor (para esperarla en las pruebas).</summary>
+    Private _ultimaBusqueda As Task = Task.CompletedTask
+    Public Property UltimaBusqueda As Task
+        Get
+            Return _ultimaBusqueda
+        End Get
+        Private Set(value As Task)
+            _ultimaBusqueda = value
+        End Set
+    End Property
+
+    ''' <summary>
+    ''' Sugerencia 1628 (Carlos 10/12/26): la búsqueda por una palabra. Con la API nueva, el alcance lo decide la API con el token: los
+    ''' rapports de SUS clientes (los de su equipo, aunque los escribiera el vendedor anterior) o, con el interruptor y si puede, los de
+    ''' todos. Sin texto, vuelve la lista de antes (la del día o la del cliente) en vez de pedir todos los rapports. Con la API anterior
+    ''' (o si no se puede saber), como siempre.
+    ''' </summary>
+    Public Async Function CargarListaRapportsFiltradaAsync() As Task
         Try
             EstaOcupado = True
-            listaRapports = If(Parametros.EsSi(todosLosClientes),
-                Await servicio.cargarListaRapportsFiltrada(String.Empty, Filtro),
-                Await servicio.cargarListaRapportsFiltrada(vendedor, Filtro))
-
-            rapportSeleccionado = listaRapports.FirstOrDefault
+            Await LeerAlcanceAsync()
+            If _apiSinAlcance Then
+                Dim todosLosClientes As String = Await configuracion.leerParametro(_empresaPorDefecto, Parametros.Claves.PermitirVerClientesTodosLosVendedores)
+                listaRapports = If(Parametros.EsSi(todosLosClientes),
+                    Await servicio.cargarListaRapportsFiltrada(String.Empty, Filtro),
+                    Await servicio.cargarListaRapportsFiltrada(vendedor, Filtro))
+            ElseIf String.IsNullOrWhiteSpace(Filtro) Then
+                Await CargarListaRapportsAsync()
+                Return
+            Else
+                listaRapports = Await servicio.BuscarRapportsConAlcance(Filtro, PuedeVerTodosLosVendedores AndAlso VerTodosLosVendedores)
+            End If
+            rapportSeleccionado = listaRapports?.FirstOrDefault
         Catch ex As Exception
             _dialogService.ShowError(ex.Message)
         Finally
             EstaOcupado = False
         End Try
+    End Function
 
+    Private _alcanceLeido As Boolean
+    Private _apiSinAlcance As Boolean
+    Private _leyendoPreferencia As Boolean
+
+    ''' <summary>
+    ''' Sugerencia 1628: una vez por pantalla, si la API deja pedir los rapports de todos los vendedores y, si deja, la posición guardada
+    ''' del interruptor (parámetro RapportsVerTodosLosVendedores; sin fila o si falla, solo los suyos). Nunca lanza.
+    ''' </summary>
+    Friend Async Function LeerAlcanceAsync() As Task
+        If _alcanceLeido Then
+            Return
+        End If
+        _alcanceLeido = True
+        Dim puede As Boolean? = Nothing
+        Try
+            puede = Await servicio.PuedeVerRapportsTodosLosVendedores()
+        Catch
+            puede = Nothing
+        End Try
+        If Not puede.HasValue Then
+            _apiSinAlcance = True
+            Return
+        End If
+        PuedeVerTodosLosVendedores = puede.Value
+        If Not puede.Value Then
+            Return
+        End If
+        Try
+            _leyendoPreferencia = True
+            VerTodosLosVendedores = Parametros.EsSi(Await configuracion.leerParametro(_empresaPorDefecto, Parametros.Claves.RapportsVerTodosLosVendedores))
+        Catch
+            VerTodosLosVendedores = False
+        Finally
+            _leyendoPreferencia = False
+        End Try
+    End Function
+
+    Private _puedeVerTodosLosVendedores As Boolean
+    ''' <summary>Sugerencia 1628: el interruptor «Ver rapports de todos los vendedores» solo se ve si la API dice que puede.</summary>
+    Public Property PuedeVerTodosLosVendedores As Boolean
+        Get
+            Return _puedeVerTodosLosVendedores
+        End Get
+        Private Set(value As Boolean)
+            Dim unused = SetProperty(_puedeVerTodosLosVendedores, value)
+        End Set
+    End Property
+
+    Private _verTodosLosVendedores As Boolean
+    ''' <summary>
+    ''' Sugerencia 1628: el interruptor. Desmarcado (por defecto) = solo los rapports de sus clientes. Al cambiarlo se guarda por usuario y,
+    ''' si hay una palabra buscada, se vuelve a buscar.
+    ''' </summary>
+    Public Property VerTodosLosVendedores As Boolean
+        Get
+            Return _verTodosLosVendedores
+        End Get
+        Set(value As Boolean)
+            If Not SetProperty(_verTodosLosVendedores, value) OrElse _leyendoPreferencia Then
+                Return
+            End If
+            GuardarPreferenciaVerTodos(value)
+            If Not String.IsNullOrWhiteSpace(Filtro) Then
+                UltimaBusqueda = CargarListaRapportsFiltradaAsync()
+            End If
+        End Set
+    End Property
+
+    Private Async Sub GuardarPreferenciaVerTodos(valor As Boolean)
+        Try
+            Await configuracion.GuardarParametro(_empresaPorDefecto, Parametros.Claves.RapportsVerTodosLosVendedores, If(valor, "1", "0"))
+        Catch
+            ' Es una preferencia: si no se guarda, la próxima vez sale como estaba
+        End Try
     End Sub
 
 

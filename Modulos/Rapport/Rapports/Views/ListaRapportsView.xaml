@@ -507,7 +507,14 @@
                 <!-- Lista de rapports -->
                 <xctk:BusyIndicator Grid.Row="0" IsBusy="{Binding EstaOcupado}" BusyContent="Cargando rapports...">
                     <DockPanel>
-                        <xctk:WatermarkTextBox Name="txtFiltro" Text="{Binding Filtro}" DockPanel.Dock="Top" Watermark="Buscar en todos los seguimientos..." />
+                        <!-- Sugerencia 1628: la búsqueda trae los rapports de sus clientes; quien puede, con el interruptor, los de todos -->
+                        <DockPanel DockPanel.Dock="Top">
+                            <CheckBox DockPanel.Dock="Right" Content="Ver rapports de todos los vendedores" VerticalAlignment="Center" Margin="6,0,0,0"
+                                      IsChecked="{Binding VerTodosLosVendedores}"
+                                      Visibility="{Binding PuedeVerTodosLosVendedores, Converter={StaticResource BoolToVis}}"
+                                      ToolTip="Desmarcado, la búsqueda solo trae los rapports de sus clientes. Se recuerda para la próxima vez."/>
+                            <xctk:WatermarkTextBox Name="txtFiltro" Text="{Binding Filtro}" Watermark="Buscar en los rapports de sus clientes..." />
+                        </DockPanel>
                         <!-- Nesto#557 (Sancho, 761): «Puede ofrecer» aquí, encima de los rapports del cliente elegido (se consultan antes o
                              durante la conversación), y ya no en la ficha de crear el rapport. Misma cinta que la plantilla (Nesto#544),
                              con «✓ Añadir» a la plantilla, «✗ No le interesa» y «🚫 Quitar». Sin cliente o sin sugerencias no se ve.

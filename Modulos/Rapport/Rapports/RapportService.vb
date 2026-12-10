@@ -165,6 +165,57 @@ Public Class RapportService
         End Using
     End Function
 
+    ''' <summary>
+    ''' Sugerencia 1628 (Carlos 10/12/26): la URL de la búsqueda con alcance. Sin vendedor: la API lo saca del token y decide si «todos»
+    ''' está permitido.
+    ''' </summary>
+    Public Shared Function UrlRapportsFiltrados(filtro As String, todosLosVendedores As Boolean) As String
+        Return "SeguimientosClientes?filtro=" + Uri.EscapeDataString(If(filtro, String.Empty).Trim()) +
+            "&todosLosVendedores=" + If(todosLosVendedores, "true", "false")
+    End Function
+
+    Public Async Function BuscarRapportsConAlcance(filtro As String, todosLosVendedores As Boolean) As Task(Of ObservableCollection(Of SeguimientoClienteDTO)) Implements IRapportService.BuscarRapportsConAlcance
+        Using client = _clienteApiFactory.Crear()
+            Dim response As HttpResponseMessage
+            Dim respuesta As String
+            Try
+                response = Await client.GetAsync(UrlRapportsFiltrados(filtro, todosLosVendedores))
+                respuesta = Await response.Content.ReadAsStringAsync()
+            Catch ex As Exception
+                Throw New Exception("No se ha podido recuperar la lista de rapports filtrados por " + filtro)
+            End Try
+            If Not response.IsSuccessStatusCode Then
+                Throw New Exception(MensajeDeLaApi(respuesta, "No se ha podido recuperar la lista de rapports filtrados por " + filtro))
+            End If
+            Return If(JsonConvert.DeserializeObject(Of ObservableCollection(Of SeguimientoClienteDTO))(respuesta), New ObservableCollection(Of SeguimientoClienteDTO))
+        End Using
+    End Function
+
+    ''' <summary>Sugerencia 1628: el «Message» de la respuesta de error de la API o, si no lo trae, el texto por defecto.</summary>
+    Friend Shared Function MensajeDeLaApi(respuesta As String, porDefecto As String) As String
+        Try
+            Dim json = JObject.Parse(respuesta)
+            Dim mensaje = json("Message")?.ToString()
+            Return If(String.IsNullOrWhiteSpace(mensaje), porDefecto, mensaje)
+        Catch
+            Return porDefecto
+        End Try
+    End Function
+
+    Public Async Function PuedeVerRapportsTodosLosVendedores() As Task(Of Boolean?) Implements IRapportService.PuedeVerRapportsTodosLosVendedores
+        Try
+            Using client = _clienteApiFactory.Crear()
+                Dim response = Await client.GetAsync("SeguimientosClientes/PuedeVerTodosLosVendedores")
+                If Not response.IsSuccessStatusCode Then
+                    Return Nothing
+                End If
+                Return JsonConvert.DeserializeObject(Of Boolean)(Await response.Content.ReadAsStringAsync())
+            End Using
+        Catch
+            Return Nothing
+        End Try
+    End Function
+
     Private Function cargarListaRapports(empresa As String, cliente As String, contacto As String) As Task(Of ObservableCollection(Of SeguimientoClienteDTO)) Implements IRapportService.cargarListaRapports
         Return cargarListaRapports(empresa, cliente, contacto, False)
     End Function

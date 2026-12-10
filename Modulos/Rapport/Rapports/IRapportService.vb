@@ -10,6 +10,11 @@ Public Interface IRapportService
     Function CrearCita(rapport As SeguimientoClienteDTO, fechaAviso As Date) As Task(Of String)
     Function CrearTareaPlanner(rapport As SeguimientoClienteDTO) As Task(Of String)
     Function cargarListaRapportsFiltrada(vendedor As String, filtro As String) As Task(Of ObservableCollection(Of SeguimientoClienteDTO))
+    ' Sugerencia 1628: la búsqueda por una palabra con el alcance decidido por la API con el token (sus clientes o, si puede, todos).
+    ' Lanza con el mensaje de la API si no deja (403) o falla.
+    Function BuscarRapportsConAlcance(filtro As String, todosLosVendedores As Boolean) As Task(Of ObservableCollection(Of SeguimientoClienteDTO))
+    ' Sugerencia 1628: si el usuario puede pedir los rapports de todos los vendedores. Nothing si la API no lo tiene o falla (se busca como antes).
+    Function PuedeVerRapportsTodosLosVendedores() As Task(Of Boolean?)
     Function CargarListaEstados() As List(Of idShortDescripcion)
     Function CargarListaTipos() As List(Of idDescripcion)
     ' Nesto#558 (NestoAPI#716): motivo y comentario opcionales del cambio de estado (PUT Clientes/DejarDeVisitar); con
