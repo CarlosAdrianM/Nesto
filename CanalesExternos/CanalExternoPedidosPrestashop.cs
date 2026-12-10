@@ -141,6 +141,20 @@ namespace Nesto.Modulos.CanalesExternos
         private static readonly CobroTiendaOnline COBRO_DESCONOCIDO =
             new() { FormaPago = "TRN", PlazosPago = "PRE", CuentaPrepago = null };
 
+        /// <summary>
+        /// Carlos 10/12/26: la fecha de cobro del prepago de un pedido de la tienda es el día del pedido (sin hora). Sin fecha de
+        /// pedido, sin fecha de cobro (la API contabiliza entonces con la de la factura, como antes); nunca posterior a hoy (la API
+        /// lo rechaza con 400).
+        /// </summary>
+        internal static DateTime? FechaCobroDelPedido(DateTime? fechaPedido, DateTime hoy)
+        {
+            if (!fechaPedido.HasValue || fechaPedido.Value == default)
+            {
+                return null;
+            }
+            return fechaPedido.Value.Date > hoy.Date ? hoy.Date : fechaPedido.Value.Date;
+        }
+
         internal static CobroTiendaOnline ResolverCobro(string formaPagoPrestashop)
         {
             return formaPagoPrestashop != null && CobrosTiendaOnline.TryGetValue(formaPagoPrestashop.Trim(), out CobroTiendaOnline cobro)
@@ -244,6 +258,10 @@ namespace Nesto.Modulos.CanalesExternos
                     Importe = totalPagado != 0 ? totalPagado : pedidoSalida.Total,
                     CuentaContable = cobro.CuentaPrepago,
                     ConceptoAdicional = $"{Tienda.ConceptoPrepago} {formaPago}",
+                    // Carlos 10/12/26 (cuadre de banco): el día real del cobro es el del pedido de la tienda (date_add), que es la
+                    // fecha con la que entra en PayPal o en el TPV. Sin ella, el cobro se contabilizaba con la fecha de la FACTURA
+                    // (NestoAPI#860) y aparecía en el banco de 1 a 5 días antes que en contabilidad.
+                    FechaCobro = FechaCobroDelPedido(pedidoSalida.fecha, DateTime.Today),
                     // Medida 3 de los prepagos (NestoAPI, 01/12/26): es lo que hay en el banco; la API no deja tocarlo ni quitarlo
                     Origen = PrepagoDTO.ORIGEN_CANAL_EXTERNO
                 };

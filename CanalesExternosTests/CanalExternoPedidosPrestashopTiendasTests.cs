@@ -1,4 +1,5 @@
 ﻿using FakeItEasy;
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Nesto.Infrastructure.Contracts;
 using Nesto.Models;
@@ -215,6 +216,28 @@ namespace CanalesExternosTests
             Assert.AreEqual("CANAL_EXTERNO", nv.Pedido.Prepagos.Single().Origen);
             Assert.AreEqual("CANAL_EXTERNO", ev.Pedido.Prepagos.Single().Origen);
             Assert.IsTrue(nv.Pedido.Prepagos.Single().EsAutomatico);
+        }
+
+        [TestMethod]
+        public void ElPrepagoDeLaTiendaLlevaComoFechaDeCobroElDiaDelPedido()
+        {
+            // Carlos 10/12/26 (cuadre de banco): sin fecha de cobro se contabilizaba con la fecha de la factura, días después de entrar en PayPal
+            var paypal = new CanalExternoPedidosPrestashopNuevaVision(configuracion, clientesLookup).TransformarPedido(PedidoDeLaTienda("PayPal"), ClienteTienda());
+            var tarjeta = new CanalExternoPedidosPrestashopEvaVisnu(configuracion, clientesLookup).TransformarPedido(PedidoDeLaTienda("Card via Stripe"), ClienteTienda());
+
+            Assert.AreEqual(new DateTime(2026, 10, 7), paypal.Pedido.Prepagos.Single().FechaCobro, "El día del pedido (date_add), sin hora");
+            Assert.AreEqual(new DateTime(2026, 10, 7), tarjeta.Pedido.Prepagos.Single().FechaCobro);
+            StringAssert.Contains(Newtonsoft.Json.JsonConvert.SerializeObject(paypal.Pedido.Prepagos.Single()), "\"FechaCobro\":\"2026-10-07T00:00:00\"");
+        }
+
+        [TestMethod]
+        public void FechaCobroDelPedido_SinFechaNoHayYNuncaEsPosteriorAHoy()
+        {
+            var hoy = new DateTime(2026, 12, 10);
+            Assert.IsNull(CanalExternoPedidosPrestashop.FechaCobroDelPedido(null, hoy));
+            Assert.IsNull(CanalExternoPedidosPrestashop.FechaCobroDelPedido(default(DateTime), hoy));
+            Assert.AreEqual(new DateTime(2026, 12, 9), CanalExternoPedidosPrestashop.FechaCobroDelPedido(new DateTime(2026, 12, 9, 23, 59, 0), hoy));
+            Assert.AreEqual(hoy, CanalExternoPedidosPrestashop.FechaCobroDelPedido(new DateTime(2026, 12, 11, 0, 5, 0), hoy), "La API rechaza una fecha de cobro futura");
         }
 
         [TestMethod]
