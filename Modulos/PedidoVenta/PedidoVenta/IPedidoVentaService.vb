@@ -72,8 +72,10 @@ Public Interface IPedidoVentaService
     Function PagarTodoYServirLoQueFalta(empresa As String, pedido As Integer, entrega As String, ensayo As Boolean) As Task(Of ResultadoPagarTodoYServirLoQueFaltaDTO)
     ''' <summary>Nesto#552: las líneas pendientes de entregar de todos los almacenes (filtros opcionales).</summary>
     Function LeerPendientesEntregar(empresa As String, almacen As String, producto As String, vendedor As String) As Task(Of List(Of LineaPendienteEntregar))
-    ''' <summary>Nesto#552: las mismas líneas en Excel (.xlsx), generado por la API.</summary>
-    Function DescargarPendientesEntregarExcel(empresa As String, almacen As String, producto As String, vendedor As String) As Task(Of Byte())
+    ''' <summary>Sugerencia 1627: las mismas líneas agrupadas por la API, una fila por pedido.</summary>
+    Function LeerPendientesEntregarPorPedido(empresa As String, almacen As String, producto As String, vendedor As String) As Task(Of List(Of PedidoPendienteEntregar))
+    ''' <summary>Nesto#552: las mismas líneas en Excel (.xlsx), generado por la API. Sugerencia 1627: con <paramref name="porPedido"/>, una fila por pedido.</summary>
+    Function DescargarPendientesEntregarExcel(empresa As String, almacen As String, producto As String, vendedor As String, porPedido As Boolean) As Task(Of Byte())
     Function CargarFactura(empresa As String, numeroFactura As String, Optional papelConMembrete As Boolean = False, Optional mostrarImagenes As Boolean = False) As Task(Of Byte())
     Function DescargarFactura(empresa As String, numeroFactura As String, cliente As String, Optional papelConMembrete As Boolean = False, Optional mostrarImagenes As Boolean = False) As Task(Of String)
     Function CargarAlbaran(empresa As String, numeroAlbaran As Integer, Optional papelConMembrete As Boolean = False, Optional mostrarImagenes As Boolean = False) As Task(Of Byte())

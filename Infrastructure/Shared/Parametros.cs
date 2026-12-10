@@ -85,6 +85,10 @@
             public const string PedidoVentaDatosLineaPlegados = "PedidoVentaDatosLineaPlegados";
             public const string PedidoVentaMostrarImagenes = "PedidoVentaMostrarImagenes";
             public const string PedidoVentaPapelMembrete = "PedidoVentaPapelMembrete";
+            // Sugerencia 1627 (Paloma, Carlos 10/12/26): "1" (Parametros.EsSi) = «Pendientes de entregar» abre con «Una fila por pedido»
+            // marcada (agrupada por pedido). Cualquier otro valor, sin fila o si no se puede leer = una fila por línea (como siempre). La guarda
+            // la propia casilla. Fila «(defecto)» = '0': Scripts/Sugerencia1627_PendientesEntregarUnaFilaPorPedido.sql (NestoAPI).
+            public const string PendientesEntregarUnaFilaPorPedido = "PendientesEntregarUnaFilaPorPedido";
             // NestoAPI#501: "1"/"SI"/"TRUE" permite crear o modificar un pedido que no pasa la
             // validacion del servidor (el "¿Desea crearlo de todos modos?"). Lo mira tambien
             // NestoAPI (PedidosVentaController.TieneParametroPermitirOmitirValidacion) y NestoApp.

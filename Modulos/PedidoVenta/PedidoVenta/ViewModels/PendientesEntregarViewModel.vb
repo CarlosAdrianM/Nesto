@@ -13,6 +13,9 @@ Imports Nesto.Infrastructure.Shared
 ''' todos los almacenes. Solo lectura: filtros de almacén, producto y vendedor (los aplica la API), la barra de filtro
 ''' de siempre sobre lo cargado, exportar a Excel y doble clic para abrir el pedido.
 ''' Nesto#628: también se llega desde la ficha de producto (NavegacionPendientesEntregar) con el producto y el almacén puestos.
+''' Sugerencia 1627 (Paloma, 10/12/26): casilla «Una fila por pedido» (desmarcada por defecto, la vista de líneas no cambia): la API
+''' agrupa las mismas líneas por pedido; la posición se guarda por usuario (PendientesEntregarUnaFilaPorPedido) y el Excel saca la vista
+''' que esté en pantalla.
 ''' </summary>
 Public Class PendientesEntregarViewModel
     Inherits ObservableObject
@@ -23,17 +26,20 @@ Public Class PendientesEntregarViewModel
     Private ReadOnly servicio As IPedidoVentaService
     Private ReadOnly abridorPedidos As IAbridorPedidos
     Private ReadOnly dialogService As IServicioDialogos
+    Private ReadOnly configuracion As IConfiguracion
 
-    Public Sub New(servicio As IPedidoVentaService, abridorPedidos As IAbridorPedidos, dialogService As IServicioDialogos)
+    Public Sub New(servicio As IPedidoVentaService, abridorPedidos As IAbridorPedidos, dialogService As IServicioDialogos, configuracion As IConfiguracion)
         Me.servicio = servicio
         Me.abridorPedidos = abridorPedidos
         Me.dialogService = dialogService
+        Me.configuracion = configuracion
 
         Titulo = "Pendientes de entregar"
         Almacenes = New List(Of String) From {TODOS_LOS_ALMACENES}
         Almacenes.AddRange(Constantes.Almacenes.ALMACENES_STOCK)
         Almacen = TODOS_LOS_ALMACENES
         _listaLineas = New ColeccionFiltrable() With {.SeleccionarPrimerElemento = False}
+        _listaPedidos = New ColeccionFiltrable() With {.SeleccionarPrimerElemento = False}
 
         CargarCommand = New AsyncRelayCommand(AddressOf CargarAsync)
         ExportarExcelCommand = New AsyncRelayCommand(AddressOf ExportarExcelAsync)
@@ -92,6 +98,54 @@ Public Class PendientesEntregarViewModel
         End Get
     End Property
 
+    Private WithEvents _listaPedidos As ColeccionFiltrable
+    ''' <summary>Sugerencia 1627: la rejilla de «Una fila por pedido».</summary>
+    Public ReadOnly Property ListaPedidos As ColeccionFiltrable
+        Get
+            Return _listaPedidos
+        End Get
+    End Property
+
+    Private _unaFilaPorPedido As Boolean
+    ''' <summary>
+    ''' Sugerencia 1627: «Una fila por pedido». Desmarcada (por defecto) = una fila por línea, como siempre. Al cambiarla se guarda por usuario
+    ''' y se vuelve a cargar la vista que corresponde.
+    ''' </summary>
+    Public Property UnaFilaPorPedido As Boolean
+        Get
+            Return _unaFilaPorPedido
+        End Get
+        Set(value As Boolean)
+            If Not SetProperty(_unaFilaPorPedido, value) Then
+                Return
+            End If
+            OnPropertyChanged(NameOf(VerLineas))
+            OnPropertyChanged(NameOf(NumeroPedidos))
+            OnPropertyChanged(NameOf(NumeroLineas))
+            OnPropertyChanged(NameOf(TotalBruto))
+            If _leyendoPreferencia Then
+                Return
+            End If
+            GuardarPreferencia(value)
+            If _preferenciaLeida Then
+                UltimaCarga = CargarCommand.ExecuteAsync(Nothing)
+            Else
+                ' La ha cambiado antes de la primera carga: manda lo que ha elegido, no lo guardado
+                _preferenciaLeida = True
+            End If
+        End Set
+    End Property
+
+    ''' <summary>La rejilla de líneas (la de siempre) se ve cuando no está marcada «Una fila por pedido».</summary>
+    Public ReadOnly Property VerLineas As Boolean
+        Get
+            Return Not UnaFilaPorPedido
+        End Get
+    End Property
+
+    ''' <summary>Para las pruebas: la última carga lanzada al cambiar la casilla.</summary>
+    Friend Property UltimaCarga As Task
+
     Private _estaOcupado As Boolean
     Public Property EstaOcupado As Boolean
         Get
@@ -112,15 +166,31 @@ Public Class PendientesEntregarViewModel
         End Get
     End Property
 
+    ''' <summary>Sugerencia 1627: los pedidos que se ven (con el filtro de texto aplicado).</summary>
+    Public ReadOnly Property PedidosVisibles As IEnumerable(Of PedidoPendienteEntregar)
+        Get
+            If ListaPedidos?.Lista Is Nothing Then
+                Return Enumerable.Empty(Of PedidoPendienteEntregar)()
+            End If
+            Return ListaPedidos.Lista.OfType(Of PedidoPendienteEntregar)()
+        End Get
+    End Property
+
+    Public ReadOnly Property NumeroPedidos As Integer
+        Get
+            Return If(UnaFilaPorPedido, PedidosVisibles.Count(), LineasVisibles.Select(Function(l) l.Pedido).Distinct().Count())
+        End Get
+    End Property
+
     Public ReadOnly Property NumeroLineas As Integer
         Get
-            Return LineasVisibles.Count()
+            Return If(UnaFilaPorPedido, PedidosVisibles.Sum(Function(p) p.NumeroLineas), LineasVisibles.Count())
         End Get
     End Property
 
     Public ReadOnly Property TotalBruto As Decimal
         Get
-            Return LineasVisibles.Sum(Function(l) l.Bruto)
+            Return If(UnaFilaPorPedido, PedidosVisibles.Sum(Function(p) p.Bruto), LineasVisibles.Sum(Function(l) l.Bruto))
         End Get
     End Property
 
@@ -146,14 +216,15 @@ Public Class PendientesEntregarViewModel
     Public Async Function CargarAsync() As Task
         Try
             EstaOcupado = True
-            Dim lineas As List(Of LineaPendienteEntregar) = Await servicio.LeerPendientesEntregar(Empresa, AlmacenFiltro, Limpio(Producto), Limpio(Vendedor))
-            Dim filtro As String = ListaLineas.Filtro
-            ListaLineas.ListaOriginal = New ObservableCollection(Of IFiltrableItem)(If(lineas, New List(Of LineaPendienteEntregar)))
-            If Not String.IsNullOrEmpty(filtro) Then
-                ListaLineas.Filtro = filtro
+            Await LeerPreferenciaAsync()
+            If UnaFilaPorPedido Then
+                Dim pedidos As List(Of PedidoPendienteEntregar) = Await servicio.LeerPendientesEntregarPorPedido(Empresa, AlmacenFiltro, Limpio(Producto), Limpio(Vendedor))
+                Recargar(ListaPedidos, If(pedidos, New List(Of PedidoPendienteEntregar)).Cast(Of IFiltrableItem)())
+            Else
+                Dim lineas As List(Of LineaPendienteEntregar) = Await servicio.LeerPendientesEntregar(Empresa, AlmacenFiltro, Limpio(Producto), Limpio(Vendedor))
+                Recargar(ListaLineas, If(lineas, New List(Of LineaPendienteEntregar)).Cast(Of IFiltrableItem)())
             End If
-            OnPropertyChanged(NameOf(NumeroLineas))
-            OnPropertyChanged(NameOf(TotalBruto))
+            AvisarTotales()
         Catch ex As Exception
             dialogService.ShowError("No se han podido cargar las líneas pendientes de entregar: " & ex.Message)
         Finally
@@ -161,11 +232,25 @@ Public Class PendientesEntregarViewModel
         End Try
     End Function
 
+    Private Shared Sub Recargar(lista As ColeccionFiltrable, elementos As IEnumerable(Of IFiltrableItem))
+        Dim filtro As String = lista.Filtro
+        lista.ListaOriginal = New ObservableCollection(Of IFiltrableItem)(elementos)
+        If Not String.IsNullOrEmpty(filtro) Then
+            lista.Filtro = filtro
+        End If
+    End Sub
+
+    Private Sub AvisarTotales()
+        OnPropertyChanged(NameOf(NumeroPedidos))
+        OnPropertyChanged(NameOf(NumeroLineas))
+        OnPropertyChanged(NameOf(TotalBruto))
+    End Sub
+
     Public Async Function ExportarExcelAsync() As Task
         Try
             EstaOcupado = True
-            Dim excel As Byte() = Await servicio.DescargarPendientesEntregarExcel(Empresa, AlmacenFiltro, Limpio(Producto), Limpio(Vendedor))
-            Dim ruta As String = Path.Combine(Path.GetTempPath(), $"PendientesEntregar_{Date.Now:yyyyMMdd_HHmmss}.xlsx")
+            Dim excel As Byte() = Await servicio.DescargarPendientesEntregarExcel(Empresa, AlmacenFiltro, Limpio(Producto), Limpio(Vendedor), UnaFilaPorPedido)
+            Dim ruta As String = Path.Combine(Path.GetTempPath(), $"PendientesEntregar{If(UnaFilaPorPedido, "PorPedido", "")}_{Date.Now:yyyyMMdd_HHmmss}.xlsx")
             File.WriteAllBytes(ruta, excel)
             AbrirFichero.Invoke(ruta)
         Catch ex As Exception
@@ -176,14 +261,55 @@ Public Class PendientesEntregarViewModel
     End Function
 
     Private Sub AbrirPedido(arg As Object)
-        Dim linea = TryCast(arg, LineaPendienteEntregar)
-        If linea Is Nothing Then
-            linea = TryCast(ListaLineas?.ElementoSeleccionado, LineaPendienteEntregar)
+        Dim pedido As Integer? = NumeroPedido(arg)
+        If Not pedido.HasValue Then
+            pedido = NumeroPedido(If(UnaFilaPorPedido, ListaPedidos?.ElementoSeleccionado, ListaLineas?.ElementoSeleccionado))
         End If
-        If linea Is Nothing Then
+        If Not pedido.HasValue Then
             Return
         End If
-        abridorPedidos.Abrir(Empresa, linea.Pedido)
+        abridorPedidos.Abrir(Empresa, pedido.Value)
+    End Sub
+
+    Private Shared Function NumeroPedido(fila As Object) As Integer?
+        Dim linea = TryCast(fila, LineaPendienteEntregar)
+        If linea IsNot Nothing Then
+            Return linea.Pedido
+        End If
+        Dim pedido = TryCast(fila, PedidoPendienteEntregar)
+        If pedido IsNot Nothing Then
+            Return pedido.Pedido
+        End If
+        Return Nothing
+    End Function
+#End Region
+
+#Region "Preferencia"
+    Private _preferenciaLeida As Boolean
+    Private _leyendoPreferencia As Boolean
+
+    ''' <summary>Sugerencia 1627: una vez por pantalla, la posición guardada de la casilla (sin fila o si falla, desmarcada). Nunca lanza.</summary>
+    Friend Async Function LeerPreferenciaAsync() As Task
+        If _preferenciaLeida Then
+            Return
+        End If
+        _preferenciaLeida = True
+        Try
+            _leyendoPreferencia = True
+            UnaFilaPorPedido = Parametros.EsSi(Await configuracion.leerParametro(Empresa, Parametros.Claves.PendientesEntregarUnaFilaPorPedido))
+        Catch
+            UnaFilaPorPedido = False
+        Finally
+            _leyendoPreferencia = False
+        End Try
+    End Function
+
+    Private Async Sub GuardarPreferencia(valor As Boolean)
+        Try
+            Await configuracion.GuardarParametro(Empresa, Parametros.Claves.PendientesEntregarUnaFilaPorPedido, If(valor, "1", "0"))
+        Catch
+            ' Es una preferencia: si no se guarda, la próxima vez sale como estaba
+        End Try
     End Sub
 #End Region
 
@@ -205,13 +331,20 @@ Public Class PendientesEntregarViewModel
         Vendedor = Nothing
         ListaLineas.Reiniciar()
         ListaLineas.Filtro = Nothing
+        ListaPedidos.Reiniciar()
+        ListaPedidos.Filtro = Nothing
         Await CargarCommand.ExecuteAsync(Nothing)
     End Sub
 
     Private Sub ListaLineas_PropertyChanged(sender As Object, e As PropertyChangedEventArgs) Handles _listaLineas.PropertyChanged
         If e.PropertyName = NameOf(ColeccionFiltrable.Lista) Then
-            OnPropertyChanged(NameOf(NumeroLineas))
-            OnPropertyChanged(NameOf(TotalBruto))
+            AvisarTotales()
+        End If
+    End Sub
+
+    Private Sub ListaPedidos_PropertyChanged(sender As Object, e As PropertyChangedEventArgs) Handles _listaPedidos.PropertyChanged
+        If e.PropertyName = NameOf(ColeccionFiltrable.Lista) Then
+            AvisarTotales()
         End If
     End Sub
 End Class

@@ -2,6 +2,7 @@
 using FakeItEasy;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Nesto.Infrastructure.Contracts;
+using Nesto.Infrastructure.Shared;
 using Nesto.Modulos.PedidoVenta;
 using System;
 using System.Collections.Generic;
@@ -19,6 +20,7 @@ namespace PedidoVentaTests
         private IPedidoVentaService servicio;
         private IAbridorPedidos abridor;
         private IServicioDialogos dialogos;
+        private IConfiguracion configuracion;
         private PendientesEntregarViewModel vm;
 
         [TestInitialize]
@@ -27,7 +29,9 @@ namespace PedidoVentaTests
             servicio = A.Fake<IPedidoVentaService>();
             abridor = A.Fake<IAbridorPedidos>();
             dialogos = A.Fake<IServicioDialogos>();
-            vm = new PendientesEntregarViewModel(servicio, abridor, dialogos);
+            configuracion = A.Fake<IConfiguracion>();
+            A.CallTo(() => configuracion.leerParametro(A<string>._, A<string>._)).Returns(Task.FromResult<string>(null));
+            vm = new PendientesEntregarViewModel(servicio, abridor, dialogos, configuracion);
         }
 
         private static LineaPendienteEntregar Linea(int pedido, string producto, decimal bruto, string nombre = "PELUQUERÍA")
@@ -139,7 +143,7 @@ namespace PedidoVentaTests
         [TestMethod]
         public async Task ExportarExcel_DescargaConLosFiltrosYAbreElFichero()
         {
-            A.CallTo(() => servicio.DescargarPendientesEntregarExcel(A<string>._, A<string>._, A<string>._, A<string>._))
+            A.CallTo(() => servicio.DescargarPendientesEntregarExcel(A<string>._, A<string>._, A<string>._, A<string>._, A<bool>._))
                 .Returns(Task.FromResult(new byte[] { 0x50, 0x4B }));
             string abierto = null;
             vm.AbrirFichero = ruta => abierto = ruta;
@@ -147,7 +151,7 @@ namespace PedidoVentaTests
 
             await vm.ExportarExcelAsync();
 
-            A.CallTo(() => servicio.DescargarPendientesEntregarExcel("1", "ALC", null, null)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => servicio.DescargarPendientesEntregarExcel("1", "ALC", null, null, false)).MustHaveHappenedOnceExactly();
             Assert.IsNotNull(abierto);
             StringAssert.EndsWith(abierto, ".xlsx");
             Assert.IsTrue(System.IO.File.Exists(abierto));
@@ -231,6 +235,169 @@ namespace PedidoVentaTests
 
             A.CallTo(() => abridor.Abrir("1", 929042)).MustHaveHappenedOnceExactly();
             A.CallTo(() => abridor.Abrir(A<string>._, 929000)).MustNotHaveHappened();
+        }
+
+        // Sugerencia 1627 (Paloma, 10/12/26): «Una fila por pedido», recordada por usuario
+
+        private static PedidoPendienteEntregar PedidoAgrupado(int pedido, decimal bruto, int lineas = 2, string nombre = "PELUQUERÍA")
+            => new PedidoPendienteEntregar { Pedido = pedido, Bruto = bruto, NumeroLineas = lineas, NombreCliente = nombre, Cliente = "1000", Telefono = "600000000" };
+
+        private void DevuelvePedidos(params PedidoPendienteEntregar[] pedidos)
+        {
+            A.CallTo(() => servicio.LeerPendientesEntregarPorPedido(A<string>._, A<string>._, A<string>._, A<string>._))
+                .Returns(Task.FromResult(new List<PedidoPendienteEntregar>(pedidos)));
+        }
+
+        private void Preferencia(string valor) => A.CallTo(() => configuracion.leerParametro(A<string>._, Parametros.Claves.PendientesEntregarUnaFilaPorPedido))
+            .Returns(Task.FromResult(valor));
+
+        [TestMethod]
+        public async Task UnaFilaPorPedido_PorDefectoDesmarcada_CargaLasLineasComoSiempre()
+        {
+            Devuelve(Linea(1, "45958", 10M), Linea(1, "17404", 5M), Linea(2, "17404", 1M));
+
+            await vm.CargarAsync();
+
+            Assert.IsFalse(vm.UnaFilaPorPedido);
+            Assert.IsTrue(vm.VerLineas);
+            Assert.AreEqual(3, vm.NumeroLineas);
+            Assert.AreEqual(2, vm.NumeroPedidos);
+            A.CallTo(() => servicio.LeerPendientesEntregarPorPedido(A<string>._, A<string>._, A<string>._, A<string>._)).MustNotHaveHappened();
+            A.CallTo(() => configuracion.GuardarParametro(A<string>._, A<string>._, A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task UnaFilaPorPedido_Recordada_CargaAgrupadoSinVolverAGuardarla()
+        {
+            Preferencia("1");
+            DevuelvePedidos(PedidoAgrupado(1, 15M, 2), PedidoAgrupado(2, 1M, 1));
+
+            await vm.CargarAsync();
+
+            Assert.IsTrue(vm.UnaFilaPorPedido);
+            Assert.IsFalse(vm.VerLineas);
+            Assert.AreEqual(2, vm.ListaPedidos.Lista.Count);
+            Assert.AreEqual(2, vm.NumeroPedidos);
+            Assert.AreEqual(3, vm.NumeroLineas);
+            Assert.AreEqual(16M, vm.TotalBruto);
+            A.CallTo(() => servicio.LeerPendientesEntregar(A<string>._, A<string>._, A<string>._, A<string>._)).MustNotHaveHappened();
+            A.CallTo(() => configuracion.GuardarParametro(A<string>._, A<string>._, A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task UnaFilaPorPedido_SiNoSePuedeLeerLaPreferencia_Desmarcada()
+        {
+            A.CallTo(() => configuracion.leerParametro(A<string>._, A<string>._)).ThrowsAsync(new Exception("sin fila"));
+            Devuelve(Linea(1, "45958", 10M));
+
+            await vm.CargarAsync();
+
+            Assert.IsFalse(vm.UnaFilaPorPedido);
+            Assert.AreEqual(1, vm.NumeroLineas);
+            A.CallTo(() => dialogos.ShowError(A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task UnaFilaPorPedido_LaPreferenciaSeLeeUnaSolaVez()
+        {
+            Devuelve();
+
+            await vm.CargarAsync();
+            await vm.CargarAsync();
+
+            A.CallTo(() => configuracion.leerParametro(A<string>._, Parametros.Claves.PendientesEntregarUnaFilaPorPedido)).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task UnaFilaPorPedido_AlMarcarla_SeGuardaYCargaAgrupado()
+        {
+            Devuelve(Linea(1, "45958", 10M));
+            DevuelvePedidos(PedidoAgrupado(1, 10M, 1));
+            await vm.CargarAsync();
+
+            vm.UnaFilaPorPedido = true;
+            await vm.UltimaCarga;
+
+            A.CallTo(() => configuracion.GuardarParametro("1", Parametros.Claves.PendientesEntregarUnaFilaPorPedido, "1")).MustHaveHappenedOnceExactly();
+            A.CallTo(() => servicio.LeerPendientesEntregarPorPedido("1", null, null, null)).MustHaveHappenedOnceExactly();
+            Assert.AreEqual(1, vm.ListaPedidos.Lista.Count);
+        }
+
+        [TestMethod]
+        public async Task UnaFilaPorPedido_AlDesmarcarla_SeGuardaYVuelveALasLineas()
+        {
+            Preferencia("1");
+            DevuelvePedidos(PedidoAgrupado(1, 10M, 1));
+            Devuelve(Linea(1, "45958", 10M));
+            await vm.CargarAsync();
+
+            vm.UnaFilaPorPedido = false;
+            await vm.UltimaCarga;
+
+            A.CallTo(() => configuracion.GuardarParametro("1", Parametros.Claves.PendientesEntregarUnaFilaPorPedido, "0")).MustHaveHappenedOnceExactly();
+            Assert.AreEqual(1, vm.ListaLineas.Lista.Count);
+            Assert.IsTrue(vm.VerLineas);
+        }
+
+        [TestMethod]
+        public async Task UnaFilaPorPedido_FiltroDeTexto_ReduceLosPedidosYLosTotales()
+        {
+            Preferencia("1");
+            DevuelvePedidos(PedidoAgrupado(1, 10M, 2, "PELUQUERÍA MANUELA"), PedidoAgrupado(2, 5.5M, 1, "ESTÉTICA LUISA"));
+            await vm.CargarAsync();
+
+            vm.ListaPedidos.Filtro = "luisa";
+
+            Assert.AreEqual(1, vm.NumeroPedidos);
+            Assert.AreEqual(1, vm.NumeroLineas);
+            Assert.AreEqual(5.5M, vm.TotalBruto);
+        }
+
+        [TestMethod]
+        public void AbrirPedido_DobleClicEnUnaFilaPorPedido_AbreEsePedido()
+        {
+            vm.AbrirPedidoCommand.Execute(PedidoAgrupado(929042, 1M));
+
+            A.CallTo(() => abridor.Abrir("1", 929042)).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task ExportarExcel_ConUnaFilaPorPedido_SacaLaVistaAgrupada()
+        {
+            Preferencia("1");
+            DevuelvePedidos();
+            await vm.CargarAsync();
+            A.CallTo(() => servicio.DescargarPendientesEntregarExcel(A<string>._, A<string>._, A<string>._, A<string>._, A<bool>._))
+                .Returns(Task.FromResult(new byte[] { 0x50, 0x4B }));
+            string abierto = null;
+            vm.AbrirFichero = ruta => abierto = ruta;
+
+            await vm.ExportarExcelAsync();
+
+            A.CallTo(() => servicio.DescargarPendientesEntregarExcel("1", null, null, null, true)).MustHaveHappenedOnceExactly();
+            StringAssert.Contains(abierto, "PorPedido");
+            System.IO.File.Delete(abierto);
+        }
+
+        [TestMethod]
+        public void LineaYPedido_ElFiltroEncuentraElNumeroDeNotaYElTelefono()
+        {
+            var linea = new LineaPendienteEntregar { Pedido = 928000, NumeroNota = "NE928000", Telefono = "600 000 000" };
+            var pedido = new PedidoPendienteEntregar { Pedido = 928000, NumeroNota = "NE928000", Telefono = "600 000 000" };
+
+            Assert.IsTrue(linea.Contains("ne928000"));
+            Assert.IsTrue(linea.Contains("600 000"));
+            Assert.IsTrue(pedido.Contains("NE928000"));
+            Assert.IsTrue(pedido.Contains("600 000"));
+        }
+
+        [TestMethod]
+        public void Url_UnaFilaPorPedido()
+        {
+            Assert.AreEqual("PedidosVenta/PendientesEntregar/PorPedido?empresa=1&almacen=ALC",
+                PedidoVentaService.UrlPendientesEntregar("1", "ALC", null, null, porPedido: true));
+            Assert.AreEqual("PedidosVenta/PendientesEntregar/Excel?empresa=1&porPedido=true",
+                PedidoVentaService.UrlPendientesEntregar("1", null, null, null, excel: true, porPedido: true));
         }
 
         [TestMethod]

@@ -12,6 +12,13 @@
              d:DesignHeight="450" d:DesignWidth="1000">
 
     <!-- Nesto#552 (sugerencia 717, Manuel): líneas pendientes de entregar de todos los almacenes. Solo lectura. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisible"/>
+        <Style x:Key="Derecha">
+            <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Resources>
+
     <i:Interaction.Triggers>
         <i:EventTrigger EventName="Loaded">
             <i:InvokeCommandAction Command="{Binding CargarCommand}" />
@@ -41,15 +48,21 @@
                          ToolTip="Vendedor del pedido. Déjelo en blanco para ver todos"/>
                 <Button Content="Cargar" Command="{Binding CargarCommand}" Padding="10,2" Margin="0,0,5,0"
                         ToolTip="Vuelve a leer del servidor las líneas pendientes con estos filtros"/>
-                <Button Content="Exportar a Excel" Command="{Binding ExportarExcelCommand}" Padding="10,2"
-                        ToolTip="Abre en Excel las líneas pendientes con los filtros de almacén, producto y vendedor (el filtro de texto no se aplica)"/>
+                <Button Content="Exportar a Excel" Command="{Binding ExportarExcelCommand}" Padding="10,2" Margin="0,0,15,0"
+                        ToolTip="Abre en Excel lo que está viendo (líneas o una fila por pedido) con los filtros de almacén, producto y vendedor (el filtro de texto no se aplica)"/>
+                <CheckBox Content="Una fila por pedido" IsChecked="{Binding UnaFilaPorPedido}" VerticalAlignment="Center"
+                          ToolTip="Agrupa las líneas pendientes por pedido: cliente, teléfono, fecha del pedido, si es nota de entrega, líneas, unidades y bruto. Se recuerda para la próxima vez"/>
             </StackPanel>
 
-            <controles:BarraFiltro Grid.Row="1" x:Name="txtFiltro" ListaItems="{Binding ListaLineas}" ItemSeleccionado="{Binding ListaLineas.ElementoSeleccionado}"/>
+            <controles:BarraFiltro Grid.Row="1" x:Name="txtFiltro" ListaItems="{Binding ListaLineas}" ItemSeleccionado="{Binding ListaLineas.ElementoSeleccionado}"
+                                   Visibility="{Binding VerLineas, Converter={StaticResource BoolAVisible}}"/>
+            <controles:BarraFiltro Grid.Row="1" x:Name="txtFiltroPedidos" ListaItems="{Binding ListaPedidos}" ItemSeleccionado="{Binding ListaPedidos.ElementoSeleccionado}"
+                                   Visibility="{Binding UnaFilaPorPedido, Converter={StaticResource BoolAVisible}}"/>
 
             <DataGrid Grid.Row="2" x:Name="dgLineas" ItemsSource="{Binding ListaLineas.Lista}" SelectedItem="{Binding ListaLineas.ElementoSeleccionado}"
                       AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
-                      MouseDoubleClick="dgLineas_MouseDoubleClick" ToolTip="Haga doble clic en una línea para abrir el pedido">
+                      MouseDoubleClick="dgLineas_MouseDoubleClick" ToolTip="Haga doble clic en una línea para abrir el pedido"
+                      Visibility="{Binding VerLineas, Converter={StaticResource BoolAVisible}}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Pedido" Binding="{Binding Pedido}"/>
                     <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}"/>
@@ -75,10 +88,38 @@
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Usuario" Binding="{Binding Usuario}" Width="*"/>
+                    <!-- Sugerencia 1627: columnas nuevas, al final -->
+                    <DataGridTextColumn Header="Teléfono" Binding="{Binding Telefono}"/>
+                    <DataGridTextColumn Header="Fecha pedido" Binding="{Binding FechaPedido, StringFormat=dd/MM/yyyy}"/>
+                    <DataGridTextColumn Header="Nota de entrega" Binding="{Binding NumeroNota}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Sugerencia 1627: «Una fila por pedido» (agrupa la API las mismas líneas) -->
+            <DataGrid Grid.Row="2" x:Name="dgPedidos" ItemsSource="{Binding ListaPedidos.Lista}" SelectedItem="{Binding ListaPedidos.ElementoSeleccionado}"
+                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                      MouseDoubleClick="dgLineas_MouseDoubleClick" ToolTip="Haga doble clic en un pedido para abrirlo"
+                      Visibility="{Binding UnaFilaPorPedido, Converter={StaticResource BoolAVisible}}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Pedido" Binding="{Binding Pedido}"/>
+                    <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}"/>
+                    <DataGridTextColumn Header="Contacto" Binding="{Binding Contacto}"/>
+                    <DataGridTextColumn Header="Nombre" Binding="{Binding NombreCliente}" Width="2*"/>
+                    <DataGridTextColumn Header="Teléfono" Binding="{Binding Telefono}"/>
+                    <DataGridTextColumn Header="Fecha pedido" Binding="{Binding FechaPedido, StringFormat=dd/MM/yyyy}"/>
+                    <DataGridTextColumn Header="Nota de entrega" Binding="{Binding NumeroNota}"/>
+                    <DataGridTextColumn Header="Vendedor" Binding="{Binding Vendedor}"/>
+                    <DataGridTextColumn Header="Almacén" Binding="{Binding Almacen}"/>
+                    <DataGridTextColumn Header="Primera entrega" Binding="{Binding FechaEntrega, StringFormat=dd/MM/yyyy}"/>
+                    <DataGridTextColumn Header="Líneas" Binding="{Binding NumeroLineas}" CellStyle="{StaticResource Derecha}"/>
+                    <DataGridTextColumn Header="Unidades" Binding="{Binding Unidades}" CellStyle="{StaticResource Derecha}"/>
+                    <DataGridTextColumn Header="Bruto" Binding="{Binding Bruto, StringFormat=c}" CellStyle="{StaticResource Derecha}" Width="*"/>
                 </DataGrid.Columns>
             </DataGrid>
 
             <TextBlock Grid.Row="3" HorizontalAlignment="Right" Margin="5,3" FontWeight="Bold">
+                <Run Text="{Binding NumeroPedidos, Mode=OneWay}"/>
+                <Run Text=" pedidos · "/>
                 <Run Text="{Binding NumeroLineas, Mode=OneWay}"/>
                 <Run Text=" líneas · Bruto: "/>
                 <Run Text="{Binding TotalBruto, StringFormat='{}{0:N2} €', Mode=OneWay}"/>

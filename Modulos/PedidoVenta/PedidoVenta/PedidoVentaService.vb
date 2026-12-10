@@ -1130,13 +1130,16 @@ Public Class PedidoVentaService
         End Using
     End Function
 
-    ' Nesto#552: GET api/PedidosVenta/PendientesEntregar[/Excel] con los filtros que haya
-    Friend Shared Function UrlPendientesEntregar(empresa As String, almacen As String, producto As String, vendedor As String, Optional excel As Boolean = False) As String
-        Dim url As String = "PedidosVenta/PendientesEntregar" & If(excel, "/Excel", "") &
+    ' Nesto#552: GET api/PedidosVenta/PendientesEntregar[/Excel] con los filtros que haya.
+    ' Sugerencia 1627: una fila por pedido = …/PendientesEntregar/PorPedido, y en Excel &porPedido=true (sin marcar, las URL de siempre).
+    Friend Shared Function UrlPendientesEntregar(empresa As String, almacen As String, producto As String, vendedor As String, Optional excel As Boolean = False,
+                                                 Optional porPedido As Boolean = False) As String
+        Dim url As String = "PedidosVenta/PendientesEntregar" & If(excel, "/Excel", If(porPedido, "/PorPedido", "")) &
             $"?empresa={Uri.EscapeDataString(If(String.IsNullOrWhiteSpace(empresa), Constantes.Empresas.EMPRESA_DEFECTO, empresa.Trim()))}"
         If Not String.IsNullOrWhiteSpace(almacen) Then url &= $"&almacen={Uri.EscapeDataString(almacen.Trim())}"
         If Not String.IsNullOrWhiteSpace(producto) Then url &= $"&producto={Uri.EscapeDataString(producto.Trim())}"
         If Not String.IsNullOrWhiteSpace(vendedor) Then url &= $"&vendedor={Uri.EscapeDataString(vendedor.Trim())}"
+        If excel AndAlso porPedido Then url &= "&porPedido=true"
         Return url
     End Function
 
@@ -1151,9 +1154,20 @@ Public Class PedidoVentaService
         End Using
     End Function
 
-    Public Async Function DescargarPendientesEntregarExcel(empresa As String, almacen As String, producto As String, vendedor As String) As Task(Of Byte()) Implements IPedidoVentaService.DescargarPendientesEntregarExcel
+    Public Async Function LeerPendientesEntregarPorPedido(empresa As String, almacen As String, producto As String, vendedor As String) As Task(Of List(Of PedidoPendienteEntregar)) Implements IPedidoVentaService.LeerPendientesEntregarPorPedido
         Using client As HttpClient = _clienteApiFactory.Crear()
-            Dim response As HttpResponseMessage = Await client.GetAsync(UrlPendientesEntregar(empresa, almacen, producto, vendedor, excel:=True))
+            Dim response As HttpResponseMessage = Await client.GetAsync(UrlPendientesEntregar(empresa, almacen, producto, vendedor, porPedido:=True))
+            Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
+            If Not response.IsSuccessStatusCode Then
+                Throw New Exception(HttpErrorHelper.ParsearErrorHttp(cuerpo))
+            End If
+            Return If(JsonConvert.DeserializeObject(Of List(Of PedidoPendienteEntregar))(cuerpo), New List(Of PedidoPendienteEntregar))
+        End Using
+    End Function
+
+    Public Async Function DescargarPendientesEntregarExcel(empresa As String, almacen As String, producto As String, vendedor As String, porPedido As Boolean) As Task(Of Byte()) Implements IPedidoVentaService.DescargarPendientesEntregarExcel
+        Using client As HttpClient = _clienteApiFactory.Crear()
+            Dim response As HttpResponseMessage = Await client.GetAsync(UrlPendientesEntregar(empresa, almacen, producto, vendedor, excel:=True, porPedido:=porPedido))
             If Not response.IsSuccessStatusCode Then
                 Throw New Exception(HttpErrorHelper.ParsearErrorHttp(Await response.Content.ReadAsStringAsync()))
             End If
