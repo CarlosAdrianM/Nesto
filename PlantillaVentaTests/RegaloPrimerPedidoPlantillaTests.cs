@@ -28,7 +28,12 @@ namespace PlantillaVentaTests
         private const string PLANNING = "39322";
         private const string MOTIVO = "Regalo de bienvenida por su primer pedido";
 
-        private static RegaloPrimerPedidoDTO Regalo(bool hayStock = true) => new RegaloPrimerPedidoDTO
+        /// <summary>El JSON que contesta HOY la API (desde el 03/12/26 sin «HayStock» ni «AvisoStock»: sin disponible, 204).</summary>
+        private const string JSON_API = "{\"Producto\":\"39322\",\"Texto\":\"PLANNING NV\",\"Cantidad\":1,\"Precio\":4.0,\"Descuento\":1.0," +
+            "\"AplicarDescuento\":true,\"Iva\":\"G21\",\"Familia\":\"NV\",\"Grupo\":\"COS\",\"Subgrupo\":\"MMP\"," +
+            "\"Motivo\":\"Regalo de bienvenida por su primer pedido\",\"Almacen\":\"ALG\",\"Disponible\":7}";
+
+        private static RegaloPrimerPedidoDTO Regalo(string avisoApi = null) => new RegaloPrimerPedidoDTO
         {
             Producto = PLANNING,
             Texto = "PLANNING NV",
@@ -42,9 +47,8 @@ namespace PlantillaVentaTests
             Subgrupo = "MMP",
             Motivo = MOTIVO,
             Almacen = "ALG",
-            Disponible = hayStock ? 25 : 0,
-            HayStock = hayStock,
-            AvisoStock = hayStock ? null : "No hay stock del producto 39322: si no lo hay al guardar, el pedido no se podrá guardar con el regalo."
+            Disponible = 25,
+            AvisoStock = avisoApi
         };
 
         private static (PlantillaVentaViewModel vm, IServicioRegaloPrimerPedido regalos, IServicioDialogos dialogos) CrearViewModel(RegaloPrimerPedidoDTO regalo)
@@ -92,7 +96,7 @@ namespace PlantillaVentaTests
             Assert.IsTrue(linea.esRegaloBienvenida);
             Assert.AreEqual(0M, linea.baseImponible, "Va de regalo");
             StringAssert.Contains(linea.ayudaMotivoDescuento, "quite la línea");
-            Assert.IsNull(linea.avisoRegaloBienvenida, "Con stock no hay aviso");
+            Assert.IsNull(linea.avisoRegaloBienvenida, "Sin aviso de la API no hay aviso");
             Assert.IsTrue(vm.HayRegaloBienvenida);
             StringAssert.StartsWith(vm.TextoRegaloBienvenida, MOTIVO);
             Assert.IsFalse(vm.HayAvisoStockRegaloBienvenida);
@@ -210,15 +214,30 @@ namespace PlantillaVentaTests
         }
 
         [TestMethod]
-        public async Task SinStock_SeProponeConElAvisoDeLaApi()
+        public async Task ElJsonDeHoyDeLaApi_SinAvisoDeStock()
         {
-            var (vm, _, _) = CrearViewModel(Regalo(hayStock: false));
+            // Regresión 10/12/26: la API ya no manda HayStock y salía siempre «Ahora no hay stock…» en naranja
+            var (vm, _, _) = CrearViewModel(Newtonsoft.Json.JsonConvert.DeserializeObject<RegaloPrimerPedidoDTO>(JSON_API));
 
             await vm.ProponerRegaloBienvenidaAsync();
 
             LineaPlantillaVenta linea = LineaRegalo(vm);
             Assert.AreEqual(1, linea.cantidad);
-            StringAssert.StartsWith(linea.avisoRegaloBienvenida, "No hay stock del producto 39322");
+            Assert.IsNull(linea.avisoRegaloBienvenida);
+            Assert.IsFalse(vm.HayAvisoStockRegaloBienvenida);
+            Assert.IsNull(vm.AvisoStockRegaloBienvenida);
+            Assert.IsTrue(vm.HayRegaloBienvenida);
+        }
+
+        [TestMethod]
+        public async Task ConAvisoDeLaApi_SeEnsenaTalCual()
+        {
+            var (vm, _, _) = CrearViewModel(Regalo(avisoApi: "Quedan pocas unidades."));
+
+            await vm.ProponerRegaloBienvenidaAsync();
+
+            LineaPlantillaVenta linea = LineaRegalo(vm);
+            Assert.AreEqual("Quedan pocas unidades.", linea.avisoRegaloBienvenida);
             Assert.IsTrue(vm.HayAvisoStockRegaloBienvenida);
             Assert.AreEqual(linea.avisoRegaloBienvenida, vm.AvisoStockRegaloBienvenida);
         }
@@ -242,12 +261,12 @@ namespace PlantillaVentaTests
         public void LineaRegalo_NoSeGuardaLaMarcaEnElBorrador()
         {
             var linea = new LineaPlantillaVenta { producto = PLANNING, precio = 4M };
-            PlantillaVentaViewModel.PrepararLineaRegaloBienvenida(linea, Regalo(hayStock: false));
+            PlantillaVentaViewModel.PrepararLineaRegaloBienvenida(linea, Regalo(avisoApi: "Quedan pocas unidades."));
 
             string json = Newtonsoft.Json.JsonConvert.SerializeObject(linea);
 
             Assert.IsFalse(json.Contains("esRegaloBienvenida"));
-            Assert.IsFalse(json.Contains("No hay stock"));
+            Assert.IsFalse(json.Contains("Quedan pocas unidades"));
             Assert.IsFalse(json.Contains(MOTIVO));
         }
     }

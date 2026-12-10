@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using ProductoPedido = Nesto.Modulos.PedidoVenta.PedidoVentaModel.Producto;
 
 namespace PedidoVentaTests
 {
@@ -26,7 +27,14 @@ namespace PedidoVentaTests
         private const string PLANNING = "39322";
         private const string MOTIVO = "Regalo de bienvenida por su primer pedido";
 
-        private static RegaloPrimerPedidoDTO Regalo(bool hayStock = true) => new RegaloPrimerPedidoDTO
+        /// <summary>El JSON que contesta HOY la API (desde el 03/12/26 sin «HayStock» ni «AvisoStock»: sin disponible, 204).</summary>
+        private const string JSON_API = "{\"Producto\":\"39322\",\"Texto\":\"PLANNING NV\",\"Cantidad\":1,\"Precio\":4.0,\"Descuento\":1.0," +
+            "\"AplicarDescuento\":true,\"Iva\":\"G21\",\"Familia\":\"NV\",\"Grupo\":\"COS\",\"Subgrupo\":\"MMP\"," +
+            "\"Motivo\":\"Regalo de bienvenida por su primer pedido\",\"Almacen\":\"ALG\",\"Disponible\":7}";
+
+        private const string OTRO = "17404";
+
+        private static RegaloPrimerPedidoDTO Regalo(string avisoApi = null) => new RegaloPrimerPedidoDTO
         {
             Producto = PLANNING,
             Texto = "PLANNING NV",
@@ -39,15 +47,14 @@ namespace PedidoVentaTests
             Subgrupo = "MMP",
             Motivo = MOTIVO,
             Almacen = "ALG",
-            Disponible = hayStock ? 25 : 0,
-            HayStock = hayStock,
-            AvisoStock = hayStock ? null : "No hay stock del producto 39322: si no lo hay al guardar, el pedido no se podrá guardar con el regalo."
+            Disponible = 25,
+            AvisoStock = avisoApi
         };
 
-        private static (DetallePedidoViewModel vm, IServicioRegaloPrimerPedido regalos, IServicioDialogos dialogos) Vm(RegaloPrimerPedidoDTO regalo)
+        private static (DetallePedidoViewModel vm, IServicioRegaloPrimerPedido regalos, IServicioDialogos dialogos) Vm(RegaloPrimerPedidoDTO regalo, IPedidoVentaService servicio = null)
         {
             IServicioDialogos dialogos = A.Fake<IServicioDialogos>();
-            var vm = new DetallePedidoViewModel(A.Fake<IServicioNavegacion>(), A.Fake<IConfiguracion>(), A.Fake<IPedidoVentaService>(), new WeakReferenceMessenger(),
+            var vm = new DetallePedidoViewModel(A.Fake<IServicioNavegacion>(), A.Fake<IConfiguracion>(), servicio ?? A.Fake<IPedidoVentaService>(), new WeakReferenceMessenger(),
                 dialogos, A.Fake<IAbridorPedidos>(), A.Fake<IServicioAutenticacion>());
             vm.ServicioFechaEntregaAgencia = A.Fake<IServicioFechaEntregaAgencia>();
             vm.ServicioChequesRegalo = A.Fake<IServicioChequesRegalo>();
@@ -203,15 +210,150 @@ namespace PedidoVentaTests
         }
 
         [TestMethod]
-        public void SinStock_SeProponeConElAvisoDeLaApi()
+        public void ElJsonDeHoyDeLaApi_SinAvisoDeStock()
         {
-            var (vm, _, _) = Vm(Regalo(hayStock: false));
+            // Regresión 10/12/26: la API ya no manda HayStock y salía siempre «Ahora no hay stock…» en naranja, en la línea y encima
+            var (vm, _, _) = Vm(Newtonsoft.Json.JsonConvert.DeserializeObject<RegaloPrimerPedidoDTO>(JSON_API));
 
-            vm.pedido = PedidoNuevo("42197");
+            vm.pedido = PedidoNuevo("99001");
 
             LineaPedidoVentaWrapper linea = LineaRegalo(vm);
-            StringAssert.StartsWith(linea.AvisoRegaloBienvenida, "No hay stock del producto 39322");
+            Assert.IsNotNull(linea);
+            Assert.IsNull(linea.AvisoRegaloBienvenida);
+            Assert.IsNull(vm.AvisoStockRegaloBienvenida);
+            Assert.IsFalse(vm.HayAvisoStockRegaloBienvenida);
+            Assert.IsTrue(vm.HayRegaloBienvenida);
+        }
+
+        [TestMethod]
+        public void ConAvisoDeLaApi_SeEnsenaTalCual()
+        {
+            var (vm, _, _) = Vm(Regalo(avisoApi: "Quedan pocas unidades."));
+
+            vm.pedido = PedidoNuevo("99001");
+
+            Assert.AreEqual("Quedan pocas unidades.", LineaRegalo(vm).AvisoRegaloBienvenida);
             Assert.IsTrue(vm.HayAvisoStockRegaloBienvenida);
+        }
+
+        private static IPedidoVentaService ServicioConProductos()
+        {
+            IPedidoVentaService servicio = A.Fake<IPedidoVentaService>();
+            A.CallTo(() => servicio.cargarProducto("1", OTRO, A<string>._, A<string>._, A<short>._))
+                .Returns(Task.FromResult(new ProductoPedido { producto = OTRO, nombre = "OTRO PRODUCTO", precio = 10M, aplicarDescuento = true, descuento = 0M, iva = "G21" }));
+            A.CallTo(() => servicio.cargarProducto("1", PLANNING, A<string>._, A<string>._, A<short>._))
+                .Returns(Task.FromResult(new ProductoPedido { producto = PLANNING, nombre = "PLANNING NV", precio = 4M, aplicarDescuento = true, descuento = 0M, iva = "G21" }));
+            return servicio;
+        }
+
+        private static void ComprobarRegaloIntacto(DetallePedidoViewModel vm, LineaPedidoVentaWrapper regalo)
+        {
+            Assert.AreEqual(PLANNING, regalo.Producto);
+            Assert.AreEqual("PLANNING NV", regalo.Model.texto);
+            Assert.AreEqual(4M, regalo.Model.PrecioUnitario);
+            Assert.AreEqual(1M, regalo.DescuentoProducto, "Sigue al 100 %");
+            Assert.AreEqual(MOTIVO, regalo.MotivoDescuento);
+            Assert.AreEqual(0M, regalo.BaseImponible);
+            Assert.IsTrue(vm.HayRegaloBienvenida);
+        }
+
+        [TestMethod]
+        public async Task LeerOtroProductoSobreElRegalo_VaAUnaLineaNueva_YElRegaloSeQueda()
+        {
+            // Regresión 10/12/26: leer un código de barras sobre la fila del regalo pisaba producto, precio y descuento
+            var (vm, _, _) = Vm(Regalo(), ServicioConProductos());
+            vm.pedido = PedidoNuevo("99001");
+            LineaPedidoVentaWrapper regalo = LineaRegalo(vm);
+
+            await vm.CargarDatosProductoEnLinea(regalo, OTRO, 1, false);
+
+            Assert.AreEqual(2, vm.pedido.Lineas.Count);
+            ComprobarRegaloIntacto(vm, regalo);
+            LineaPedidoVentaWrapper nueva = vm.pedido.Lineas.Single(l => l.Producto == OTRO);
+            Assert.IsFalse(nueva.EsRegaloBienvenida);
+            Assert.AreEqual((short)1, nueva.Cantidad);
+            Assert.AreEqual(10M, nueva.Model.PrecioUnitario);
+            Assert.AreEqual("OTRO PRODUCTO", nueva.Model.texto);
+            Assert.AreEqual("ALG", nueva.Almacen);
+            Assert.AreEqual(2, vm.pedido.Model.Lineas.Count, "Las dos van en el pedido que se manda");
+            Assert.IsTrue(vm.pedido.Model.Lineas.Contains(regalo.Model));
+            Assert.IsTrue(vm.pedido.Model.Lineas.Contains(nueva.Model));
+        }
+
+        [TestMethod]
+        public async Task ElegirOtroProductoEnElBuscadorSobreElRegalo_VaAUnaLineaNueva()
+        {
+            var (vm, _, _) = Vm(Regalo(), ServicioConProductos());
+            vm.pedido = PedidoNuevo("99001");
+            LineaPedidoVentaWrapper regalo = LineaRegalo(vm);
+            vm.lineaActual = regalo;
+
+            await vm.InsertarProductoAsync(OTRO);
+
+            Assert.AreEqual(2, vm.pedido.Lineas.Count);
+            ComprobarRegaloIntacto(vm, regalo);
+            Assert.AreEqual(OTRO, vm.lineaActual.Producto, "La línea actual pasa a la nueva");
+            Assert.AreEqual(2, vm.pedido.Model.Lineas.Count);
+        }
+
+        [TestMethod]
+        public async Task ElMismoProductoDelRegalo_NoLoRecalcula()
+        {
+            var (vm, _, _) = Vm(Regalo(), ServicioConProductos());
+            vm.pedido = PedidoNuevo("99001");
+            LineaPedidoVentaWrapper regalo = LineaRegalo(vm);
+
+            await vm.CargarDatosProductoEnLinea(regalo, PLANNING, 1, true);
+
+            Assert.AreEqual(1, vm.pedido.Lineas.Count);
+            ComprobarRegaloIntacto(vm, regalo);
+        }
+
+        [TestMethod]
+        public async Task OtroProductoEnUnaLineaNormal_ComoSiempre()
+        {
+            var (vm, _, _) = Vm(Regalo(), ServicioConProductos());
+            vm.pedido = PedidoNuevo("99001");
+            var normal = new LineaPedidoVentaWrapper();
+            vm.pedido.Lineas.Add(normal);
+
+            await vm.CargarDatosProductoEnLinea(normal, OTRO, 1, false);
+
+            Assert.AreEqual(2, vm.pedido.Lineas.Count);
+            Assert.AreEqual(OTRO, normal.Producto);
+        }
+
+        [TestMethod]
+        public void SiLaLineaDelRegaloYaNoTieneSuProducto_NoHayRegalo()
+        {
+            var (vm, _, _) = Vm(Regalo());
+            vm.pedido = PedidoNuevo("99001");
+            Assert.IsTrue(vm.HayRegaloBienvenida);
+
+            LineaRegalo(vm).Producto = OTRO; // pisada por cualquier camino que no sea los protegidos
+
+            Assert.IsFalse(vm.HayRegaloBienvenida, "La frase no puede seguir diciendo que el regalo está");
+            Assert.IsNull(vm.TextoRegaloBienvenida);
+        }
+
+        [TestMethod]
+        public void LaLineaDelRegalo_VaArriba_AunqueYaHubieraLineas()
+        {
+            // Lo que se lee con el lector va hacia abajo: el regalo, arriba, nunca está en ese camino
+            var (vm, _, _) = Vm(Regalo());
+            PedidoVentaWrapper pedido = PedidoNuevo();
+            vm.pedido = pedido;
+            var tecleada = new LineaPedidoVentaWrapper(new LineaPedidoVentaDTO { tipoLinea = 1, Producto = OTRO, Cantidad = 1, estado = 1 });
+            pedido.Lineas.Add(tecleada);
+
+            pedido.cliente = "99001";
+
+            Assert.AreEqual(2, pedido.Lineas.Count);
+            Assert.IsTrue(pedido.Lineas[0].EsRegaloBienvenida);
+            Assert.AreSame(tecleada, pedido.Lineas[1]);
+            Assert.AreSame(pedido.Lineas[0].Model, pedido.Model.Lineas.First(), "En el mismo orden en lo que se manda");
+            Assert.IsTrue(pedido.Lineas[0].ProductoFijo);
+            Assert.IsFalse(tecleada.ProductoFijo);
         }
     }
 }

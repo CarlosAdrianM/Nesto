@@ -4,6 +4,7 @@ Imports Nesto.Infrastructure.Shared
 
 Public Class LineaPedidoVentaWrapper
     Inherits ObservableObject
+    Implements ControlesUsuario.Models.IProductoFijoEnLinea
     ''' <summary>TipoLinea de una línea de inmovilizado: en «Producto» va el número del inmovilizado («1823»).</summary>
     Public Const TIPO_LINEA_INMOVILIZADO As Byte = 3
     Public Sub New()
@@ -145,6 +146,17 @@ Public Class LineaPedidoVentaWrapper
     ''' </summary>
     <Newtonsoft.Json.JsonIgnore>
     Public Property EsRegaloBienvenida As Boolean
+
+    ''' <summary>
+    ''' NestoAPI#912 (10/12/26): la línea del regalo no cambia de producto (ni se edita su casilla de producto ni la toca el
+    ''' ProductoBehavior). Leer o elegir otro producto encima va a una línea nueva (DetallePedidoViewModel.LineaDondeCargarProducto).
+    ''' </summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public ReadOnly Property ProductoFijo As Boolean Implements ControlesUsuario.Models.IProductoFijoEnLinea.ProductoFijo
+        Get
+            Return EsRegaloBienvenida
+        End Get
+    End Property
 
     Private _avisoRegaloBienvenida As String
     ''' <summary>NestoAPI#912: el aviso de stock del regalo de bienvenida (solo si no hay); Nothing en lo demás.</summary>

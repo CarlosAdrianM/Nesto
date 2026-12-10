@@ -195,11 +195,21 @@ Public Class DetallePedidoViewModel
         End If
     End Sub
     Private Async Sub InsertarProducto(productoSeleccionado As String)
-        If Not IsNothing(lineaActual) Then
-            lineaActual.Producto = productoSeleccionado
-            Await CargarDatosProducto(productoSeleccionado, lineaActual.Cantidad)
-        End If
+        Await InsertarProductoAsync(productoSeleccionado)
     End Sub
+
+    ''' <summary>El producto elegido en el buscador, en la línea actual (sobre la del regalo de bienvenida, en una nueva: NestoAPI#912).</summary>
+    Friend Async Function InsertarProductoAsync(productoSeleccionado As String) As Task
+        If IsNothing(lineaActual) Then
+            Return
+        End If
+        Dim linea As LineaPedidoVentaWrapper = LineaDondeCargarProducto(lineaActual, productoSeleccionado)
+        If Not ReferenceEquals(linea, lineaActual) Then
+            lineaActual = linea
+        End If
+        linea.Producto = productoSeleccionado
+        Await CargarDatosProductoEnLinea(linea, productoSeleccionado, linea.Cantidad, True)
+    End Function
 
     ''' <summary>
     ''' NestoAPI#501: quién puede crear o modificar un pedido que no pasa la validación del
@@ -1838,7 +1848,14 @@ Public Class DetallePedidoViewModel
             ' Inmovilizados (25/11/26): «I/1823» no es un producto. El TextBox se queda con el número y, al confirmarse la
             ' celda, LineaPedidoVentaWrapper.Producto pasa la línea a tipo inmovilizado (3); no se busca ningún producto.
             Dim numeroInmovilizado As String = Nothing
-            If CodigoInmovilizado.TryLeer(textoNuevo, numeroInmovilizado) Then
+            If lineaActual.ProductoFijo Then
+                ' NestoAPI#912 (10/12/26): la línea del regalo de bienvenida no cambia de producto. La celda se queda con el suyo (si
+                ' no, al confirmarse lo pisaría el enlace) y lo leído va a una línea nueva (CargarDatosProductoEnLinea).
+                textBoxEncontrado.Text = lineaActual.Producto
+                If Not CodigoInmovilizado.EsCodigo(textoNuevo) Then
+                    Await CargarDatosProducto(textoNuevo, 1)
+                End If
+            ElseIf CodigoInmovilizado.TryLeer(textoNuevo, numeroInmovilizado) Then
                 lineaActual.Producto = textoNuevo
                 textBoxEncontrado.Text = numeroInmovilizado
             ElseIf lineaActual.tipoLinea.HasValue AndAlso lineaActual.tipoLinea.Value = 1 Then
@@ -1931,6 +1948,14 @@ Public Class DetallePedidoViewModel
         If String.IsNullOrWhiteSpace(numeroProducto) OrElse IsNothing(lineaCambio) Then
             Return
         End If
+        ' NestoAPI#912 (10/12/26): otro producto sobre la línea del regalo de bienvenida va a una línea nueva; el regalo no se pisa
+        Dim lineaDestino As LineaPedidoVentaWrapper = LineaDondeCargarProducto(lineaCambio, numeroProducto)
+        If Not ReferenceEquals(lineaDestino, lineaCambio) Then
+            lineaCambio = lineaDestino
+            cantidad = lineaDestino.Cantidad
+        ElseIf lineaCambio.ProductoFijo Then
+            Return ' el mismo producto del regalo (p. ej. al cambiarle la cantidad): precio, 100 % y motivo se quedan como los propuso la API
+        End If
 
         Dim producto As Producto
         Try
@@ -1985,7 +2010,8 @@ Public Class DetallePedidoViewModel
     ''' pedido no se le vuelve a preguntar por ese producto. Si la consulta falla, no se avisa.
     ''' </summary>
     Friend Async Function ComprobarSustitucionAsync(linea As LineaPedidoVentaWrapper, cantidad As Integer) As Task
-        If IsNothing(linea) OrElse IsNothing(ComprobadorSustitucion) OrElse IsNothing(pedido) OrElse String.IsNullOrWhiteSpace(linea.Producto) Then
+        If IsNothing(linea) OrElse IsNothing(ComprobadorSustitucion) OrElse IsNothing(pedido) OrElse String.IsNullOrWhiteSpace(linea.Producto) OrElse
+            linea.ProductoFijo Then ' NestoAPI#912: el regalo de bienvenida no se sustituye por otro producto
             Return
         End If
         Dim productoOriginal As String = linea.Producto.Trim()

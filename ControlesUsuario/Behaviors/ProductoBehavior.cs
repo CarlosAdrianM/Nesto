@@ -329,6 +329,10 @@ namespace ControlesUsuario.Behaviors
 
         #region Private Methods
 
+        /// <summary>NestoAPI#912: la línea no admite otro producto (<see cref="IProductoFijoEnLinea"/>), así que no se escribe en ella.</summary>
+        internal static bool EsLineaConProductoFijo(object dataContext)
+            => dataContext is IProductoFijoEnLinea linea && linea.ProductoFijo;
+
         private bool DebeValidar()
         {
             if (SiempreActivo)
@@ -360,6 +364,13 @@ namespace ControlesUsuario.Behaviors
             if (!DebeValidar())
             {
                 System.Diagnostics.Debug.WriteLine($"[ProductoBehavior] ValidarProducto: No debe validar, saliendo");
+                RestaurarEstiloNormal();
+                return;
+            }
+
+            // NestoAPI#912 (10/12/26): la línea del regalo de bienvenida no se toca desde aquí (ni producto, ni precio, ni descuento)
+            if (EsLineaConProductoFijo(_dataContextCapturado ?? AssociatedObject.DataContext))
+            {
                 RestaurarEstiloNormal();
                 return;
             }

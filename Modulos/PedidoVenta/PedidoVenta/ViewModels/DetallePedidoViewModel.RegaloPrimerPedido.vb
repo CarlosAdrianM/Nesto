@@ -65,13 +65,37 @@ Partial Public Class DetallePedidoViewModel
         End Get
     End Property
 
+    ''' <summary>
+    ''' El regalo sigue de verdad en el pedido: su línea está, con cantidad y con EL PRODUCTO DEL REGALO (10/12/26: si se hubiera
+    ''' pisado con otro producto, la frase no debe seguir diciendo que el regalo está).
+    ''' </summary>
     Private ReadOnly Property RegaloBienvenidaEnElPedido As Boolean
         Get
             Dim linea As LineaPedidoVentaWrapper = LineaRegaloBienvenida
+            Dim regalo As RegaloPrimerPedidoDTO = _propuestaRegaloPrimerPedido.Regalo
             Return linea IsNot Nothing AndAlso linea.Cantidad > 0 AndAlso pedido IsNot Nothing AndAlso
-                pedido.numero = 0 AndAlso pedido.Lineas IsNot Nothing AndAlso pedido.Lineas.Contains(linea)
+                pedido.numero = 0 AndAlso pedido.Lineas IsNot Nothing AndAlso pedido.Lineas.Contains(linea) AndAlso
+                regalo IsNot Nothing AndAlso Not ReglasRegaloPrimerPedido.EsOtroProducto(regalo.Producto, linea.Producto)
         End Get
     End Property
+
+    ''' <summary>
+    ''' NestoAPI#912 (10/12/26): dónde cargar <paramref name="numeroProducto"/>. Normalmente en <paramref name="linea"/>; pero si es la
+    ''' del regalo de bienvenida y el producto es OTRO (leído con el lector o elegido en el buscador encima de ella), el regalo no se
+    ''' pisa: se añade una línea nueva al final, como la de cualquier producto tecleado. No cambia la línea actual (puede venir de
+    ''' en medio de la edición de una celda); quien quiera, la cambia.
+    ''' </summary>
+    Friend Function LineaDondeCargarProducto(linea As LineaPedidoVentaWrapper, numeroProducto As String) As LineaPedidoVentaWrapper
+        If linea Is Nothing OrElse Not linea.ProductoFijo OrElse Not ReglasRegaloPrimerPedido.EsOtroProducto(linea.Producto, numeroProducto) OrElse
+            pedido?.Lineas Is Nothing Then
+            Return linea
+        End If
+        Dim nueva As New LineaPedidoVentaWrapper() ' tipo producto y 1 unidad, como la fila nueva de la rejilla
+        nueva.estado = If(pedido.EsPresupuesto, -3S, 1S)
+        CompletarDatosLineaNueva(nueva)
+        pedido.Lineas.Add(nueva)
+        Return nueva
+    End Function
 
     Private Sub NotificarRegaloBienvenida()
         OnPropertyChanged(NameOf(TextoRegaloBienvenida))
@@ -183,7 +207,10 @@ Partial Public Class DetallePedidoViewModel
         }
         linea.MotivoDescuento = ReglasRegaloPrimerPedido.Motivo(regalo)
         linea.AvisoRegaloBienvenida = ReglasRegaloPrimerPedido.AvisoStock(regalo)
-        pedido.Lineas.Add(linea)
+        ' 10/12/26: SIEMPRE la primera. La entrada con lector va hacia abajo (Intro pasa a la fila siguiente y, al final, a la fila
+        ' nueva), así que arriba nunca está en el camino; al final se quedaba debajo de la línea que se estaba leyendo si la
+        ' respuesta llegaba tarde, y el Intro siguiente caía en ella. En un pedido vacío es donde ya caía.
+        pedido.Lineas.Insert(0, linea)
         LineaRegaloBienvenida = linea
         OnActualizarTotales()
         NotificarRegaloBienvenida()

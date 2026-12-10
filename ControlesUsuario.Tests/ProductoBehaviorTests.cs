@@ -214,6 +214,24 @@ namespace ControlesUsuario.Tests
         }
 
         #endregion
+
+        #region NestoAPI#912: la línea del regalo de bienvenida no se pisa
+
+        private sealed class LineaFalsa : IProductoFijoEnLinea
+        {
+            public bool ProductoFijo { get; set; }
+        }
+
+        [TestMethod]
+        public void EsLineaConProductoFijo_SoloSiLaLineaLoDice()
+        {
+            Assert.IsTrue(ControlesUsuario.Behaviors.ProductoBehavior.EsLineaConProductoFijo(new LineaFalsa { ProductoFijo = true }));
+            Assert.IsFalse(ControlesUsuario.Behaviors.ProductoBehavior.EsLineaConProductoFijo(new LineaFalsa { ProductoFijo = false }));
+            Assert.IsFalse(ControlesUsuario.Behaviors.ProductoBehavior.EsLineaConProductoFijo(new object()), "Las demás líneas, como siempre");
+            Assert.IsFalse(ControlesUsuario.Behaviors.ProductoBehavior.EsLineaConProductoFijo(null));
+        }
+
+        #endregion
     }
 
     #region Test Helpers

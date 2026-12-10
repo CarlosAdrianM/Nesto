@@ -19,10 +19,23 @@ namespace Infrastructure.Tests
     [TestClass]
     public class RegaloPrimerPedidoTests
     {
+        /// <summary>
+        /// El JSON que contesta HOY la API (RegaloPrimerPedidoDTO de NestoAPI desde el 03/12/26): sin «HayStock» ni «AvisoStock», porque
+        /// sin disponible ya no hay propuesta (204).
+        /// </summary>
         private const string REGALO = "{\"Producto\":\"39322\",\"Texto\":\"PLANNING NV\",\"Cantidad\":1,\"Precio\":4.0,\"Descuento\":1.0," +
             "\"AplicarDescuento\":true,\"Iva\":\"G21\",\"Familia\":\"NV\",\"Grupo\":\"COS\",\"Subgrupo\":\"MMP\"," +
-            "\"Motivo\":\"Regalo de bienvenida por su primer pedido\",\"Almacen\":\"ALG\",\"Disponible\":0,\"HayStock\":false," +
-            "\"AvisoStock\":\"No hay stock del producto 39322: si no lo hay al guardar, el pedido no se podrá guardar con el regalo.\"}";
+            "\"Motivo\":\"Regalo de bienvenida por su primer pedido\",\"Almacen\":\"ALG\",\"Disponible\":7}";
+
+        private sealed class RegistroFalso : IServicioRegistroErrores
+        {
+            public readonly List<(Exception Excepcion, string Contexto)> Registrados = new List<(Exception, string)>();
+            public Task RegistrarErrorAsync(Exception excepcion, string contexto = null)
+            {
+                Registrados.Add((excepcion, contexto));
+                return Task.CompletedTask;
+            }
+        }
 
         private sealed class HandlerFalso : HttpMessageHandler
         {
@@ -62,8 +75,42 @@ namespace Infrastructure.Tests
             Assert.AreEqual(1, regalo.Cantidad);
             Assert.AreEqual(1M, regalo.Descuento);
             Assert.AreEqual(4M, regalo.Precio);
-            Assert.IsFalse(regalo.HayStock);
-            StringAssert.StartsWith(regalo.AvisoStock, "No hay stock");
+            Assert.AreEqual(7, regalo.Disponible);
+            Assert.IsNull(regalo.AvisoStock);
+        }
+
+        [TestMethod]
+        public async Task Leer_ElJsonDeHoy_NoDaAvisoDeStock()
+        {
+            // Regresión 10/12/26: la API ya no manda HayStock y el aviso propio salía siempre («Ahora no hay stock…»)
+            var servicio = new ServicioRegaloPrimerPedido(new FactoriaFalsa(new HandlerFalso { Respuesta = REGALO }));
+
+            RegaloPrimerPedidoDTO regalo = await servicio.Leer("1", "99001", "0", "ALG");
+
+            Assert.IsNull(ReglasRegaloPrimerPedido.AvisoStock(regalo));
+        }
+
+        [TestMethod]
+        public async Task Leer_TiempoAgotado_DejaRastroYNoPropone()
+        {
+            var registro = new RegistroFalso();
+            var servicio = new ServicioRegaloPrimerPedido(new FactoriaFalsa(new HandlerFalso { Lanzar = true }), registro);
+
+            Assert.IsNull(await servicio.Leer("1", "99001", "0", "ALG"));
+
+            Assert.AreEqual(1, registro.Registrados.Count);
+            StringAssert.Contains(registro.Registrados[0].Excepcion.Message, "[Regalo primer pedido #912]");
+            StringAssert.Contains(registro.Registrados[0].Excepcion.Message, "99001");
+        }
+
+        [TestMethod]
+        public async Task Leer_ErrorQueNoEsTiempoAgotado_NoDejaRastro()
+        {
+            var registro = new RegistroFalso();
+            var servicio = new ServicioRegaloPrimerPedido(new FactoriaFalsa(new HandlerFalso { Codigo = HttpStatusCode.InternalServerError }), registro);
+
+            Assert.IsNull(await servicio.Leer("1", "99001", "0", "ALG"));
+            Assert.AreEqual(0, registro.Registrados.Count, "Un 500 ya queda en ELMAH en la propia API");
         }
 
         [TestMethod]
@@ -126,14 +173,19 @@ namespace Infrastructure.Tests
         [TestMethod]
         public void Reglas_Textos()
         {
-            var conStock = new RegaloPrimerPedidoDTO { Producto = "39322", Texto = "PLANNING NV", HayStock = true, Motivo = "Regalo de bienvenida por su primer pedido" };
-            var sinStock = new RegaloPrimerPedidoDTO { Producto = "39322", HayStock = false };
+            var conStock = new RegaloPrimerPedidoDTO { Producto = "39322", Texto = "PLANNING NV", Motivo = "Regalo de bienvenida por su primer pedido" };
+            var sinMotivo = new RegaloPrimerPedidoDTO { Producto = "39322" };
+            var conAvisoDeLaApi = new RegaloPrimerPedidoDTO { Producto = "39322", AvisoStock = " Quedan pocas unidades. " };
 
             Assert.AreEqual("1|42197", ReglasRegaloPrimerPedido.Clave(null, " 42197 "));
             Assert.IsNull(ReglasRegaloPrimerPedido.Clave("1", ""));
             Assert.IsNull(ReglasRegaloPrimerPedido.AvisoStock(conStock));
-            StringAssert.Contains(ReglasRegaloPrimerPedido.AvisoStock(sinStock), "39322");
-            Assert.AreEqual(ReglasRegaloPrimerPedido.MOTIVO_POR_DEFECTO, ReglasRegaloPrimerPedido.Motivo(sinStock));
+            Assert.IsNull(ReglasRegaloPrimerPedido.AvisoStock(sinMotivo), "Nunca un aviso propio: solo el que mande la API");
+            Assert.IsNull(ReglasRegaloPrimerPedido.AvisoStock(null));
+            Assert.AreEqual("Quedan pocas unidades.", ReglasRegaloPrimerPedido.AvisoStock(conAvisoDeLaApi));
+            Assert.IsFalse(ReglasRegaloPrimerPedido.EsOtroProducto("39322", " 39322 "));
+            Assert.IsTrue(ReglasRegaloPrimerPedido.EsOtroProducto("39322", "17404"));
+            Assert.AreEqual(ReglasRegaloPrimerPedido.MOTIVO_POR_DEFECTO, ReglasRegaloPrimerPedido.Motivo(sinMotivo));
             Assert.AreEqual(1M, ReglasRegaloPrimerPedido.Descuento(new RegaloPrimerPedidoDTO { Descuento = 5M }));
             Assert.AreEqual(1, ReglasRegaloPrimerPedido.Cantidad(new RegaloPrimerPedidoDTO { Cantidad = 0 }));
             Assert.AreEqual("Regalo de bienvenida por su primer pedido: se ha añadido 1 u. del 39322 (PLANNING NV) al 100 % de descuento. " +

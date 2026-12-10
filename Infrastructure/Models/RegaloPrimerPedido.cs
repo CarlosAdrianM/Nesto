@@ -27,9 +27,13 @@ namespace Nesto.Infrastructure.Models
         public string Motivo { get; set; }
         /// <summary>El almacén por el que se ha preguntado el stock (null = todas las sedes).</summary>
         public string Almacen { get; set; }
+        /// <summary>Lo que se puede regalar (la API solo propone con 1 o más; 0 en un producto ficticio).</summary>
         public int Disponible { get; set; }
-        public bool HayStock { get; set; }
-        /// <summary>Si no hay stock: qué pasará al guardar (de usted). Null si hay stock.</summary>
+        /// <summary>
+        /// Un aviso que la API quiera enseñar junto a la línea (de usted). Hoy no lo manda: desde el 03/12/26, sin disponible no hay
+        /// propuesta (204), así que no hay nada que avisar. Si algún día lo manda, se enseña tal cual. (El antiguo «HayStock» se quitó
+        /// de la API ese día; aquí ya no se lee: al no venir quedaba en false y salía siempre un «no hay stock» falso.)
+        /// </summary>
         public string AvisoStock { get; set; }
     }
 
@@ -76,17 +80,19 @@ namespace Nesto.Infrastructure.Models
             return regalo.Descuento;
         }
 
-        /// <summary>El aviso discreto de la línea: solo sin stock, con el texto de la API (o uno nuestro si no lo trae).</summary>
+        /// <summary>
+        /// El aviso discreto de la línea: SOLO el que mande la API, nunca uno propio (Carlos 10/12/26: la API ya solo propone el regalo
+        /// con disponible; el texto propio salía siempre, en naranja, porque «HayStock» ya no viene). Null si la API no manda ninguno.
+        /// </summary>
         public static string AvisoStock(RegaloPrimerPedidoDTO regalo)
-        {
-            if (regalo == null || regalo.HayStock)
-            {
-                return null;
-            }
-            return string.IsNullOrWhiteSpace(regalo.AvisoStock)
-                ? $"Ahora no hay stock del producto {regalo.Producto?.Trim()}: si no lo hay al guardar, el pedido no se podrá guardar con el regalo."
-                : regalo.AvisoStock.Trim();
-        }
+            => string.IsNullOrWhiteSpace(regalo?.AvisoStock) ? null : regalo.AvisoStock.Trim();
+
+        /// <summary>
+        /// NestoAPI#912 (10/12/26): la línea del regalo no cambia de producto. Leer o elegir OTRO producto sobre ella no la pisa (va a una
+        /// línea nueva). True si <paramref name="productoNuevo"/> es otro distinto del de la línea del regalo.
+        /// </summary>
+        public static bool EsOtroProducto(string productoRegalo, string productoNuevo)
+            => !string.Equals(productoRegalo?.Trim(), productoNuevo?.Trim(), StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// La frase para el vendedor mientras el regalo esté en el pedido (en la cabecera de la plantilla y sobre las líneas del

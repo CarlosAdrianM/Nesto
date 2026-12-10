@@ -598,6 +598,17 @@ Public Class DetallePedidoView
             Return
         End If
 
+        ' NestoAPI#912 (10/12/26): la casilla de producto de la línea del regalo de bienvenida no se edita (leer un código de barras
+        ' encima la pisaba). Si el cursor ha caído en ella (Intro desde la fila de arriba, un clic), se lleva a la primera fila libre
+        ' o a la nueva, para que lo siguiente que se lea vaya a una línea propia.
+        If item.ProductoFijo AndAlso e.Column.Header?.ToString() = "Producto" Then
+            e.Cancel = True
+            If Not estaEnfocanddoAutomaticamente Then ' sin bucles si no hubiera otra fila a la que ir
+                Dim unused = Dispatcher.BeginInvoke(Sub() EnfocarColumnaProductoInicial(), DispatcherPriority.Input)
+            End If
+            Return
+        End If
+
         ' Issue #258: Cuando TipoLinea=0 (Texto), solo permitir editar Tipo y Texto
         ' Esto mejora la UX al hacer evidente que esos campos no aplican a líneas de texto
         If item.tipoLinea.HasValue AndAlso item.tipoLinea.Value = 0 Then
