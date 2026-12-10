@@ -21,8 +21,9 @@ namespace Nesto.Modulos.PedidoCompra
             DataContext = viewModel;
             Configuracion = configuracion;
             // Nesto#490 (panel lateral, tramo 1): antes se miraba en el Loaded del botón, que con la cinta colapsada (menú
-            // lateral) no llega nunca y el botón no salía para nadie. El grupo ALMACEN ya lo ha consultado (y cacheado) el
-            // MenuBar al arrancar, así que mirarlo aquí no cuesta nada. Tramo 4: pasará a una propiedad del ViewModel.
+            // lateral) no llega nunca y el botón no salía para nadie. Carlos 10/12/26: lo ven Compras, Administración, Dirección e
+            // Informática y ya no Almacén (PermisosPedidosCompra). El panel lateral copia la visibilidad de grpCompras.
+            // Tramo 4: pasará a una propiedad del ViewModel.
             AplicarPermisos();
         }
 
@@ -30,7 +31,7 @@ namespace Nesto.Modulos.PedidoCompra
 
         private void AplicarPermisos()
         {
-            if (Configuracion?.UsuarioEnGrupo(Constantes.GruposSeguridad.ALMACEN) == true)
+            if (PermisosPedidosCompra.PuedeVerPedidosCompra(Configuracion))
             {
                 grpCompras.Visibility = System.Windows.Visibility.Visible;
             }
