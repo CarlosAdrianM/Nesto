@@ -105,7 +105,18 @@ Public NotInheritable Class PanelNavegacionLateral
         AddHandler MouseLeave, Sub(s, e) AlSalirElRaton()
         AddHandler MouseEnter, Sub(s, e) _conmutador.Plegado.CancelarPlegadoPorTiempo()
 
-        Child = Navegacion
+        ' Carlos 09/12/26 (ELMAH, Nesto 1.10.75.0): el popup de «Opciones de los informes» cuelga SIEMPRE del panel. Suelto, solo
+        ' heredaba los estilos de WPF-UI mientras estaba abierto (por su PlacementTarget): al cerrarse, la casilla «Incluir
+        ' Global» volvía a la plantilla de Windows con la animación de marcarla a medias y WPF se caía (ArgumentNullException,
+        ' defaultDestinationValue). Un Popup no ocupa sitio en la rejilla.
+        If _PopupOpcionesInformes Is Nothing Then
+            Child = Navegacion
+        Else
+            Dim raiz As New Grid()
+            raiz.Children.Add(Navegacion)
+            raiz.Children.Add(_PopupOpcionesInformes)
+            Child = raiz
+        End If
     End Sub
 
     ''' <summary>El NavigationView de WPF-UI.</summary>
@@ -219,7 +230,7 @@ Public NotInheritable Class PanelNavegacionLateral
     End Function
 
     ' Trampa 4 del plan: «Fechas» e «Incluir Global» guardan estado que usan los informes (ventas del grupo, balances,
-    ' rapports). Se pintan con controles normales (sin estilos de WPF-UI: el popup no cuelga del panel) enlazados al
+    ' rapports). Se pintan con los estilos de WPF-UI del panel (el popup cuelga de él, ver el constructor) enlazados al
     ' mismo ViewModel que en la cinta (MenuBarViewModel). Tramo 3: lo declarará el propio MenuBar.
     Private Function CrearOpcionesInformes(fechas As ContenidoMenu, incluirGlobal As ContenidoMenu) As Ui.NavigationViewItem
         Dim item As New Ui.NavigationViewItem With {

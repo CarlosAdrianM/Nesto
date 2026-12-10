@@ -791,6 +791,77 @@ namespace Nesto.Tests
             });
         }
 
+        private sealed class FuenteInformes
+        {
+            public bool IncluirGlobalEnBalances { get; set; }
+        }
+
+        // Carlos 09/12/26 (Nesto 1.10.75.0, ELMAH): al marcar «Incluir Global» en «Opciones de los informes», Nesto se caía con
+        // ArgumentNullException (defaultDestinationValue). El popup solo colgaba del panel (por su PlacementTarget) MIENTRAS estaba
+        // abierto: al abrirse, la casilla cogía la plantilla de WPF-UI (con animación al marcarla) y, al cerrarse, volvía a la de
+        // Windows con la animación en marcha. La casilla tiene que tener la misma plantilla abierto y cerrado.
+        [TestMethod]
+        public void OpcionesInformes_LaCasillaNoCambiaDePlantillaAlAbrirYCerrarElPopup()
+        {
+            EnSta(() =>
+            {
+                var fuente = new FuenteInformes();
+                var global = new ContenidoMenu(MapaMenuPorRol.Clave("Informes", "Contabilidad", "Incluir Global")) { Titulo = "Incluir Global", Fuente = fuente };
+                CatalogoMenu catalogo = CatalogoMenu.Construir(new ElementoMenuBase[] { global }, Array.Empty<ElementoMenu>());
+                var panel = new PanelNavegacionLateral(catalogo, new ConmutadorNavegacionLateral(() => "1"));
+                var ventana = new Window
+                {
+                    Content = panel,
+                    Width = 700,
+                    Height = 500,
+                    Left = -20000,
+                    Top = -20000,
+                    ShowInTaskbar = false,
+                    ShowActivated = false,
+                    WindowStyle = WindowStyle.None
+                };
+                ventana.Show();
+                Bombear();
+                try
+                {
+                    Assert.IsNotNull(panel.PopupOpcionesInformes, "El catálogo trae «Incluir Global»: hay popup de opciones");
+                    var casilla = (CheckBox)((StackPanel)((Border)panel.PopupOpcionesInformes.Child).Child).Children.OfType<CheckBox>().Single();
+
+                    // Como lo hace el usuario: abre el panel, despliega «Informes» y pulsa «Opciones de los informes»
+                    panel.Navegacion.IsPaneOpen = true;
+                    Bombear();
+                    Pulsar(panel.ItemsDeSecciones.Values.Single());
+                    Esperar(300);
+                    Ui.NavigationViewItem opciones = panel.ItemsDeElementos[global];
+                    panel.PopupOpcionesInformes.IsOpen = true;
+                    Bombear();
+                    ControlTemplate abierta = casilla.Template;
+                    Assert.IsNotNull(abierta);
+                    Assert.AreSame(panel.TryFindResource(typeof(CheckBox)), casilla.TryFindResource(typeof(CheckBox)), "Con los estilos del panel");
+                    casilla.IsChecked = true;
+                    Bombear();
+                    Assert.IsTrue(fuente.IncluirGlobalEnBalances, "La casilla sigue enlazada al ViewModel");
+
+                    // Se cierra con la animación de la casilla a medias (lo que tumbaba Nesto)
+                    panel.PopupOpcionesInformes.IsOpen = false;
+                    Esperar(600);
+                    Assert.AreSame(abierta, casilla.Template, "Cerrado, la casilla conserva la plantilla que tenía abierto");
+
+                    panel.PopupOpcionesInformes.IsOpen = true;
+                    Bombear();
+                    Assert.AreSame(abierta, casilla.Template, "Y al volver a abrirlo");
+                    casilla.IsChecked = false;
+                    panel.PopupOpcionesInformes.IsOpen = false;
+                    Esperar(600);
+                    Assert.IsFalse(fuente.IncluirGlobalEnBalances);
+                }
+                finally
+                {
+                    ventana.Close();
+                }
+            });
+        }
+
         // El clic de verdad: el OnClick protegido del NavigationViewItem (lo que hace el ratón al soltar)
         private static void Pulsar(Ui.NavigationViewItem item)
         {
