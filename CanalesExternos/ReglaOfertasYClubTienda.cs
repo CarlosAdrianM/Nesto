@@ -44,6 +44,12 @@ namespace Nesto.Modulos.CanalesExternos
         /// a lo que queda de productos tras los demás descuentos): se aplica el descuento que de verdad hizo la tienda.
         /// </summary>
         public bool Parcial { get; set; }
+        /// <summary>
+        /// Contra reembolso con comisión (módulo codfee, 10/12/26): la tienda suma su comisión a los portes DESPUÉS de las reglas de carrito,
+        /// así que la línea de portes la lleva dentro y el club solo condona el porte del transportista. El porcentaje es entonces lo que de
+        /// verdad se descuenta de la línea entera (porte + comisión).
+        /// </summary>
+        public bool ConComision { get; set; }
         public string Codigo { get; set; }
     }
 
@@ -114,7 +120,7 @@ namespace Nesto.Modulos.CanalesExternos
         private static decimal Redondear(decimal importe) => Math.Round(importe, 2, MidpointRounding.AwayFromZero);
 
         public static DecisionOfertasYClubTienda Decidir(IEnumerable<LineaProductoTienda> lineas, IEnumerable<ReglaCarritoPrestashop> reglas,
-            decimal portesSinIva, decimal portesConIva)
+            decimal portesSinIva, decimal portesConIva, decimal comisionSinIva = 0, decimal comisionConIva = 0)
         {
             List<ReglaCarritoPrestashop> utiles = (reglas ?? Enumerable.Empty<ReglaCarritoPrestashop>())
                 .Where(r => r != null && (EsCodigoOferta(r.Codigo) || EsCodigoClub(r.Codigo)) && !EsValorCero(r))
@@ -126,7 +132,7 @@ namespace Nesto.Modulos.CanalesExternos
             }
             List<LineaProductoTienda> productos = (lineas ?? Enumerable.Empty<LineaProductoTienda>()).Where(l => l != null).ToList();
             DecidirOfertas(decision, productos, utiles.Where(r => EsCodigoOferta(r.Codigo)).ToList());
-            DecidirClub(decision, utiles.Where(r => EsCodigoClub(r.Codigo)).ToList(), portesSinIva, portesConIva);
+            DecidirClub(decision, utiles.Where(r => EsCodigoClub(r.Codigo)).ToList(), portesSinIva, portesConIva, comisionSinIva, comisionConIva);
             return decision;
         }
 
@@ -251,8 +257,13 @@ namespace Nesto.Modulos.CanalesExternos
                 $"pero {motivo}. Se ha importado como antes: revise usted el regalo a mano.";
         }
 
-        private static void DecidirClub(DecisionOfertasYClubTienda decision, List<ReglaCarritoPrestashop> reglasClub, decimal portesSinIva, decimal portesConIva)
+        private static void DecidirClub(DecisionOfertasYClubTienda decision, List<ReglaCarritoPrestashop> reglasClub, decimal totalSinIva, decimal totalConIva,
+            decimal comisionSinIva, decimal comisionConIva)
         {
+            // Lo que el club condona es el porte del transportista: la comisión del contra reembolso, que va dentro de los portes, no cuenta
+            bool conComision = (comisionSinIva > 0 || comisionConIva > 0) && totalSinIva > comisionSinIva && totalConIva > comisionConIva;
+            decimal portesSinIva = conComision ? totalSinIva - comisionSinIva : totalSinIva;
+            decimal portesConIva = conComision ? totalConIva - comisionConIva : totalConIva;
             if (!reglasClub.Any())
             {
                 return;
@@ -283,8 +294,8 @@ namespace Nesto.Modulos.CanalesExternos
                         || (portesSinIva <= 0 && portesConIva > 0 && regla.ValorConIva > 0 && Redondear(regla.ValorConIva) < Redondear(portesConIva * porcentaje)));
                 if (recortado)
                 {
-                    decimal real = portesSinIva > 0 ? regla.ValorSinIva / portesSinIva : regla.ValorConIva / portesConIva;
-                    decision.Portes = new CondonacionPortesClub { Nivel = nivel, Porcentaje = Math.Round(real, 6, MidpointRounding.AwayFromZero), Codigo = regla.Codigo.Trim(), Parcial = true };
+                    decimal real = totalSinIva > 0 ? regla.ValorSinIva / totalSinIva : regla.ValorConIva / totalConIva;
+                    decision.Portes = new CondonacionPortesClub { Nivel = nivel, Porcentaje = Math.Round(real, 6, MidpointRounding.AwayFromZero), Codigo = regla.Codigo.Trim(), Parcial = true, ConComision = conComision };
                     decision.DescuentoSinIva += regla.ValorSinIva;
                     decision.DescuentoConIva += regla.ValorConIva;
                     return;
@@ -302,6 +313,13 @@ namespace Nesto.Modulos.CanalesExternos
                 return;
             }
             decision.Portes = new CondonacionPortesClub { Nivel = nivel, Porcentaje = porcentaje, Codigo = regla.Codigo.Trim() };
+            if (conComision)
+            {
+                // La línea lleva porte + comisión: se descuenta de ella justo lo que descontó la tienda
+                decimal real = totalSinIva > 0 ? regla.ValorSinIva / totalSinIva : regla.ValorConIva / totalConIva;
+                decision.Portes.Porcentaje = Math.Round(real, 6, MidpointRounding.AwayFromZero);
+                decision.Portes.ConComision = true;
+            }
             decision.DescuentoSinIva += regla.ValorSinIva;
             decision.DescuentoConIva += regla.ValorConIva;
         }
@@ -323,7 +341,8 @@ namespace Nesto.Modulos.CanalesExternos
 
         /// <summary>El texto de la línea de portes con la condonación del club (cabe en los 50 caracteres del texto).</summary>
         public static string TextoPortes(CondonacionPortesClub portes)
-            => portes.Porcentaje == 1M ? "GASTOS DE TRANSPORTE - CLUB PLATINO (GRATIS)"
+            => portes.ConComision ? $"GASTOS DE TRANSPORTE - CLUB {portes.Nivel} + REEMBOLSO"
+                : portes.Porcentaje == 1M ? "GASTOS DE TRANSPORTE - CLUB PLATINO (GRATIS)"
                 : portes.Parcial ? "GASTOS DE TRANSPORTE - CLUB ORO (PARCIAL)" : "GASTOS DE TRANSPORTE - CLUB ORO (50 %)";
     }
 }

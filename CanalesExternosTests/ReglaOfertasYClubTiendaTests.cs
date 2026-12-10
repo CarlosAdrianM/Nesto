@@ -216,6 +216,54 @@ namespace CanalesExternosTests
         }
 
         [TestMethod]
+        public void Club_PlatinoContraReembolso_LaComisionNoCuentaYSeDescuentaSoloElPorte()
+        {
+            // 10/12/26: codfee suma 3,00 € (3,63 con IVA) a los portes después de las reglas: 7 de porte + 3 de comisión, la regla vale 7
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 50M) },
+                new[] { Regla("CLUBP_ABCDEFGHIJKL", 7M) }, 10M, 12.10M, 3M, 3.63M);
+
+            Assert.IsNotNull(d.Portes);
+            Assert.IsFalse(d.Avisos.Any());
+            Assert.IsTrue(d.Portes.ConComision);
+            Assert.AreEqual(0.7M, d.Portes.Porcentaje, "7 de los 10 € de la línea: quedan los 3 € de la comisión");
+            Assert.AreEqual(7M, d.DescuentoSinIva);
+            Assert.AreEqual("GASTOS DE TRANSPORTE - CLUB PLATINO + REEMBOLSO", ReglaOfertasYClubTienda.TextoPortes(d.Portes));
+            Assert.IsTrue(ReglaOfertasYClubTienda.TextoPortes(d.Portes).Length <= 50);
+        }
+
+        [TestMethod]
+        public void Club_OroContraReembolso_LaMitadDelPorteNoDeLaComision()
+        {
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 50M) },
+                new[] { Regla("CLUBO_ABCDEFGHIJKL", 3.5M) }, 10M, 12.10M, 3M, 3.63M);
+
+            Assert.IsNotNull(d.Portes);
+            Assert.IsFalse(d.Portes.Parcial, "Es el 50 % entero del porte, no un recorte");
+            Assert.IsTrue(d.Portes.ConComision);
+            Assert.AreEqual(0.35M, d.Portes.Porcentaje);
+            Assert.AreEqual("GASTOS DE TRANSPORTE - CLUB ORO + REEMBOLSO", ReglaOfertasYClubTienda.TextoPortes(d.Portes));
+        }
+
+        [TestMethod]
+        public void Club_PlatinoContraReembolsoQueNoCuadraNiQuitandoLaComision_SigueDudoso()
+        {
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 50M) },
+                new[] { Regla("CLUBP_ABCDEFGHIJKL", 5M) }, 10M, 12.10M, 3M, 3.63M);
+            Assert.IsNull(d.Portes);
+            StringAssert.StartsWith(d.Avisos.Single(), "REVISAR CLUB: ");
+        }
+
+        [TestMethod]
+        public void Club_SinComision_NoCambiaNada()
+        {
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(new[] { Linea(0, "37800", 1, 50M) },
+                new[] { Regla("CLUBP_ABCDEFGHIJKL", 7M) }, 7M, 8.47M);
+            Assert.AreEqual(1M, d.Portes.Porcentaje);
+            Assert.IsFalse(d.Portes.ConComision);
+            Assert.AreEqual("GASTOS DE TRANSPORTE - CLUB PLATINO (GRATIS)", ReglaOfertasYClubTienda.TextoPortes(d.Portes));
+        }
+
+        [TestMethod]
         public void Club_ImporteQueNoCuadra_Dudoso()
         {
             // Más del 50 % en Oro nunca es un recorte de la tienda: sigue siendo dudoso

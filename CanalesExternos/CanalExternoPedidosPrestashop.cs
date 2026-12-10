@@ -25,6 +25,10 @@ namespace Nesto.Modulos.CanalesExternos
         private const string FORMA_PAGO_CONTRAREEMBOLSO = "Pago contra reembolso";
         private const string FORMA_PAGO_CONTRAREEMBOLSO_COMISION = "Pago contra reembolso con comisión";
         private const string FORMA_PAGO_CONTRAREEMBOLSO_INGLES = "Cash on delivery";
+        // Módulo codfee de la tienda: suma su comisión a los portes al cerrar el pedido (3,00 € sin IVA en todos los pedidos de 120 días, 10/12/26)
+        private const string MODULO_CONTRAREEMBOLSO_COMISION = "codfee";
+        internal const decimal COMISION_CONTRAREEMBOLSO_SIN_IVA = 3.00M;
+        internal const decimal COMISION_CONTRAREEMBOLSO_CON_IVA = 3.63M;
         private const string FORMA_PAGO_PAYPAL = "PayPal";
         private const string FORMA_PAGO_REDSYS = "Pago con tarjeta Redsys";
         private const string FORMA_PAGO_AMAZON_PAY = "Amazon Pay";
@@ -691,7 +695,11 @@ namespace Nesto.Modulos.CanalesExternos
             // Sin total_shipping_tax_incl no hay línea de portes: tampoco nada que condonar
             decimal portesSinIva = portesConIva == 0 ? 0
                 : Math.Round(Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_shipping_tax_excl")?.Value) / 1000000, 4);
-            return ReglaOfertasYClubTienda.Decidir(productos, pedidoEntrada.ReglasCarrito, portesSinIva, portesConIva);
+            // Contra reembolso con comisión (módulo codfee): la comisión va dentro de total_shipping y el club no la condona
+            bool conComision = string.Equals(pedidoEntrada.Pedido.Element("module")?.Value?.Trim(), MODULO_CONTRAREEMBOLSO_COMISION, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(pedidoEntrada.Pedido.Element("payment")?.Value?.Trim(), FORMA_PAGO_CONTRAREEMBOLSO_COMISION, StringComparison.OrdinalIgnoreCase);
+            return ReglaOfertasYClubTienda.Decidir(productos, pedidoEntrada.ReglasCarrito, portesSinIva, portesConIva,
+                conComision ? COMISION_CONTRAREEMBOLSO_SIN_IVA : 0, conComision ? COMISION_CONTRAREEMBOLSO_CON_IVA : 0);
         }
 
         /// <summary>
