@@ -3409,8 +3409,10 @@ Public Class DetallePedidoViewModel
                     If confirmar Then
                         pedido.Model.CreadoSinPasarValidacion = True
                         avisosModificacion = Await InscripcionesEventoAnularException.GuardarPreguntando(pedido.Model,
-                            Function() PedidoSinLineasException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana),
-                            AddressOf PreguntarFechaEntregaLejana) ' Nesto#567 y NestoAPI#538
+                            Function() PedidoSinLineasException.GuardarPreguntando(pedido.Model,
+                                Function() ProductosRepetidosException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana),
+                                AddressOf PreguntarFechaEntregaLejana),
+                            AddressOf PreguntarFechaEntregaLejana) ' Nesto#567, NestoAPI#538 y productos repetidos (11/12/26)
                     Else
                         Throw crearModificarEx
                     End If
@@ -3462,6 +3464,9 @@ Public Class DetallePedidoViewModel
         Catch ex As PedidoSinLineasException
             ' NestoAPI#538: se queda sin líneas y no se puede borrar (o la API no ha podido borrarlo): su mensaje tal cual; no se ha
             ' guardado nada y el pedido se queda en pantalla con lo tecleado.
+            dialogService.ShowError(ex.Message)
+        Catch ex As ProductosRepetidosException
+            ' 11/12/26: productos repetidos que la API no deja confirmar: su mensaje tal cual; no se ha guardado nada.
             dialogService.ShowError(ex.Message)
         Catch ex As PedidoAjenoException
             ' Permisos de los pedidos (02/12/26): 403 PEDIDO_AJENO (solo con el control encendido; en sombra no llega). Su mensaje de

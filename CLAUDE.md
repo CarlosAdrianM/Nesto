@@ -618,6 +618,22 @@ WPF control for customer selection with:
   Plantilla al modificar: aviso, `PedidoBorradoMensaje`, `NumeroPedidoEnEdicion` = Nothing y se cierra sin abrir el pedido.
 - Tests: PedidoVentaTests `PedidoSinLineasDetalleTests`, PlantillaVentaTests `PedidoSinLineasPlantillaTests`.
 
+### Productos repetidos al modificar un pedido (gemela de NestoAPI `ReglaProductosRepetidos`, Carlos 11/12/26)
+- Contrato: con `AvisaRepetidos = true`, el PUT api/PedidosVenta que añade en una línea nueva un producto que el pedido ya tenía da 409
+  `PRODUCTOS_REPETIDOS` sin guardar nada, con `error.details.repetidos` = [{producto, nombre, cantidadQueYaTenia, cantidadQueSeAnade}] y
+  `puedeConfirmar`; repetido con `ConfirmarRepetidos = true`, se guarda como antes. Detalle en NestoAPI `docs/claude/pedidos-venta.md`.
+- `ProductosRepetidosException` (Nesto.Models, mismo patrón que `PedidoSinLineasException`) y su `GuardarPreguntando`, ahora el eslabón
+  más interior de `GuardadoPedidoConAvisos` (y del reintento «modificarlo de todos modos» del detalle): pone `AvisaRepetidos = True` SOLO
+  durante la llamada (Finally → Nothing: no viaja en ningún otro guardado, ni al unir pedidos), pregunta con la lista
+  (`Pregunta(numero)`: «El pedido N ya tenía el producto P (NOMBRE): tenía A y se añaden B. ¿Lo añade igualmente en otra línea?», varios
+  uno por renglón) → Sí: `ConfirmarRepetidos = True` y repite; No: `GuardadoCanceladoPorProductosRepetidosException` (hereda de la de
+  fecha de entrega: no se guarda y se sigue editando con las líneas en pantalla). No confirmable: el mensaje de la API.
+- Convivencia: cada eslabón confirma su flag en el pedido y no lo vacía, así que si tras confirmar uno llega otro 409 se pregunta el
+  siguiente sin volver a preguntar lo ya confirmado. `GuardadoPedidoConAvisos` vacía las confirmaciones al empezar un guardado nuevo,
+  salvo con `conservarConfirmaciones:=True` (el reintento «modificarlo de todos modos» de la plantilla).
+- `AvisaRepetidos`/`ConfirmarRepetidos` en `PedidoVentaDTO` solo viajan con valor y no cuentan como cambio sin guardar.
+- Tests: PedidoVentaTests `ProductosRepetidosDetalleTests`, PlantillaVentaTests `ProductosRepetidosPlantillaTests`.
+
 ### Cajas: «Pago de un efecto liquidado» y cobros reservados (gemela de api/Cobros, Carlos 11/12/26)
 - Caso: el cliente paga un recibo domiciliado ya girado en una remesa (vendrá devuelto, a veces con los 3 € de gastos), en la oficina
   o en una tienda, en efectivo, con tarjeta o por transferencia; antes solo se podía apuntar «A CUENTA». Opción GENÉRICA: pagar

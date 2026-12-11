@@ -5525,9 +5525,10 @@ Public Class PlantillaVentaViewModel
                         Throw modificarEx
                     End If
                     pedido.CreadoSinPasarValidacion = True
-                    ' Reintento: si vuelve a fallar, la excepción la recoge el Catch exterior
+                    ' Reintento: si vuelve a fallar, la excepción la recoge el Catch exterior. Las confirmaciones ya dadas en el primer intento
+                    ' (productos repetidos, inscripciones, borrar sin líneas) se conservan: no se vuelve a preguntar por ellas (11/12/26).
                     avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido, Function() servicioPedidosVenta.modificarPedido(pedido), AddressOf PreguntarFechaEntregaLejana,
-                                                                                          AddressOf ElegirAmpliacionEnPreparacion)
+                                                                                          AddressOf ElegirAmpliacionEnPreparacion, conservarConfirmaciones:=True)
                 End If
                 ' NestoAPI#538: se quedaba sin líneas y ha dicho que se borre: la API lo ha borrado. Como el borrado del detalle: se dice,
                 ' se avisa a las listas y se cierra la plantilla (no hay pedido que abrir ni que cobrar).
@@ -5754,6 +5755,9 @@ Public Class PlantillaVentaViewModel
         Catch ex As PedidoSinLineasException
             ' NestoAPI#538: se queda sin líneas y no se puede borrar (o la API no ha podido): su mensaje tal cual. No se ha guardado
             ' nada y no es un error de red: sin borrador automático.
+            dialogService.ShowError(ex.Message)
+        Catch ex As ProductosRepetidosException
+            ' 11/12/26: productos repetidos que la API no deja confirmar: su mensaje tal cual, sin borrador automático.
             dialogService.ShowError(ex.Message)
         Catch ex As ModoServicioNoPermitidoException
             ' NestoAPI#518: el stock cambió y el modo ya no vale; se enseña el mensaje y se preselecciona el que sí.

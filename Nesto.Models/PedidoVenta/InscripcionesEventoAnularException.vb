@@ -113,19 +113,29 @@ End Class
 
 ''' <summary>
 ''' Nesto#567 (NestoAPI#712 y #732): los avisos con confirmación al guardar un pedido (fecha de entrega lejana,
-''' inscripciones a eventos que justifica y, NestoAPI#538, el pedido que se queda sin líneas). Cada guardado nuevo vuelve a preguntar.
+''' inscripciones a eventos que justifica, NestoAPI#538, el pedido que se queda sin líneas y, 11/12/26, los productos repetidos). Cada
+''' guardado nuevo vuelve a preguntar; dentro de un guardado, cada confirmación dada se queda para los reintentos de los demás avisos.
 ''' </summary>
 Public Module GuardadoPedidoConAvisos
     ''' <param name="elegirAmpliacion">Caso 931007: qué hacer si se añade algo a un pedido en preparación (Nothing = no se pregunta).</param>
+    ''' <param name="conservarConfirmaciones">
+    ''' 11/12/26: True en el reintento del MISMO guardado (p. ej. «¿Desea modificarlo de todos modos?» tras la validación): no se vacían
+    ''' las confirmaciones ya dadas (inscripciones, borrar sin líneas, productos repetidos) y no se vuelve a preguntar por ellas.
+    ''' </param>
     Public Async Function GuardarPreguntando(Of T)(pedido As PedidoVentaDTO, guardar As Func(Of Task(Of T)),
                                                   preguntar As Func(Of String, String, Task(Of Boolean)),
-                                                  Optional elegirAmpliacion As Func(Of PedidoEnPreparacionException, String) = Nothing) As Task(Of T)
-        pedido.ConfirmarAnularInscripcionesEventos = False
-        pedido.SiQuedaSinLineas = Nothing ' NestoAPI#538: cada guardado nuevo vuelve a preguntar si se borra
+                                                  Optional elegirAmpliacion As Func(Of PedidoEnPreparacionException, String) = Nothing,
+                                                  Optional conservarConfirmaciones As Boolean = False) As Task(Of T)
+        If Not conservarConfirmaciones Then
+            pedido.ConfirmarAnularInscripcionesEventos = False
+            pedido.SiQuedaSinLineas = Nothing ' NestoAPI#538: cada guardado nuevo vuelve a preguntar si se borra
+            pedido.ConfirmarRepetidos = Nothing ' 11/12/26: y por los productos repetidos
+        End If
         Return Await AmpliacionEnPreparacionPreguntando.GuardarPreguntando(pedido,
             Function() FechaEntregaLejanaException.GuardarPreguntando(pedido,
                 Function() InscripcionesEventoAnularException.GuardarPreguntando(pedido,
-                    Function() PedidoSinLineasException.GuardarPreguntando(pedido, guardar, preguntar), preguntar), preguntar),
+                    Function() PedidoSinLineasException.GuardarPreguntando(pedido,
+                        Function() ProductosRepetidosException.GuardarPreguntando(pedido, guardar, preguntar), preguntar), preguntar), preguntar),
             elegirAmpliacion)
     End Function
 End Module

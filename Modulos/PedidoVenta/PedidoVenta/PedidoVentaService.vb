@@ -250,6 +250,8 @@ Public Class PedidoVentaService
                 Throw ' Nesto#567 (NestoAPI#732): el ViewModel pregunta si anula las inscripciones y reintenta
             Catch ex As PedidoSinLineasException
                 Throw ' NestoAPI#538: el ViewModel pregunta si lo borra y reintenta (o enseña el mensaje de la API tal cual)
+            Catch ex As ProductosRepetidosException
+                Throw ' 11/12/26: el ViewModel pregunta si los añade igualmente y reintenta
             Catch ex As FechaEntregaAgenciaRechazadaException
                 Throw ' Nesto#629: el mensaje de la API ya dice que no se ha guardado el pedido
             Catch ex As PedidoYaEnAgenciaException
@@ -628,6 +630,9 @@ Public Class PedidoVentaService
         ElseIf errorCode = PedidoSinLineasException.CODIGO_ERROR OrElse errorCode = PedidoSinLineasException.CODIGO_NO_SE_PUEDE_BORRAR Then
             ' NestoAPI#538: el pedido se queda sin líneas; si se puede borrar se pregunta y se repite con SiQuedaSinLineas = "Borrar".
             Return PedidoSinLineasException.DesdeRespuesta(detallesError, contenido)
+        ElseIf errorCode = ProductosRepetidosException.CODIGO_ERROR Then
+            ' 11/12/26 (NestoAPI ReglaProductosRepetidos): se añade otra vez un producto que el pedido ya tenía; se pregunta y se repite confirmando.
+            Return ProductosRepetidosException.DesdeRespuesta(detallesError, contenido)
         ElseIf errorCode = FechaEntregaAgenciaRechazadaException.CODIGO_RECHAZA OrElse errorCode = FechaEntregaAgenciaRechazadaException.CODIGO_NO_RESPONDE Then
             ' Nesto#629 (NestoAPI#722): la agencia rechaza la fecha nueva o no contesta; el pedido no se ha guardado.
             Return FechaEntregaAgenciaRechazadaException.DesdeRespuesta(detallesError, contenido)

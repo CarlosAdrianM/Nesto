@@ -134,6 +134,19 @@ Public Class PedidoVentaDTO
     ''' </summary>
     <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
     Public Property SiQuedaSinLineas As String
+    ''' <summary>
+    ''' Carlos 11/12/26 (NestoAPI ReglaProductosRepetidos): True = la API avisa con 409 PRODUCTOS_REPETIDOS si el PUT añade en una línea
+    ''' nueva un producto que el pedido ya tenía. Lo pone <see cref="ProductosRepetidosException.GuardarPreguntando"/> solo durante la
+    ''' llamada; solo viaja si tiene valor; no cuenta como cambio sin guardar.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property AvisaRepetidos As Boolean?
+    ''' <summary>
+    ''' Carlos 11/12/26: True = el usuario ya ha dicho que añade igualmente los productos repetidos. Lo pone
+    ''' <see cref="ProductosRepetidosException.GuardarPreguntando"/> y lo vacía cada guardado nuevo; solo viaja si tiene valor.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property ConfirmarRepetidos As Boolean?
     ''' <summary>NestoAPI#538: el último PUT ha borrado el pedido (PedidoBorrado = true en la respuesta). Lo pone el servicio; no viaja.</summary>
     <Newtonsoft.Json.JsonIgnore>
     Public Property PedidoBorradoEnServidor As Boolean
