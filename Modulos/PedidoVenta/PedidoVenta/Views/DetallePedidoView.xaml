@@ -1064,7 +1064,7 @@
                                             <DatePicker SelectedDate="{Binding FechaCobro, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                         IsEnabled="{Binding PuedeCambiarFechaCobro, Mode=OneWay}"
                                                         DisplayDateStart="2000-01-01"
-                                                        DisplayDateEnd="{Binding Source={x:Static sys:DateTime.Today}}"
+                                                        DisplayDateEnd="{Binding Source={x:Static sys:DateTime.Today}, Mode=OneWay}"
                                                         VerticalAlignment="Center"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>

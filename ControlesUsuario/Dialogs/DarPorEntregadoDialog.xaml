@@ -20,7 +20,7 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
             <Label Content="_Fecha de entrega:" Target="{Binding ElementName=FechaEntrega}" Padding="0,0,8,0" VerticalAlignment="Center"/>
             <DatePicker x:Name="FechaEntrega" SelectedDate="{Binding Fecha, Mode=TwoWay}" Width="140"
-                        DisplayDateEnd="{Binding Hoy}" DisplayDateStart="{Binding FechaMinima}"/>
+                        DisplayDateEnd="{Binding Hoy, Mode=OneWay}" DisplayDateStart="{Binding FechaMinima, Mode=OneWay}"/>
         </StackPanel>
 
         <Label Grid.Row="2" Content="_Motivo (obligatorio, hasta 500 caracteres):" Target="{Binding ElementName=TextoMotivo}" Padding="0,0,0,4"/>
