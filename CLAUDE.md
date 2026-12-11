@@ -654,6 +654,19 @@ WPF control for customer selection with:
   siempre. El enlace de pago del pedido (detalle, plantilla y pestaña «Pedidos» de la ficha) NO lo tiene: paga un pedido, no efectos.
 - Tests: CajasTests `CajasEfectoLiquidadoTests`; ViewModels.Tests `ClienteComercialEnlaceEfectoLiquidadoTests`.
 
+### Pedido de compra: «Crear albarán» sin factura (gemela de NestoAPI `POST api/PedidosCompra/{empresa}/{pedido}/Albaran`, Carlos 11/12/26)
+- Caso: pedido 221022 (Santiago), una devolución de −20 con 16 en ALG; antes solo había «albarán y factura» y el error no decía qué faltaba.
+- Botón «Crear albarán» en el detalle del pedido de compra, junto a «Imprimir» y «Enviar». Habilitado con el pedido guardado (Id ≠ 0), sin
+  cambios en las líneas desde que se cargó, guardó o envió (`HayCambiosPendientes` por `TextosAlbaranCompra.HuellaLineas`) y sin estar ocupado.
+- Flujo (`DetallePedidoCompraViewModel.CrearAlbaranAsync`): ensayo (`Ensayo = true`, `Lineas` vacía = todas las pendientes: la rejilla no
+  trabaja con selección múltiple) → si `PuedeCrearse`, confirmación con el resumen (`TextosAlbaranCompra.Resumen`: lo que entra con
+  cantidades e importes, lo que no y por qué, avisos de stock con «FALTAN N» y el total) → el mismo cuerpo con `Ensayo = false` → aviso
+  con el nº de albarán y el pedido recargado. Si no puede crearse, el resumen como error y no pregunta.
+- Errores: `AlbaranCompraApiException.DesdeRespuesta` (`error.message` tal cual, `code`, `details.lineas` como avisos de stock con
+  `STOCK_INSUFICIENTE_DEVOLUCION` o líneas rechazadas con `LINEAS_NO_ALBARANABLES`); `TextosAlbaranCompra.Error` añade el detalle por línea.
+  404 «No HTTP resource» = API anterior (`MENSAJE_SIN_API`).
+- Tests: PedidoCompraTests `CrearAlbaranPedidoCompraTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

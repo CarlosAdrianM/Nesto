@@ -274,6 +274,29 @@ namespace Nesto.Modulos.PedidoCompra
             return respuesta;
         }
 
+        internal static string UrlAlbaran(string empresa, int pedido) =>
+            $"PedidosCompra/{Uri.EscapeDataString((empresa ?? string.Empty).Trim())}/{pedido}/Albaran";
+
+        public async Task<ResultadoAlbaranCompra> CrearAlbaran(string empresa, int pedido, PeticionAlbaranCompra peticion)
+        {
+            using (HttpClient client = CrearHttpClient())
+            {
+                client.BaseAddress = new Uri(configuracion.servidorAPI);
+                if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+                {
+                    throw new UnauthorizedAccessException("No se pudo configurar la autorización");
+                }
+                HttpContent content = new StringContent(JsonConvert.SerializeObject(peticion ?? new PeticionAlbaranCompra()), Encoding.UTF8, "application/json");
+                HttpResponseMessage response = await client.PostAsync(UrlAlbaran(empresa, pedido), content);
+                string json = response.Content == null ? null : await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw AlbaranCompraApiException.DesdeRespuesta(response.StatusCode, json);
+                }
+                return JsonConvert.DeserializeObject<ResultadoAlbaranCompra>(json);
+            }
+        }
+
         public async Task<int> CrearPedido(PedidoCompraDTO pedido)
         {
             int respuesta;

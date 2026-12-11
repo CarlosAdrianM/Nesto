@@ -51,6 +51,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             ImprimirPedidoCommand = new RelayCommand<PedidoCompraWrapper>(OnImprimirPedido); 
             InsertarLineaCommand = new RelayCommand(OnInsertarLinea);
             PedidoAmpliarCommand = new RelayCommand<string>(OnPedidoAmpliar, CanPedidoAmpliar);
+            CrearAlbaranCommand = new RelayCommand(OnCrearAlbaran, CanCrearAlbaran);
             // Carlos 10/12/26: sección «Adjuntos» (documentos de proveedor); sin el servicio (tests viejos), oculta
             Documentos = new DocumentosPedidoCompraViewModel(servicioDocumentos, dialogService);
         }
@@ -96,11 +97,169 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         private PedidoCompraWrapper _pedido;
         public PedidoCompraWrapper Pedido {
             get => _pedido;
-            set { 
+            set {
+                DejarDeVigilarCambios(_pedido);
                 SetProperty(ref _pedido, value);
+                _huellaGuardada = TextosAlbaranCompra.HuellaLineas(value?.Model?.Lineas);
+                VigilarCambios(value);
                 ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
                 ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
+                CrearAlbaranCommand?.NotifyCanExecuteChanged();
                 _ = CargarDocumentos();
+            }
+        }
+
+        /// <summary>Las líneas tal como se cargaron o se guardaron (para saber si hay cambios sin guardar).</summary>
+        private string _huellaGuardada;
+
+        /// <summary>
+        /// Carlos 11/12/26: ¿las líneas han cambiado desde que se cargó o se guardó el pedido? El albarán sale de lo guardado en el
+        /// servidor, así que con cambios sin guardar no se ofrece crearlo. Un pedido sin guardar (Id 0) siempre los tiene.
+        /// </summary>
+        public bool HayCambiosPendientes =>
+            Pedido?.Model == null || Pedido.Id == 0 || TextosAlbaranCompra.HuellaLineas(Pedido.Model.Lineas) != _huellaGuardada;
+
+        private void VigilarCambios(PedidoCompraWrapper pedido)
+        {
+            if (pedido?.Lineas == null)
+            {
+                return;
+            }
+            pedido.Lineas.CollectionChanged += LineasCollectionChanged;
+            foreach (LineaPedidoCompraWrapper linea in pedido.Lineas)
+            {
+                if (linea != null)
+                {
+                    linea.PropertyChanged += LineaPropertyChanged;
+                }
+            }
+        }
+
+        private void DejarDeVigilarCambios(PedidoCompraWrapper pedido)
+        {
+            if (pedido?.Lineas == null)
+            {
+                return;
+            }
+            pedido.Lineas.CollectionChanged -= LineasCollectionChanged;
+            foreach (LineaPedidoCompraWrapper linea in pedido.Lineas)
+            {
+                if (linea != null)
+                {
+                    linea.PropertyChanged -= LineaPropertyChanged;
+                }
+            }
+        }
+
+        private void LineasCollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            if (e.OldItems != null)
+            {
+                foreach (LineaPedidoCompraWrapper linea in e.OldItems.OfType<LineaPedidoCompraWrapper>())
+                {
+                    linea.PropertyChanged -= LineaPropertyChanged;
+                }
+            }
+            if (e.NewItems != null)
+            {
+                foreach (LineaPedidoCompraWrapper linea in e.NewItems.OfType<LineaPedidoCompraWrapper>())
+                {
+                    linea.PropertyChanged += LineaPropertyChanged;
+                }
+            }
+            CrearAlbaranCommand?.NotifyCanExecuteChanged();
+        }
+
+        private void LineaPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) => CrearAlbaranCommand?.NotifyCanExecuteChanged();
+
+        /// <summary>
+        /// Carlos 11/12/26 (pedido 221022 de Santiago): «Crear albarán», SOLO el albarán de un pedido de compra ya guardado, sin factura
+        /// (POST api/PedidosCompra/{empresa}/{pedido}/Albaran). Primero el ensayo con su resumen (lo que entra con cantidades e importes,
+        /// lo que no y por qué, los avisos de stock de las devoluciones y el total); si puede crearse, confirmación y el real con el mismo
+        /// cuerpo; al terminar, el número de albarán y el pedido recargado. Van todas las líneas pendientes: la rejilla no trabaja con
+        /// selección múltiple (siempre tiene una fila seleccionada) y no se sabría si la selección es intencionada.
+        /// </summary>
+        public RelayCommand CrearAlbaranCommand { get; private set; }
+        private bool CanCrearAlbaran() => !EstaOcupado && Pedido?.Model != null && Pedido.Id != 0 && !HayCambiosPendientes;
+        private async void OnCrearAlbaran() => await CrearAlbaranAsync();
+
+        internal async Task CrearAlbaranAsync()
+        {
+            if (Pedido?.Model == null || Pedido.Id == 0)
+            {
+                return;
+            }
+            if (HayCambiosPendientes)
+            {
+                DialogService.ShowError(TextosAlbaranCompra.CAMBIOS_PENDIENTES);
+                return;
+            }
+            string empresa = Pedido.Model.Empresa;
+            int numeroPedido = Pedido.Id;
+
+            ResultadoAlbaranCompra ensayo = await LlamarCrearAlbaran(empresa, numeroPedido, ensayo: true);
+            if (ensayo == null)
+            {
+                return;
+            }
+            if (!ensayo.PuedeCrearse)
+            {
+                DialogService.ShowError($"No se puede crear el albarán del pedido {numeroPedido}.\n\n{TextosAlbaranCompra.Resumen(ensayo)}");
+                return;
+            }
+            if (!DialogService.ShowConfirmationAnswer(TextosAlbaranCompra.TITULO, TextosAlbaranCompra.Confirmacion(numeroPedido, ensayo)))
+            {
+                return;
+            }
+
+            ResultadoAlbaranCompra creado = await LlamarCrearAlbaran(empresa, numeroPedido, ensayo: false);
+            if (creado == null)
+            {
+                return;
+            }
+            DialogService.ShowNotification(TextosAlbaranCompra.TITULO, !string.IsNullOrWhiteSpace(creado.Mensaje)
+                ? creado.Mensaje.Trim()
+                : $"Creado el albarán {creado.Albaran} del pedido de compra {numeroPedido}.");
+            try
+            {
+                EstaOcupado = true;
+                PedidoCompraDTO recargado = await Servicio.CargarPedido(empresa, numeroPedido);
+                Pedido = new PedidoCompraWrapper(recargado, Servicio);
+            }
+            catch (Exception ex)
+            {
+                DialogService.ShowError($"El albarán se ha creado, pero no se ha podido recargar el pedido: {ex.Message}");
+            }
+            finally
+            {
+                EstaOcupado = false;
+                CrearAlbaranCommand.NotifyCanExecuteChanged();
+            }
+        }
+
+        /// <summary>Una llamada a la API (ensayo o real) con el aviso de error; null si ha fallado.</summary>
+        private async Task<ResultadoAlbaranCompra> LlamarCrearAlbaran(string empresa, int numeroPedido, bool ensayo)
+        {
+            try
+            {
+                EstaOcupado = true;
+                CrearAlbaranCommand.NotifyCanExecuteChanged();
+                return await Servicio.CrearAlbaran(empresa, numeroPedido, new PeticionAlbaranCompra { Ensayo = ensayo });
+            }
+            catch (AlbaranCompraApiException ex)
+            {
+                DialogService.ShowError(TextosAlbaranCompra.Error(ex));
+                return null;
+            }
+            catch (Exception ex)
+            {
+                DialogService.ShowError($"No se ha podido crear el albarán del pedido {numeroPedido}: {ex.Message}");
+                return null;
+            }
+            finally
+            {
+                EstaOcupado = false;
+                CrearAlbaranCommand.NotifyCanExecuteChanged();
             }
         }
 
@@ -268,6 +427,9 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 // Actualizar cabecera PathPedido = {pedido.Id}.pdf y las líneas con enviado = 1 && FechaRecepción
                 pedido.Model.PathPedido = $"{pedido.Id}.pdf";
                 await Servicio.ModificarPedido(pedido.Model);
+                // El PUT guarda el pedido entero: lo que se veía ya es lo guardado
+                _huellaGuardada = TextosAlbaranCompra.HuellaLineas(pedido.Model.Lineas);
+                CrearAlbaranCommand.NotifyCanExecuteChanged();
             }
             catch
             {
@@ -300,10 +462,12 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 EstaOcupado = true;
                 Pedido.Id = await Servicio.CrearPedido(Pedido.Model);
+                _huellaGuardada = TextosAlbaranCompra.HuellaLineas(Pedido.Model.Lineas);
                 // Nesto#585: el pedido ya está creado; se refrescan «Enviar»/«Guardar» antes de avisar a la lista,
                 // para que nada de lo que haga la lista al recibir el mensaje deje el botón de enviar sin habilitar.
                 ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
                 ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
+                CrearAlbaranCommand.NotifyCanExecuteChanged();
                 _ = CargarDocumentos();
                 DialogService.ShowNotification($"Pedido {Pedido.Id} guardado correctamente");
                 Messenger.Send(new PedidoCompraModificadoMensaje(Pedido.Model));

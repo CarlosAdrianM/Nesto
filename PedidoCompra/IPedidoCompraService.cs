@@ -17,5 +17,11 @@ namespace Nesto.Modulos.PedidoCompra
         Task<int> CrearPedido(PedidoCompraDTO pedido);
         Task ModificarPedido(PedidoCompraDTO pedido);
         Task<CrearFacturaCmpResponse> CrearAlbaranYFactura(CrearFacturaCmpRequest request);
+        /// <summary>
+        /// Carlos 11/12/26: SOLO el albarán de un pedido de compra que ya existe (POST api/PedidosCompra/{empresa}/{pedido}/Albaran).
+        /// Con <see cref="PeticionAlbaranCompra.Ensayo"/> no escribe nada.
+        /// </summary>
+        /// <exception cref="AlbaranCompraApiException">404, 409 o 400 con el mensaje de la API y, si viene, el detalle por línea.</exception>
+        Task<ResultadoAlbaranCompra> CrearAlbaran(string empresa, int pedido, PeticionAlbaranCompra peticion);
     }
 }

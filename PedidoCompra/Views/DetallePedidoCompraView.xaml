@@ -180,9 +180,13 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition/>
                 <ColumnDefinition/>
+                <ColumnDefinition/>
             </Grid.ColumnDefinitions>
             <Button Grid.Column="0" Command="{Binding ImprimirPedidoCommand}" CommandParameter="{Binding Pedido}">Imprimir pedido</Button>
             <Button Grid.Column="1" Command="{Binding EnviarPedidoCommand}" CommandParameter="{Binding Pedido}">Enviar pedido</Button>
+            <!-- Carlos 11/12/26: SOLO el albarán de las líneas pendientes (sin factura), con ensayo y confirmación. Con el pedido guardado y sin cambios. -->
+            <Button Grid.Column="2" Command="{Binding CrearAlbaranCommand}"
+                    ToolTip="Crea el albarán de las líneas pendientes del pedido (sin factura). Antes enseña lo que entra, lo que no y el stock de las devoluciones.">Crear albarán</Button>
         </Grid>        
         <Grid Grid.Row="3" Grid.Column="0">
             <Grid.ColumnDefinitions>
