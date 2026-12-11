@@ -619,22 +619,30 @@ WPF control for customer selection with:
 - Tests: PedidoVentaTests `PedidoSinLineasDetalleTests`, PlantillaVentaTests `PedidoSinLineasPlantillaTests`.
 
 ### Cajas: «Pago de un efecto liquidado» y cobros reservados (gemela de api/Cobros, Carlos 11/12/26)
-- Caso: el cliente paga por transferencia un recibo domiciliado ya girado en una remesa (vendrá devuelto, a veces con los 3 € de
-  gastos); antes solo se podía apuntar «A CUENTA». Opción GENÉRICA: pagar contra un efecto ya liquidado; la API decide qué hacer.
-- Pestaña Cobros (`CobrosCajaView`, también en `CobroCajaDialog`): casilla «Pago de un efecto liquidado», visible solo con Transferencia
-  y para Administración, Dirección e Informática (`PuedePagarEfectoLiquidado`; al dejar la transferencia se apaga). Encendida, la
-  rejilla cambia a `GET api/Cobros/EfectosLiquidados?cliente=&meses=3` (selección única; «Qué es» Recibo girado / Otro efecto ya
-  liquidado y «Situación» ya devuelto / ya con cobro reservado), el total cobrado se propone = Importe + GastosPrevistos (se puede
-  cambiar) y no hay «a cuenta». «Contabilizar» = `POST api/Cobros/EfectoLiquidado`: ensayo → confirmación con concepto, estrategia y
-  líneas (`TextosEfectoLiquidado`) → real, con la MISMA `Clave` (Guid por intento). 409 `COBRO_YA_RESERVADO`, `COBRO_IMPORTE_NO_CUADRA`
-  y `COBRO_REPETIDO` son preguntas (su mensaje; Sí → `Confirmar` = true, que se queda para el real); `EFECTO_NO_LIQUIDADO`,
-  `EFECTO_YA_DEVUELTO`, 403…: su mensaje. 503/404 (`CobrosApiException.NoDisponible`): «todavía no está disponible» y se apaga.
-  Al terminar: asiento y, con recibo girado, hasta cuándo se espera la devolución; se relee todo. Apagada, el cobro de siempre.
-  Código en `CajasViewModel.EfectosLiquidados.cs`; servicio en `IClientesService` de Cajas (errores como `CobrosApiException`).
+- Caso: el cliente paga un recibo domiciliado ya girado en una remesa (vendrá devuelto, a veces con los 3 € de gastos), en la oficina
+  o en una tienda, en efectivo, con tarjeta o por transferencia; antes solo se podía apuntar «A CUENTA». Opción GENÉRICA: pagar
+  contra un efecto ya liquidado; la API decide qué hacer (estrategias ReciboGirado / Defecto). Contrato REAL en NestoAPI
+  `docs/claude/facturacion-contabilidad.md`, «Corte A1…A6».
+- Pestaña Cobros (`CobrosCajaView`, también en `CobroCajaDialog`): casilla «Pago de un efecto liquidado», la ve CUALQUIERA que cobre en
+  Cajas (también las tiendas) y con cualquier forma de cobro; cambiar de forma de cobro NO la apaga. Encendida, la rejilla cambia a
+  `GET api/Cobros/EfectosLiquidados?cliente=&meses=3` (selección única; «Qué es» Recibo girado / Otro efecto ya liquidado y
+  «Situación» ya devuelto / ya con cobro reservado; `Remesa` es int), el total cobrado se propone = Importe + GastosPrevistos (se
+  puede cambiar) y no hay «a cuenta». «Contabilizar» = `POST api/Cobros/EfectoLiquidado` con `FormaPago` EFC/TAR/TRN según el botón
+  (`FormaPagoCobroEfectoLiquidado`), `CuentaCobro`, `Diario`, `Delegacion` y `FormaVenta` de la caja (vacíos si Nesto no los conoce:
+  los pone la API con los parámetros del usuario): ensayo → confirmación con concepto, estrategia y líneas (`TextosEfectoLiquidado`)
+  → real, con la MISMA `Clave` (Guid por intento). Solo son preguntas los 409 con `details.puedeConfirmar` = true
+  (`COBRO_IMPORTE_NO_CUADRA` por encima del efecto + gastos y `COBRO_REPETIDO`; `CobrosApiException.EsPregunta`): Sí → `Confirmar` =
+  true, que se queda para el real. `EFECTO_NO_LIQUIDADO`, `EFECTO_YA_DEVUELTO`, `COBRO_YA_RESERVADO`, el importe por debajo del
+  efecto, 400 y 403: su mensaje. 503 `COBROS_RESERVADOS_SIN_TABLA` y 404 (`NoDisponible`): «todavía no está disponible» y se apaga.
+  Al terminar: asiento (o el `Mensaje` si `YaEstaba`) y, con recibo girado, hasta cuándo se espera la devolución; se relee todo.
+  Apagada, el cobro de siempre. Código en `CajasViewModel.EfectosLiquidados.cs`; servicio en `IClientesService` de Cajas.
 - Lista de deudas: un apunte con `reservadoA` (aditivo en GET api/ExtractosCliente) sale gris, con «Reservado al recibo …» y no se
   puede elegir (fila deshabilitada y `OnSeleccionarDeudas` lo descarta).
-- Pestaña «Cobros reservados» de Cajas (solo quien puede; se lee al abrirla): `GET api/Cobros/Reservados?estado=` y «Liberar…» =
-  `POST …/Reservados/{id}/Liberar?ensayo=true` → confirmación → `ensayo=false` → se relee.
+- Pestaña «Cobros reservados» de Cajas (solo Administración, Dirección e Informática: `PuedeGestionarCobrosReservados`; se lee al
+  abrirla): `GET api/Cobros/Reservados?estado=` (Reservado, Avisado, Liquidado, LiquidadoEnParte, Liberado; vacío = todas, las vivas
+  primero) y «Liberar…» solo con una viva (Reservado/Avisado) = `POST …/Reservados/{id}/Liberar?ensayo=true` → confirmación →
+  `ensayo=false` → se relee. La API devuelve la RESERVA (`CobroReservado`, en el real con Estado Liberado), no un asiento: no toca la
+  contabilidad y el cobro pasa a saldo libre del cliente.
 - Tests: CajasTests `CajasEfectoLiquidadoTests`.
 
 ## Configuration

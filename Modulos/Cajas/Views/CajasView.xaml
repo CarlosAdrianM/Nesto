@@ -185,10 +185,10 @@
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                     <TextBlock Text="Estado:" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <ComboBox ItemsSource="{Binding EstadosCobrosReservados}" SelectedItem="{Binding EstadoCobrosReservados}" MinWidth="120" VerticalAlignment="Center"
-                              ToolTip="En blanco: los que la API da por defecto"/>
+                              ToolTip="En blanco: todas (las vivas primero)"/>
                     <Button Content="Actualizar" Command="{Binding ActualizarCobrosReservadosCommand}" Padding="8,1" Margin="8,0,0,0"/>
                     <Button Content="Liberar…" Command="{Binding LiberarCobroReservadoCommand}" Padding="8,1" Margin="8,0,0,0"
-                            ToolTip="Primero se ve lo que hará la API y se pide confirmación"/>
+                            ToolTip="Solo las reservas vivas (Reservado o Avisado). El cobro pasa a saldo libre del cliente; no se contabiliza nada. Se pide confirmación."/>
                     <TextBlock Text="{Binding TextoCobrosReservados}" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#B71C1C" TextWrapping="Wrap"/>
                 </DockPanel>
                 <DataGrid ItemsSource="{Binding ListaCobrosReservados}" SelectedItem="{Binding CobroReservadoSeleccionado, Mode=TwoWay}"

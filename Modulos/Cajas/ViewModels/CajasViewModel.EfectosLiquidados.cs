@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.Input;
+﻿using CommunityToolkit.Mvvm.Input;
 using Nesto.Infrastructure.Shared;
 using Nesto.Modulos.Cajas.Models;
 using Nesto.Modulos.Cajas.Services;
@@ -12,13 +12,15 @@ using System.Windows.Input;
 namespace Nesto.Modulos.Cajas.ViewModels
 {
     /// <summary>
-    /// «Pago de un efecto liquidado» (Carlos 11/12/26). Un cliente paga por transferencia un recibo domiciliado que ya está girado en
-    /// una remesa (y que vendrá devuelto, a veces con los gastos) o cualquier otro efecto que ya figura cobrado. Con el interruptor
-    /// encendido (solo con Transferencia y para Administración, Dirección e Informática), la lista de deudas cambia a los efectos
-    /// liquidados del cliente (GET api/Cobros/EfectosLiquidados), se elige UNO y «Contabilizar» va por la API (POST
-    /// api/Cobros/EfectoLiquidado): ensayo → confirmación con lo que se va a contabilizar → real, con la misma clave. Qué se apunta lo
-    /// decide la API según la estrategia. Apagado, todo como siempre.
-    /// Aparte, la pestaña «Cobros reservados» lista los cobros reservados a un recibo girado y permite liberarlos.
+    /// «Pago de un efecto liquidado» (Carlos 11/12/26). Un cliente paga (en efectivo, con tarjeta o por transferencia; también en una
+    /// tienda) un recibo domiciliado que ya está girado en una remesa (y que vendrá devuelto, a veces con los gastos) o cualquier otro
+    /// efecto que ya figura cobrado. Con el interruptor encendido (lo ve cualquiera que cobre en Cajas, con cualquier forma de cobro),
+    /// la lista de deudas cambia a los efectos liquidados del cliente (GET api/Cobros/EfectosLiquidados), se elige UNO y «Contabilizar»
+    /// va por la API (POST api/Cobros/EfectoLiquidado) con la forma de cobro del botón (EFC, TAR o TRN) y la cuenta y el diario de la
+    /// caja si se conocen (si no, los pone la API con los parámetros del usuario): ensayo → confirmación con lo que se va a contabilizar
+    /// → real, con la misma clave. Qué se apunta lo decide la API según la estrategia. Apagado, todo como siempre.
+    /// Aparte, la pestaña «Cobros reservados» (solo Administración, Dirección e Informática) lista los cobros reservados y permite
+    /// liberarlos.
     /// </summary>
     public partial class CajasViewModel
     {
@@ -31,17 +33,20 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private void CrearComandosEfectosLiquidados()
         {
             ActualizarCobrosReservadosCommand = new AsyncRelayCommand(CargarCobrosReservados, () => !EstaLeyendoCobrosReservados);
-            LiberarCobroReservadoCommand = new AsyncRelayCommand(LiberarCobroReservado, () => CobroReservadoSeleccionado is not null && !EstaLeyendoCobrosReservados);
+            LiberarCobroReservadoCommand = new AsyncRelayCommand(LiberarCobroReservado, () => CobroReservadoSeleccionado?.EsViva == true && !EstaLeyendoCobrosReservados);
         }
 
-        /// <summary>Administración, Dirección e Informática (la API dice lo mismo: 403 al resto).</summary>
-        public bool PuedePagarEfectoLiquidado =>
+        /// <summary>
+        /// Las reservas (la pestaña «Cobros reservados» y «Liberar»): Administración, Dirección e Informática (la API dice lo mismo: 403
+        /// al resto). El pago de un efecto liquidado, en cambio, lo puede hacer cualquiera que cobre en Cajas.
+        /// </summary>
+        public bool PuedeGestionarCobrosReservados =>
             _configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.ADMINISTRACION) ||
             _configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.DIRECCION) ||
             _configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.INFORMATICA);
 
-        /// <summary>El interruptor solo se ve cobrando por transferencia y para quien puede.</summary>
-        public bool MostrarInterruptorEfectoLiquidado => PuedePagarEfectoLiquidado && FormaPagoTransferenciaSeleccionada;
+        /// <summary>Carlos 11/12/26: el interruptor lo ve cualquiera que pueda cobrar en Cajas (también las tiendas), con cualquier forma de cobro.</summary>
+        public bool MostrarInterruptorEfectoLiquidado => true;
 
         private bool _pagoEfectoLiquidado;
         /// <summary>El interruptor «Pago de un efecto liquidado».</summary>
@@ -50,10 +55,6 @@ namespace Nesto.Modulos.Cajas.ViewModels
             get => _pagoEfectoLiquidado;
             set
             {
-                if (value && !MostrarInterruptorEfectoLiquidado)
-                {
-                    value = false;
-                }
                 if (SetProperty(ref _pagoEfectoLiquidado, value))
                 {
                     EfectoLiquidadoSeleccionado = null;
@@ -183,7 +184,20 @@ namespace Nesto.Modulos.Cajas.ViewModels
             PagoEfectoLiquidado = false;
         }
 
-        /// <summary>La petición del pago con lo que hay en pantalla (sin Ensayo ni Confirmar: los pone quien llama).</summary>
+        /// <summary>EFC, TAR o TRN según el botón de la forma de cobro elegido (sin botón, la forma de pago seleccionada).</summary>
+        internal string FormaPagoCobroEfectoLiquidado =>
+            FormaPagoEfectivoSeleccionada ? Constantes.FormasPago.EFECTIVO
+            : FormaPagoTarjetaSeleccionada ? Constantes.FormasPago.TARJETA
+            : FormaPagoTransferenciaSeleccionada ? Constantes.FormasPago.TRANSFERENCIA
+            : FormaPagoSeleccionada?.formaPago?.Trim();
+
+        private static string SinBlancos(string texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+
+        /// <summary>
+        /// La petición del pago con lo que hay en pantalla (sin Ensayo ni Confirmar: los pone quien llama). La cuenta de cobro, el
+        /// diario, la delegación y la forma de venta, los de un cobro normal de esta caja; si Nesto no los conoce, vacíos y los
+        /// resuelve la API con los parámetros del usuario.
+        /// </summary>
         internal CobroEfectoLiquidadoPeticion PeticionEfectoLiquidado(Guid clave)
         {
             EfectoLiquidado efecto = EfectoLiquidadoSeleccionado;
@@ -195,15 +209,18 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 NumOrdenEfecto = efecto.Id,
                 Importe = Math.Round(TotalCobrado, 2, MidpointRounding.AwayFromZero),
                 FechaCobro = FechaCobro.Date,
-                FormaPago = FormaPagoSeleccionada?.formaPago,
-                CuentaCobro = CuentaCobro?.Cuenta,
+                FormaPago = FormaPagoCobroEfectoLiquidado,
+                CuentaCobro = SinBlancos(CuentaCobro?.Cuenta),
+                Diario = SinBlancos(_diarioCaja),
+                Delegacion = SinBlancos(_delegacionUsuario),
+                FormaVenta = SinBlancos(_formaVentaUsuario),
                 ConceptoAdicional = string.IsNullOrWhiteSpace(ConceptoAdicionalCobros) ? null : ConceptoAdicionalCobros.Trim(),
                 Clave = clave
             };
         }
 
         /// <summary>
-        /// Llama a la API y, con un 409 que pregunta, enseña su mensaje: «Sí» repite con Confirmar = true (y la queda puesta para los
+        /// Llama a la API y, con un 409 que pregunta (COBRO_IMPORTE_NO_CUADRA o COBRO_REPETIDO con puedeConfirmar), enseña su mensaje: «Sí» repite con Confirmar = true (y la queda puesta para los
         /// pasos siguientes). Devuelve null si el usuario dice que no o si la API da un error (ya enseñado).
         /// </summary>
         private async Task<CobroEfectoLiquidadoRespuesta> LlamarPreguntando(CobroEfectoLiquidadoPeticion peticion)
@@ -239,9 +256,9 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 _dialogService.ShowError("Escriba el importe que ha pagado el cliente.");
                 return;
             }
-            if (FormaPagoSeleccionada is null || string.IsNullOrWhiteSpace(FormaPagoSeleccionada.formaPago) || CuentaCobro is null)
+            if (string.IsNullOrWhiteSpace(FormaPagoCobroEfectoLiquidado))
             {
-                _dialogService.ShowError("Elija la forma de pago y la cuenta del cobro.");
+                _dialogService.ShowError("Elija la forma de cobro: efectivo, tarjeta o transferencia.");
                 return;
             }
 
@@ -274,7 +291,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
             }
             catch (Exception ex)
             {
-                // EFECTO_NO_LIQUIDADO, EFECTO_YA_DEVUELTO, 403…: el mensaje de la API tal cual (no se ha contabilizado nada)
+                // EFECTO_NO_LIQUIDADO, EFECTO_YA_DEVUELTO, COBRO_YA_RESERVADO, el importe por debajo del efecto, 400 (p. ej. la tienda
+                // sin diario de caja), 403…: el mensaje de la API tal cual (no se ha contabilizado nada)
                 _dialogService.ShowError(ex.Message);
                 await CargarEfectosLiquidadosSeguro();
                 return;
@@ -298,8 +316,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
         // ---------------- Pestaña «Cobros reservados» ----------------
 
-        /// <summary>La pestaña solo la ve quien puede pagar efectos liquidados.</summary>
-        public bool MostrarCobrosReservados => PuedePagarEfectoLiquidado;
+        /// <summary>La pestaña solo la ven Administración, Dirección e Informática.</summary>
+        public bool MostrarCobrosReservados => PuedeGestionarCobrosReservados;
 
         private bool _mostrandoCobrosReservados;
         /// <summary>La pestaña está a la vista: la primera vez se lee la lista.</summary>
@@ -317,10 +335,11 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
         private bool _cobrosReservadosLeidos;
 
-        public IReadOnlyList<string> EstadosCobrosReservados { get; } = ["", "Reservado", "Avisado", "Liquidado", "LiquidadoEnParte", "Liberado"];
+        public IReadOnlyList<string> EstadosCobrosReservados { get; } = ["", CobroReservado.ESTADO_RESERVADO, CobroReservado.ESTADO_AVISADO,
+            CobroReservado.ESTADO_LIQUIDADO, CobroReservado.ESTADO_LIQUIDADO_EN_PARTE, CobroReservado.ESTADO_LIBERADO];
 
         private string _estadoCobrosReservados = string.Empty;
-        /// <summary>Filtro por estado (vacío: lo que la API dé por defecto).</summary>
+        /// <summary>Filtro por estado (vacío: todas, las vivas primero).</summary>
         public string EstadoCobrosReservados
         {
             get => _estadoCobrosReservados;
@@ -406,7 +425,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
             }
         }
 
-        /// <summary>«Liberar»: ensayo → confirmación con lo que dice la API → real; después se vuelve a leer la lista.</summary>
+        /// <summary>
+        /// «Liberar» (solo las vivas: Reservado o Avisado): ensayo → confirmación → real; después se vuelve a leer la lista. La API
+        /// devuelve la reserva (en el real, Liberado) y no toca la contabilidad: el cobro pasa a saldo libre del cliente.
+        /// </summary>
         internal async Task LiberarCobroReservado()
         {
             CobroReservado cobro = CobroReservadoSeleccionado;
@@ -417,16 +439,13 @@ namespace Nesto.Modulos.Cajas.ViewModels
             EstaLeyendoCobrosReservados = true;
             try
             {
-                ResultadoLiberarCobroReservado ensayo = await _clientesService.LiberarCobroReservado(cobro.Id, true);
+                CobroReservado ensayo = await _clientesService.LiberarCobroReservado(cobro.Id, true);
                 if (!_dialogService.ShowConfirmationAnswer("Liberar el cobro reservado", TextosEfectoLiquidado.ConfirmacionLiberar(cobro, ensayo), true))
                 {
                     return;
                 }
-                ResultadoLiberarCobroReservado real = await _clientesService.LiberarCobroReservado(cobro.Id, false);
-                string texto = !string.IsNullOrWhiteSpace(real?.Mensaje) ? real.Mensaje.Trim()
-                    : real?.Asiento is int asiento ? $"Liberado el cobro reservado al recibo {cobro.DocumentoEfecto}: asiento {asiento}."
-                    : $"Liberado el cobro reservado al recibo {cobro.DocumentoEfecto}.";
-                _dialogService.ShowNotification("Liberar el cobro reservado", texto);
+                CobroReservado real = await _clientesService.LiberarCobroReservado(cobro.Id, false);
+                _dialogService.ShowNotification("Liberar el cobro reservado", TextosEfectoLiquidado.Liberado(cobro, real));
             }
             catch (Exception ex)
             {

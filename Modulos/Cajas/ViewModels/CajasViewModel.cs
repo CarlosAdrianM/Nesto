@@ -304,11 +304,6 @@ namespace Nesto.Modulos.Cajas.ViewModels
                         CuentaCobro = ListaCuentasCaja.Single(c => c.Cuenta == _cuentaTarjetaDefecto);
                         FormaPagoSeleccionada = FormaPagoDeLaLista(Constantes.FormasPago.TRANSFERENCIA);
                     }
-                    else if (PagoEfectoLiquidado)
-                    {
-                        PagoEfectoLiquidado = false; // el efecto liquidado solo se paga por transferencia
-                    }
-                    OnPropertyChanged(nameof(MostrarInterruptorEfectoLiquidado));
                 }
             }
         }

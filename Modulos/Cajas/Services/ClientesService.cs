@@ -106,7 +106,8 @@ namespace Nesto.Modulos.Cajas.Services
 
         // ---------------- «Pago de un efecto liquidado» (Carlos 11/12/26) ----------------
 
-        internal static string UrlEfectosLiquidados(string cliente, int meses) =>
+        /// <summary>También la usa el enlace de pago de la ficha del cliente.</summary>
+        public static string UrlEfectosLiquidados(string cliente, int meses) =>
             $"Cobros/EfectosLiquidados?cliente={Uri.EscapeDataString(cliente?.Trim() ?? string.Empty)}&meses={meses}";
 
         internal static string UrlCobrosReservados(string estado) =>
@@ -156,7 +157,7 @@ namespace Nesto.Modulos.Cajas.Services
             return JsonConvert.DeserializeObject<List<CobroReservado>>(cuerpo) ?? [];
         }
 
-        public async Task<ResultadoLiberarCobroReservado> LiberarCobroReservado(int id, bool ensayo)
+        public async Task<CobroReservado> LiberarCobroReservado(int id, bool ensayo)
         {
             using HttpClient client = await CrearClienteAutenticado();
             HttpResponseMessage response = await client.PostAsync(UrlLiberarCobroReservado(id, ensayo), new StringContent(string.Empty, Encoding.UTF8, "application/json"));
@@ -165,19 +166,7 @@ namespace Nesto.Modulos.Cajas.Services
             {
                 throw CobrosApiException.DesdeRespuesta((int)response.StatusCode, cuerpo, "No se ha liberado el cobro reservado");
             }
-            ResultadoLiberarCobroReservado resultado = null;
-            try
-            {
-                resultado = string.IsNullOrWhiteSpace(cuerpo) ? null : JsonConvert.DeserializeObject<ResultadoLiberarCobroReservado>(cuerpo);
-            }
-            catch (JsonException)
-            {
-                // Un cuerpo que no es el esperado (p. ej. un texto suelto): se enseña tal cual
-                resultado = new ResultadoLiberarCobroReservado { Mensaje = cuerpo.Trim('"', ' ') };
-            }
-            resultado ??= new ResultadoLiberarCobroReservado();
-            resultado.Ensayo = ensayo;
-            return resultado;
+            return string.IsNullOrWhiteSpace(cuerpo) ? null : JsonConvert.DeserializeObject<CobroReservado>(cuerpo);
         }
     }
 }

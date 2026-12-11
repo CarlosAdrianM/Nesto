@@ -198,9 +198,9 @@
                 <ToggleButton IsChecked="{Binding FormaPagoTarjetaSeleccionada}">Tarjeta</ToggleButton>
                 <ToggleButton IsChecked="{Binding FormaPagoTransferenciaSeleccionada}" IsEnabled="{Binding EsUsuarioDeAdministracion}">Transferencia</ToggleButton>
             </UniformGrid>
-            <!-- Carlos 11/12/26: solo con Transferencia y para Administración, Dirección e Informática -->
+            <!-- Carlos 11/12/26: para cualquiera que cobre en Cajas (también las tiendas) y con cualquier forma de cobro -->
             <CheckBox Grid.Row="5" Grid.Column="3" Content="Pago de un efecto liquidado" IsChecked="{Binding PagoEfectoLiquidado}" VerticalAlignment="Center" Margin="10,0,0,0"
-                      ToolTip="El cliente paga un recibo que ya figura cobrado (p. ej. girado en una remesa que vendrá devuelto): se elige el efecto y la API decide cómo contabilizarlo."
+                      ToolTip="El cliente paga (en efectivo, con tarjeta o por transferencia) un recibo que ya figura cobrado, p. ej. girado en una remesa y que vendrá devuelto: se elige el efecto y la API decide cómo contabilizarlo."
                       Visibility="{Binding MostrarInterruptorEfectoLiquidado, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             <cu:SelectorFormaPago Grid.Row="6" Grid.Column="2" FormaPagoCompleta="{Binding FormaPagoSeleccionada}" IsEnabled="{Binding EsUsuarioDeAdministracion}" Etiqueta="Forma de pago seleccionada:" ListaFormasPago="{Binding ListaFormaPago}"></cu:SelectorFormaPago>
             <ComboBox Grid.Row="7" Grid.Column="2" SelectedItem="{Binding CuentaCobro, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding ListaCuentasCaja}" DisplayMemberPath="DescripcionCompleta" SelectedValuePath="Cuenta" VerticalAlignment="Center" IsEnabled="{Binding EsUsuarioDeAdministracion}"></ComboBox>
