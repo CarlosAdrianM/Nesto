@@ -113,8 +113,10 @@ namespace Nesto.Modulos.Cajas.Services
         internal static string UrlCobrosReservados(string estado) =>
             string.IsNullOrWhiteSpace(estado) ? "Cobros/Reservados" : $"Cobros/Reservados?estado={Uri.EscapeDataString(estado.Trim())}";
 
-        internal static string UrlLiberarCobroReservado(int id, bool ensayo) =>
-            $"Cobros/Reservados/{id}/Liberar?ensayo={(ensayo ? "true" : "false")}";
+        /// <summary>El motivo va codificado en la URL (la API lo apunta en el Detalle de la reserva); sin motivo, no se manda.</summary>
+        internal static string UrlLiberarCobroReservado(int id, bool ensayo, string motivo = null) =>
+            $"Cobros/Reservados/{id}/Liberar?ensayo={(ensayo ? "true" : "false")}" +
+            (string.IsNullOrWhiteSpace(motivo) ? string.Empty : $"&motivo={Uri.EscapeDataString(motivo.Trim())}");
 
         public async Task<List<EfectoLiquidado>> LeerEfectosLiquidados(string cliente, int meses = 3)
         {
@@ -157,10 +159,10 @@ namespace Nesto.Modulos.Cajas.Services
             return JsonConvert.DeserializeObject<List<CobroReservado>>(cuerpo) ?? [];
         }
 
-        public async Task<CobroReservado> LiberarCobroReservado(int id, bool ensayo)
+        public async Task<CobroReservado> LiberarCobroReservado(int id, bool ensayo, string motivo)
         {
             using HttpClient client = await CrearClienteAutenticado();
-            HttpResponseMessage response = await client.PostAsync(UrlLiberarCobroReservado(id, ensayo), new StringContent(string.Empty, Encoding.UTF8, "application/json"));
+            HttpResponseMessage response = await client.PostAsync(UrlLiberarCobroReservado(id, ensayo, motivo),new StringContent(string.Empty, Encoding.UTF8, "application/json"));
             string cuerpo = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
             {

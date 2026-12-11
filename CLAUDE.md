@@ -640,8 +640,9 @@ WPF control for customer selection with:
   puede elegir (fila deshabilitada y `OnSeleccionarDeudas` lo descarta).
 - Pestaña «Cobros reservados» de Cajas (solo Administración, Dirección e Informática: `PuedeGestionarCobrosReservados`; se lee al
   abrirla): `GET api/Cobros/Reservados?estado=` (Reservado, Avisado, Liquidado, LiquidadoEnParte, Liberado; vacío = todas, las vivas
-  primero) y «Liberar…» solo con una viva (Reservado/Avisado) = `POST …/Reservados/{id}/Liberar?ensayo=true` → confirmación →
-  `ensayo=false` → se relee. La API devuelve la RESERVA (`CobroReservado`, en el real con Estado Liberado), no un asiento: no toca la
+  primero) y «Liberar…» solo con una viva (Reservado/Avisado) = motivo obligatorio con `GetText` (cancelar, vacío o solo espacios:
+  no se llama a la API) → `POST …/Reservados/{id}/Liberar?ensayo=true&motivo=` (motivo sin blancos y con `Uri.EscapeDataString`) →
+  confirmación con lo que pasa y el motivo → `ensayo=false&motivo=` → se relee. La API devuelve la RESERVA (`CobroReservado`, en el real con Estado Liberado), no un asiento: no toca la
   contabilidad y el cobro pasa a saldo libre del cliente.
 - ENLACE DE PAGO de un efecto liquidado (NestoAPI corte A6): en la ficha del cliente, pestaña «Deudas»
   (`ClienteComercialViewModel.EfectoLiquidado.vb`, `Ventanas/ClienteComercial.xaml`), casilla «Pago de un efecto liquidado» para

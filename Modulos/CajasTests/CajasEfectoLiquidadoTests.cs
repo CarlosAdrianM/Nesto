@@ -22,6 +22,7 @@ namespace CajasTests
     {
         private const string CAJA = "57000000";
         private const string BANCO = "57200013";
+        private const string MOTIVO = "Lo pagó dos veces: se le devuelve";
         private IConfiguracion _configuracion = null!;
         private IClientesService _clientes = null!;
         private IContabilidadService _contabilidad = null!;
@@ -59,6 +60,7 @@ namespace CajasTests
             A.CallTo(() => _dialogos.ShowNotification(A<string>._, A<string>._)).Invokes((string t, string m) => _avisos.Add(m));
             A.CallTo(() => _dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, A<bool>._))
                 .Invokes((string t, string m, bool n) => _preguntas.Add(m)).Returns(true);
+            A.CallTo(() => _dialogos.GetText(A<string>._, A<string>._)).Returns(MOTIVO);
             A.CallTo(() => _configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.ADMINISTRACION)).Returns(true);
             A.CallTo(() => _configuracion.usuario).Returns("NUEVAVISION\\Alfredo");
             A.CallTo(() => _configuracion.leerParametro(A<string>._, Parametros.Claves.CajaDefecto)).Returns(CAJA);
@@ -517,8 +519,8 @@ namespace CajasTests
                 Id = 12, Cliente = "39346", Documento = "NV2619417", Efecto = "1", ImporteCobro = 124.41M, Asiento = 98765, Estado = estado
             };
             A.CallTo(() => _clientes.LeerCobrosReservados(A<string>._)).Returns(Task.FromResult(new List<CobroReservado> { Reserva("Reservado") }));
-            A.CallTo(() => _clientes.LiberarCobroReservado(12, true)).Returns(Task.FromResult(Reserva("Reservado")));
-            A.CallTo(() => _clientes.LiberarCobroReservado(12, false)).Returns(Task.FromResult(Reserva("Liberado")));
+            A.CallTo(() => _clientes.LiberarCobroReservado(12, true, A<string>._)).Returns(Task.FromResult(Reserva("Reservado")));
+            A.CallTo(() => _clientes.LiberarCobroReservado(12, false, A<string>._)).Returns(Task.FromResult(Reserva("Liberado")));
             CajasViewModel caja = await Caja();
 
             caja.MostrandoCobrosReservados = true;
@@ -531,7 +533,10 @@ namespace CajasTests
             StringAssert.Contains(_preguntas.Single(), "saldo libre");
             StringAssert.Contains(_preguntas.Single(), "NV2619417/1");
             StringAssert.Contains(_preguntas.Single(), "asiento 98765");
-            A.CallTo(() => _clientes.LiberarCobroReservado(12, false)).MustHaveHappenedOnceExactly();
+            StringAssert.Contains(_preguntas.Single(), "pasa a ser saldo libre del cliente");
+            StringAssert.Contains(_preguntas.Single(), "Motivo: " + MOTIVO);
+            A.CallTo(() => _clientes.LiberarCobroReservado(12, true, MOTIVO)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _clientes.LiberarCobroReservado(12, false, MOTIVO)).MustHaveHappenedOnceExactly();
             StringAssert.Contains(_avisos.Single(), "Liberado");
             A.CallTo(() => _clientes.LeerCobrosReservados(A<string>._)).MustHaveHappenedTwiceExactly();
         }
@@ -547,7 +552,56 @@ namespace CajasTests
 
             await caja.LiberarCobroReservado();
 
-            A.CallTo(() => _clientes.LiberarCobroReservado(12, false)).MustNotHaveHappened();
+            A.CallTo(() => _clientes.LiberarCobroReservado(12, false, A<string>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task CobrosReservados_CancelaElMotivo_NoLlamaALaApi()
+        {
+            A.CallTo(() => _clientes.LeerCobrosReservados(A<string>._)).Returns(Task.FromResult(new List<CobroReservado> { new() { Id = 12, Estado = "Reservado" } }));
+            A.CallTo(() => _dialogos.GetText(A<string>._, A<string>._)).Returns((string)null);
+            CajasViewModel caja = await Caja();
+            await caja.CargarCobrosReservados();
+            caja.CobroReservadoSeleccionado = caja.ListaCobrosReservados[0];
+
+            await caja.LiberarCobroReservado();
+
+            A.CallTo(() => _clientes.LiberarCobroReservado(A<int>._, A<bool>._, A<string>._)).MustNotHaveHappened();
+            Assert.AreEqual(0, _errores.Count);
+            Assert.AreEqual(0, _preguntas.Count);
+        }
+
+        [DataTestMethod]
+        [DataRow("")]
+        [DataRow("   ")]
+        public async Task CobrosReservados_MotivoVacio_NoLlamaALaApi(string motivo)
+        {
+            A.CallTo(() => _clientes.LeerCobrosReservados(A<string>._)).Returns(Task.FromResult(new List<CobroReservado> { new() { Id = 12, Estado = "Reservado" } }));
+            A.CallTo(() => _dialogos.GetText(A<string>._, A<string>._)).Returns(motivo);
+            CajasViewModel caja = await Caja();
+            await caja.CargarCobrosReservados();
+            caja.CobroReservadoSeleccionado = caja.ListaCobrosReservados[0];
+
+            await caja.LiberarCobroReservado();
+
+            A.CallTo(() => _clientes.LiberarCobroReservado(A<int>._, A<bool>._, A<string>._)).MustNotHaveHappened();
+            StringAssert.Contains(_errores.Single(), "motivo");
+            Assert.AreEqual(0, _preguntas.Count);
+        }
+
+        [TestMethod]
+        public async Task CobrosReservados_ElMotivoSeMandaSinBlancosEnElEnsayoYEnElReal()
+        {
+            A.CallTo(() => _clientes.LeerCobrosReservados(A<string>._)).Returns(Task.FromResult(new List<CobroReservado> { new() { Id = 12, Estado = "Avisado" } }));
+            A.CallTo(() => _dialogos.GetText(A<string>._, A<string>._)).Returns("  " + MOTIVO + "  ");
+            CajasViewModel caja = await Caja();
+            await caja.CargarCobrosReservados();
+            caja.CobroReservadoSeleccionado = caja.ListaCobrosReservados[0];
+
+            await caja.LiberarCobroReservado();
+
+            A.CallTo(() => _clientes.LiberarCobroReservado(12, true, MOTIVO)).MustHaveHappenedOnceExactly()
+                .Then(A.CallTo(() => _clientes.LiberarCobroReservado(12, false, MOTIVO)).MustHaveHappenedOnceExactly());
         }
 
         [TestMethod]
@@ -619,6 +673,11 @@ namespace CajasTests
             Assert.AreEqual("Cobros/Reservados?estado=Reservado", ClientesService.UrlCobrosReservados("Reservado"));
             Assert.AreEqual("Cobros/Reservados/12/Liberar?ensayo=true", ClientesService.UrlLiberarCobroReservado(12, true));
             Assert.AreEqual("Cobros/Reservados/12/Liberar?ensayo=false", ClientesService.UrlLiberarCobroReservado(12, false));
+            Assert.AreEqual("Cobros/Reservados/12/Liberar?ensayo=true", ClientesService.UrlLiberarCobroReservado(12, true, "  "));
+            Assert.AreEqual("Cobros/Reservados/12/Liberar?ensayo=true&motivo=Pag%C3%B3%20dos%20veces%20%26%20se%20devuelve%3F",
+                ClientesService.UrlLiberarCobroReservado(12, true, " Pagó dos veces & se devuelve? "));
+            Assert.AreEqual("Cobros/Reservados/12/Liberar?ensayo=false&motivo=a%2Bb%3Dc",
+                ClientesService.UrlLiberarCobroReservado(12, false, "a+b=c"));
         }
 
         [TestMethod]

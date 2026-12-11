@@ -25,7 +25,7 @@ namespace Nesto.Modulos.Cajas.Interfaces
         /// <summary>GET api/Cobros/Reservados?estado=: los cobros reservados a un recibo girado (estado vacío: los de la API por defecto).</summary>
         Task<List<CobroReservado>> LeerCobrosReservados(string estado);
 
-        /// <summary>POST api/Cobros/Reservados/{id}/Liberar?ensayo=: devuelve la reserva (en el real, con Estado = «Liberado»).</summary>
-        Task<CobroReservado> LiberarCobroReservado(int id, bool ensayo);
+        /// <summary>POST api/Cobros/Reservados/{id}/Liberar?ensayo=&amp;motivo=: devuelve la reserva (en el real, con Estado = «Liberado»).</summary>
+        Task<CobroReservado> LiberarCobroReservado(int id, bool ensayo, string motivo);
     }
 }

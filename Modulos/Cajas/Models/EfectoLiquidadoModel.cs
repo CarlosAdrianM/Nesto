@@ -228,17 +228,24 @@ namespace Nesto.Modulos.Cajas.Models
         }
 
         /// <summary>«¿Liberar el cobro reservado…?» con la reserva que devuelve el ensayo de la API (o la de la lista).</summary>
-        public static string ConfirmacionLiberar(CobroReservado cobro, CobroReservado ensayo)
+        public static string ConfirmacionLiberar(CobroReservado cobro, CobroReservado ensayo, string motivo = null)
         {
             CobroReservado r = ensayo ?? cobro;
             var partes = new List<string>
             {
                 $"Cobro de {Euros(r.ImporteCobro)} del cliente {r.Cliente?.Trim()} reservado al recibo {r.DocumentoEfecto}" +
                     (r.Asiento != 0 ? $" (asiento {r.Asiento})." : "."),
-                "Si lo libera, el cobro deja de estar reservado a ese recibo y pasa a saldo libre del cliente (Administración lo devuelve o lo aplica). No se contabiliza nada.",
+                "Si lo libera, el cobro deja de estar reservado a ese recibo y pasa a ser saldo libre del cliente (Administración lo devuelve o lo aplica). No se contabiliza nada."
+            };
+            if (!string.IsNullOrWhiteSpace(motivo))
+            {
+                partes.Add($"Motivo: {motivo.Trim()}");
+            }
+            partes.AddRange(new[]
+            {
                 string.Empty,
                 "¿Quiere liberarlo?"
-            };
+            });
             return string.Join(Environment.NewLine, partes);
         }
 

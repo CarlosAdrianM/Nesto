@@ -30,6 +30,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
         /// <summary>Cuántas veces como mucho se repite un 409 que pregunta (cada código una vez basta; es una red por si la API insiste).</summary>
         private const int MAX_PREGUNTAS = 3;
 
+        private const string TITULO_LIBERAR = "Liberar el cobro reservado";
+
         private void CrearComandosEfectosLiquidados()
         {
             ActualizarCobrosReservadosCommand = new AsyncRelayCommand(CargarCobrosReservados, () => !EstaLeyendoCobrosReservados);
@@ -426,8 +428,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
         }
 
         /// <summary>
-        /// «Liberar» (solo las vivas: Reservado o Avisado): ensayo → confirmación → real; después se vuelve a leer la lista. La API
-        /// devuelve la reserva (en el real, Liberado) y no toca la contabilidad: el cobro pasa a saldo libre del cliente.
+        /// «Liberar» (solo las vivas: Reservado o Avisado): motivo (obligatorio) → ensayo → confirmación con lo que va a pasar y el
+        /// motivo → real; después se vuelve a leer la lista. El motivo va en el ensayo y en el real (la API lo apunta en la reserva).
+        /// Si cancela o lo deja vacío, no se llama a la API. La API devuelve la reserva (en el real, Liberado) y no toca la
+        /// contabilidad: el cobro pasa a ser saldo libre del cliente.
         /// </summary>
         internal async Task LiberarCobroReservado()
         {
@@ -436,16 +440,28 @@ namespace Nesto.Modulos.Cajas.ViewModels
             {
                 return;
             }
+            string motivo = _dialogService.GetText(TITULO_LIBERAR,
+                $"¿Por qué libera el cobro reservado al recibo {cobro.DocumentoEfecto}? Escriba el motivo (queda apuntado en la reserva).");
+            if (motivo is null)
+            {
+                return; // ha cancelado
+            }
+            if (string.IsNullOrWhiteSpace(motivo))
+            {
+                _dialogService.ShowError("Para liberar el cobro reservado tiene que escribir el motivo.");
+                return;
+            }
+            motivo = motivo.Trim();
             EstaLeyendoCobrosReservados = true;
             try
             {
-                CobroReservado ensayo = await _clientesService.LiberarCobroReservado(cobro.Id, true);
-                if (!_dialogService.ShowConfirmationAnswer("Liberar el cobro reservado", TextosEfectoLiquidado.ConfirmacionLiberar(cobro, ensayo), true))
+                CobroReservado ensayo = await _clientesService.LiberarCobroReservado(cobro.Id, true, motivo);
+                if (!_dialogService.ShowConfirmationAnswer(TITULO_LIBERAR, TextosEfectoLiquidado.ConfirmacionLiberar(cobro, ensayo, motivo), true))
                 {
                     return;
                 }
-                CobroReservado real = await _clientesService.LiberarCobroReservado(cobro.Id, false);
-                _dialogService.ShowNotification("Liberar el cobro reservado", TextosEfectoLiquidado.Liberado(cobro, real));
+                CobroReservado real = await _clientesService.LiberarCobroReservado(cobro.Id, false, motivo);
+                _dialogService.ShowNotification(TITULO_LIBERAR, TextosEfectoLiquidado.Liberado(cobro, real));
             }
             catch (Exception ex)
             {
