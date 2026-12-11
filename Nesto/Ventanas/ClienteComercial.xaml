@@ -14,6 +14,7 @@
         <vm:StringTrimmingConverter x:Key="trimConverter" />
         <vm:datosBancoConverter x:Key="bancoConverter" />
         <BooleanToVisibilityConverter x:Key="VisibleSiFacturae" />
+        <BooleanToVisibilityConverter x:Key="VisibleSiVerdadero" />
     </UserControl.Resources>
 
     <xctk:BusyIndicator IsBusy="{Binding estaOcupado}" BusyContent="Espere, por favor...">
@@ -314,7 +315,47 @@
                                 </Grid.ColumnDefinitions>
 
 
-                                <DataGrid Grid.Row="0" ItemsSource="{Binding ListaDeudas}" AutoGenerateColumns="False" CanUserAddRows="False" SelectedItem="{Binding DeudaSeleccionada}">
+                                <!-- Carlos 11/12/26 (NestoAPI corte A6): «Pago de un efecto liquidado» = el enlace paga UN recibo ya liquidado
+                                     (girado en una remesa que vendrá devuelto): en lugar de las deudas salen los efectos liquidados del cliente -->
+                                <DockPanel Grid.Column="0">
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="3">
+                                    <CheckBox Content="Pago de un efecto liquidado" IsChecked="{Binding PagoEfectoLiquidadoEnlace}" VerticalAlignment="Center"
+                                              ToolTip="El cliente va a pagar con el enlace un recibo que ya figura cobrado (p. ej. girado en una remesa y que va a devolver): elija el recibo y el enlace se crea para él."/>
+                                    <TextBlock Text="{Binding TextoEfectosLiquidadosEnlace}" Foreground="#B71C1C" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <TextBlock DockPanel.Dock="Bottom" Text="{Binding TextoEfectoLiquidadoEnlace}" Foreground="#1B5E20" Margin="3" TextWrapping="Wrap"
+                                           Visibility="{Binding PagoEfectoLiquidadoEnlace, Converter={StaticResource VisibleSiVerdadero}}"/>
+                                <Grid>
+                                <DataGrid ItemsSource="{Binding ListaEfectosLiquidadosEnlace}" SelectedItem="{Binding EfectoLiquidadoEnlaceSeleccionado, Mode=TwoWay}"
+                                          SelectionMode="Single" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" Background="White"
+                                          Visibility="{Binding PagoEfectoLiquidadoEnlace, Converter={StaticResource VisibleSiVerdadero}}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Empresa" Binding="{Binding Empresa}"/>
+                                        <DataGridTextColumn Header="Contacto" Binding="{Binding Contacto}"/>
+                                        <DataGridTextColumn Header="Documento" Binding="{Binding DocumentoEfecto}"/>
+                                        <DataGridTextColumn Header="Importe" Binding="{Binding Importe, StringFormat=c}">
+                                            <DataGridTextColumn.CellStyle>
+                                                <Style>
+                                                    <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
+                                                </Style>
+                                            </DataGridTextColumn.CellStyle>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Header="Vto." Binding="{Binding Vencimiento, StringFormat=d}"/>
+                                        <DataGridTextColumn Header="Forma Pago" Binding="{Binding FormaPago}"/>
+                                        <DataGridTextColumn Header="Remesa" Binding="{Binding Remesa}"/>
+                                        <DataGridTextColumn Header="Fecha de giro" Binding="{Binding FechaGiro, StringFormat=d}"/>
+                                        <DataGridTextColumn Header="Qué es" Binding="{Binding TextoEstrategia}"/>
+                                        <DataGridTextColumn Header="Situación" Binding="{Binding TextoSituacion}">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#B71C1C" />
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <DataGrid ItemsSource="{Binding ListaDeudas}" AutoGenerateColumns="False" CanUserAddRows="False" SelectedItem="{Binding DeudaSeleccionada}"
+                                          Visibility="{Binding MostrarListaDeudasEnlace, Converter={StaticResource VisibleSiVerdadero}}">
                                     <DataGrid.Columns>
                                         <DataGridTemplateColumn Header="Seleccionada">
                                             <DataGridTemplateColumn.CellTemplate>
@@ -347,6 +388,8 @@
                                         <DataGridTextColumn Header="Estado" Binding="{Binding Estado}"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
+                                </Grid>
+                                </DockPanel>
                                 <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                                     <Grid >
                                         <Grid.RowDefinitions>

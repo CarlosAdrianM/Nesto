@@ -643,7 +643,15 @@ WPF control for customer selection with:
   primero) y «Liberar…» solo con una viva (Reservado/Avisado) = `POST …/Reservados/{id}/Liberar?ensayo=true` → confirmación →
   `ensayo=false` → se relee. La API devuelve la RESERVA (`CobroReservado`, en el real con Estado Liberado), no un asiento: no toca la
   contabilidad y el cobro pasa a saldo libre del cliente.
-- Tests: CajasTests `CajasEfectoLiquidadoTests`.
+- ENLACE DE PAGO de un efecto liquidado (NestoAPI corte A6): en la ficha del cliente, pestaña «Deudas»
+  (`ClienteComercialViewModel.EfectoLiquidado.vb`, `Ventanas/ClienteComercial.xaml`), casilla «Pago de un efecto liquidado» para
+  todos: la rejilla cambia a los efectos liquidados (la misma GET que Cajas, `ClientesService.UrlEfectosLiquidados`), selección única,
+  importe propuesto = Importe + GastosPrevistos (editable) y «Reclamar Deuda» hace `POST api/Pagos` con `EfectoLiquidado` = Id (la
+  empresa y el contacto del recibo; sin `Efectos` ni `ExtractoClienteId`; concepto vacío o genérico → lo pone la API). SIEMPRE por
+  NestoPago (nuestra página: el cobro lo apunta la API al pagarse el PagoTPV; Paygold no pasa por ahí). 400/409 su mensaje
+  (`EFECTO_YA_DEVUELTO` + «marque el impagado»), 503/404 mensaje claro y se apaga; al cambiar de cliente se apaga. Apagada, como
+  siempre. El enlace de pago del pedido (detalle, plantilla y pestaña «Pedidos» de la ficha) NO lo tiene: paga un pedido, no efectos.
+- Tests: CajasTests `CajasEfectoLiquidadoTests`; ViewModels.Tests `ClienteComercialEnlaceEfectoLiquidadoTests`.
 
 ## Configuration
 

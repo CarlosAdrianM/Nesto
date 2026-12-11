@@ -1328,6 +1328,10 @@ Public Class ClienteComercialViewModel
     End Sub
 
     Friend Async Function ReclamarDeudaAsync() As Task
+        If PagoEfectoLiquidadoEnlace Then
+            Await ReclamarEfectoLiquidadoAsync() ' Carlos 11/12/26: el enlace de un recibo ya liquidado (NestoAPI corte A6)
+            Return
+        End If
         Dim errorReclamacion As Exception = Nothing
         Dim errorValidacion As String = Nothing
         Try
@@ -1704,6 +1708,9 @@ Public Class ClienteComercialViewModel
 
     Public Property ConfirmarReclamarDeudaCommand As RelayCommand
     Private Function CanConfirmarReclamarDeuda() As Boolean
+        If PagoEfectoLiquidadoEnlace Then
+            Return CanConfirmarReclamarEfectoLiquidado() ' Carlos 11/12/26
+        End If
         ' NestoAPI#295: sin efectos seleccionados hace falta un concepto real (el genérico se
         ' contabilizaría en el extracto y no se sabría qué pagó el cliente). El servidor lo
         ' valida igualmente (400).
@@ -2296,6 +2303,7 @@ Public Class ClienteComercialViewModel
         ListaFacturas = Nothing
         ListaPedidos = Nothing
         ListaDeudas = Nothing
+        PagoEfectoLiquidadoEnlace = False ' Carlos 11/12/26: el recibo elegido era del cliente anterior
         EnlaceReclamarDeuda = Nothing
         AsuntoReclamarDeuda = String.Empty
         ImporteReclamarDeuda = 0
