@@ -231,6 +231,21 @@ namespace ControlesUsuario.Tests
             Assert.IsFalse(ControlesUsuario.Behaviors.ProductoBehavior.EsLineaConProductoFijo(null));
         }
 
+        private sealed class LineaConCondiciones : ICondicionesPropiasEnLinea
+        {
+            public bool CondicionesPropias { get; set; }
+        }
+
+        [TestMethod]
+        public void EsLineaConCondicionesPropias_SoloSiLaLineaLoDice()
+        {
+            // Sugerencia 1660: en una línea nueva de abono el precio y los descuentos los pone el detalle del pedido
+            Assert.IsTrue(ControlesUsuario.Behaviors.ProductoBehavior.EsLineaConCondicionesPropias(new LineaConCondiciones { CondicionesPropias = true }));
+            Assert.IsFalse(ControlesUsuario.Behaviors.ProductoBehavior.EsLineaConCondicionesPropias(new LineaConCondiciones { CondicionesPropias = false }));
+            Assert.IsFalse(ControlesUsuario.Behaviors.ProductoBehavior.EsLineaConCondicionesPropias(new object()), "Las demás líneas, como siempre");
+            Assert.IsFalse(ControlesUsuario.Behaviors.ProductoBehavior.EsLineaConCondicionesPropias(null));
+        }
+
         #endregion
     }
 

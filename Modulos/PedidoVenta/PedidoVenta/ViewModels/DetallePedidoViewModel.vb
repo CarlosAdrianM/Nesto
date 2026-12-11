@@ -667,7 +667,7 @@ Public Class DetallePedidoViewModel
             Return _lineaActual
         End Get
         Set(value As LineaPedidoVentaWrapper)
-            Dim unused = SetProperty(_lineaActual, value)
+            Dim cambiada As Boolean = SetProperty(_lineaActual, value)
             OnPropertyChanged(NameOf(pedido))
             ImprimirFacturaCommand?.NotifyCanExecuteChanged()
             ImprimirFacturaDirectoCommand.NotifyCanExecuteChanged()
@@ -677,6 +677,9 @@ Public Class DetallePedidoViewModel
             ImprimirAlbaranDirectoCommand.NotifyCanExecuteChanged()
             PonerSuPedidoFacturaCommand?.NotifyCanExecuteChanged() ' Nesto#562
             DescargarFacturaeCommand?.NotifyCanExecuteChanged() ' Nesto#652
+            If cambiada Then
+                ActualizarUltimasVentasAbonoLineaActual() ' Sugerencia 1660
+            End If
         End Set
     End Property
 
@@ -1956,6 +1959,12 @@ Public Class DetallePedidoViewModel
         ElseIf lineaCambio.ProductoFijo Then
             Return ' el mismo producto del regalo (p. ej. al cambiarle la cantidad): precio, 100 % y motivo se quedan como los propuso la API
         End If
+        ' Sugerencia 1660: la línea nueva de abono ya tiene las condiciones de este producto (las de una venta anterior o las cambiadas
+        ' a mano): cambiar la cantidad no las vuelve a cargar.
+        If ReglasUltimasVentasAbono.EsLineaNuevaDeAbono(lineaCambio, cantidad) AndAlso
+            ReglasUltimasVentasAbono.MismoProducto(lineaCambio.ProductoCondicionesAbono, numeroProducto) Then
+            Return
+        End If
 
         Dim producto As Producto
         Try
@@ -1995,6 +2004,9 @@ Public Class DetallePedidoViewModel
         End If
         If pedido.EsPresupuesto Then
             lineaCambio.estado = -3
+        End If
+        If Not IsNothing(producto) Then
+            Await AplicarCondicionesAbonoAsync(lineaCambio, cantidad) ' Sugerencia 1660: en una línea nueva en negativo, las de la última venta
         End If
         If Not IsNothing(producto) AndAlso comprobarSustitucion Then
             Await ComprobarSustitucionAsync(lineaCambio, cantidad) ' NestoAPI#581

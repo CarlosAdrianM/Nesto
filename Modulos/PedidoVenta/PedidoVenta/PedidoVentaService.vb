@@ -1102,6 +1102,21 @@ Public Class PedidoVentaService
         End Using
     End Function
 
+    Public Async Function LeerUltimasVentasProductoCliente(empresa As String, cliente As String, producto As String) As Task(Of List(Of UltimaVentaProductoCliente)) Implements IPedidoVentaService.LeerUltimasVentasProductoCliente
+        Using client As HttpClient = _clienteApiFactory.Crear()
+            Dim url As String = "PlantillaVentas/UltimasVentasProductoCliente" +
+                "?empresa=" + Uri.EscapeDataString(If(empresa, String.Empty).Trim()) +
+                "&clienteUltimasVentas=" + Uri.EscapeDataString(If(cliente, String.Empty).Trim()) +
+                "&productoUltimasVentas=" + Uri.EscapeDataString(If(producto, String.Empty).Trim())
+            Dim response As HttpResponseMessage = Await client.GetAsync(url)
+            Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
+            If Not response.IsSuccessStatusCode Then
+                Throw New Exception(HttpErrorHelper.ParsearErrorHttp(cuerpo))
+            End If
+            Return If(JsonConvert.DeserializeObject(Of List(Of UltimaVentaProductoCliente))(cuerpo), New List(Of UltimaVentaProductoCliente))
+        End Using
+    End Function
+
     Public Async Function LeerNotasEntregaSinFecha(empresa As String, numeroPedido As Integer) As Task(Of List(Of NotaEntregaSinFecha)) Implements IPedidoVentaService.LeerNotasEntregaSinFecha
         Using client As HttpClient = _clienteApiFactory.Crear()
             Dim response As HttpResponseMessage = Await client.GetAsync($"PedidosVenta/{empresa?.Trim()}/{numeroPedido}/NotasEntregaSinFecha")

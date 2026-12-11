@@ -333,6 +333,10 @@ namespace ControlesUsuario.Behaviors
         internal static bool EsLineaConProductoFijo(object dataContext)
             => dataContext is IProductoFijoEnLinea linea && linea.ProductoFijo;
 
+        /// <summary>Sugerencia 1660: el precio y los descuentos de la línea no se tocan (<see cref="ICondicionesPropiasEnLinea"/>).</summary>
+        internal static bool EsLineaConCondicionesPropias(object dataContext)
+            => dataContext is ICondicionesPropiasEnLinea linea && linea.CondicionesPropias;
+
         private bool DebeValidar()
         {
             if (SiempreActivo)
@@ -456,11 +460,15 @@ namespace ControlesUsuario.Behaviors
                         SetProperty(dataContext, "Producto", producto.Producto);
                     }
                     SetPropertyIfChanged(dataContext, "texto", producto.Nombre);
-                    SetPropertyIfChanged(dataContext, "PrecioUnitario", producto.Precio);
-                    SetProperty(dataContext, "AplicarDescuento", producto.AplicarDescuento);
-                    SetPropertyIfChanged(dataContext, "DescuentoProducto", producto.Descuento);
-                    // 02/12/26: de dónde sale ese descuento (Outlet, campaña); solo de pantalla. Siempre, para que un null borre el de antes.
-                    SetProperty(dataContext, "MotivoDescuento", producto.MotivoDescuento);
+                    // Sugerencia 1660: en una línea nueva de abono el precio y los descuentos los pone quien la pinta (los de la última venta)
+                    if (!EsLineaConCondicionesPropias(dataContext))
+                    {
+                        SetPropertyIfChanged(dataContext, "PrecioUnitario", producto.Precio);
+                        SetProperty(dataContext, "AplicarDescuento", producto.AplicarDescuento);
+                        SetPropertyIfChanged(dataContext, "DescuentoProducto", producto.Descuento);
+                        // 02/12/26: de dónde sale ese descuento (Outlet, campaña); solo de pantalla. Siempre, para que un null borre el de antes.
+                        SetProperty(dataContext, "MotivoDescuento", producto.MotivoDescuento);
+                    }
                     SetPropertyIfChanged(dataContext, "iva", producto.Iva);
                 }
                 else

@@ -5,6 +5,7 @@ Imports Nesto.Infrastructure.Shared
 Public Class LineaPedidoVentaWrapper
     Inherits ObservableObject
     Implements ControlesUsuario.Models.IProductoFijoEnLinea
+    Implements ControlesUsuario.Models.ICondicionesPropiasEnLinea
     ''' <summary>TipoLinea de una línea de inmovilizado: en «Producto» va el número del inmovilizado («1823»).</summary>
     Public Const TIPO_LINEA_INMOVILIZADO As Byte = 3
     Public Sub New()
@@ -157,6 +158,29 @@ Public Class LineaPedidoVentaWrapper
             Return EsRegaloBienvenida
         End Get
     End Property
+
+    ''' <summary>
+    ''' Sugerencia 1660 (11/12/26): una línea nueva de abono (producto en negativo, sin guardar ni albarán) lleva el precio y los
+    ''' descuentos de la última venta de ese producto a ese cliente, que pone DetallePedidoViewModel; ProductoBehavior no los pisa.
+    ''' </summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public ReadOnly Property CondicionesPropias As Boolean Implements ControlesUsuario.Models.ICondicionesPropiasEnLinea.CondicionesPropias
+        Get
+            Return ReglasUltimasVentasAbono.EsLineaNuevaDeAbono(Me, Cantidad)
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Sugerencia 1660: el producto cuyas condiciones de abono ya tiene la línea (copiadas de una venta o, si no la hubo, las de hoy).
+    ''' Mientras sea el mismo producto, cambiar la cantidad no vuelve a cargar precio ni descuentos: lo que el usuario cambie a mano
+    ''' se queda. Solo de pantalla.
+    ''' </summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property ProductoCondicionesAbono As String
+
+    ''' <summary>Sugerencia 1660: la venta cuyas condiciones se copiaron a la línea (Nothing si ninguna). Solo de pantalla.</summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property VentaAbonoAplicada As UltimaVentaProductoCliente
 
     Private _avisoRegaloBienvenida As String
     ''' <summary>NestoAPI#912: el aviso de stock del regalo de bienvenida (solo si no hay); Nothing en lo demás.</summary>

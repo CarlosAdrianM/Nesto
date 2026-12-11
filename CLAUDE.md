@@ -691,6 +691,22 @@ WPF control for customer selection with:
   de la API (cadena JSON, la lee `HttpErrorHelper`).
 - Tests: PedidoCompraTests `CrearAlbaranPedidoCompraTests` y `PermisoCrearAlbaranPedidoCompraTests`.
 
+### Abono con las condiciones de la última venta (sugerencia 1660, Paloma; OK de Carlos 11/12/26)
+- Detalle del pedido, pestaña «Líneas»: una línea NUEVA (id 0) de producto en negativo sin albarán copia el precio y el descuento de la última
+  venta de ese producto a ese cliente (con albarán y cantidad positiva), en cualquier orden (producto y luego cantidad, o al revés; tecleado,
+  pistola o buscador). Engancha en `CargarDatosProductoEnLinea` → `AplicarCondicionesAbonoAsync` (partial `DetallePedidoViewModel.UltimasVentasAbono.vb`).
+- Fuente: el endpoint de la plantilla, `GET api/PlantillaVentas/UltimasVentasProductoCliente` (`IPedidoVentaService.LeerUltimasVentasProductoCliente`,
+  modelo `UltimaVentaProductoCliente`): fecha de albarán, cantidad, precio (Bruto/Cantidad), descuentos (SumaDescuentos: todos juntos) y neto.
+  Por eso la línea va SIN «Aplicar Dto.», descuento del producto 0 y el total en «Descuento» (compensado con el PP del pedido de hoy:
+  `ReglasUltimasVentasAbono.DescuentoLineaEquivalente`, 4 decimales, nunca negativo). Una llamada por empresa+cliente+producto (tarea compartida
+  y guardada en el detalle; un fallo no se guarda).
+- `ProductoBehavior` no pisa precio ni descuentos de una línea `ICondicionesPropiasEnLinea` (el wrapper, mientras sea línea nueva de abono).
+  Lo cambiado a mano no se pisa: con el mismo producto (`ProductoCondicionesAbono`), cambiar la cantidad no recarga. Pasar a positiva = flujo normal.
+- Panel bajo la rejilla (línea seleccionada en negativo sin albarán): las 5 últimas ventas (sin abonos), «En la línea» en la aplicada y «Usar»
+  para copiar otra (también a una línea ya guardada sin albarán). Sin compras: «Este cliente no ha comprado este producto.» y la línea como hoy.
+- Falta en la API para enseñar el pedido/factura y copiar los descuentos por separado: ver el informe de la sugerencia 1660. Tests:
+  PedidoVentaTests `UltimasVentasAbonoDetalleTests`, ControlesUsuario.Tests `EsLineaConCondicionesPropias_…`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

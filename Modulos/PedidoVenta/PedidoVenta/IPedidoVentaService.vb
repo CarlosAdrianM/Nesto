@@ -14,6 +14,11 @@ Public Interface IPedidoVentaService
     ''' </summary>
     Function BuscarPedidos(empresa As String, texto As String) As Task(Of ResultadoBuscarPedidos)
     Function cargarProducto(empresa As String, id As String, cliente As String, contacto As String, cantidad As Short) As Task(Of Producto)
+    ''' <summary>
+    ''' Sugerencia 1660: las últimas ventas (con albarán) de un producto a un cliente: GET PlantillaVentas/UltimasVentasProductoCliente,
+    ''' el mismo que la plantilla de venta (hasta 10, incluidos los abonos). Un error lanza.
+    ''' </summary>
+    Function LeerUltimasVentasProductoCliente(empresa As String, cliente As String, producto As String) As Task(Of List(Of UltimaVentaProductoCliente))
     ' Nesto#420: devuelve los avisos operativos del servidor (RespuestaModificacionPedidoDTO);
     ' lista vacía si el PUT responde 204 sin cuerpo. Los llamantes que no los procesan pueden
     ' seguir haciendo Await sin capturar el resultado.
