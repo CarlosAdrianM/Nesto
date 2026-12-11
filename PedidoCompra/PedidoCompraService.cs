@@ -297,6 +297,69 @@ namespace Nesto.Modulos.PedidoCompra
             }
         }
 
+        internal const string URL_PUEDE_CREAR_ALBARAN = "PedidosCompra/Albaran/PuedeCrear";
+
+        /// <summary>
+        /// La respuesta de GET api/PedidosCompra/Albaran/PuedeCrear, guardada para toda la sesión (el servicio es transitorio y cada
+        /// pedido abre un detalle nuevo: así se pregunta una sola vez). Solo se guarda una respuesta de verdad (true o false).
+        /// </summary>
+        private static bool? _puedeCrearAlbaranLeido;
+
+        /// <summary>Para los tests: olvida la respuesta guardada.</summary>
+        internal static void OlvidarPuedeCrearAlbaran() => _puedeCrearAlbaranLeido = null;
+
+        /// <summary>PURA. true/false si la API contesta bien con un booleano; null en cualquier otro caso (404 de una API anterior, error...).</summary>
+        internal static bool? InterpretarPuedeCrearAlbaran(bool exito, string json)
+        {
+            if (!exito || string.IsNullOrWhiteSpace(json))
+            {
+                return null;
+            }
+            try
+            {
+                JToken token = JToken.Parse(json);
+                return token.Type == JTokenType.Boolean ? token.Value<bool>() : (bool?)null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        public async Task<bool?> PuedeCrearAlbaran()
+        {
+            bool? guardado = _puedeCrearAlbaranLeido;
+            if (guardado.HasValue)
+            {
+                return guardado;
+            }
+            bool? leido;
+            try
+            {
+                using (HttpClient client = CrearHttpClient())
+                {
+                    client.BaseAddress = new Uri(configuracion.servidorAPI);
+                    if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+                    {
+                        return null;
+                    }
+                    HttpResponseMessage response = await client.GetAsync(URL_PUEDE_CREAR_ALBARAN);
+                    string json = response.Content == null ? null : await response.Content.ReadAsStringAsync();
+                    leido = InterpretarPuedeCrearAlbaran(response.IsSuccessStatusCode, json);
+                }
+            }
+            catch (Exception)
+            {
+                // Si no se puede saber, el botón se ve como antes: la API dirá 403 si no tiene permiso
+                return null;
+            }
+            if (leido.HasValue)
+            {
+                _puedeCrearAlbaranLeido = leido;
+            }
+            return leido;
+        }
+
         public async Task<int> CrearPedido(PedidoCompraDTO pedido)
         {
             int respuesta;

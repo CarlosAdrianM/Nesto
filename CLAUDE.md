@@ -665,7 +665,12 @@ WPF control for customer selection with:
 - Errores: `AlbaranCompraApiException.DesdeRespuesta` (`error.message` tal cual, `code`, `details.lineas` como avisos de stock con
   `STOCK_INSUFICIENTE_DEVOLUCION` o líneas rechazadas con `LINEAS_NO_ALBARANABLES`); `TextosAlbaranCompra.Error` añade el detalle por línea.
   404 «No HTTP resource» = API anterior (`MENSAJE_SIN_API`).
-- Tests: PedidoCompraTests `CrearAlbaranPedidoCompraTests`.
+- Permiso (11/12/26): la API solo lo deja a Compras, Administración, Dirección e Informática. `GET api/PedidosCompra/Albaran/PuedeCrear`
+  (`IPedidoCompraService.PuedeCrearAlbaran`, bool?) se pide al crear el detalle y el servicio guarda la respuesta en un estático para toda
+  la sesión (una vez, no en cada pedido); false = el botón no se ve (`PuedeCrearAlbaran`, `UniformGrid` para que los otros dos ocupen el
+  ancho). Si falla, 404 (API anterior) o respuesta rara: null, no se guarda y el botón se ve como antes. Un 403 al crearlo enseña el texto
+  de la API (cadena JSON, la lee `HttpErrorHelper`).
+- Tests: PedidoCompraTests `CrearAlbaranPedidoCompraTests` y `PermisoCrearAlbaranPedidoCompraTests`.
 
 ## Configuration
 

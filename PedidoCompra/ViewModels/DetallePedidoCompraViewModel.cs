@@ -54,6 +54,43 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             CrearAlbaranCommand = new RelayCommand(OnCrearAlbaran, CanCrearAlbaran);
             // Carlos 10/12/26: sección «Adjuntos» (documentos de proveedor); sin el servicio (tests viejos), oculta
             Documentos = new DocumentosPedidoCompraViewModel(servicioDocumentos, dialogService);
+            // Carlos 11/12/26: el permiso de «Crear albarán» se pregunta una vez (el servicio guarda la respuesta para la sesión)
+            _ = CargarPermisoCrearAlbaran();
+        }
+
+        private bool _puedeCrearAlbaran = true;
+        /// <summary>
+        /// Carlos 11/12/26: el botón «Crear albarán» solo se ve si la API dice que quien usa Nesto puede crearlo (Compras, Administración,
+        /// Dirección e Informática). Mientras no se sabe, o si no se puede saber (fallo o API anterior sin el GET), se ve como antes.
+        /// </summary>
+        public bool PuedeCrearAlbaran
+        {
+            get => _puedeCrearAlbaran;
+            private set
+            {
+                if (SetProperty(ref _puedeCrearAlbaran, value))
+                {
+                    CrearAlbaranCommand?.NotifyCanExecuteChanged();
+                }
+            }
+        }
+
+        /// <summary>Lee el permiso de crear el albarán (nunca lanza; si no se sabe, el botón se ve).</summary>
+        internal async Task CargarPermisoCrearAlbaran()
+        {
+            if (Servicio == null)
+            {
+                return;
+            }
+            try
+            {
+                bool? puede = await Servicio.PuedeCrearAlbaran();
+                PuedeCrearAlbaran = puede != false;
+            }
+            catch (Exception)
+            {
+                PuedeCrearAlbaran = true;
+            }
         }
 
         /// <summary>Sección «Adjuntos» del pedido: solo visible si la API deja ver algún ámbito.</summary>
@@ -180,7 +217,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         /// selección múltiple (siempre tiene una fila seleccionada) y no se sabría si la selección es intencionada.
         /// </summary>
         public RelayCommand CrearAlbaranCommand { get; private set; }
-        private bool CanCrearAlbaran() => !EstaOcupado && Pedido?.Model != null && Pedido.Id != 0 && !HayCambiosPendientes;
+        private bool CanCrearAlbaran() => PuedeCrearAlbaran && !EstaOcupado && Pedido?.Model != null && Pedido.Id != 0 && !HayCambiosPendientes;
         private async void OnCrearAlbaran() => await CrearAlbaranAsync();
 
         internal async Task CrearAlbaranAsync()

@@ -23,5 +23,11 @@ namespace Nesto.Modulos.PedidoCompra
         /// </summary>
         /// <exception cref="AlbaranCompraApiException">404, 409 o 400 con el mensaje de la API y, si viene, el detalle por línea.</exception>
         Task<ResultadoAlbaranCompra> CrearAlbaran(string empresa, int pedido, PeticionAlbaranCompra peticion);
+        /// <summary>
+        /// Carlos 11/12/26: ¿quien usa Nesto puede crear el albarán de un pedido de compra? (GET api/PedidosCompra/Albaran/PuedeCrear;
+        /// solo Compras, Administración, Dirección e Informática). Se pregunta UNA vez por sesión (la respuesta se guarda); null si no se
+        /// sabe (fallo, 404 de una API anterior o respuesta rara), y entonces no se guarda y el botón se ve como antes. Nunca lanza.
+        /// </summary>
+        Task<bool?> PuedeCrearAlbaran();
     }
 }
