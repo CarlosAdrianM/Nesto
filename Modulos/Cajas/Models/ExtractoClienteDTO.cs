@@ -24,5 +24,15 @@ namespace Nesto.Modulos.Cajas.Models
         public string Vendedor { get; set; }
         public string Ruta { get; set; }
         public string Usuario { get;set; }
+
+        /// <summary>
+        /// «Pago de un efecto liquidado» (Carlos 11/12/26): si el apunte es un cobro reservado a un recibo girado que se espera
+        /// devuelto, el recibo («NV2619417/1»); si no, vacío. Un apunte reservado no se puede elegir para liquidar.
+        /// </summary>
+        public string ReservadoA { get; set; }
+
+        public bool EstaReservado => !string.IsNullOrWhiteSpace(ReservadoA);
+
+        public string TextoReservado => EstaReservado ? $"Reservado al recibo {ReservadoA.Trim()}" : string.Empty;
     }
 }

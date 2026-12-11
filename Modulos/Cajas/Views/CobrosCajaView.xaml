@@ -74,7 +74,56 @@
                     </DataGrid>
                 </DockPanel>
             </GroupBox>
-            <DataGrid x:Name="dgrListaDeudas" ItemsSource="{Binding ListaDeudas}" IsReadOnly="True" AutoGenerateColumns="False" MouseLeftButtonUp="drgListaDeudas_MouseLeftButtonUp" PreviewMouseRightButtonDown="dgrListaDeudas_PreviewMouseRightButtonDown">
+            <!-- Carlos 11/12/26: con «Pago de un efecto liquidado» encendido, en lugar de las deudas salen los efectos ya liquidados -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,4,0,0"
+                       Visibility="{Binding PagoEfectoLiquidado, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding TextoListaEfectosLiquidados}" Foreground="#B71C1C" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding TextoEfectoLiquidado}" Foreground="#1B5E20" TextWrapping="Wrap"/>
+            </DockPanel>
+            <Grid>
+            <DataGrid x:Name="dgrEfectosLiquidados" ItemsSource="{Binding ListaEfectosLiquidados}" SelectedItem="{Binding EfectoLiquidadoSeleccionado, Mode=TwoWay}"
+                      SelectionMode="Single" IsReadOnly="True" AutoGenerateColumns="False" Background="White"
+                      Visibility="{Binding PagoEfectoLiquidado, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Empresa" Binding="{Binding Empresa}"/>
+                    <DataGridTextColumn Header="Contacto" Binding="{Binding Contacto}"/>
+                    <DataGridTextColumn Header="Documento" Binding="{Binding DocumentoEfecto}"/>
+                    <DataGridTextColumn Header="Importe" Binding="{Binding Importe, StringFormat=c}">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="HorizontalAlignment" Value="Right" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Header="Vencimiento" Binding="{Binding Vencimiento, StringFormat=d}"/>
+                    <DataGridTextColumn Header="Forma de pago" Binding="{Binding FormaPago}"/>
+                    <DataGridTextColumn Header="Remesa" Binding="{Binding Remesa}"/>
+                    <DataGridTextColumn Header="Fecha de giro" Binding="{Binding FechaGiro, StringFormat=d}"/>
+                    <DataGridTextColumn Header="Qué es" Binding="{Binding TextoEstrategia}"/>
+                    <DataGridTextColumn Header="Situación" Binding="{Binding TextoSituacion}">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#B71C1C" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+            <DataGrid x:Name="dgrListaDeudas" ItemsSource="{Binding ListaDeudas}" IsReadOnly="True" AutoGenerateColumns="False" MouseLeftButtonUp="drgListaDeudas_MouseLeftButtonUp" PreviewMouseRightButtonDown="dgrListaDeudas_PreviewMouseRightButtonDown"
+                      Visibility="{Binding MostrarListaDeudas, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <!-- Carlos 11/12/26: un cobro reservado a un recibo girado se ve marcado y no se puede elegir para liquidar -->
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding EstaReservado}" Value="True">
+                                <Setter Property="IsEnabled" Value="False"/>
+                                <Setter Property="Foreground" Value="Gray"/>
+                                <Setter Property="FontStyle" Value="Italic"/>
+                                <Setter Property="ToolTip" Value="{Binding TextoReservado}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
                 <!-- Nesto#511: copiar de la deuda bajo el cursor (el code-behind la fija en el clic derecho sin cambiar
                      la selección, que es la que marca las deudas a cobrar). -->
                 <DataGrid.ContextMenu>
@@ -117,8 +166,10 @@
                     <DataGridTextColumn Header="CCC" Binding="{Binding CCC}"/>
                     <DataGridTextColumn Header="Estado" Binding="{Binding Estado}"/>
                     <DataGridTextColumn Header="Usuario" Binding="{Binding Usuario}"/>
+                    <DataGridTextColumn Header="Reservado" Binding="{Binding TextoReservado}"/>
                 </DataGrid.Columns>
             </DataGrid>
+            </Grid>
             </DockPanel>
             <TextBlock Grid.Row="1" Grid.Column="1" Text="Total a cobrar..." HorizontalAlignment="Right" FontSize="24" VerticalAlignment="Center" Margin="10"></TextBlock>
             <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding ImporteDeudasSeleccionadas, StringFormat=c}" HorizontalAlignment="Right" FontSize="24" VerticalAlignment="Center"></TextBlock>
@@ -147,6 +198,10 @@
                 <ToggleButton IsChecked="{Binding FormaPagoTarjetaSeleccionada}">Tarjeta</ToggleButton>
                 <ToggleButton IsChecked="{Binding FormaPagoTransferenciaSeleccionada}" IsEnabled="{Binding EsUsuarioDeAdministracion}">Transferencia</ToggleButton>
             </UniformGrid>
+            <!-- Carlos 11/12/26: solo con Transferencia y para Administración, Dirección e Informática -->
+            <CheckBox Grid.Row="5" Grid.Column="3" Content="Pago de un efecto liquidado" IsChecked="{Binding PagoEfectoLiquidado}" VerticalAlignment="Center" Margin="10,0,0,0"
+                      ToolTip="El cliente paga un recibo que ya figura cobrado (p. ej. girado en una remesa que vendrá devuelto): se elige el efecto y la API decide cómo contabilizarlo."
+                      Visibility="{Binding MostrarInterruptorEfectoLiquidado, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             <cu:SelectorFormaPago Grid.Row="6" Grid.Column="2" FormaPagoCompleta="{Binding FormaPagoSeleccionada}" IsEnabled="{Binding EsUsuarioDeAdministracion}" Etiqueta="Forma de pago seleccionada:" ListaFormasPago="{Binding ListaFormaPago}"></cu:SelectorFormaPago>
             <ComboBox Grid.Row="7" Grid.Column="2" SelectedItem="{Binding CuentaCobro, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding ListaCuentasCaja}" DisplayMemberPath="DescripcionCompleta" SelectedValuePath="Cuenta" VerticalAlignment="Center" IsEnabled="{Binding EsUsuarioDeAdministracion}"></ComboBox>
             <DatePicker Grid.Row="8" Grid.Column="2" SelectedDate="{Binding FechaCobro}" IsEnabled="{Binding EsUsuarioDeAdministracion}"></DatePicker>

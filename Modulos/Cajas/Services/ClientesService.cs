@@ -103,5 +103,81 @@ namespace Nesto.Modulos.Cajas.Services
             }
             return JsonConvert.DeserializeObject<ResultadoCobroReservaEventoCaja>(cuerpo);
         }
+
+        // ---------------- «Pago de un efecto liquidado» (Carlos 11/12/26) ----------------
+
+        internal static string UrlEfectosLiquidados(string cliente, int meses) =>
+            $"Cobros/EfectosLiquidados?cliente={Uri.EscapeDataString(cliente?.Trim() ?? string.Empty)}&meses={meses}";
+
+        internal static string UrlCobrosReservados(string estado) =>
+            string.IsNullOrWhiteSpace(estado) ? "Cobros/Reservados" : $"Cobros/Reservados?estado={Uri.EscapeDataString(estado.Trim())}";
+
+        internal static string UrlLiberarCobroReservado(int id, bool ensayo) =>
+            $"Cobros/Reservados/{id}/Liberar?ensayo={(ensayo ? "true" : "false")}";
+
+        public async Task<List<EfectoLiquidado>> LeerEfectosLiquidados(string cliente, int meses = 3)
+        {
+            if (string.IsNullOrWhiteSpace(cliente))
+            {
+                return [];
+            }
+            using HttpClient client = await CrearClienteAutenticado();
+            HttpResponseMessage response = await client.GetAsync(UrlEfectosLiquidados(cliente, meses));
+            string cuerpo = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CobrosApiException.DesdeRespuesta((int)response.StatusCode, cuerpo, "No se han podido leer los efectos liquidados");
+            }
+            return JsonConvert.DeserializeObject<List<EfectoLiquidado>>(cuerpo) ?? [];
+        }
+
+        public async Task<CobroEfectoLiquidadoRespuesta> CobrarEfectoLiquidado(CobroEfectoLiquidadoPeticion peticion)
+        {
+            using HttpClient client = await CrearClienteAutenticado();
+            HttpContent content = new StringContent(JsonConvert.SerializeObject(peticion), Encoding.UTF8, "application/json");
+            HttpResponseMessage response = await client.PostAsync("Cobros/EfectoLiquidado", content);
+            string cuerpo = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CobrosApiException.DesdeRespuesta((int)response.StatusCode, cuerpo, "No se ha contabilizado el pago del efecto");
+            }
+            return JsonConvert.DeserializeObject<CobroEfectoLiquidadoRespuesta>(cuerpo) ?? new CobroEfectoLiquidadoRespuesta { Ensayo = peticion.Ensayo };
+        }
+
+        public async Task<List<CobroReservado>> LeerCobrosReservados(string estado)
+        {
+            using HttpClient client = await CrearClienteAutenticado();
+            HttpResponseMessage response = await client.GetAsync(UrlCobrosReservados(estado));
+            string cuerpo = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CobrosApiException.DesdeRespuesta((int)response.StatusCode, cuerpo, "No se han podido leer los cobros reservados");
+            }
+            return JsonConvert.DeserializeObject<List<CobroReservado>>(cuerpo) ?? [];
+        }
+
+        public async Task<ResultadoLiberarCobroReservado> LiberarCobroReservado(int id, bool ensayo)
+        {
+            using HttpClient client = await CrearClienteAutenticado();
+            HttpResponseMessage response = await client.PostAsync(UrlLiberarCobroReservado(id, ensayo), new StringContent(string.Empty, Encoding.UTF8, "application/json"));
+            string cuerpo = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CobrosApiException.DesdeRespuesta((int)response.StatusCode, cuerpo, "No se ha liberado el cobro reservado");
+            }
+            ResultadoLiberarCobroReservado resultado = null;
+            try
+            {
+                resultado = string.IsNullOrWhiteSpace(cuerpo) ? null : JsonConvert.DeserializeObject<ResultadoLiberarCobroReservado>(cuerpo);
+            }
+            catch (JsonException)
+            {
+                // Un cuerpo que no es el esperado (p. ej. un texto suelto): se enseña tal cual
+                resultado = new ResultadoLiberarCobroReservado { Mensaje = cuerpo.Trim('"', ' ') };
+            }
+            resultado ??= new ResultadoLiberarCobroReservado();
+            resultado.Ensayo = ensayo;
+            return resultado;
+        }
     }
 }

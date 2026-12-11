@@ -23,7 +23,7 @@ using static Nesto.Infrastructure.Shared.FuncionesAuxiliares;
 
 namespace Nesto.Modulos.Cajas.ViewModels
 {
-    public class CajasViewModel : ViewModelBase
+    public partial class CajasViewModel : ViewModelBase
     {
         public const string CUENTA_TESORERIA_PGC = "57";
         private const int DIAS_ATRAS_PERMITIDOS = 10; // Paloma (sugerencia 969, Carlos 04/11/26): antes 4
@@ -65,6 +65,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             CopiarNumeroDocumentoCommand = new RelayCommand(OnCopiarNumeroDocumento, CanCopiarNumeroDocumento);
             CopiarImportePendienteCommand = new RelayCommand(OnCopiarImportePendiente, CanCopiarImportePendiente);
             QuitarReservaEventoCommand = new RelayCommand(() => ReservaEventoSeleccionada = null, () => ReservaEventoSeleccionada is not null);
+            CrearComandosEfectosLiquidados(); // «Pago de un efecto liquidado» (Carlos 11/12/26)
 
             // suscribirse a los cambios de ArqueoFondo.TotalArqueo para que cuando cambie actualicemos el importe del traspaso
             ArqueoFondo.PropertyChanged += ArqueoFondo_Changed;
@@ -199,7 +200,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 }
             }
         }
-        public bool EstaVisibleImporteACuenta => ImporteACuenta != 0;
+        public bool EstaVisibleImporteACuenta => !PagoEfectoLiquidado && ImporteACuenta != 0; // con un efecto liquidado no hay «a cuenta»
         public bool EsUsuarioDeAdministracion => _configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.ADMINISTRACION);
         private DateTime _fechaCobro;
         public DateTime FechaCobro
@@ -303,6 +304,11 @@ namespace Nesto.Modulos.Cajas.ViewModels
                         CuentaCobro = ListaCuentasCaja.Single(c => c.Cuenta == _cuentaTarjetaDefecto);
                         FormaPagoSeleccionada = FormaPagoDeLaLista(Constantes.FormasPago.TRANSFERENCIA);
                     }
+                    else if (PagoEfectoLiquidado)
+                    {
+                        PagoEfectoLiquidado = false; // el efecto liquidado solo se paga por transferencia
+                    }
+                    OnPropertyChanged(nameof(MostrarInterruptorEfectoLiquidado));
                 }
             }
         }
@@ -787,6 +793,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
         public ICommand ContabilizarCobroCommand { get; private set; }
         private bool CanContabilizarCobro()
         {
+            if (PagoEfectoLiquidado)
+            {
+                return !EstaOcupado && EfectoLiquidadoSeleccionado is not null && TotalCobrado > 0 && ClienteSeleccionado is not null;
+            }
             return !EstaOcupado && (ImporteDeudasSeleccionadas > 0 || TotalCobrado != 0 || ReservaEventoSeleccionada is not null) && ClienteSeleccionado is not null;
         }
 
@@ -801,7 +811,11 @@ namespace Nesto.Modulos.Cajas.ViewModels
             try
             {
                 EstaOcupado = true;
-                if (ReservaEventoSeleccionada is not null)
+                if (PagoEfectoLiquidado)
+                {
+                    await ContabilizarEfectoLiquidado(); // Carlos 11/12/26: por la API, que decide qué hacer
+                }
+                else if (ReservaEventoSeleccionada is not null)
                 {
                     await CobrarReservaEvento(); // 19/11/26: la señal de un evento, por la API
                 }
@@ -1330,7 +1344,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private void OnSeleccionarDeudas(IList apuntes)
         {
             bool actualizarTotalCobrado = TotalCobrado == ImporteDeudasSeleccionadas;
-            var selectedItems = apuntes.OfType<ExtractoClienteDTO>();
+            // Carlos 11/12/26: un cobro reservado a un recibo girado no se liquida aquí (se libera en «Cobros reservados»)
+            var selectedItems = apuntes.OfType<ExtractoClienteDTO>().Where(a => !a.EstaReservado).ToList();
             DeudasSeleccionadas = selectedItems;
             ImporteDeudasSeleccionadas = selectedItems
                 .Select(s => s.ImportePendiente)
@@ -1432,6 +1447,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
             ListaDeudas = [.. (await _clientesService.LeerDeudas(ClienteSeleccionado)).OrderBy(e => e.Id)];
             AplicarPreseleccion(); // Nesto#645
             await CargarReservasEvento(); // 19/11/26
+            if (PagoEfectoLiquidado)
+            {
+                await CargarEfectosLiquidados(); // Carlos 11/12/26: otro cliente o tras contabilizar
+            }
         }
         private async Task CalcularSaldoCuentaOrigen()
         {

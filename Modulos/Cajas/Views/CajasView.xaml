@@ -177,5 +177,36 @@
                 </Grid>
             </xctk:BusyIndicator>
         </TabItem>
+        <!-- Carlos 11/12/26: los cobros reservados a un recibo girado que se espera devuelto («Pago de un efecto liquidado»), para
+             Administración, Dirección e Informática. Se leen la primera vez que se abre la pestaña. -->
+        <TabItem Header="Cobros reservados" IsSelected="{Binding MostrandoCobrosReservados, Mode=OneWayToSource}"
+                 Visibility="{Binding MostrarCobrosReservados, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <DockPanel Background="White" Margin="4">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <TextBlock Text="Estado:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox ItemsSource="{Binding EstadosCobrosReservados}" SelectedItem="{Binding EstadoCobrosReservados}" MinWidth="120" VerticalAlignment="Center"
+                              ToolTip="En blanco: los que la API da por defecto"/>
+                    <Button Content="Actualizar" Command="{Binding ActualizarCobrosReservadosCommand}" Padding="8,1" Margin="8,0,0,0"/>
+                    <Button Content="Liberar…" Command="{Binding LiberarCobroReservadoCommand}" Padding="8,1" Margin="8,0,0,0"
+                            ToolTip="Primero se ve lo que hará la API y se pide confirmación"/>
+                    <TextBlock Text="{Binding TextoCobrosReservados}" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#B71C1C" TextWrapping="Wrap"/>
+                </DockPanel>
+                <DataGrid ItemsSource="{Binding ListaCobrosReservados}" SelectedItem="{Binding CobroReservadoSeleccionado, Mode=TwoWay}"
+                          SelectionMode="Single" IsReadOnly="True" AutoGenerateColumns="False" Background="White">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}"/>
+                        <DataGridTextColumn Header="Recibo" Binding="{Binding DocumentoEfecto}"/>
+                        <DataGridTextColumn Header="Cobrado" Binding="{Binding ImporteCobro, StringFormat=c}"/>
+                        <DataGridTextColumn Header="Efecto" Binding="{Binding ImporteEfecto, StringFormat=c}"/>
+                        <DataGridTextColumn Header="Gastos" Binding="{Binding ImporteGastos, StringFormat=c}"/>
+                        <DataGridTextColumn Header="Fecha cobro" Binding="{Binding FechaCobro, StringFormat=d}"/>
+                        <DataGridTextColumn Header="Fecha giro" Binding="{Binding FechaGiro, StringFormat=d}"/>
+                        <DataGridTextColumn Header="Avisar el" Binding="{Binding FechaLimiteAviso, StringFormat=d}"/>
+                        <DataGridTextColumn Header="Estado" Binding="{Binding Estado}"/>
+                        <DataGridTextColumn Header="Detalle" Binding="{Binding Detalle}" Width="*"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </TabItem>
     </TabControl>
 </UserControl>
