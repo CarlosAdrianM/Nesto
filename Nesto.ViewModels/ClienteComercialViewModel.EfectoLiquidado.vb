@@ -171,7 +171,7 @@ Partial Public Class ClienteComercialViewModel
     ''' importe del cuadro y «EfectoLiquidado»; sin «Efectos» ni «ExtractoClienteId». Con el concepto vacío o el genérico, la API pone
     ''' «Pago recibo NV…/1».
     ''' </summary>
-    Friend Function SolicitudEnlaceEfectoLiquidado() As Object
+    Friend Function SolicitudEnlaceEfectoLiquidado(Optional confirmar As Boolean = False) As Object
         Dim efecto = EfectoLiquidadoEnlaceSeleccionado
         Dim descripcion As String = If(String.IsNullOrWhiteSpace(AsuntoReclamarDeuda), Nothing, AsuntoReclamarDeuda.Trim())
         Return New With {
@@ -182,7 +182,8 @@ Partial Public Class ClienteComercialViewModel
             .Descripcion = descripcion,
             .Correo = If(String.IsNullOrWhiteSpace(CorreoReclamarDeuda), Nothing, CorreoReclamarDeuda),
             .Movil = MovilReclamarDeuda,
-            .EfectoLiquidado = efecto.Id
+            .EfectoLiquidado = efecto.Id,
+            .Confirmar = confirmar
         }
     End Function
 
@@ -198,26 +199,41 @@ Partial Public Class ClienteComercialViewModel
         End If
         Dim errorApi As CajasServicios.CobrosApiException = Nothing
         Dim errorTecnico As Exception = Nothing
-        Try
-            Using client As HttpClient = _clienteApiFactory.Crear()
-                If Not Await servicioAutenticacion.ConfigurarAutorizacion(client) Then
-                    Throw New UnauthorizedAccessException("No se pudo configurar la autorización")
-                End If
-                Dim content As New StringContent(JsonConvert.SerializeObject(SolicitudEnlaceEfectoLiquidado()), Encoding.UTF8, "application/json")
-                Dim response = Await client.PostAsync("Pagos", content)
-                Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
-                If response.IsSuccessStatusCode Then
-                    Dim resultado = JsonConvert.DeserializeObject(Of Dictionary(Of String, Object))(cuerpo)
-                    If resultado IsNot Nothing AndAlso resultado.ContainsKey("UrlPaginaPago") Then
-                        EnlaceReclamarDeuda = resultado("UrlPaginaPago")?.ToString()
+        Dim confirmar As Boolean = False
+        Do
+            errorApi = Nothing
+            errorTecnico = Nothing
+            Try
+                Using client As HttpClient = _clienteApiFactory.Crear()
+                    If Not Await servicioAutenticacion.ConfigurarAutorizacion(client) Then
+                        Throw New UnauthorizedAccessException("No se pudo configurar la autorización")
                     End If
-                Else
-                    errorApi = CajasServicios.CobrosApiException.DesdeRespuesta(CInt(response.StatusCode), cuerpo, "No se ha podido crear el enlace de pago")
+                    Dim content As New StringContent(JsonConvert.SerializeObject(SolicitudEnlaceEfectoLiquidado(confirmar)), Encoding.UTF8, "application/json")
+                    Dim response = Await client.PostAsync("Pagos", content)
+                    Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
+                    If response.IsSuccessStatusCode Then
+                        Dim resultado = JsonConvert.DeserializeObject(Of Dictionary(Of String, Object))(cuerpo)
+                        If resultado IsNot Nothing AndAlso resultado.ContainsKey("UrlPaginaPago") Then
+                            EnlaceReclamarDeuda = resultado("UrlPaginaPago")?.ToString()
+                        End If
+                    Else
+                        errorApi = CajasServicios.CobrosApiException.DesdeRespuesta(CInt(response.StatusCode), cuerpo, "No se ha podido crear el enlace de pago")
+                    End If
+                End Using
+            Catch ex As Exception
+                errorTecnico = ex
+            End Try
+            ' Carlos 11/12/26: 409 COBRO_IMPORTE_NO_CUADRA con puedeConfirmar (importe por encima del recibo más los gastos previstos):
+            ' se pregunta con las cifras y, si acepta, se repite con «Confirmar» = true. Por debajo del recibo no es pregunta: su mensaje.
+            If errorApi IsNot Nothing AndAlso errorApi.EsPregunta AndAlso Not confirmar Then
+                If Not dialogService.ShowConfirmationAnswer(TITULO_EFECTO_LIQUIDADO_ENLACE, CajasModelos.TextosEfectoLiquidado.PreguntaImporteEnlace(errorApi)) Then
+                    Return
                 End If
-            End Using
-        Catch ex As Exception
-            errorTecnico = ex
-        End Try
+                confirmar = True
+                Continue Do
+            End If
+            Exit Do
+        Loop
 
         If errorApi IsNot Nothing Then
             ' 400/404/409/503 de la API: su mensaje, sin ELMAH (no es un error de la aplicación)

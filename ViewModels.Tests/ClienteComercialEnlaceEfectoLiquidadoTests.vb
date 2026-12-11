@@ -141,6 +141,74 @@ Public Class ClienteComercialEnlaceEfectoLiquidadoTests
         A.CallTo(Function() _errores.RegistrarErrorAsync(A(Of Exception).Ignored, A(Of String).Ignored)).MustNotHaveHappened()
     End Function
 
+    Private Const CONFLICTO_IMPORTE As String = "{""error"":{""code"":""COBRO_IMPORTE_NO_CUADRA"",""message"":""El importe supera al recibo más los gastos previstos."",""details"":{""puedeConfirmar"":true,""importeRecibo"":121.41,""gastosPrevistos"":3.00,""importe"":130.00,""maximo"":124.41}}}"
+
+    <TestMethod()>
+    Public Async Function Reclamar_ImporteDeMas_PreguntaConLasCifras_YSiAceptaRepiteConConfirmar() As Task
+        Await ConElRecibo()
+        _vm.ImporteReclamarDeuda = 130D
+        Dim llamadas As Integer = 0
+        _manejador.RespuestaPago = Function()
+                                       llamadas += 1
+                                       If llamadas = 1 Then
+                                           Return New HttpResponseMessage(HttpStatusCode.Conflict) With {.Content = New StringContent(CONFLICTO_IMPORTE)}
+                                       End If
+                                       Return New HttpResponseMessage(HttpStatusCode.OK) With {
+                                           .Content = New StringContent("{""UrlPaginaPago"":""https://pago.nuevavision.es/efecto""}")}
+                                   End Function
+        Dim pregunta As String = Nothing
+        A.CallTo(Function() _dialogos.ShowConfirmationAnswer(A(Of String).Ignored, A(Of String).Ignored)).
+            ReturnsLazily(Function(titulo As String, texto As String)
+                              pregunta = texto
+                              Return True
+                          End Function)
+
+        Await _vm.ReclamarDeudaAsync()
+
+        StringAssert.Contains(pregunta, "130,00")
+        StringAssert.Contains(pregunta, "121,41")
+        StringAssert.Contains(pregunta, "3,00")
+        StringAssert.Contains(pregunta, "124,41")
+        StringAssert.Contains(pregunta, "¿Crear el enlace igualmente?")
+        Assert.AreEqual(2, _manejador.Cuerpos.Count)
+        Assert.IsFalse(CBool(JObject.Parse(_manejador.Cuerpos(0))("Confirmar")), "La primera vez sin confirmar")
+        Dim segundo = JObject.Parse(_manejador.Cuerpos(1))
+        Assert.IsTrue(CBool(segundo("Confirmar")))
+        Assert.AreEqual(130D, CDec(segundo("Importe")))
+        Assert.AreEqual(7001, CInt(segundo("EfectoLiquidado")))
+        Assert.AreEqual("https://pago.nuevavision.es/efecto", _vm.EnlaceReclamarDeuda)
+        A.CallTo(Sub() _dialogos.ShowError(A(Of String).Ignored)).MustNotHaveHappened()
+    End Function
+
+    <TestMethod()>
+    Public Async Function Reclamar_ImporteDeMas_SiNoAcepta_NoSeCreaNada() As Task
+        Await ConElRecibo()
+        _vm.ImporteReclamarDeuda = 130D
+        _manejador.RespuestaPago = Function() New HttpResponseMessage(HttpStatusCode.Conflict) With {.Content = New StringContent(CONFLICTO_IMPORTE)}
+        A.CallTo(Function() _dialogos.ShowConfirmationAnswer(A(Of String).Ignored, A(Of String).Ignored)).Returns(False)
+
+        Await _vm.ReclamarDeudaAsync()
+
+        Assert.AreEqual(1, _manejador.Cuerpos.Count)
+        Assert.IsNull(_vm.EnlaceReclamarDeuda)
+        A.CallTo(Sub() _dialogos.ShowError(A(Of String).Ignored)).MustNotHaveHappened()
+    End Function
+
+    <TestMethod()>
+    Public Async Function Reclamar_ImporteDeMenos_NoEsPregunta_SoloElMensaje() As Task
+        Await ConElRecibo()
+        _vm.ImporteReclamarDeuda = 100D
+        _manejador.RespuestaPago = Function() New HttpResponseMessage(HttpStatusCode.Conflict) With {
+            .Content = New StringContent("{""error"":{""code"":""COBRO_IMPORTE_NO_CUADRA"",""message"":""El importe es menor que el recibo NV2619417/1 (121,41 €)."",""details"":{""puedeConfirmar"":false}}}")
+        }
+
+        Await _vm.ReclamarDeudaAsync()
+
+        A.CallTo(Function() _dialogos.ShowConfirmationAnswer(A(Of String).Ignored, A(Of String).Ignored)).MustNotHaveHappened()
+        A.CallTo(Sub() _dialogos.ShowError("El importe es menor que el recibo NV2619417/1 (121,41 €).")).MustHaveHappenedOnceExactly()
+        Assert.AreEqual(1, _manejador.Cuerpos.Count)
+    End Function
+
     <TestMethod()>
     Public Async Function Reclamar_400_ElMensajeDeLaApiTalCual() As Task
         Await ConElRecibo()

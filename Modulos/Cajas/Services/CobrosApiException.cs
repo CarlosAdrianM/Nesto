@@ -40,6 +40,23 @@ namespace Nesto.Modulos.Cajas.Services
         /// </summary>
         public bool EsPregunta => Estado == 409 && PuedeConfirmar && (Codigo == COBRO_IMPORTE_NO_CUADRA || Codigo == COBRO_REPETIDO);
 
+        /// <summary>
+        /// Carlos 11/12/26: el desglose del 409 COBRO_IMPORTE_NO_CUADRA (<c>details.importeRecibo</c>, <c>gastosPrevistos</c>,
+        /// <c>importe</c> y <c>maximo</c>); null si no viene.
+        /// </summary>
+        public decimal? ImporteRecibo { get; private set; }
+        public decimal? GastosPrevistos { get; private set; }
+        /// <summary><c>details.importe</c>: el importe que se ha pedido cobrar.</summary>
+        public decimal? ImportePedido { get; private set; }
+        /// <summary><c>details.maximo</c>: el recibo más los gastos previstos.</summary>
+        public decimal? Maximo { get; private set; }
+
+        private static decimal? LeerDecimal(JObject detalles, string nombre)
+        {
+            JToken valor = detalles?.GetValue(nombre, StringComparison.OrdinalIgnoreCase);
+            return valor != null && (valor.Type == JTokenType.Float || valor.Type == JTokenType.Integer) ? valor.Value<decimal>() : (decimal?)null;
+        }
+
         /// <summary>La API no lo tiene (404: sin publicar o el efecto ya no existe) o le falta la tabla (503).</summary>
         public bool NoDisponible => Estado == 404 || Estado == 503;
 
@@ -53,6 +70,7 @@ namespace Nesto.Modulos.Cajas.Services
             string codigo = null;
             string mensaje = null;
             bool puedeConfirmar = false;
+            JObject detalles = null;
             try
             {
                 JObject json = string.IsNullOrWhiteSpace(cuerpo) ? null : JsonConvert.DeserializeObject<JObject>(cuerpo);
@@ -60,7 +78,8 @@ namespace Nesto.Modulos.Cajas.Services
                 {
                     codigo = error["code"]?.ToString();
                     mensaje = error["message"]?.ToString();
-                    JToken confirmar = (error["details"] as JObject)?.GetValue("puedeConfirmar", StringComparison.OrdinalIgnoreCase);
+                    detalles = error.GetValue("details", StringComparison.OrdinalIgnoreCase) as JObject;
+                    JToken confirmar = detalles?.GetValue("puedeConfirmar", StringComparison.OrdinalIgnoreCase);
                     puedeConfirmar = confirmar?.Type == JTokenType.Boolean && confirmar.Value<bool>();
                 }
             }
@@ -76,7 +95,13 @@ namespace Nesto.Modulos.Cajas.Services
             {
                 mensaje = $"{contexto} (error {estado}).";
             }
-            return new CobrosApiException(estado, codigo, mensaje.Trim(), puedeConfirmar);
+            return new CobrosApiException(estado, codigo, mensaje.Trim(), puedeConfirmar)
+            {
+                ImporteRecibo = LeerDecimal(detalles, "importeRecibo"),
+                GastosPrevistos = LeerDecimal(detalles, "gastosPrevistos"),
+                ImportePedido = LeerDecimal(detalles, "importe"),
+                Maximo = LeerDecimal(detalles, "maximo")
+            };
         }
     }
 }

@@ -258,6 +258,31 @@ namespace Nesto.Modulos.Cajas.Models
         }
 
         /// <summary>
+        /// Carlos 11/12/26: la pregunta del 409 confirmable al crear el enlace de pago de un efecto liquidado (COBRO_IMPORTE_NO_CUADRA por
+        /// encima del recibo más los gastos previstos), con las cifras del desglose de la API; sin ellas, el mensaje de la API.
+        /// </summary>
+        public static string PreguntaImporteEnlace(Services.CobrosApiException ex)
+        {
+            if (ex is null)
+            {
+                return string.Empty;
+            }
+            string texto;
+            if (ex.ImportePedido.HasValue && ex.ImporteRecibo.HasValue)
+            {
+                decimal gastos = ex.GastosPrevistos ?? 0;
+                decimal maximo = ex.Maximo ?? ex.ImporteRecibo.Value + gastos;
+                texto = $"El importe {Euros(ex.ImportePedido.Value)} supera al recibo ({Euros(ex.ImporteRecibo.Value)}) más los gastos previstos " +
+                    $"({Euros(gastos)}), que suman {Euros(maximo)}.";
+            }
+            else
+            {
+                texto = ex.Message;
+            }
+            return texto + Environment.NewLine + Environment.NewLine + "¿Crear el enlace igualmente?";
+        }
+
+        /// <summary>
         /// El mensaje de un error al crear el enlace de pago de un efecto liquidado: el de la API y, si el recibo ya se ha devuelto, qué
         /// hacer (el enlace tiene que ser del impagado).
         /// </summary>

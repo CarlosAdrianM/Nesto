@@ -649,7 +649,10 @@ WPF control for customer selection with:
   todos: la rejilla cambia a los efectos liquidados (la misma GET que Cajas, `ClientesService.UrlEfectosLiquidados`), selección única,
   importe propuesto = Importe + GastosPrevistos (editable) y «Reclamar Deuda» hace `POST api/Pagos` con `EfectoLiquidado` = Id (la
   empresa y el contacto del recibo; sin `Efectos` ni `ExtractoClienteId`; concepto vacío o genérico → lo pone la API). SIEMPRE por
-  NestoPago (nuestra página: el cobro lo apunta la API al pagarse el PagoTPV; Paygold no pasa por ahí). 400/409 su mensaje
+  NestoPago (nuestra página: el cobro lo apunta la API al pagarse el PagoTPV; Paygold no pasa por ahí). Importe por encima del recibo
+  más los gastos previstos (11/12/26): 409 `COBRO_IMPORTE_NO_CUADRA` con `puedeConfirmar` y el desglose (`CobrosApiException.ImporteRecibo`,
+  `GastosPrevistos`, `ImportePedido`, `Maximo`) → pregunta con las cifras (`TextosEfectoLiquidado.PreguntaImporteEnlace`) y, si acepta, el
+  mismo POST con `Confirmar` = true; si no, nada. Por debajo del recibo no es confirmable: su mensaje. Resto de 400/409 su mensaje
   (`EFECTO_YA_DEVUELTO` + «marque el impagado»), 503/404 mensaje claro y se apaga; al cambiar de cliente se apaga. Apagada, como
   siempre. El enlace de pago del pedido (detalle, plantilla y pestaña «Pedidos» de la ficha) NO lo tiene: paga un pedido, no efectos.
 - Tests: CajasTests `CajasEfectoLiquidadoTests`; ViewModels.Tests `ClienteComercialEnlaceEfectoLiquidadoTests`.
