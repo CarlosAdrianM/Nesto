@@ -317,7 +317,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
         private bool _cobrosReservadosLeidos;
 
-        public IReadOnlyList<string> EstadosCobrosReservados { get; } = ["", "Reservado", "Liberado", "Devuelto", "Vencido"];
+        public IReadOnlyList<string> EstadosCobrosReservados { get; } = ["", "Reservado", "Avisado", "Liquidado", "LiquidadoEnParte", "Liberado"];
 
         private string _estadoCobrosReservados = string.Empty;
         /// <summary>Filtro por estado (vacío: lo que la API dé por defecto).</summary>
