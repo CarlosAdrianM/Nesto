@@ -87,8 +87,21 @@ namespace Nesto.Modulos.Cajas.ViewModels
             ActualizarCommand = new AsyncRelayCommand(() => CargarAsync(Semana), () => !EstaOcupado);
         }
 
-        /// <summary>El día de hoy (sustituible en los tests).</summary>
-        internal Func<DateTime> Hoy { get; set; } = () => DateTime.Today;
+        private Func<DateTime> _hoy = () => DateTime.Today;
+        /// <summary>
+        /// El día de hoy (sustituible en los tests). Al cambiarlo se recalcula la semana por defecto: el constructor la calcula con el
+        /// reloj de verdad antes de que el inicializador de objeto ponga el de mentira, y un test que no llega a leer el tablero (un error
+        /// de la API) se quedaba con la semana de hoy y no con la de su «hoy».
+        /// </summary>
+        internal Func<DateTime> Hoy
+        {
+            get => _hoy;
+            set
+            {
+                _hoy = value ?? (() => DateTime.Today);
+                Semana = ReglasTableroKpi.SemanaPorDefecto(_hoy());
+            }
+        }
 
         public string Titulo { get; }
 
