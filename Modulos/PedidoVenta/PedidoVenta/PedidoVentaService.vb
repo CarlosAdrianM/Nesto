@@ -205,6 +205,7 @@ Public Class PedidoVentaService
             End If
             pedido.tieneFechasFuturas = Nothing ' Nesto#588: el de antes ya no vale; lo dice la respuesta
             pedido.GuardadoEnServidor = Nothing
+            pedido.PedidoBorradoEnServidor = False ' NestoAPI#538: lo dice la respuesta
             Dim content As HttpContent = New StringContent(JsonConvert.SerializeObject(pedido), Encoding.UTF8, "application/json")
 
             Try
@@ -217,6 +218,7 @@ Public Class PedidoVentaService
                     If Not String.IsNullOrWhiteSpace(respuesta) Then
                         Try
                             Dim avisos = JsonConvert.DeserializeObject(Of RespuestaModificacionPedidoModel)(respuesta)
+                            pedido.PedidoBorradoEnServidor = If(avisos?.PedidoBorrado, False) ' NestoAPI#538
                             pedido.tieneFechasFuturas = avisos?.tieneFechasFuturas ' Nesto#588
                             If Not String.IsNullOrWhiteSpace(avisos?.Version) Then
                                 pedido.Version = avisos.Version ' Nesto#642: para seguir guardando sin recargar
@@ -246,6 +248,8 @@ Public Class PedidoVentaService
                 Throw ' NestoAPI#712: el ViewModel pregunta si la fecha es correcta y reintenta
             Catch ex As InscripcionesEventoAnularException
                 Throw ' Nesto#567 (NestoAPI#732): el ViewModel pregunta si anula las inscripciones y reintenta
+            Catch ex As PedidoSinLineasException
+                Throw ' NestoAPI#538: el ViewModel pregunta si lo borra y reintenta (o enseña el mensaje de la API tal cual)
             Catch ex As FechaEntregaAgenciaRechazadaException
                 Throw ' Nesto#629: el mensaje de la API ya dice que no se ha guardado el pedido
             Catch ex As PedidoYaEnAgenciaException
@@ -621,6 +625,9 @@ Public Class PedidoVentaService
         ElseIf errorCode = InscripcionesEventoAnularException.CODIGO_ERROR Then
             ' Nesto#567 (NestoAPI#732): el pedido justifica inscripciones gratuitas por compra; se pregunta y se repite confirmando.
             Return InscripcionesEventoAnularException.DesdeRespuesta(detallesError, contenido)
+        ElseIf errorCode = PedidoSinLineasException.CODIGO_ERROR OrElse errorCode = PedidoSinLineasException.CODIGO_NO_SE_PUEDE_BORRAR Then
+            ' NestoAPI#538: el pedido se queda sin líneas; si se puede borrar se pregunta y se repite con SiQuedaSinLineas = "Borrar".
+            Return PedidoSinLineasException.DesdeRespuesta(detallesError, contenido)
         ElseIf errorCode = FechaEntregaAgenciaRechazadaException.CODIGO_RECHAZA OrElse errorCode = FechaEntregaAgenciaRechazadaException.CODIGO_NO_RESPONDE Then
             ' Nesto#629 (NestoAPI#722): la agencia rechaza la fecha nueva o no contesta; el pedido no se ha guardado.
             Return FechaEntregaAgenciaRechazadaException.DesdeRespuesta(detallesError, contenido)

@@ -128,6 +128,16 @@ Public Class PedidoVentaDTO
     ''' </summary>
     Public Property ConfirmarAnularInscripcionesEventos As Boolean?
     ''' <summary>
+    ''' NestoAPI#538: qué hacer si el PUT deja el pedido sin ninguna línea. Nothing = la API contesta 409 PEDIDO_SIN_LINEAS sin guardar
+    ''' nada; «Borrar» (<see cref="PedidoSinLineasException.BORRAR"/>) = el usuario ha dicho que sí y la API lo borra. Lo pone
+    ''' <see cref="PedidoSinLineasException.GuardarPreguntando"/>; solo viaja si tiene valor; no cuenta como cambio sin guardar.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property SiQuedaSinLineas As String
+    ''' <summary>NestoAPI#538: el último PUT ha borrado el pedido (PedidoBorrado = true en la respuesta). Lo pone el servicio; no viaja.</summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property PedidoBorradoEnServidor As Boolean
+    ''' <summary>
     ''' Caso 931007: qué hacer con lo que se añade a un pedido EN PREPARACIÓN que sale hoy («PedidoNuevo» o «PedirAlmacen»). Nothing =
     ''' la API, si hace falta elegir, contesta 409 PEDIDO_EN_PREPARACION sin guardar nada y se pregunta (<see cref="AmpliacionEnPreparacionPreguntando"/>).
     ''' Solo viaja si tiene valor; no cuenta como cambio sin guardar (no está en Equals).

@@ -74,4 +74,22 @@ Partial Public Class DetallePedidoViewModel
         messenger.Send(New PedidoBorradoMensaje(empresa, numero))
     End Function
 
+    ''' <summary>
+    ''' NestoAPI#538: al modificar, el pedido se quedaba sin líneas, el usuario ha dicho que se borre y la API lo ha borrado
+    ''' (PedidoBorrado = true). Lo mismo que al terminar el borrado normal: se dice y se avisa a las listas, que lo quitan y cierran o
+    ''' cambian el detalle. Lo de la pantalla se da por guardado para que no se pregunte por «cambios sin guardar» de un pedido que ya
+    ''' no existe.
+    ''' </summary>
+    Friend Sub TrasBorrarPedidoSinLineas()
+        If pedido Is Nothing Then
+            Return
+        End If
+        Dim empresa As String = pedido.empresa?.Trim()
+        Dim numero As Integer = pedido.numero
+        pedido.Model.PedidoBorradoEnServidor = False
+        MarcarComoGuardado()
+        dialogService.ShowNotification(TITULO_BORRAR_PEDIDO, $"Se ha borrado el pedido {numero}: se había quedado sin líneas.")
+        messenger.Send(New PedidoBorradoMensaje(empresa, numero))
+    End Sub
+
 End Class

@@ -112,8 +112,8 @@ Public Class GuardadoCanceladoPorInscripcionesEventoException
 End Class
 
 ''' <summary>
-''' Nesto#567 (NestoAPI#712 y #732): los dos avisos con confirmación al guardar un pedido (fecha de entrega lejana e
-''' inscripciones a eventos que justifica). Cada guardado nuevo vuelve a preguntar.
+''' Nesto#567 (NestoAPI#712 y #732): los avisos con confirmación al guardar un pedido (fecha de entrega lejana,
+''' inscripciones a eventos que justifica y, NestoAPI#538, el pedido que se queda sin líneas). Cada guardado nuevo vuelve a preguntar.
 ''' </summary>
 Public Module GuardadoPedidoConAvisos
     ''' <param name="elegirAmpliacion">Caso 931007: qué hacer si se añade algo a un pedido en preparación (Nothing = no se pregunta).</param>
@@ -121,9 +121,11 @@ Public Module GuardadoPedidoConAvisos
                                                   preguntar As Func(Of String, String, Task(Of Boolean)),
                                                   Optional elegirAmpliacion As Func(Of PedidoEnPreparacionException, String) = Nothing) As Task(Of T)
         pedido.ConfirmarAnularInscripcionesEventos = False
+        pedido.SiQuedaSinLineas = Nothing ' NestoAPI#538: cada guardado nuevo vuelve a preguntar si se borra
         Return Await AmpliacionEnPreparacionPreguntando.GuardarPreguntando(pedido,
             Function() FechaEntregaLejanaException.GuardarPreguntando(pedido,
-                Function() InscripcionesEventoAnularException.GuardarPreguntando(pedido, guardar, preguntar), preguntar),
+                Function() InscripcionesEventoAnularException.GuardarPreguntando(pedido,
+                    Function() PedidoSinLineasException.GuardarPreguntando(pedido, guardar, preguntar), preguntar), preguntar),
             elegirAmpliacion)
     End Function
 End Module

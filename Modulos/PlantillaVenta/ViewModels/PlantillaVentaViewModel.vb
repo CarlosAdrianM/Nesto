@@ -5529,6 +5529,12 @@ Public Class PlantillaVentaViewModel
                     avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido, Function() servicioPedidosVenta.modificarPedido(pedido), AddressOf PreguntarFechaEntregaLejana,
                                                                                           AddressOf ElegirAmpliacionEnPreparacion)
                 End If
+                ' NestoAPI#538: se quedaba sin líneas y ha dicho que se borre: la API lo ha borrado. Como el borrado del detalle: se dice,
+                ' se avisa a las listas y se cierra la plantilla (no hay pedido que abrir ni que cobrar).
+                If pedido.PedidoBorradoEnServidor Then
+                    TrasBorrarPedidoSinLineas(pedido.empresa, NumeroPedidoEnEdicion.Value)
+                    Return
+                End If
                 ' Nesto#567 (NestoAPI#732): si ha dicho que sí a anular inscripciones, la API lo confirma en los avisos.
                 For Each aviso In If(avisosModificacion, New List(Of AvisoPedidoModel)).Where(Function(a) a?.Tipo = AvisoPedidoModel.TIPO_INSCRIPCIONES_EVENTO_ANULADAS)
                     dialogService.ShowNotification("Inscripciones anuladas", aviso.Mensaje)
@@ -5744,6 +5750,11 @@ Public Class PlantillaVentaViewModel
             End If
         Catch ex As GuardadoCanceladoPorFechaEntregaException
             ' NestoAPI#712: ha dicho que la fecha de entrega no es correcta; se queda en la plantilla para corregirla
+            ' (y NestoAPI#538: ha dicho que no borre el pedido que se queda sin líneas; la plantilla sigue como estaba)
+        Catch ex As PedidoSinLineasException
+            ' NestoAPI#538: se queda sin líneas y no se puede borrar (o la API no ha podido): su mensaje tal cual. No se ha guardado
+            ' nada y no es un error de red: sin borrador automático.
+            dialogService.ShowError(ex.Message)
         Catch ex As ModoServicioNoPermitidoException
             ' NestoAPI#518: el stock cambió y el modo ya no vale; se enseña el mensaje y se preselecciona el que sí.
             dialogService.ShowError(ex.Message)
@@ -5774,6 +5785,18 @@ Public Class PlantillaVentaViewModel
             End If
         End If
     End Function
+
+    ''' <summary>
+    ''' NestoAPI#538: la API ha borrado el pedido que se modificaba con la plantilla porque se quedaba sin líneas. Lo mismo que el
+    ''' borrado del detalle del pedido: se dice, se avisa a las listas (lo quitan y cierran su detalle) y se cierra la plantilla.
+    ''' </summary>
+    Friend Sub TrasBorrarPedidoSinLineas(empresa As String, numero As Integer)
+        NumeroPedidoEnEdicion = Nothing
+        NotificarAvisoAdelantarFecha() ' caso 931892: ya no se modifica ningún pedido
+        dialogService.ShowNotification(PedidoSinLineasException.TITULO, $"Se ha borrado el pedido {numero}: se había quedado sin líneas.")
+        messenger.Send(New PedidoBorradoMensaje(empresa?.Trim(), numero))
+        navegacion.CerrarVistaActiva("MainRegion")
+    End Sub
 
     ''' <summary>Nesto#612: por qué no se ha grabado todavía cuando la casilla del cheque cambia sola al grabar.</summary>
     Private Function TextoCambioChequeAlGrabar() As String

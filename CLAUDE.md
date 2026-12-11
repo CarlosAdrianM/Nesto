@@ -603,6 +603,21 @@ WPF control for customer selection with:
   Sin factura, dudosa o con la API caída: excepción con el mensaje de usted (la enseña `OnContabilizarApunte`) y nada contabilizado.
 - Tests: CajasTests `ReglaPagoMetaTests` (también orden de reglas y regresión de `ReglaPaypal`/`ReglaPagoProveedor`).
 
+### Pedido que se queda sin líneas al modificarlo (gemela de NestoAPI#538, Carlos 11/12/26)
+- Contrato: el PUT api/PedidosVenta que deja el pedido sin ninguna línea (sin contar portes ni comisión de reembolso automáticos) da 409
+  `PEDIDO_SIN_LINEAS` con `error.details = { puedeBorrarse, motivo }` y no guarda nada; repetido con `SiQuedaSinLineas = "Borrar"` la API lo
+  borra por el camino del borrado normal y contesta con `PedidoBorrado = true` (o 409 `PEDIDO_NO_SE_PUEDE_BORRAR`).
+- `PedidoSinLineasException` (Nesto.Models, mismo patrón que `InscripcionesEventoAnularException`; los dos códigos llegan como ella, el de
+  no se puede borrar con `PuedeBorrarse` = false) y su `GuardarPreguntando`, el eslabón más interior de `GuardadoPedidoConAvisos` (que vacía
+  `SiQuedaSinLineas` al empezar cada guardado: tras el Sí, un 409 de inscripciones no vuelve a preguntar por el borrado). Pregunta
+  «El pedido se queda sin líneas. ¿Quiere borrarlo?»; No → `GuardadoCanceladoPorPedidoSinLineasException` (hereda de la de fecha de
+  entrega: se sigue editando sin más mensajes). Sin `puedeBorrarse`, el mensaje de la API (con el motivo debajo si no lo lleva).
+- `PedidoVentaDTO.SiQuedaSinLineas` (solo viaja con valor) y `PedidoBorradoEnServidor` (JsonIgnore, lo pone `modificarPedido` con
+  `RespuestaModificacionPedidoModel.PedidoBorrado`). Detalle (`ModificarPedidoAsync` y el guardado antes de albarán/factura):
+  `TrasBorrarPedidoSinLineas` = lo del borrado normal (aviso y `PedidoBorradoMensaje`: la lista lo quita y cierra o cambia el detalle).
+  Plantilla al modificar: aviso, `PedidoBorradoMensaje`, `NumeroPedidoEnEdicion` = Nothing y se cierra sin abrir el pedido.
+- Tests: PedidoVentaTests `PedidoSinLineasDetalleTests`, PlantillaVentaTests `PedidoSinLineasPlantillaTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

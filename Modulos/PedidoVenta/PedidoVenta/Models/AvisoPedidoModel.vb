@@ -14,6 +14,8 @@ Public Class RespuestaModificacionPedidoModel
     Public Property Pedido As Nesto.Models.PedidoVentaDTO
     ''' <summary>Carlos 04/12/26: el último cambio con nombre del pedido tal como ha quedado (Nothing = la API no lo manda).</summary>
     Public Property UltimaModificacion As Date?
+    ''' <summary>NestoAPI#538: con SiQuedaSinLineas = "Borrar", la API ha borrado el pedido (Nothing = la API no lo manda).</summary>
+    Public Property PedidoBorrado As Boolean?
 End Class
 
 ''' <summary>Nesto#642 (NestoAPI#873): GET api/PedidosVenta/{empresa}/{numero}/Version: la versión de ahora y quién lo tocó el último.</summary>

@@ -2756,6 +2756,7 @@ Public Class DetallePedidoViewModel
         pedido.Model.ConfirmarFechaEntregaLejana = False ' NestoAPI#712: cada guardado vuelve a preguntar si hace falta
         Dim rechazoPedidoCambiado As PedidoCambiadoException = Nothing ' Nesto#642
         Dim falloTrasCrear As Exception = Nothing ' novedad 1453
+        Dim pedidoBorradoAlGuardar As Boolean = False ' NestoAPI#538
         EmpezarGuardadoPedido() ' Nesto#642
         Try
             textoBusyIndicator = "Guardando pedido..."
@@ -2787,6 +2788,10 @@ Public Class DetallePedidoViewModel
                 ' al guardar cambios pendientes antes de crear albarán/factura).
                 Dim avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana,
                                                                                            AddressOf ElegirAmpliacionEnPreparacion) ' NestoAPI#712, Nesto#567 y caso 931007
+                If pedido.Model.PedidoBorradoEnServidor Then
+                    pedidoBorradoAlGuardar = True ' NestoAPI#538: se ha quedado sin líneas y ha dicho que se borre
+                    Exit Try
+                End If
                 Await ProcesarAvisosModificacion(avisosModificacion)
                 pedidoNuevoAmpliacion = AmpliacionPedidoEnPreparacion.PedidoNuevo(avisosModificacion) ' caso 931007
                 mensajePedidoNuevoAmpliacion = avisosModificacion?.FirstOrDefault(Function(a) a?.Tipo = AmpliacionEnPreparacionPreguntando.TIPO_AVISO_PEDIDO_NUEVO)?.Mensaje
@@ -2832,6 +2837,11 @@ Public Class DetallePedidoViewModel
 
         If falloTrasCrear IsNot Nothing Then
             Await ReleerTrasFalloAlTerminarDeCrearAsync(falloTrasCrear) ' novedad 1453
+            Return False
+        End If
+
+        If pedidoBorradoAlGuardar Then
+            TrasBorrarPedidoSinLineas() ' NestoAPI#538: ya no hay pedido con el que seguir
             Return False
         End If
 
@@ -3304,6 +3314,7 @@ Public Class DetallePedidoViewModel
         Dim quitoDescuentoSoloEnStock As Boolean = False ' NestoAPI#889
         Dim adoptadoTrasGuardar As Boolean = False
         Dim falloTrasCrear As Exception = Nothing ' novedad 1453
+        Dim pedidoBorradoAlGuardar As Boolean = False ' NestoAPI#538
         Try
             Dim esPedidoNuevo As Boolean = pedido.numero = 0
             Dim crearModificarEx As Exception = Nothing
@@ -3397,12 +3408,18 @@ Public Class DetallePedidoViewModel
 
                     If confirmar Then
                         pedido.Model.CreadoSinPasarValidacion = True
-                        avisosModificacion = Await InscripcionesEventoAnularException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana) ' Nesto#567
+                        avisosModificacion = Await InscripcionesEventoAnularException.GuardarPreguntando(pedido.Model,
+                            Function() PedidoSinLineasException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana),
+                            AddressOf PreguntarFechaEntregaLejana) ' Nesto#567 y NestoAPI#538
                     Else
                         Throw crearModificarEx
                     End If
                 End If
 
+                If pedido.Model.PedidoBorradoEnServidor Then
+                    pedidoBorradoAlGuardar = True ' NestoAPI#538: se ha quedado sin líneas y ha dicho que se borre
+                    Exit Try
+                End If
                 dialogService.ShowNotification("Pedido Modificado", "Pedido " + pedido.numero.ToString + " modificado correctamente")
                 ' Carlos 04/12/25: Actualizar snapshot después de guardar (Issue #254)
                 _snapshotPedidoGuardado = pedido.Model.CrearSnapshot()
@@ -3442,6 +3459,10 @@ Public Class DetallePedidoViewModel
             End If
         Catch ex As ValidationException
             dialogService.ShowError("Error de validación:" + vbCrLf + ex.Message)
+        Catch ex As PedidoSinLineasException
+            ' NestoAPI#538: se queda sin líneas y no se puede borrar (o la API no ha podido borrarlo): su mensaje tal cual; no se ha
+            ' guardado nada y el pedido se queda en pantalla con lo tecleado.
+            dialogService.ShowError(ex.Message)
         Catch ex As PedidoAjenoException
             ' Permisos de los pedidos (02/12/26): 403 PEDIDO_AJENO (solo con el control encendido; en sombra no llega). Su mensaje de
             ' usted tal cual; no se ha guardado nada y el pedido se queda en pantalla con lo tecleado.
@@ -3463,6 +3484,11 @@ Public Class DetallePedidoViewModel
 
         If falloTrasCrear IsNot Nothing Then
             Await ReleerTrasFalloAlTerminarDeCrearAsync(falloTrasCrear) ' novedad 1453
+            Return
+        End If
+
+        If pedidoBorradoAlGuardar Then
+            TrasBorrarPedidoSinLineas() ' NestoAPI#538
             Return
         End If
 
