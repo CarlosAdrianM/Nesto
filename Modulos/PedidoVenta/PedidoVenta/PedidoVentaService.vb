@@ -1104,10 +1104,7 @@ Public Class PedidoVentaService
 
     Public Async Function LeerUltimasVentasProductoCliente(empresa As String, cliente As String, producto As String) As Task(Of List(Of UltimaVentaProductoCliente)) Implements IPedidoVentaService.LeerUltimasVentasProductoCliente
         Using client As HttpClient = _clienteApiFactory.Crear()
-            Dim url As String = "PlantillaVentas/UltimasVentasProductoCliente" +
-                "?empresa=" + Uri.EscapeDataString(If(empresa, String.Empty).Trim()) +
-                "&clienteUltimasVentas=" + Uri.EscapeDataString(If(cliente, String.Empty).Trim()) +
-                "&productoUltimasVentas=" + Uri.EscapeDataString(If(producto, String.Empty).Trim())
+            Dim url As String = ReglasUltimasVentasAbono.UrlUltimasVentas(empresa, cliente, producto)
             Dim response As HttpResponseMessage = Await client.GetAsync(url)
             Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
             If Not response.IsSuccessStatusCode Then

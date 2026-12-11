@@ -7,7 +7,9 @@ Imports CommunityToolkit.Mvvm.Input
 ''' con la pistola o elegido en el buscador). Debajo de la rejilla se enseñan las 5 últimas ventas y con «Usar» se copian las de
 ''' otra. Lo que el usuario cambie a mano después no se vuelve a pisar mientras no cambie de producto. Si el cliente nunca lo compró,
 ''' se dice y la línea se queda como hoy. Una sola llamada por producto y cliente (GET api/PlantillaVentas/UltimasVentasProductoCliente,
-''' el de la plantilla), guardada para el resto de la sesión del detalle. Con cantidades positivas nada cambia.
+''' el de la plantilla, con soloVentas=true y maximo=5), guardada para el resto de la sesión del detalle. Con cantidades positivas
+''' nada cambia. Cada cosa va a su sitio (precio, «Aplicar Dto.», descuento del producto y de línea) y, si con el descuento del
+''' cliente y el pronto pago de hoy el neto no fuera el de la venta, se ajusta el descuento de línea (ReglasUltimasVentasAbono).
 ''' </summary>
 Partial Public Class DetallePedidoViewModel
 
@@ -77,8 +79,17 @@ Partial Public Class DetallePedidoViewModel
             Return
         End If
         Dim linea As LineaPedidoVentaWrapper = lineaActual
-        ReglasUltimasVentasAbono.AplicarVenta(linea, fila.Venta, If(pedido?.DescuentoPP, 0D))
+        AplicarVentaAbono(linea, fila.Venta)
         PintarFilasUltimasVentasAbono(linea, ObtenerVentasGuardadas(linea.Producto))
+    End Sub
+
+    ''' <summary>
+    ''' Copia la venta a la línea con las condiciones de HOY del pedido (el descuento del cliente y el pronto pago, que no van en la
+    ''' línea): si con ellas el neto no fuera el de la venta, la regla ajusta el descuento de línea.
+    ''' </summary>
+    Private Sub AplicarVentaAbono(linea As LineaPedidoVentaWrapper, venta As UltimaVentaProductoCliente)
+        Dim descuentoCliente As Decimal = ReglasUltimasVentasAbono.DescuentoClienteDeHoy(linea, pedido?.Lineas)
+        ReglasUltimasVentasAbono.AplicarVenta(linea, venta, descuentoCliente, If(pedido?.DescuentoPP, 0D))
     End Sub
 
     ''' <summary>
@@ -92,6 +103,7 @@ Partial Public Class DetallePedidoViewModel
         If Not ReglasUltimasVentasAbono.EsLineaNuevaDeAbono(linea, cantidad) OrElse String.IsNullOrWhiteSpace(linea.Producto) Then
             linea.ProductoCondicionesAbono = Nothing
             linea.VentaAbonoAplicada = Nothing
+            linea.CondicionesAbonoAplicadas = Nothing
             If ReferenceEquals(linea, lineaActual) Then
                 Await ActualizarUltimasVentasAbonoAsync(linea, cantidad)
             End If
@@ -110,9 +122,10 @@ Partial Public Class DetallePedidoViewModel
         If ventas IsNot Nothing Then
             linea.ProductoCondicionesAbono = producto
             linea.VentaAbonoAplicada = Nothing
+            linea.CondicionesAbonoAplicadas = Nothing
             Dim ultima As UltimaVentaProductoCliente = ReglasUltimasVentasAbono.VentasParaAbonar(ventas).FirstOrDefault()
             If ultima IsNot Nothing Then
-                ReglasUltimasVentasAbono.AplicarVenta(linea, ultima, If(pedido?.DescuentoPP, 0D))
+                AplicarVentaAbono(linea, ultima)
             End If
         End If
         If ReferenceEquals(linea, lineaActual) Then
@@ -211,7 +224,7 @@ Partial Public Class DetallePedidoViewModel
             Return
         End If
         Dim filas As List(Of FilaUltimaVentaAbono) = paraAbonar.
-            Select(Function(v) New FilaUltimaVentaAbono(v, ReferenceEquals(v, linea?.VentaAbonoAplicada))).
+            Select(Function(v) New FilaUltimaVentaAbono(v, ReferenceEquals(v, linea?.VentaAbonoAplicada), linea?.CondicionesAbonoAplicadas)).
             ToList()
         MostrarPanelAbono(producto, ReglasUltimasVentasAbono.Titulo(producto), filas)
     End Sub

@@ -695,16 +695,22 @@ WPF control for customer selection with:
 - Detalle del pedido, pestaña «Líneas»: una línea NUEVA (id 0) de producto en negativo sin albarán copia el precio y el descuento de la última
   venta de ese producto a ese cliente (con albarán y cantidad positiva), en cualquier orden (producto y luego cantidad, o al revés; tecleado,
   pistola o buscador). Engancha en `CargarDatosProductoEnLinea` → `AplicarCondicionesAbonoAsync` (partial `DetallePedidoViewModel.UltimasVentasAbono.vb`).
-- Fuente: el endpoint de la plantilla, `GET api/PlantillaVentas/UltimasVentasProductoCliente` (`IPedidoVentaService.LeerUltimasVentasProductoCliente`,
-  modelo `UltimaVentaProductoCliente`): fecha de albarán, cantidad, precio (Bruto/Cantidad), descuentos (SumaDescuentos: todos juntos) y neto.
-  Por eso la línea va SIN «Aplicar Dto.», descuento del producto 0 y el total en «Descuento» (compensado con el PP del pedido de hoy:
-  `ReglasUltimasVentasAbono.DescuentoLineaEquivalente`, 4 decimales, nunca negativo). Una llamada por empresa+cliente+producto (tarea compartida
-  y guardada en el detalle; un fallo no se guarda).
+- Fuente: el endpoint de la plantilla, `GET api/PlantillaVentas/UltimasVentasProductoCliente?…&soloVentas=true&maximo=5`
+  (`ReglasUltimasVentasAbono.UrlUltimasVentas`, `IPedidoVentaService.LeerUltimasVentasProductoCliente`, modelo `UltimaVentaProductoCliente`).
+  Desde NestoAPI 1cbaa938 trae pedido, albarán, factura, `precio`, cada descuento y `aplicarDescuento`: la línea lleva cada cosa a su sitio
+  (precio, «Aplicar Dto.», descuento del producto y de línea; el del cliente y el PP NO se escriben: son de la ficha y de la cabecera).
+  `ReglasUltimasVentasAbono.CondicionesParaAbono` calcula el neto como el detalle (`LineaPedidoVentaDTO.SumaDescuentos`) con el descuento
+  del cliente de HOY (`DescuentoClienteDeHoy`: el de la línea guardada o el de la última línea de producto guardada del pedido; la API se lo
+  pone a la línea nueva al guardar desde DescuentosCliente) y el PP del pedido; si se aparta más de un céntimo del `precioNeto` de la venta,
+  ajusta el descuento de línea (4 decimales); si haría falta uno negativo, prueba sin «Aplicar Dto.»; si ni así (PP de hoy mayor), se queda
+  sin descuento y lo dice. El panel lo marca («ajustado para igualar el neto»). API antigua (`pedido` 0 o `precio` nulo): como antes, SIN
+  «Aplicar Dto.», precio bruto y el total en «Descuento» (`DescuentoLineaEquivalente`). Una llamada por empresa+cliente+producto (tarea
+  compartida y guardada en el detalle; un fallo no se guarda).
 - `ProductoBehavior` no pisa precio ni descuentos de una línea `ICondicionesPropiasEnLinea` (el wrapper, mientras sea línea nueva de abono).
   Lo cambiado a mano no se pisa: con el mismo producto (`ProductoCondicionesAbono`), cambiar la cantidad no recarga. Pasar a positiva = flujo normal.
-- Panel bajo la rejilla (línea seleccionada en negativo sin albarán): las 5 últimas ventas (sin abonos), «En la línea» en la aplicada y «Usar»
-  para copiar otra (también a una línea ya guardada sin albarán). Sin compras: «Este cliente no ha comprado este producto.» y la línea como hoy.
-- Falta en la API para enseñar el pedido/factura y copiar los descuentos por separado: ver el informe de la sugerencia 1660. Tests:
+- Panel bajo la rejilla (línea seleccionada en negativo sin albarán): las 5 últimas ventas (sin abonos) con pedido y factura, «En la línea»
+  en la aplicada y «Usar» para copiar otra (también a una línea ya guardada sin albarán). Sin compras: «Este cliente no ha comprado este
+  producto.» y la línea como hoy. Tests:
   PedidoVentaTests `UltimasVentasAbonoDetalleTests`, ControlesUsuario.Tests `EsLineaConCondicionesPropias_…`.
 
 ## Configuration

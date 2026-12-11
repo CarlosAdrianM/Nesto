@@ -182,6 +182,10 @@ Public Class LineaPedidoVentaWrapper
     <Newtonsoft.Json.JsonIgnore>
     Public Property VentaAbonoAplicada As UltimaVentaProductoCliente
 
+    ''' <summary>Sugerencia 1660: lo que se copió de esa venta (y si se ajustó el descuento de línea para igualar el neto). Solo de pantalla.</summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public Property CondicionesAbonoAplicadas As CondicionesAbono
+
     Private _avisoRegaloBienvenida As String
     ''' <summary>NestoAPI#912: el aviso de stock del regalo de bienvenida (solo si no hay); Nothing en lo demás.</summary>
     <Newtonsoft.Json.JsonIgnore>

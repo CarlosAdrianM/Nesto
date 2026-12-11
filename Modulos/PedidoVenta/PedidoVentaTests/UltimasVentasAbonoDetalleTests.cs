@@ -104,6 +104,169 @@ namespace PedidoVentaTests
 
         #endregion
 
+        #region Detalle de la venta (NestoAPI 1cbaa938): cada cosa a su sitio y neto igualado
+
+        // 10 € con «Aplicar Dto.», cliente 10 %, producto 5 %, línea 2 % y PP 2 %: neto 10 x 0,9 x 0,95 x 0,98 x 0,98 = 8,21142
+        private static UltimaVentaProductoCliente ConDetalle() => new UltimaVentaProductoCliente
+        {
+            fecha = new DateTime(2026, 11, 25), cantidad = 3, precioBruto = 10M, descuentos = 0.178858M, precioNeto = 8.21142M,
+            pedido = 931500, albaran = 732100, factura = "NV26/012345", precio = 10M, aplicarDescuento = true,
+            descuentoCliente = 0.1M, descuentoProducto = 0.05M, descuentoLinea = 0.02M, descuentoPP = 0.02M
+        };
+
+        [TestMethod]
+        public void UrlUltimasVentas_PideSoloVentasYComoMucho5()
+        {
+            string url = ReglasUltimasVentasAbono.UrlUltimasVentas(" 1 ", "34867 ", "17404 ");
+
+            Assert.AreEqual("PlantillaVentas/UltimasVentasProductoCliente?empresa=1&clienteUltimasVentas=34867&productoUltimasVentas=17404&soloVentas=true&maximo=5", url);
+        }
+
+        [TestMethod]
+        public void CondicionesParaAbono_ApiAntigua_ComoAntes_TodoEnElDescuentoDeLinea()
+        {
+            CondicionesAbono c = ReglasUltimasVentasAbono.CondicionesParaAbono(Ultima, 0.1M, 0M);
+
+            Assert.IsFalse(ReglasUltimasVentasAbono.TieneDetalle(Ultima));
+            Assert.AreEqual(8.5M, c.Precio);
+            Assert.IsFalse(c.AplicarDescuento);
+            Assert.AreEqual(0M, c.DescuentoProducto);
+            Assert.AreEqual(0.15M, c.DescuentoLinea);
+            Assert.IsFalse(c.Ajustado);
+        }
+
+        [TestMethod]
+        public void CondicionesParaAbono_ConDetalle_YLasMismasCondicionesDeHoy_CadaCosaASuSitioSinAjustar()
+        {
+            CondicionesAbono c = ReglasUltimasVentasAbono.CondicionesParaAbono(ConDetalle(), 0.1M, 0.02M);
+
+            Assert.AreEqual(10M, c.Precio);
+            Assert.IsTrue(c.AplicarDescuento);
+            Assert.AreEqual(0.05M, c.DescuentoProducto);
+            Assert.AreEqual(0.02M, c.DescuentoLinea);
+            Assert.IsFalse(c.Ajustado);
+            Assert.IsFalse(c.NoIgualable);
+        }
+
+        [TestMethod]
+        public void CondicionesParaAbono_HoySinDescuentoDeCliente_AjustaElDescuentoDeLineaParaIgualarElNeto()
+        {
+            CondicionesAbono c = ReglasUltimasVentasAbono.CondicionesParaAbono(ConDetalle(), 0M, 0.02M);
+
+            Assert.IsTrue(c.Ajustado);
+            Assert.IsTrue(c.AplicarDescuento);
+            Assert.AreEqual(0.05M, c.DescuentoProducto);
+            Assert.AreEqual(0.118M, c.DescuentoLinea); // 1 - 8,21142 / (10 x 0,95 x 0,98)
+            decimal neto = ReglasUltimasVentasAbono.NetoUnitario(c.Precio, c.AplicarDescuento, 0M, c.DescuentoProducto, c.DescuentoLinea, 0.02M);
+            Assert.IsTrue(Math.Abs(neto - 8.21142M) <= 0.01M, $"Neto {neto}");
+        }
+
+        [TestMethod]
+        public void CondicionesParaAbono_ConUnDescuentoDeHoyMayor_SinDescuentoNegativo_QuitaAplicarDto()
+        {
+            var venta = new UltimaVentaProductoCliente
+            {
+                fecha = new DateTime(2026, 10, 1), cantidad = 1, precioBruto = 10M, descuentos = 0.1M, precioNeto = 9M,
+                pedido = 930000, precio = 10M, aplicarDescuento = true, descuentoProducto = 0.1M
+            };
+
+            CondicionesAbono c = ReglasUltimasVentasAbono.CondicionesParaAbono(venta, 0.2M, 0M);
+
+            Assert.IsTrue(c.Ajustado);
+            Assert.IsFalse(c.AplicarDescuento);
+            Assert.AreEqual(0.1M, c.DescuentoLinea);
+            Assert.AreEqual(ReglasUltimasVentasAbono.TEXTO_AJUSTADO, ReglasUltimasVentasAbono.TextoAplicada(true, c));
+        }
+
+        [TestMethod]
+        public void CondicionesParaAbono_ProntoPagoDeHoyMayorQueTodoLoDeEntonces_NoSeIguala_YSeDice()
+        {
+            var venta = new UltimaVentaProductoCliente
+            {
+                fecha = new DateTime(2026, 10, 1), cantidad = 1, precioBruto = 10M, precioNeto = 10M, pedido = 930000, precio = 10M
+            };
+
+            CondicionesAbono c = ReglasUltimasVentasAbono.CondicionesParaAbono(venta, 0M, 0.02M);
+
+            Assert.IsTrue(c.NoIgualable);
+            Assert.AreEqual(0M, c.DescuentoLinea);
+            Assert.AreEqual(ReglasUltimasVentasAbono.TEXTO_NO_IGUALABLE, ReglasUltimasVentasAbono.TextoAplicada(true, c));
+        }
+
+        [TestMethod]
+        public void DescuentoClienteDeHoy_ElDeLaLineaGuardada_OElDeLaUltimaGuardadaDelPedido()
+        {
+            var guardada = new LineaPedidoVentaWrapper(new LineaPedidoVentaDTO { id = 7, tipoLinea = 1, DescuentoCliente = 0.1M });
+            var masVieja = new LineaPedidoVentaWrapper(new LineaPedidoVentaDTO { id = 3, tipoLinea = 1, DescuentoCliente = 0.05M });
+            var nueva = new LineaPedidoVentaWrapper { tipoLinea = 1 };
+
+            Assert.AreEqual(0.1M, ReglasUltimasVentasAbono.DescuentoClienteDeHoy(nueva, new[] { masVieja, guardada, nueva }));
+            Assert.AreEqual(0.05M, ReglasUltimasVentasAbono.DescuentoClienteDeHoy(masVieja, new[] { masVieja, guardada }));
+            Assert.AreEqual(0M, ReglasUltimasVentasAbono.DescuentoClienteDeHoy(nueva, new[] { nueva }));
+            Assert.AreEqual(0M, ReglasUltimasVentasAbono.DescuentoClienteDeHoy(nueva, null));
+        }
+
+        [TestMethod]
+        public async Task ConDetalle_LaLineaLlevaCadaCosaASuSitio_YElPanelEnsenaPedidoYFactura()
+        {
+            var (vm, _, _) = Vm(new List<UltimaVentaProductoCliente> { ConDetalle() }, 0.02M);
+            vm.pedido.Lineas.Add(new LineaPedidoVentaWrapper(new LineaPedidoVentaDTO { id = 9, tipoLinea = 1, Producto = "11111", Cantidad = 1, DescuentoCliente = 0.1M }));
+            var linea = new LineaPedidoVentaWrapper { tipoLinea = 1, Producto = "17404", Cantidad = -1 };
+            vm.lineaActual = linea;
+
+            await vm.CargarDatosProductoEnLinea(linea, "17404", -1, true);
+
+            Assert.AreEqual(10M, linea.PrecioUnitario);
+            Assert.IsTrue(linea.AplicarDescuento);
+            Assert.AreEqual(0.05M, linea.DescuentoProducto);
+            Assert.AreEqual(0.02M, linea.DescuentoLinea);
+            Assert.AreEqual(0M, linea.DescuentoCliente, "El descuento del cliente no se escribe en la línea");
+            FilaUltimaVentaAbono fila = vm.FilasUltimasVentasAbono.Single();
+            Assert.AreEqual("931500", fila.TextoPedido);
+            Assert.AreEqual("NV26/012345", fila.TextoFactura);
+            Assert.AreEqual(ReglasUltimasVentasAbono.TEXTO_EN_LA_LINEA, fila.TextoAplicada);
+        }
+
+        [TestMethod]
+        public async Task ConDetalle_YOtroDescuentoDeClienteHoy_SeAjustaElDescuentoDeLinea_YSeMarcaEnElPanel()
+        {
+            var (vm, _, _) = Vm(new List<UltimaVentaProductoCliente> { ConDetalle() }, 0.02M);
+            var linea = new LineaPedidoVentaWrapper { tipoLinea = 1, Producto = "17404", Cantidad = -1 };
+            vm.lineaActual = linea;
+
+            await vm.CargarDatosProductoEnLinea(linea, "17404", -1, true);
+
+            Assert.AreEqual(0.118M, linea.DescuentoLinea);
+            Assert.IsTrue(linea.AplicarDescuento);
+            Assert.AreEqual(ReglasUltimasVentasAbono.TEXTO_AJUSTADO, vm.FilasUltimasVentasAbono.Single().TextoAplicada);
+        }
+
+        [TestMethod]
+        public async Task Usar_ConDetalle_CopiaCadaCosaASuSitio()
+        {
+            UltimaVentaProductoCliente reciente = ConDetalle();
+            var anterior = new UltimaVentaProductoCliente
+            {
+                fecha = new DateTime(2026, 5, 2), cantidad = 1, precioBruto = 12M, descuentos = 0.1M, precioNeto = 10.8M,
+                pedido = 920000, factura = "NV26/000100", precio = 12M, aplicarDescuento = false, descuentoLinea = 0.1M
+            };
+            var (vm, _, _) = Vm(new List<UltimaVentaProductoCliente> { anterior, reciente });
+            var linea = new LineaPedidoVentaWrapper { tipoLinea = 1, Producto = "17404", Cantidad = -1 };
+            vm.lineaActual = linea;
+            await vm.CargarDatosProductoEnLinea(linea, "17404", -1, true);
+
+            vm.UsarVentaAbonoCommand.Execute(vm.FilasUltimasVentasAbono[1]);
+
+            Assert.AreEqual(12M, linea.PrecioUnitario);
+            Assert.IsFalse(linea.AplicarDescuento);
+            Assert.AreEqual(0.1M, linea.DescuentoLinea);
+            Assert.AreSame(anterior, linea.VentaAbonoAplicada);
+            Assert.AreEqual(ReglasUltimasVentasAbono.TEXTO_EN_LA_LINEA, vm.FilasUltimasVentasAbono[1].TextoAplicada);
+            Assert.AreEqual(string.Empty, vm.FilasUltimasVentasAbono[0].TextoAplicada);
+        }
+
+        #endregion
+
         [TestMethod]
         public async Task ProductoYLuegoCantidadNegativa_CopiaPrecioYDescuentoDeLaUltimaVenta()
         {

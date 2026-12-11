@@ -1291,6 +1291,8 @@
                                           Visibility="{Binding HayFilasUltimasVentasAbono, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=d}" Width="Auto"/>
+                                        <DataGridTextColumn Header="Pedido" Binding="{Binding TextoPedido}" Width="Auto"/>
+                                        <DataGridTextColumn Header="Factura" Binding="{Binding TextoFactura}" Width="Auto"/>
                                         <DataGridTextColumn Header="Cantidad" Binding="{Binding Cantidad}" Width="Auto"/>
                                         <DataGridTextColumn Header="Precio" Binding="{Binding Precio, StringFormat=c}" Width="Auto"/>
                                         <DataGridTextColumn Header="Dto. total" Binding="{Binding Descuentos, StringFormat=p}" Width="Auto"/>
