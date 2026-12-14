@@ -62,6 +62,8 @@ namespace Nesto.Modulos.Cliente
             AbrirHorariosPorRevisarCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", "HorariosPorRevisarView"), CanAbrirHorariosPorRevisar); // Nesto#584
             AbrirEventosCommand = new RelayCommand(OnAbrirEventos, () => PuedeVerEventos); // NestoAPI#591; Nesto#619: para todos
             AbrirSenalesEventosCommand = new RelayCommand(OnAbrirSenalesEventos, () => PuedeVerSenalesEventos); // NestoAPI#591
+            // NestoAPI#918 corte 3: para todos; quién ve qué y quién aprueba lo decide la API
+            AbrirClubOroPlatinoCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", NotificacionBuzon.VISTA_CLUB_ORO_PLATINO));
             AnnadirPersonaContactoCommand = new RelayCommand(OnAnnadirPersonaContacto);
             BorrarPersonaContactoCommand = new RelayCommand<PersonaContactoDTO>(OnBorrarPersonaContacto);
             CrearClienteCommand = new RelayCommand(OnCrearCliente);
@@ -886,6 +888,9 @@ namespace Nesto.Modulos.Cliente
         {
             Navegacion.RequestNavigate("MainRegion", "SenalesEventosView");
         }
+
+        // NestoAPI#918 corte 3: «Club Oro y Platino» (propuestas por aprobar y miembros)
+        public ICommand AbrirClubOroPlatinoCommand { get; private set; }
 
         public ICommand AnnadirPersonaContactoCommand { get; private set; }
         private void OnAnnadirPersonaContacto()

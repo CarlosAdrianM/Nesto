@@ -109,6 +109,7 @@ namespace Nesto.Infrastructure.Menu
             (Clave("Clientes", "Mantenimiento", "Alquileres"), new DestinoMenu(CLIENTES, "Fichas", 50)),
             (Clave("Clientes", "Eventos", "Eventos"), new DestinoMenu(CLIENTES, "Eventos", 60)),
             (Clave("Clientes", "Eventos", "Señales de eventos"), new DestinoMenu(CLIENTES, "Eventos", 70)),
+            (Clave("Clientes", "Club", "Club Oro y Platino"), new DestinoMenu(CLIENTES, "Club", 80)), // NestoAPI#918 corte 3
 
             // ── Almacén y envíos: producto, preparación (picking/packing), inventarios, huecos y agencias
             (Clave("Productos", "Mantenimiento", "Ficha"), new DestinoMenu(ALMACEN, "Almacén", 10, "Ficha de producto")),

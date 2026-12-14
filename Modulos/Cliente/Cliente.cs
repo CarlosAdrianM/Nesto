@@ -40,6 +40,10 @@ namespace Nesto.Modulos.Cliente
             registro.Vista<AutorizacionesPedidoView>(NotificacionBuzon.VISTA_AUTORIZACIONES_PEDIDO);
             registro.Transitorio<AutorizacionesPedidoViewModel>();
             registro.Transitorio<IServicioAutorizacionesPedido, ServicioAutorizacionesPedido>();
+            // NestoAPI#918 corte 3: club Oro y Platino (propuestas por aprobar, miembros y excepciones; la abren la cinta y la campana)
+            registro.Vista<ClubOroPlatinoView>(NotificacionBuzon.VISTA_CLUB_ORO_PLATINO);
+            registro.Transitorio<ClubOroPlatinoViewModel>();
+            registro.Transitorio<IServicioClubOroPlatino, ServicioClubOroPlatino>();
             // Nesto#584 (NestoAPI#763): horario preferible (pestaña de la ficha y lista de propuestas por revisar)
             registro.Transitorio<IHorarioPreferibleService, HorarioPreferibleService>();
             registro.Vista<HorariosPorRevisarView>("HorariosPorRevisarView");

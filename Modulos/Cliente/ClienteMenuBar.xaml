@@ -43,6 +43,12 @@
                 <RibbonButton Label="Señales de eventos" LargeImageSource="Images/SenalesEventos.png" Command="{Binding AbrirSenalesEventosCommand}"
                               Visibility="{Binding PuedeVerSenalesEventos, Converter={StaticResource BoolAVisibilidad}}" />
             </RibbonGroup>
+            <!-- NestoAPI#918 corte 3: propuestas del club por aprobar (Alberto, Manuel, Dirección); los vendedores ven las de sus clientas -->
+            <RibbonGroup x:Name="grpClub"
+                                Header="Club">
+                <RibbonButton Label="Club Oro y Platino" LargeImageSource="Images/Eventos.png" Command="{Binding AbrirClubOroPlatinoCommand}"
+                              ToolTipDescription="Propuestas de entrada, subida, bajada y salida del club por aprobar, y las socias vigentes." />
+            </RibbonGroup>
         </RibbonTab>
     </Ribbon>
 </UserControl>

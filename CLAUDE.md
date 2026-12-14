@@ -749,6 +749,31 @@ WPF control for customer selection with:
   (el mismo objeto) quita la selección. El aviso solo vale para la primera carga. Red/500 se siguen enseñando. Agencias ya lo hacía
   (`LeerPedidoParaAgenciaPorNumero` con `incluirEspejo`, 404 = Nothing): no se ha tocado. Tests: `PedidoRecordadoOtraEmpresaTests`.
 
+### Club Oro y Platino: aprobar las propuestas (gemela de NestoAPI#918 corte 3, Carlos 14/12/26)
+- Contrato en NestoAPI `docs/claude/club-oro-platino.md` y `ClubController` (api/Club); la API NO se ha tocado. Nada es automático: la API
+  propone y Alberto (calle), Manuel (teléfono) o Dirección aprueban aquí.
+- Dónde: cinta Clientes › Club › «Club Oro y Platino» (`AbrirClubOroPlatinoCommand` de `CrearClienteViewModel`, para todos); menú lateral
+  Clientes › Club. También la campana: los avisos del club traen `Datos["vista"] = "ClubOroPlatino"` (`NotificacionBuzon.DATO_VISTA_CLUB_ORO_PLATINO`)
+  y abren `ClubOroPlatinoView` (módulo Cliente; `ClubOroPlatinoViewModel`, `IServicioClubOroPlatino`).
+- Quién ve qué y quién aprueba lo decide la API: no hay un «puede aprobar» que leer, así que los botones están para todos y el 403 se enseña
+  tal cual. Los errores del club traen `{Codigo, Mensaje}` (no `Message`): `ServicioClubOroPlatino.Error` los lee y, si no, lo común de
+  `ErroresApiReparto` (el 403 del controlador es una cadena JSON; un servidor sin el club, «cuando se actualice el servidor»).
+- Pestaña «Propuestas pendientes» (`GET api/Club/Propuestas`, solo `Pendientes`): casilla por fila, «Marcar las visibles»/«Desmarcar»;
+  «Aprobar»/«Rechazar…» van sobre las marcadas visibles o, sin ninguna, sobre la elegida. Confirmación con la lista («Va a aprobar N
+  propuestas…»); rechazar pide UN motivo obligatorio (≤ 500) para todas y avisa de que rechazar una bajada o salida de quien no llega la
+  mantiene como excepción. Una llamada por propuesta (`POST …/{id}/Aprobar|Rechazar?ensayo=false`), se vuelve a leer y, con fallos, «Aprobadas
+  2 de 3. No se han podido:» con el texto de la API de cada una (una sola: su texto tal cual).
+- Pestaña «Miembros» (`GET api/Club/Miembros`), solo lectura: nivel, desde, suspendida (fila en rojo), compras, mínimo, % y lo que le falta,
+  situación, excepción. No hay Excel en la API: `ClipboardCopyMode="IncludeHeader"` (Ctrl+A, Ctrl+C y pegar en Excel).
+- Filtros comunes y en local (una lectura de cada lista): nivel (el actual o el propuesto), equipo (`Aprobador` Calle/Telefono), vendedor
+  (los de las dos listas) y búsqueda por el principio del número o parte del nombre. Lo marcado que deja de verse se desmarca.
+- Arriba, en amarillo (`ReglasPantallaClub.AvisoArriba`): club apagado → «todavía no está activado» (las propuestas se pueden aprobar
+  igual); antes de la fecha, la de la API; sin tablas, solo «no está preparado en el servidor»; sin ningún cálculo, lo dice. Lista vacía:
+  «No hay propuestas pendientes» / «con estos filtros».
+- Pestaña «Proponer una excepción» (`POST api/Club/Excepciones`): cliente, nivel y motivo; «Comprobar» (ensayo) y «Hacer la excepción» solo
+  con un ensayo bueno de esos mismos datos, con confirmación; los 409 (tope del 10 %, `NO_ES_EXCEPCION`, `YA_ES`, `SIN_FOTO`) en rojo bajo
+  los botones. Tests: ClienteTests `ClubOroPlatinoTests`, ControlesUsuario.Tests (campana) y `CrearClienteViewModelNavegacionTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

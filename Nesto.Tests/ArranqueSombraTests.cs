@@ -630,6 +630,8 @@ namespace Nesto.Tests
             "  RibbonGroup «Eventos» [CrearClienteViewModel]",
             "    RibbonButton «Eventos» [CrearClienteViewModel]",
             "    RibbonButton «Señales de eventos» [CrearClienteViewModel]",
+            "  RibbonGroup «Club» [CrearClienteViewModel]", // NestoAPI#918 corte 3, después de la referencia de Prism
+            "    RibbonButton «Club Oro y Platino» [CrearClienteViewModel]", // NestoAPI#918 corte 3, después de la referencia de Prism
             "RibbonTab «Vendedores» [MenuBarViewModel]",
             "  RibbonGroup «Clientes» [MenuBarViewModel]",
             "    RibbonButton «Ficha» [MenuBarViewModel]",
@@ -768,6 +770,7 @@ namespace Nesto.Tests
             "SenalesEventosView | SenalesEventosView | SenalesEventosViewModel",
             "PedidosPromesaRiesgoView | PedidosPromesaRiesgoView | PedidosPromesaRiesgoViewModel", // Nesto#546, después de la referencia de Prism
             "AutorizacionesPedidoView | AutorizacionesPedidoView | AutorizacionesPedidoViewModel", // Novedades 1258, después de la referencia de Prism
+            "ClubOroPlatinoView | ClubOroPlatinoView | ClubOroPlatinoViewModel", // NestoAPI#918 corte 3, después de la referencia de Prism
             "HorariosPorRevisarView | HorariosPorRevisarView | HorariosPorRevisarViewModel", // Nesto#584, después de la referencia de Prism
             "ImportarLeadsMetaView | ImportarLeadsMetaView | ImportarLeadsMetaViewModel", // NestoAPI#623 corte 4, después de la referencia de Prism
             "PedidoCompraView | PedidoCompraView | PedidoCompraViewModel",

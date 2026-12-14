@@ -43,6 +43,14 @@ namespace Nesto.Infrastructure.Contracts
         public const string VISTA_DIFERENCIAS_REPOSICION = "DiferenciasReposicionView";
 
         /// <summary>
+        /// NestoAPI#918 (club Oro y Platino): los avisos del club (ReglaAvisosClub de la API: zona de aviso, impagado, propuestas
+        /// nuevas, cerca de Oro) traen Datos["vista"] = <see cref="DATO_VISTA_CLUB_ORO_PLATINO"/> y abren <see cref="VISTA_CLUB_ORO_PLATINO"/>.
+        /// </summary>
+        public const string DATO_VISTA_CLUB_ORO_PLATINO = "ClubOroPlatino";
+        /// <summary>NestoAPI#918: la ventana (módulo Cliente) «Club Oro y Platino».</summary>
+        public const string VISTA_CLUB_ORO_PLATINO = "ClubOroPlatinoView";
+
+        /// <summary>
         /// Nesto#546 (NestoAPI#693): la fecha de entrega a la agencia prometida de un pedido se retrasa o se queda sin fecha
         /// (TextosPromesaRiesgo.TIPO_NOTIFICACION). Trae Datos["pedido"] y Datos["empresa"] y abre
         /// <see cref="VISTA_PEDIDOS_PROMESA_RIESGO"/> con ese pedido elegido, no el pedido suelto.

@@ -588,6 +588,15 @@ namespace ControlesUsuario.Notificaciones
                 _navegacion.RequestNavigate(REGION_PRINCIPAL, NotificacionBuzon.VISTA_DIFERENCIAS_REPOSICION);
                 return;
             }
+            // NestoAPI#918: los avisos del club Oro y Platino (propuestas nuevas, zona de aviso, impagado, cerca de Oro) abren la
+            // ventana del club (si ya está abierta, se reutiliza la pestaña y se vuelve a leer).
+            if (string.Equals(item.Notificacion.Dato("vista"), NotificacionBuzon.DATO_VISTA_CLUB_ORO_PLATINO, StringComparison.OrdinalIgnoreCase)
+                && _navegacion != null)
+            {
+                PanelAbierto = false;
+                _navegacion.RequestNavigate(REGION_PRINCIPAL, NotificacionBuzon.VISTA_CLUB_ORO_PLATINO);
+                return;
+            }
             // Nesto#546 (NestoAPI#693): la fecha prometida de un pedido se retrasa o se queda sin fecha: abre «Pedidos con la
             // fecha en riesgo» con ese pedido elegido (ahí se ve el porqué y qué hacer), no el pedido suelto. Va antes del
             // salto genérico al pedido porque este aviso también trae Datos["pedido"].

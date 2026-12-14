@@ -34,6 +34,7 @@ namespace ClienteTests
         [DataRow(nameof(CrearClienteViewModel.AbrirExtractoClienteCommand), "ExtractoClienteView")]
         [DataRow(nameof(CrearClienteViewModel.AbrirNifIncorrectosCommand), "ClientesNifIncorrectosView")]
         [DataRow(nameof(CrearClienteViewModel.AbrirCodigosPostalesCommand), "MantenimientoCodigosPostalesView")]
+        [DataRow(nameof(CrearClienteViewModel.AbrirClubOroPlatinoCommand), "ClubOroPlatinoView")] // NestoAPI#918 corte 3
         public void Comando_AbreSuVista(string comando, string vista)
         {
             var command = (System.Windows.Input.ICommand)typeof(CrearClienteViewModel).GetProperty(comando).GetValue(_vm);

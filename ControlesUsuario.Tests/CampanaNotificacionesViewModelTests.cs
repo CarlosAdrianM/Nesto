@@ -317,6 +317,27 @@ namespace ControlesUsuario.Tests
         }
 
         [TestMethod]
+        public async Task PulsarUnAvisoDelClubOroPlatino_AbreLaVentanaDelClub()
+        {
+            // NestoAPI#918: los avisos del club (ReglaAvisosClub) traen Datos["vista"] = "ClubOroPlatino"
+            await CargarCon(new NotificacionBuzon
+            {
+                Id = 12,
+                Titulo = "Club Oro y Platino: 3 propuestas nuevas",
+                Cuerpo = "Propuesta 15: entrar en Platino",
+                FechaCreacion = Ahora.AddHours(-1),
+                Datos = new Dictionary<string, string> { ["tipo"] = "ClubPropuestas", ["vista"] = "ClubOroPlatino" }
+            });
+            vm.PanelAbierto = true;
+
+            await vm.AbrirNotificacion(vm.Notificaciones[0]);
+
+            A.CallTo(() => buzon.MarcarLeida(12)).MustHaveHappenedOnceExactly();
+            Assert.IsFalse(vm.PanelAbierto, "El panel se cierra antes de abrir la ventana");
+            A.CallTo(() => navegacion.RequestNavigate("MainRegion", "ClubOroPlatinoView")).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
         public async Task PulsarUnAvisoDeRecepcionSinVista_SoloSeDespliega()
         {
             // Los avisos de recepción anteriores a NestoAPI#634 no traen «vista»: se leen enteros, como siempre
