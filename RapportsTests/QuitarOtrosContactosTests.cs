@@ -138,6 +138,32 @@ namespace RapportsTests
         }
 
         [TestMethod]
+        public void Descripcion_ContactoEnEstado7_DiceQueSoloSeCambiaElVendedor()
+        {
+            // NestoAPI 9b74c407: el 0 del 39617 estaba en 7; la pregunta «¿Quiere quitarlos también de su listado?» no es exacta para él
+            var json = "[{\"Contacto\":\"0  \",\"Nombre\":\"Centro Sol\",\"Direccion\":\"Calle Mayor 1, Madrid\",\"SoloVendedor\":true," +
+                "\"QueSeHara\":\"Está en estado 7 (comisiona sin visita): solo se le cambia el vendedor, como al del rapport; su estado no se toca.\"}," +
+                "{\"Contacto\":\"2\",\"Nombre\":\"Otro\",\"SoloVendedor\":false,\"QueSeHara\":\"Se quita de su listado, como el contacto del rapport.\"}]";
+            var contactos = Newtonsoft.Json.JsonConvert.DeserializeObject<List<OtroContactoDejarDeVisitar>>(json);
+
+            Assert.AreEqual("Contacto 0 · Centro Sol (Calle Mayor 1, Madrid) — Está en estado 7 (comisiona sin visita): solo se le cambia el vendedor, como al del rapport; su estado no se toca.",
+                contactos[0].Descripcion);
+            Assert.AreEqual("Contacto 2 · Otro", contactos[1].Descripcion, "el que se quita de verdad, como antes");
+            StringAssert.Contains(RapportViewModel.TextoPreguntaOtrosContactos(new SeguimientoClienteDTO { Cliente = "39617", Contacto = "1" }, contactos),
+                "— Está en estado 7 (comisiona sin visita)");
+        }
+
+        [TestMethod]
+        public void Descripcion_ApiAnterior_SinLosCamposNuevos_ComoAntes()
+        {
+            var contactos = Newtonsoft.Json.JsonConvert.DeserializeObject<List<OtroContactoDejarDeVisitar>>(
+                "[{\"Contacto\":\"0\",\"Nombre\":\"Centro Sol\",\"Direccion\":\"Calle Mayor 1, Madrid\"}]");
+
+            Assert.IsFalse(contactos[0].SoloVendedor);
+            Assert.AreEqual("Contacto 0 · Centro Sol (Calle Mayor 1, Madrid)", contactos[0].Descripcion);
+        }
+
+        [TestMethod]
         public void Url_YClienteCrear_SinOtrosNoViaja()
         {
             Assert.AreEqual("Clientes/DejarDeVisitar/OtrosContactos?empresa=1&cliente=39617&contacto=1&vendedor=DLO",

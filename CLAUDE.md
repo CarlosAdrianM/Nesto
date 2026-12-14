@@ -774,6 +774,12 @@ WPF control for customer selection with:
   con un ensayo bueno de esos mismos datos, con confirmación; los 409 (tope del 10 %, `NO_ES_EXCEPCION`, `YA_ES`, `SIN_FOTO`) en rojo bajo
   los botones. Tests: ClienteTests `ClubOroPlatinoTests`, ControlesUsuario.Tests (campana) y `CrearClienteViewModelNavegacionTests`.
 
+### Rapports: «Quitar de mi listado», qué se hará con cada otro contacto (sugerencia 752, NestoAPI 9b74c407, 14/12/26)
+- `OtroContactoDejarDeVisitar` lee los dos campos aditivos de `GET api/Clientes/DejarDeVisitar/OtrosContactos`: `SoloVendedor` (está en
+  estado 7: al confirmarlo solo se le cambia el vendedor) y `QueSeHara` (texto de usted). Con `SoloVendedor`, `Descripcion` termina en
+  « — {QueSeHara}», porque «¿Quiere quitarlos también de su listado?» no es exacto para ese. Con la API anterior, como antes.
+  Tests: `QuitarOtrosContactosTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
