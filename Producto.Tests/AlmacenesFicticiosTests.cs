@@ -313,6 +313,36 @@ namespace Producto.Tests
             Assert.AreEqual(1, vm.Lineas.Count);
         }
 
+        /// <summary>
+        /// Novedad 1675: con UNA línea el botón «Comprobar» seguía apagado (la usuaria tuvo que añadir otra referencia). CanExecute
+        /// calcula al momento, pero el botón solo se entera con CanExecuteChanged: lo que cuenta es lo que valía en el ÚLTIMO aviso.
+        /// </summary>
+        [TestMethod]
+        public async Task Comprobar_ConLaPrimeraLinea_AvisaAlBotonDeQueYaSePuede()
+        {
+            var vm = await VentanaEntregandoAsync();
+            bool? alUltimoAviso = null;
+            vm.ComprobarCommand.CanExecuteChanged += (_, _) => alUltimoAviso = vm.ComprobarCommand.CanExecute(null);
+
+            vm.ProductoTexto = "45958";
+            await vm.AnadirLineaAsync();
+
+            Assert.AreEqual(1, vm.Lineas.Count);
+            Assert.AreEqual(true, alUltimoAviso, "el botón se quedaba con el aviso de cuando aún no había líneas");
+        }
+
+        [TestMethod]
+        public async Task Comprobar_AlQuitarLaUltimaLinea_AvisaAlBotonDeQueYaNoSePuede()
+        {
+            var vm = await VentanaEntregandoAsync("45958");
+            bool? alUltimoAviso = null;
+            vm.ComprobarCommand.CanExecuteChanged += (_, _) => alUltimoAviso = vm.ComprobarCommand.CanExecute(null);
+
+            vm.QuitarLineaCommand.Execute(vm.Lineas[0]);
+
+            Assert.AreEqual(false, alUltimoAviso);
+        }
+
         [TestMethod]
         public async Task AnadirLinea_ProductoQueNoExiste_LoDice()
         {

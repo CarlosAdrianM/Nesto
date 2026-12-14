@@ -141,6 +141,9 @@ namespace Nesto.Modules.Producto.ViewModels
                 OlvidarEnsayo();
                 OnPropertyChanged(nameof(HayLineas));
                 OnPropertyChanged(nameof(PuedeCambiarAlmacen));
+                // Novedad 1675: «Comprobar» depende de HayLineas. AnadirLineaAsync deja de estar ocupada (y notifica) ANTES de añadir la
+                // línea, así que con la primera línea el botón se quedaba apagado hasta que otra cosa lo refrescaba.
+                Notificar();
             };
 
             CargarCommand = new AsyncRelayCommand(CargarAsync, () => !EstaOcupado);

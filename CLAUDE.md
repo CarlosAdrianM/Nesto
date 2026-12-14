@@ -440,6 +440,9 @@ WPF control for customer selection with:
   el reintento lleva la MISMA clave. Hecho: «Hecho el traspaso N.» + `Mensaje` de la API (lo pendiente de ubicar), «Lo que queda en X» y
   existencias releídas. 409: se releen las existencias, el ensayo deja de valer y se pide comprobar otra vez (clave nueva).
 - Tests: Producto.Tests `AlmacenesFicticiosTests.cs` (servicio y ViewModel: lista, existencias, sin permiso, 400/403/404/409, doble clic).
+- Novedad 1675 (14/12/26): añadir o quitar líneas avisa a TODOS los comandos (`Notificar()` en `Lineas.CollectionChanged`); antes
+  «Comprobar» se quedaba apagado con la primera línea. En los tests de botones, mirar el valor en el último `CanExecuteChanged`, no
+  `CanExecute` a secas (calcula al momento y pasaría sin el aviso).
 
 ### Unidades incompletas y «Sacar una pieza» (Nesto#653, gemela de NestoAPI#902, 01/12/26)
 - Sacar una pieza de un producto (el cable 43415 de un Depiblend 40252) sin que sea un inventario: la unidad pasa al almacén de incompletos
