@@ -407,6 +407,44 @@ Public Class RapportService
         End Try
     End Function
 
+    ''' <summary>Sugerencia 1610: si en este tiempo no contesta, se guarda como siempre (y sin reintentos).</summary>
+    Public Shared ReadOnly TIEMPO_ESPERA_CONTACTO_DE_TRABAJO As TimeSpan = TimeSpan.FromSeconds(5)
+
+    ''' <summary>Sugerencia 1610: la URL del GET del contacto de trabajo.</summary>
+    Public Shared Function UrlContactoDeTrabajo(empresa As String, cliente As String, contacto As String) As String
+        Return "SeguimientosClientes/ContactoDeTrabajo?empresa=" + Uri.EscapeDataString(If(empresa?.Trim(), String.Empty)) +
+            "&cliente=" + Uri.EscapeDataString(If(cliente?.Trim(), String.Empty)) +
+            "&contacto=" + Uri.EscapeDataString(If(contacto?.Trim(), String.Empty))
+    End Function
+
+    Public Async Function LeerContactoDeTrabajo(rapport As SeguimientoClienteDTO) As Task(Of ContactoDeTrabajoRespuesta) Implements IRapportService.LeerContactoDeTrabajo
+        If rapport Is Nothing OrElse String.IsNullOrWhiteSpace(rapport.Cliente) OrElse rapport.Contacto Is Nothing Then
+            Return Nothing
+        End If
+        Dim empresa As String = If(String.IsNullOrWhiteSpace(rapport.Empresa), Constantes.Empresas.EMPRESA_DEFECTO, rapport.Empresa)
+        Try
+            Using client = _clienteApiFactory.CrearSinReintentos(TIEMPO_ESPERA_CONTACTO_DE_TRABAJO)
+                Dim response = Await client.GetAsync(UrlContactoDeTrabajo(empresa, rapport.Cliente, rapport.Contacto))
+                If Not response.IsSuccessStatusCode Then
+                    Return Nothing ' 404 (no existe o la API publicada no lo tiene), 401…: como siempre
+                End If
+                Dim respuesta = JsonConvert.DeserializeObject(Of ContactoDeTrabajoRespuesta)(Await response.Content.ReadAsStringAsync())
+                Return If(respuesta Is Nothing OrElse String.IsNullOrWhiteSpace(respuesta.Accion), Nothing, respuesta)
+            End Using
+        Catch ex As Exception
+            ' Tarda o falla: nunca se bloquea al vendedor ni se le enseña nada, pero queda rastro en ELMAH
+            Try
+                Dim registro = Contenedor.Actual?.Resolver(Of IServicioRegistroErrores)()
+                Dim unused = registro?.RegistrarErrorAsync(New Exception(
+                    $"[Rapport: contacto de trabajo, sugerencia 1610] No se ha podido consultar (cliente {rapport.Cliente?.Trim()}/{rapport.Contacto?.Trim()}): se guarda donde está.", ex),
+                    "Rapport: contacto de trabajo")
+            Catch
+                ' El rastro nunca debe molestar al guardar
+            End Try
+            Return Nothing
+        End Try
+    End Function
+
     Public Async Function QuitarDeMiListadoConOtrosContactos(rapport As SeguimientoClienteDTO, vendedorEstetica As String, vendedorPeluqueria As String,
                                             motivoCambioEstado As String, comentarioCambioEstado As String, otrosContactos As List(Of String)) As Task(Of Boolean) Implements IRapportService.QuitarDeMiListadoConOtrosContactos
         Dim clienteCrear As New ClienteCrear With {

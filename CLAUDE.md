@@ -780,6 +780,20 @@ WPF control for customer selection with:
   « — {QueSeHara}», porque «¿Quiere quitarlos también de su listado?» no es exacto para ese. Con la API anterior, como antes.
   Tests: `QuitarOtrosContactosTests`.
 
+### Rapports: el contacto «de trabajo» al registrar un rapport nuevo (sugerencia 1610, gemela de NestoAPI, Carlos 04/12/26 y 14/12/26)
+- Contrato y regla en NestoAPI `docs/claude/clientes.md` (`GET api/SeguimientosClientes/ContactoDeTrabajo`, `ReglaContactoDeTrabajo`):
+  la API decide con el usuario del token (calle → contactos en estado 0, teléfono → estado 9, quien no es vendedor → `Nada`).
+- `RapportViewModel.ElegirContactoDeTrabajoAsync`, al pulsar «Guardar» y SOLO con `rapport.Id = 0`, antes de todo lo demás (el botón se
+  apaga mientras consulta): `Proponer` → «¿Es correcto?» y, si dice que no, «¿Quiere registrar el rapport en el contacto N, desde el que
+  ha empezado?» (No por defecto: no se guarda); `Elegir` → `GetText` con la lista «Contacto 0 · Nombre (Dirección)» y el primero
+  propuesto (vale también el actual; cancelar no guarda; uno fuera de la lista, error y no se guarda); `Avisar` → Sí guarda en el actual,
+  No no guarda. No guardar nunca pierde lo escrito. Si ya se ha preguntado, no se repite la del estado 7 (`ConfirmarContactoNoVisitable`).
+- Al cambiar de contacto: `rapport.Contacto` (en `SeguimientoClienteDTO` ahora avisa del cambio, como `Cliente`, y el selector lo enseña),
+  `VendedorEstetica` = el `Vendedor` del contacto elegido y `VendedorPeluqueria` vacío (para «Quitar de mi listado» en ese mismo guardado).
+- `RapportService.LeerContactoDeTrabajo`: `CrearSinReintentos` de 5 s; no 2xx, respuesta sin `Accion` o excepción → Nothing y se guarda
+  como siempre, sin mensaje; la excepción (tiempo agotado incluido) va a ELMAH por `IServicioRegistroErrores`.
+- Tests: RapportsTests `ContactoDeTrabajoTests` (uno, varios, ninguno, nada, fallo, API anterior, rapport ya guardado, URL, JSON).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

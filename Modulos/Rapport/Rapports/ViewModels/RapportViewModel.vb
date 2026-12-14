@@ -161,6 +161,108 @@ Public Class RapportViewModel
 
 #End Region
 
+#Region "Sugerencia 1610: el contacto de trabajo"
+
+    Public Const TITULO_CONTACTO_DE_TRABAJO As String = "Contacto del rapport"
+
+    ' True si en este guardado ya se ha preguntado por el contacto (no se vuelve a preguntar por el estado 7)
+    Private _contactoDeTrabajoPreguntado As Boolean
+
+    ''' <summary>
+    ''' Sugerencia 1610 (jefe de ventas; decisión de Carlos 04/12/26): solo en un rapport NUEVO, antes de guardar, la API dice si el
+    ''' contacto desde el que se ha empezado es el «de trabajo» del vendedor (calle: estado 0; teléfono: estado 9). Un solo contacto de
+    ''' trabajo → se propone, pudiendo quedarse en el actual; varios → se elige; ninguno → se avisa y se pregunta si se guarda en el actual;
+    ''' ya lo es, o el usuario no es vendedor → nada. Devuelve False si no se debe guardar (canceló: no se pierde lo escrito). Si la API
+    ''' falla o tarda, True y se guarda como siempre.
+    ''' </summary>
+    Public Async Function ElegirContactoDeTrabajoAsync() As Task(Of Boolean)
+        _contactoDeTrabajoPreguntado = False
+        If rapport Is Nothing OrElse rapport.Id <> 0 Then
+            Return True
+        End If
+        Dim respuesta As ContactoDeTrabajoRespuesta
+        Try
+            respuesta = Await servicio.LeerContactoDeTrabajo(rapport)
+        Catch ex As Exception
+            Return True
+        End Try
+        If respuesta Is Nothing OrElse String.IsNullOrWhiteSpace(respuesta.Accion) OrElse respuesta.Accion = ContactoDeTrabajoRespuesta.NADA Then
+            Return True
+        End If
+        Dim actual As String = rapport.Contacto?.Trim()
+        Dim contactos As List(Of ContactoDeTrabajo) = If(respuesta.Contactos, New List(Of ContactoDeTrabajo))
+
+        Select Case respuesta.Accion
+            Case ContactoDeTrabajoRespuesta.PROPONER
+                Dim propuesto As ContactoDeTrabajo = contactos.FirstOrDefault()
+                If propuesto Is Nothing Then
+                    Return True
+                End If
+                _contactoDeTrabajoPreguntado = True
+                If dialogService.ShowConfirmationAnswer(TITULO_CONTACTO_DE_TRABAJO, TextoProponerContactoDeTrabajo(respuesta, actual)) Then
+                    CambiarAlContactoDeTrabajo(propuesto)
+                    Return True
+                End If
+                Return dialogService.ShowConfirmationAnswer(TITULO_CONTACTO_DE_TRABAJO, TextoQuedarseEnElActual(actual), porDefectoNo:=True)
+
+            Case ContactoDeTrabajoRespuesta.ELEGIR
+                If contactos.Count = 0 Then
+                    Return True
+                End If
+                _contactoDeTrabajoPreguntado = True
+                Dim elegido As String = dialogService.GetText(TITULO_CONTACTO_DE_TRABAJO, TextoElegirContactoDeTrabajo(respuesta, actual), contactos(0).Contacto?.Trim())?.Trim()
+                If String.IsNullOrEmpty(elegido) Then
+                    Return False ' canceló: no se guarda
+                End If
+                If String.Equals(elegido, actual, StringComparison.OrdinalIgnoreCase) Then
+                    Return True
+                End If
+                Dim contacto As ContactoDeTrabajo = contactos.FirstOrDefault(Function(c) String.Equals(c.Contacto?.Trim(), elegido, StringComparison.OrdinalIgnoreCase))
+                If contacto Is Nothing Then
+                    dialogService.ShowError($"El contacto {elegido} no es ninguno de los propuestos. No se ha guardado el rapport: vuelva a pulsar «Guardar» y elija uno de la lista.")
+                    Return False
+                End If
+                CambiarAlContactoDeTrabajo(contacto)
+                Return True
+
+            Case ContactoDeTrabajoRespuesta.AVISAR
+                _contactoDeTrabajoPreguntado = True
+                Return dialogService.ShowConfirmationAnswer(TITULO_CONTACTO_DE_TRABAJO,
+                    respuesta.Mensaje & vbCrLf & "Si responde «No», no se guarda el rapport y puede seguir editándolo.")
+
+            Case Else
+                Return True ' una acción que este Nesto no conoce: como siempre
+        End Select
+    End Function
+
+    ''' <summary>
+    ''' El rapport pasa al contacto elegido. El vendedor de estética es el de ese contacto (para «Quitar de mi listado»); el de peluquería
+    ''' se vacía: no se sabe hasta que el selector relea la ficha, y vacío no toca peluquería.
+    ''' </summary>
+    Private Sub CambiarAlContactoDeTrabajo(contacto As ContactoDeTrabajo)
+        rapport.Contacto = contacto.Contacto?.Trim()
+        VendedorEstetica = contacto.Vendedor?.Trim()
+        VendedorPeluqueria = String.Empty
+    End Sub
+
+    Public Shared Function TextoProponerContactoDeTrabajo(respuesta As ContactoDeTrabajoRespuesta, actual As String) As String
+        Return respuesta.Mensaje & vbCrLf & vbCrLf &
+            $"Si responde «No», podrá dejarlo en el contacto {actual}, desde el que ha empezado."
+    End Function
+
+    Public Shared Function TextoQuedarseEnElActual(actual As String) As String
+        Return $"¿Quiere registrar el rapport en el contacto {actual}, desde el que ha empezado?" & vbCrLf &
+            "Si responde «No», no se guarda el rapport y puede seguir editándolo."
+    End Function
+
+    Public Shared Function TextoElegirContactoDeTrabajo(respuesta As ContactoDeTrabajoRespuesta, actual As String) As String
+        Dim lista As String = String.Join(vbCrLf, If(respuesta.Contactos, New List(Of ContactoDeTrabajo)).Select(Function(c) "  • " & c.Descripcion))
+        Return respuesta.Mensaje & vbCrLf & vbCrLf & lista & vbCrLf & vbCrLf &
+            $"Escriba el número del contacto (o {actual} para dejarlo donde está). Si cancela, no se guarda el rapport y puede seguir editándolo."
+    End Function
+
+#End Region
+
 #Region "Propiedades de Nesto"
     Private _clienteCompleto As Object
     Public Property ClienteCompleto As Object
@@ -480,7 +582,21 @@ Public Class RapportViewModel
         If _guardandoRapport Then
             Return
         End If
-        If Not ConfirmarContactoNoVisitable() Then
+        ' Sugerencia 1610: en un rapport nuevo, el contacto de trabajo (consulta a la API: mientras, el botón se queda apagado)
+        _guardandoRapport = True
+        cmdGuardarCambios.NotifyCanExecuteChanged()
+        Dim sigue As Boolean
+        Try
+            sigue = Await ElegirContactoDeTrabajoAsync()
+        Finally
+            _guardandoRapport = False
+            cmdGuardarCambios.NotifyCanExecuteChanged()
+        End Try
+        If Not sigue Then
+            Return
+        End If
+        ' Si ya se le ha preguntado por el contacto, no se le vuelve a preguntar por el estado 7 (Nesto#548)
+        If Not _contactoDeTrabajoPreguntado AndAlso Not ConfirmarContactoNoVisitable() Then
             Return
         End If
         If Not ConfirmarEmpleadosSinRellenar() Then

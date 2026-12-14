@@ -28,6 +28,9 @@ Public Interface IRapportService
     ' Sugerencia 752: los otros contactos del cliente del rapport que lleva el vendedor del usuario (GET
     ' api/Clientes/DejarDeVisitar/OtrosContactos). Nothing si falla o la API publicada no lo tiene: se quita solo el del rapport.
     Function LeerOtrosContactosDejarDeVisitar(rapport As SeguimientoClienteDTO) As Task(Of List(Of OtroContactoDejarDeVisitar))
+    ' Sugerencia 1610 (14/12/26): GET api/SeguimientosClientes/ContactoDeTrabajo con el usuario del token, antes de guardar un rapport
+    ' nuevo. Nothing si falla, tarda o la API publicada no lo tiene (se guarda como siempre; el fallo va a ELMAH, sin mensaje).
+    Function LeerContactoDeTrabajo(rapport As SeguimientoClienteDTO) As Task(Of ContactoDeTrabajoRespuesta)
     Function CargarClientesProbabilidad(vendedor As String, tipoInteraccion As String, grupoSubgrupo As String) As Task(Of List(Of ClienteProbabilidadVenta))
     ' NestoAPI#603: lista por prioridad y cadencia, con el ritmo del vendedor. Si la API publicada aún no
     ' tiene el endpoint (404), cae a CargarClientesProbabilidad y devuelve Ritmo = Nothing.

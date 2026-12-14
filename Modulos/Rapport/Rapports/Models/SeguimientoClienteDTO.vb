@@ -42,7 +42,20 @@ Public Class SeguimientoClienteDTO
             End If
         End Set
     End Property
+    ' Sugerencia 1610 (14/12/26): avisa al cambiar, como Cliente, para que el selector de la ficha enseñe el contacto de trabajo elegido
+    ' justo antes de guardar.
+    Private _Contacto As String
     Public Property Contacto As String
+        Get
+            Return _Contacto
+        End Get
+        Set(value As String)
+            If _Contacto <> value Then
+                _Contacto = value
+                OnPropertyChanged("Contacto")
+            End If
+        End Set
+    End Property
 
     ''' <summary>
     ''' NestoAPI#876 (27/11/26, estado de UI, no viaja a la API): con «Incluir fichas equivalentes», el rapport es de otra ficha (su
