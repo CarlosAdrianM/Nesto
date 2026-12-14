@@ -21,6 +21,13 @@ Public Interface IRapportService
     ' Nothing la API anota «DejarDeVisitar» ella sola.
     Function QuitarDeMiListado(rapport As SeguimientoClienteDTO, vendedorEstetica As String, vendedorPeluqueria As String,
                                Optional motivoCambioEstado As String = Nothing, Optional comentarioCambioEstado As String = Nothing) As Task(Of Boolean)
+    ' Sugerencia 752 (14/12/26): lo mismo, quitando también los otros contactos de la ficha que el usuario ha confirmado (OtrosContactos
+    ' del PUT; la API los valida y lo hace todo o nada).
+    Function QuitarDeMiListadoConOtrosContactos(rapport As SeguimientoClienteDTO, vendedorEstetica As String, vendedorPeluqueria As String,
+                                                motivoCambioEstado As String, comentarioCambioEstado As String, otrosContactos As List(Of String)) As Task(Of Boolean)
+    ' Sugerencia 752: los otros contactos del cliente del rapport que lleva el vendedor del usuario (GET
+    ' api/Clientes/DejarDeVisitar/OtrosContactos). Nothing si falla o la API publicada no lo tiene: se quita solo el del rapport.
+    Function LeerOtrosContactosDejarDeVisitar(rapport As SeguimientoClienteDTO) As Task(Of List(Of OtroContactoDejarDeVisitar))
     Function CargarClientesProbabilidad(vendedor As String, tipoInteraccion As String, grupoSubgrupo As String) As Task(Of List(Of ClienteProbabilidadVenta))
     ' NestoAPI#603: lista por prioridad y cadencia, con el ritmo del vendedor. Si la API publicada aún no
     ' tiene el endpoint (404), cae a CargarClientesProbabilidad y devuelve Ritmo = Nothing.

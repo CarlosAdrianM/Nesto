@@ -373,15 +373,50 @@ Public Class RapportService
         End Try
     End Function
 
-    Public Async Function QuitarDeMiListado(rapport As SeguimientoClienteDTO, vendedorEstetica As String, vendedorPeluqueria As String,
+    Public Function QuitarDeMiListado(rapport As SeguimientoClienteDTO, vendedorEstetica As String, vendedorPeluqueria As String,
                                             Optional motivoCambioEstado As String = Nothing, Optional comentarioCambioEstado As String = Nothing) As Task(Of Boolean) Implements IRapportService.QuitarDeMiListado
+        Return QuitarDeMiListadoConOtrosContactos(rapport, vendedorEstetica, vendedorPeluqueria, motivoCambioEstado, comentarioCambioEstado, Nothing)
+    End Function
+
+    ''' <summary>Sugerencia 752: la URL del GET de los otros contactos que lleva el vendedor.</summary>
+    Public Shared Function UrlOtrosContactosDejarDeVisitar(empresa As String, cliente As String, contacto As String, vendedor As String) As String
+        Return "Clientes/DejarDeVisitar/OtrosContactos?empresa=" + Uri.EscapeDataString(If(empresa?.Trim(), String.Empty)) +
+            "&cliente=" + Uri.EscapeDataString(If(cliente?.Trim(), String.Empty)) +
+            "&contacto=" + Uri.EscapeDataString(If(contacto?.Trim(), String.Empty)) +
+            "&vendedor=" + Uri.EscapeDataString(If(vendedor?.Trim(), String.Empty))
+    End Function
+
+    Public Async Function LeerOtrosContactosDejarDeVisitar(rapport As SeguimientoClienteDTO) As Task(Of List(Of OtroContactoDejarDeVisitar)) Implements IRapportService.LeerOtrosContactosDejarDeVisitar
+        Try
+            If rapport Is Nothing Then
+                Return Nothing
+            End If
+            Dim vendedorUsuario As String = Await configuracion.leerParametro(rapport.Empresa, Parametros.Claves.Vendedor)
+            If String.IsNullOrWhiteSpace(vendedorUsuario) Then
+                Return Nothing
+            End If
+            Using client = _clienteApiFactory.Crear()
+                Dim response = Await client.GetAsync(UrlOtrosContactosDejarDeVisitar(rapport.Empresa, rapport.Cliente, rapport.Contacto, vendedorUsuario))
+                If Not response.IsSuccessStatusCode Then
+                    Return Nothing
+                End If
+                Return JsonConvert.DeserializeObject(Of List(Of OtroContactoDejarDeVisitar))(Await response.Content.ReadAsStringAsync())
+            End Using
+        Catch
+            Return Nothing
+        End Try
+    End Function
+
+    Public Async Function QuitarDeMiListadoConOtrosContactos(rapport As SeguimientoClienteDTO, vendedorEstetica As String, vendedorPeluqueria As String,
+                                            motivoCambioEstado As String, comentarioCambioEstado As String, otrosContactos As List(Of String)) As Task(Of Boolean) Implements IRapportService.QuitarDeMiListadoConOtrosContactos
         Dim clienteCrear As New ClienteCrear With {
             .Empresa = rapport.Empresa,
             .Cliente = rapport.Cliente,
             .Contacto = rapport.Contacto,
             .Usuario = rapport.Usuario,
             .MotivoCambioEstado = motivoCambioEstado,
-            .ComentarioCambioEstado = comentarioCambioEstado
+            .ComentarioCambioEstado = comentarioCambioEstado,
+            .OtrosContactos = If(otrosContactos IsNot Nothing AndAlso otrosContactos.Count > 0, otrosContactos, Nothing)
         }
 
         Dim vendedorUsuario As String = Await configuracion.leerParametro(rapport.Empresa, Parametros.Claves.Vendedor)

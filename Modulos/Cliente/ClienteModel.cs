@@ -137,6 +137,13 @@ namespace Nesto.Modulos.Cliente
         /// <summary>Nesto#558 (NestoAPI#716): comentario libre del cambio de estado (200 caracteres). Opcional.</summary>
         public string ComentarioCambioEstado { get; set; }
 
+        /// <summary>
+        /// Sugerencia 752 (NestoAPI, 14/12/26): en el PUT Clientes/DejarDeVisitar, otros contactos del mismo cliente que el usuario ha
+        /// confirmado quitar también. Null = solo el del rapport, como siempre (no viaja).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public List<string> OtrosContactos { get; set; }
+
 
         public virtual ICollection<PersonaContactoDTO> PersonasContacto { get; set; }
     }

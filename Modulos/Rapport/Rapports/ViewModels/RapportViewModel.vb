@@ -123,6 +123,42 @@ Public Class RapportViewModel
             $"Va a quitar al cliente {rapport.Cliente?.Trim()} de su listado. Si lo sabe, indique el motivo; puede dejarlo en blanco.")
     End Function
 
+    Public Const TITULO_OTROS_CONTACTOS As String = "Quitar de mi listado"
+
+    ''' <summary>
+    ''' Sugerencia 752 (Alberto Sancho; caso del 39617, Carlos 14/12/26): con «Quitar de mi listado» marcado, si el vendedor lleva más
+    ''' contactos del mismo cliente, se le enseñan y se le pregunta si quiere quitarlos también («No» por defecto). Nunca se quitan solos.
+    ''' Devuelve los contactos a quitar además del del rapport; Nothing si no hay más, dice que no o la consulta falla (se quita solo el
+    ''' del rapport, como siempre). Nunca impide guardar.
+    ''' </summary>
+    Public Async Function PreguntarOtrosContactosAsync() As Task(Of List(Of String))
+        If Not QuitarDeMiListado OrElse rapport Is Nothing Then
+            Return Nothing
+        End If
+        Dim otros As List(Of OtroContactoDejarDeVisitar)
+        Try
+            otros = Await servicio.LeerOtrosContactosDejarDeVisitar(rapport)
+        Catch ex As Exception
+            Return Nothing
+        End Try
+        If otros Is Nothing OrElse otros.Count = 0 Then
+            Return Nothing
+        End If
+        If Not dialogService.ShowConfirmationAnswer(TITULO_OTROS_CONTACTOS, TextoPreguntaOtrosContactos(rapport, otros), porDefectoNo:=True) Then
+            Return Nothing
+        End If
+        Return otros.Select(Function(o) o.Contacto?.Trim()).Where(Function(c) Not String.IsNullOrEmpty(c)).ToList()
+    End Function
+
+    Public Shared Function TextoPreguntaOtrosContactos(rapport As SeguimientoClienteDTO, otros As IEnumerable(Of OtroContactoDejarDeVisitar)) As String
+        Dim lista As String = String.Join(vbCrLf, otros.Select(Function(o) "  • " & o.Descripcion))
+        Dim varios As Boolean = otros.Count() > 1
+        Return $"Usted lleva también {If(varios, "estos contactos", "este contacto")} del cliente {rapport.Cliente?.Trim()}:" & vbCrLf & vbCrLf &
+            lista & vbCrLf & vbCrLf &
+            $"¿Quiere quitar{If(varios, "los", "lo")} también de su listado?" & vbCrLf &
+            $"Si responde «No», solo se quita el contacto {rapport.Contacto?.Trim()} del rapport."
+    End Function
+
 #End Region
 
 #Region "Propiedades de Nesto"
@@ -464,7 +500,13 @@ Public Class RapportViewModel
             If QuitarDeMiListado Then
                 ' Nesto#558: el motivo se pregunta después de guardar el rapport (si falla el rapport, no se molesta)
                 Dim motivo As MotivoCambioEstado = PedirMotivoDejarDeVisitar()
-                Await servicio.QuitarDeMiListado(rapport, VendedorEstetica, VendedorPeluqueria, motivo?.Motivo, motivo?.Comentario)
+                ' Sugerencia 752: si lleva más contactos de la ficha, se le pregunta; sin más contactos (o si falla), como siempre.
+                Dim otrosContactos As List(Of String) = Await PreguntarOtrosContactosAsync()
+                If otrosContactos Is Nothing OrElse otrosContactos.Count = 0 Then
+                    Await servicio.QuitarDeMiListado(rapport, VendedorEstetica, VendedorPeluqueria, motivo?.Motivo, motivo?.Comentario)
+                Else
+                    Await servicio.QuitarDeMiListadoConOtrosContactos(rapport, VendedorEstetica, VendedorPeluqueria, motivo?.Motivo, motivo?.Comentario, otrosContactos)
+                End If
                 QuitarDeMiListado = False
             End If
             _clienteContactoGuardado = ClaveClienteContacto(rapport)
