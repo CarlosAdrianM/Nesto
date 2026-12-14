@@ -731,6 +731,14 @@ WPF control for customer selection with:
 - Tests: PedidoVentaTests `PestanaPedidosReutilizableTests`; Infrastructure.Tests `ViewModelsDeLaRegion_…`; PlantillaVentaTests
   (`MantenerPlantillaAbiertaTests`, `PagoAPlazosPlantillaTests`: el nuevo va por `AbrirRecienGrabado`, modificar y ampliar por `Abrir`).
 
+### Pedido recordado al entrar en «Pedidos» que se ha pasado a la otra empresa (novedad 1674, Carlos 14/12/26)
+- Al entrar, `cargarPedidoPorDefecto` elige `UltNumPedidoVta` de `EmpresaPorDefecto` con `ResumenPedido.EsPedidoRecordado`. El
+  detalle (`LeerPedidoRecordadoAsync`) lo lee con `IPedidoVentaService.cargarPedidoSiExiste` (404 → Nothing; lo demás lanza como
+  `cargarPedido`): en su empresa, una llamada como siempre; con 404, en la otra de la pareja (`Constantes.Empresas.EmpresaDeLaPareja`,
+  1 ↔ 3) y el resumen pasa a esa empresa; en ninguna, sin error: `PedidoRecordadoNoEncontradoMensaje` y la lista que lo tiene elegido
+  (el mismo objeto) quita la selección. El aviso solo vale para la primera carga. Red/500 se siguen enseñando. Agencias ya lo hacía
+  (`LeerPedidoParaAgenciaPorNumero` con `incluirEspejo`, 404 = Nothing): no se ha tocado. Tests: `PedidoRecordadoOtraEmpresaTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

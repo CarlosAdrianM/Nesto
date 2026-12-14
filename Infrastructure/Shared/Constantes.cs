@@ -84,6 +84,23 @@ namespace Nesto.Infrastructure.Shared
             public const string MONEDA_CONTABILIDAD = "EUR";
             public const string IVA_DEFECTO = "G21";
 
+            /// <summary>
+            /// Novedad 1674: la otra empresa de la pareja EMPRESA_DEFECTO ↔ EMPRESA_ESPEJO (1 ↔ 3), sin relleno; null si
+            /// <paramref name="empresa"/> no es ninguna de las dos. Un pedido de la 1 puede pasar a la 3 después de crearlo.
+            /// </summary>
+            public static string EmpresaDeLaPareja(string empresa)
+            {
+                string limpia = empresa?.Trim();
+                if (limpia == EMPRESA_DEFECTO.Trim())
+                {
+                    return EMPRESA_ESPEJO.Trim();
+                }
+                if (limpia == EMPRESA_ESPEJO.Trim())
+                {
+                    return EMPRESA_DEFECTO.Trim();
+                }
+                return null;
+            }
         }
         public class ExtractosCliente
         {

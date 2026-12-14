@@ -1683,7 +1683,16 @@ Public Class DetallePedidoViewModel
                     ' CASO 2: Pedido existente
                 ElseIf resumen.numero > 0 Then
                     Dim momentoLectura As Date = Ahora.Invoke() ' Nesto#658: la versión que llega incluye todo lo guardado hasta aquí
-                    Dim pedidoDTO As PedidoVentaDTO = Await servicio.cargarPedido(resumen.empresa, resumen.numero)
+                    Dim pedidoDTO As PedidoVentaDTO
+                    If resumen.EsPedidoRecordado Then
+                        pedidoDTO = Await LeerPedidoRecordadoAsync(resumen)
+                        If pedidoDTO Is Nothing Then
+                            messenger.Send(New PedidoRecordadoNoEncontradoMensaje(resumen))
+                            Return False
+                        End If
+                    Else
+                        pedidoDTO = Await servicio.cargarPedido(resumen.empresa, resumen.numero)
+                    End If
                     ' Nesto#642: la foto del pedido tal como está guardado, para separar luego los cambios del usuario
                     Dim foto As PedidoVentaDTO = FusionCambiosPedido.ClonarPedido(pedidoDTO)
                     Dim enPantalla As PedidoVentaDTO = pedidoDTO
@@ -1726,6 +1735,29 @@ Public Class DetallePedidoViewModel
             dialogService.ShowError(ex.Message)
         End Try
         Return False
+    End Function
+
+    ''' <summary>
+    ''' Novedad 1674: el pedido recordado (UltNumPedidoVta) de la empresa por defecto puede estar en la otra empresa de la pareja 1 ↔ 3
+    ''' (se traspasa a la espejo después de crearlo, y la API solo apunta el parámetro al crear). Primero en su empresa (una sola llamada
+    ''' si está, como siempre); con 404, en la otra; si está allí, el resumen pasa a esa empresa. Nothing si no está en ninguna. Los
+    ''' demás errores lanzan como siempre. El aviso solo vale para esta primera carga.
+    ''' </summary>
+    Private Async Function LeerPedidoRecordadoAsync(resumen As ResumenPedido) As Task(Of PedidoVentaDTO)
+        resumen.EsPedidoRecordado = False
+        Dim encontrado As PedidoVentaDTO = Await servicio.cargarPedidoSiExiste(resumen.empresa, resumen.numero)
+        If encontrado IsNot Nothing Then
+            Return encontrado
+        End If
+        Dim otraEmpresa As String = Constantes.Empresas.EmpresaDeLaPareja(resumen.empresa)
+        If otraEmpresa Is Nothing Then
+            Return Nothing
+        End If
+        encontrado = Await servicio.cargarPedidoSiExiste(otraEmpresa, resumen.numero)
+        If encontrado IsNot Nothing Then
+            resumen.empresa = If(String.IsNullOrWhiteSpace(encontrado.empresa), otraEmpresa, encontrado.empresa)
+        End If
+        Return encontrado
     End Function
 
     Private _cargarProductoCommand As RelayCommand(Of LineaPedidoVentaDTO)

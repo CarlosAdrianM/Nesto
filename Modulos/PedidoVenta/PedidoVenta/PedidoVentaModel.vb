@@ -16,6 +16,14 @@ Public Class PedidoVentaModel
             End Set
         End Property
 
+        ''' <summary>
+        ''' Novedad 1674: es el último pedido recordado del usuario (UltNumPedidoVta), que se abre solo al entrar en «Pedidos». Si ya no
+        ''' está en esa empresa se busca en la otra de la pareja 1 ↔ 3 y, si no está en ninguna, la pantalla se abre sin pedido y sin
+        ''' error. Solo vale para la primera carga del detalle.
+        ''' </summary>
+        <Newtonsoft.Json.JsonIgnore>
+        Public Property EsPedidoRecordado As Boolean
+
         Private _numero As Integer
         Public Property numero As Integer
             Get

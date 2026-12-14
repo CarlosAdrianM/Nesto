@@ -52,6 +52,7 @@ Public Class ListaPedidosVentaViewModel
         messenger.Register(Of PedidoModificadoMensaje)(Me, Sub(r, m) DirectCast(r, ListaPedidosVentaViewModel).ActualizarResumen(m.Value, m.EsCarga))
         messenger.Register(Of PedidoCreadoMensaje)(Me, Sub(r, m) DirectCast(r, ListaPedidosVentaViewModel).OnPedidoCreado(m.Value))
         messenger.Register(Of PedidoBorradoMensaje)(Me, Sub(r, m) DirectCast(r, ListaPedidosVentaViewModel).OnPedidoBorrado(m)) ' Novedades 1283
+        messenger.Register(Of PedidoRecordadoNoEncontradoMensaje)(Me, Sub(r, m) DirectCast(r, ListaPedidosVentaViewModel).OnPedidoRecordadoNoEncontrado(m)) ' Novedad 1674
 
         ListaPedidos = New ColeccionFiltrable With {
             .TieneDatosIniciales = True,
@@ -972,10 +973,23 @@ Public Class ListaPedidosVentaViewModel
         Dim pedidoDefecto As String = Await configuracion.leerParametro(empresaDefecto, "UltNumPedidoVta")
         Dim nuevoResumen As New ResumenPedido With {
             .empresa = empresaDefecto,
-            .numero = pedidoDefecto
+            .numero = pedidoDefecto,
+            .EsPedidoRecordado = True ' Novedad 1674: si no está en esa empresa, el detalle lo busca en la otra (y si no, sin error)
         }
         Return nuevoResumen
     End Function
+
+    ''' <summary>
+    ''' Novedad 1674: el pedido recordado no está en ninguna de las dos empresas. Si sigue elegido en ESTA lista (el mismo objeto),
+    ''' se quita la selección y el detalle, como si no hubiera pedido recordado. Las demás pestañas no lo tienen elegido: no se tocan.
+    ''' </summary>
+    Friend Sub OnPedidoRecordadoNoEncontrado(mensaje As PedidoRecordadoNoEncontradoMensaje)
+        If mensaje Is Nothing OrElse ListaPedidos Is Nothing OrElse Not ReferenceEquals(ListaPedidos.ElementoSeleccionado, mensaje.Resumen) Then
+            Return
+        End If
+        ListaPedidos.ElementoSeleccionado = Nothing
+        NavegacionAmbito?.QuitarVistas("DetallePedidoRegion")
+    End Sub
 
     Private Async Function CrearResumenPedidoNuevo() As Task(Of ResumenPedido)
         Dim empresaDefecto As String = Await configuracion.leerParametro("1", "EmpresaPorDefecto")

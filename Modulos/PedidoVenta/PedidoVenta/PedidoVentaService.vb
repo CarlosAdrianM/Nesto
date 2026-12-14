@@ -85,7 +85,15 @@ Public Class PedidoVentaService
         End If
         Return urlConsulta
     End Function
-    Public Async Function cargarPedido(empresa As String, numero As Integer) As Task(Of PedidoVentaDTO) Implements IPedidoVentaService.cargarPedido
+    Public Function cargarPedido(empresa As String, numero As Integer) As Task(Of PedidoVentaDTO) Implements IPedidoVentaService.cargarPedido
+        Return LeerPedidoAsync(empresa, numero, nothingSiNoExiste:=False)
+    End Function
+
+    Public Function cargarPedidoSiExiste(empresa As String, numero As Integer) As Task(Of PedidoVentaDTO) Implements IPedidoVentaService.cargarPedidoSiExiste
+        Return LeerPedidoAsync(empresa, numero, nothingSiNoExiste:=True)
+    End Function
+
+    Private Async Function LeerPedidoAsync(empresa As String, numero As Integer, nothingSiNoExiste As Boolean) As Task(Of PedidoVentaDTO)
         Using client As HttpClient = _clienteApiFactory.Crear()
 
             Try
@@ -94,6 +102,11 @@ Public Class PedidoVentaService
                 urlConsulta += "&numero=" + numero.ToString
 
                 Dim response = Await client.GetAsync(urlConsulta)
+
+                ' Novedad 1674: el pedido recordado puede no estar en esa empresa (se traspasó a la espejo)
+                If nothingSiNoExiste AndAlso response.StatusCode = Net.HttpStatusCode.NotFound Then
+                    Return Nothing
+                End If
 
                 If Not response.IsSuccessStatusCode Then
                     Throw New Exception($"No se ha podido recuperar el pedido {numero}. Código de estado: {response.StatusCode}")

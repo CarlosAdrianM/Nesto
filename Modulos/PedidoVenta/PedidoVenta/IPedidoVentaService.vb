@@ -9,6 +9,11 @@ Public Interface IPedidoVentaService
     Function cargarListaPedidos(vendedor As String, verTodosLosVendedores As Boolean, mostrarPresupuestos As Boolean, Optional soloMiCartera As Boolean = False) As Task(Of ObservableCollection(Of ResumenPedido))
     Function cargarPedido(empresa As String, numero As Integer) As Task(Of PedidoVentaDTO)
     ''' <summary>
+    ''' Novedad 1674: como <see cref="cargarPedido"/>, pero si la API contesta 404 (no existe en esa empresa) devuelve Nothing en vez de
+    ''' lanzar. Cualquier otro fallo (red, 500…) lanza igual que <see cref="cargarPedido"/>.
+    ''' </summary>
+    Function cargarPedidoSiExiste(empresa As String, numero As Integer) As Task(Of PedidoVentaDTO)
+    ''' <summary>
     ''' Sugerencia 1557: GET PedidosVenta/Buscar?empresa=&amp;texto= (número de cliente, trozo del nombre o teléfono; el alcance lo decide
     ''' la API por el usuario). API vieja → ApiSinBusqueda; 400 → Motivo con su mensaje. Cualquier otro fallo lanza.
     ''' </summary>
