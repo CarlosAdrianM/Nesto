@@ -4989,11 +4989,12 @@ Public Class AgenciasViewModel
         Dim respuesta As EnvioHaVueltoModel = Nothing
         Try
             EstaOcupado = True
-            respuesta = Await _servicio.MarcarHaVuelto(devuelto.Numero)
+            ' Incidencia 1680: con un reenvío de GLS no se pide la etiqueta (el reenvío va con la agencia del original)
+            respuesta = Await _servicio.MarcarHaVuelto(devuelto.Numero, PedirEtiquetaAlVolver(devuelto.Agencia))
             AtenderEtiquetaDelReenvio(respuesta)
             ' Circuito de devoluciones: qué hacer con la caja, delante, y lo de la etiqueta del reenvío detrás
             Dim queHacer As String = TextoQueHacer(respuesta)
-            Dim mensaje As String = If(String.IsNullOrWhiteSpace(respuesta?.Mensaje), $"Queda marcado que la caja del envío {devuelto.Numero} ha vuelto.", respuesta.Mensaje.Trim())
+            Dim mensaje As String = TextoMensajeHaVuelto(respuesta, $"Queda marcado que la caja del envío {devuelto.Numero} ha vuelto.")
             _dialogService.ShowNotification("Ya está aquí",
                 String.Join(vbCr & vbCr, {queHacer, mensaje, TextoEtiquetaDelReenvio(respuesta)}.Where(Function(t) Not String.IsNullOrWhiteSpace(t))))
         Catch ex As Exception
@@ -5135,6 +5136,9 @@ Public Class AgenciasViewModel
         If respuesta Is Nothing Then
             Return $"{codigo}: queda marcado que la caja ha vuelto."
         End If
+        If ReenvioQuedaEnPendientes(respuesta) Then
+            Return CabezaReenvioEnPendientes(respuesta)
+        End If
         If Not String.IsNullOrWhiteSpace(respuesta.Mensaje) Then
             Return respuesta.Mensaje.Trim()
         End If
@@ -5190,11 +5194,17 @@ Public Class AgenciasViewModel
             partes.Add(If(String.IsNullOrWhiteSpace(respuesta.Impresora),
                 $"La etiqueta del reenvío {numero} ya se ha impreso.",
                 $"La etiqueta del reenvío {numero} ya se ha impreso en {respuesta.Impresora.Trim()}."))
-        ElseIf reenvio IsNot Nothing AndAlso reenvio.EtiquetaEnNesto Then
-            Dim agencia As String = If(String.IsNullOrWhiteSpace(reenvio.NombreAgencia), String.Empty, $" ({reenvio.NombreAgencia.Trim()})")
-            Dim pedido As String = If(respuesta.Pedido.HasValue, $" con el pedido {respuesta.Pedido}", String.Empty)
-            partes.Add($"La etiqueta del reenvío {reenvio.Envio}{agencia} se imprime desde Nesto: queda seleccionado en la pestaña Pendientes; " &
-                       $"imprímala en la pestaña Pedidos{pedido} con «Insertar e Imprimir», como cualquier envío pendiente.")
+        ElseIf ReenvioQuedaEnPendientes(respuesta) Then
+            ' Incidencia 1680: no se imprime nada al volver la caja; la etiqueta sale al tramitar el reenvío
+            Dim datos As New List(Of String)
+            If Not String.IsNullOrWhiteSpace(reenvio.NombreAgencia) Then
+                datos.Add(reenvio.NombreAgencia.Trim())
+            End If
+            If reenvio.Bultos > 0 Then
+                datos.Add(If(reenvio.Bultos = 1, "1 bulto", $"{reenvio.Bultos} bultos"))
+            End If
+            Dim entreParentesis As String = If(datos.Count = 0, String.Empty, $" ({String.Join(", ", datos)})")
+            partes.Add($"El reenvío {reenvio.Envio}{entreParentesis} queda en Pendientes: su etiqueta saldrá al tramitarlo.")
         ElseIf Not String.IsNullOrWhiteSpace(respuesta.MotivoSinEtiqueta) Then
             partes.Add($"La etiqueta del reenvío {numero} no ha salido: {respuesta.MotivoSinEtiqueta.Trim()}")
         End If
@@ -5207,11 +5217,62 @@ Public Class AgenciasViewModel
     ''' <summary>Con una etiqueta que se imprime en Nesto, deja ese reenvío para seleccionarlo en Pendientes. Friend para los tests.</summary>
     Friend Sub AtenderEtiquetaDelReenvio(respuesta As EnvioHaVueltoModel)
         Dim reenvio As ReenvioPendienteDeEtiquetaModel = respuesta?.ReenvioPendienteDeEtiqueta
-        If reenvio Is Nothing OrElse Not reenvio.EtiquetaEnNesto OrElse respuesta.EtiquetaImpresa OrElse reenvio.Envio <= 0 Then
+        If Not ReenvioQuedaEnPendientes(respuesta) OrElse reenvio.Envio <= 0 Then
             Return
         End If
         PendienteASeleccionar = reenvio.Envio
     End Sub
+
+    ' ===== Incidencia 1680 (jefe de almacén, 14/12/26): el reenvío de GLS no saca etiqueta al volver la caja =====
+    ' Con GLS la tramitación se hace después, al cerrar la ruta («Tramitar todos»), y entonces sale su etiqueta. Si al volver la caja
+    ' se pedía imprimirEtiqueta=true, la API (con Agencias:GlsTramitarPorApi) imprimía una pegatina del reenvío que no servía: el
+    ' reenvío seguía en Pendientes y mañana salía otra. Ahora, con un reenvío de GLS (agencias 1 y 5) no se pide la etiqueta, y con
+    ' él o con cualquiera cuya etiqueta sea de Nesto (EtiquetaEnNesto) solo se avisa de que queda en Pendientes. CTT, Innovatrans y
+    ' reparto propio, como antes: la API la tramita e imprime en el acto.
+
+    ''' <summary>Agencias de GLS (la 1 y la de la empresa espejo, la 5).</summary>
+    Friend Shared Function EsAgenciaGls(agencia As Integer) As Boolean
+        Return agencia = AGENCIA_GLS OrElse agencia = AGENCIA_GLS_EMPRESA_ESPEJO
+    End Function
+
+    ''' <summary>Si «ha vuelto» pide la etiqueta del reenvío: no con GLS (el reenvío va con la agencia del envío original). Sin agencia conocida, sí (como antes).</summary>
+    Friend Shared Function PedirEtiquetaAlVolver(agenciaDelEnvio As Integer?) As Boolean
+        Return Not (agenciaDelEnvio.HasValue AndAlso EsAgenciaGls(agenciaDelEnvio.Value))
+    End Function
+
+    ''' <summary>El reenvío que esperaba la caja se queda en Pendientes hasta tramitarlo: sin etiqueta impresa y de GLS o con la etiqueta en Nesto.</summary>
+    Friend Shared Function ReenvioQuedaEnPendientes(respuesta As EnvioHaVueltoModel) As Boolean
+        Dim reenvio As ReenvioPendienteDeEtiquetaModel = respuesta?.ReenvioPendienteDeEtiqueta
+        Return reenvio IsNot Nothing AndAlso Not respuesta.EtiquetaImpresa AndAlso (reenvio.EtiquetaEnNesto OrElse EsAgenciaGls(reenvio.Agencia))
+    End Function
+
+    ''' <summary>La primera frase cuando el reenvío queda en Pendientes (el Mensaje de la API diría «ya se puede imprimir»).</summary>
+    Friend Shared Function CabezaReenvioEnPendientes(respuesta As EnvioHaVueltoModel) As String
+        Dim cabeza As String = If(respuesta.YaEstabaMarcado,
+            $"Ya estaba marcado: la caja del envío {respuesta.Envio} ya había vuelto.",
+            $"La caja del envío {respuesta.Envio} ha vuelto.")
+        Return If(String.IsNullOrWhiteSpace(respuesta.AvisoEnviadoA), cabeza, $"{cabeza} Se ha avisado a {respuesta.AvisoEnviadoA.Trim()}.")
+    End Function
+
+    ''' <summary>El texto principal de «ha vuelto»: el Mensaje de la API o, si el reenvío queda en Pendientes, el de la incidencia 1680.</summary>
+    Friend Shared Function TextoMensajeHaVuelto(respuesta As EnvioHaVueltoModel, porDefecto As String) As String
+        If ReenvioQuedaEnPendientes(respuesta) Then
+            Return CabezaReenvioEnPendientes(respuesta)
+        End If
+        Return If(String.IsNullOrWhiteSpace(respuesta?.Mensaje), porDefecto, respuesta.Mensaje.Trim())
+    End Function
+
+    ''' <summary>La agencia del envío leído en la caja de lectura, si casa con una fila de Devueltos (número o código de barras); si no, Nothing.</summary>
+    Friend Function AgenciaDelDevueltoLeido(codigo As String) As Integer?
+        If String.IsNullOrWhiteSpace(codigo) OrElse _todosDevueltos Is Nothing Then
+            Return Nothing
+        End If
+        Dim leido As String = codigo.Trim()
+        Dim fila As EnvioDevueltoModel = _todosDevueltos.FirstOrDefault(Function(d) d IsNot Nothing AndAlso
+            (d.Numero.ToString() = leido OrElse
+             (Not String.IsNullOrWhiteSpace(d.CodigoBarras) AndAlso leido.StartsWith(d.CodigoBarras.Trim(), StringComparison.OrdinalIgnoreCase))))
+        Return If(fila Is Nothing, CType(Nothing, Integer?), fila.Agencia)
+    End Function
 
     ''' <summary>Una lectura de la caja: marca, enseña el resultado, vacía la caja y actualiza la lista. Friend para los tests.</summary>
     Friend Async Function LeerDevuelto() As Task
@@ -5225,7 +5286,7 @@ Public Class AgenciasViewModel
         Await _semaforoLecturaDevuelto.WaitAsync()
         Try
             Try
-                respuesta = Await _servicio.MarcarHaVueltoPorLectura(codigo)
+                respuesta = Await _servicio.MarcarHaVueltoPorLectura(codigo, PedirEtiquetaAlVolver(AgenciaDelDevueltoLeido(codigo)))
             Catch ex As Exception
                 LecturaDevueltoConError = True
                 QueHacerLecturaDevuelto = Nothing

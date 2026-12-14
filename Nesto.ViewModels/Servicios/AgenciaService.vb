@@ -1179,8 +1179,9 @@ Public Class AgenciaService
     ''' NestoAPI#870: «Ya está aquí»: la caja del envío devuelto/incidentado ha vuelto a Algete (POST api/EnviosAgencias/{id}/
     ''' HaVuelto, sin cuerpo; idempotente). Lanza con el «Message» de la API tal cual (404/409/503).
     ''' </summary>
-    Public Function MarcarHaVuelto(numeroEnvio As Integer) As Task(Of EnvioHaVueltoModel) Implements IAgenciaService.MarcarHaVuelto
-        Return PostHaVuelto(RutaHaVueltoImprimiendoEtiqueta(numeroEnvio), String.Empty)
+    Public Function MarcarHaVuelto(numeroEnvio As Integer, Optional imprimirEtiqueta As Boolean = True) As Task(Of EnvioHaVueltoModel) Implements IAgenciaService.MarcarHaVuelto
+        ' Incidencia 1680: con un reenvío de GLS no se pide la etiqueta (su etiqueta sale al tramitarlo)
+        Return PostHaVuelto(If(imprimirEtiqueta, RutaHaVueltoImprimiendoEtiqueta(numeroEnvio), RutaHaVuelto(numeroEnvio)), String.Empty)
     End Function
 
     ''' <summary>
@@ -1198,16 +1199,16 @@ Public Class AgenciaService
     ''' Sugerencia 1329: el cuerpo de la lectura, {"Codigo": "...", "ImprimirEtiqueta": true} (LecturaHaVueltoDTO de NestoAPI), sin espacios
     ''' alrededor. Circuito de devoluciones: con ImprimirEtiqueta, la etiqueta del reenvío que esperaba la caja sale ya.
     ''' </summary>
-    Friend Shared Function CuerpoHaVueltoPorLectura(codigo As String) As String
-        Return JsonConvert.SerializeObject(New With {Key .Codigo = If(codigo, String.Empty).Trim(), Key .ImprimirEtiqueta = True})
+    Friend Shared Function CuerpoHaVueltoPorLectura(codigo As String, Optional imprimirEtiqueta As Boolean = True) As String
+        Return JsonConvert.SerializeObject(New With {Key .Codigo = If(codigo, String.Empty).Trim(), Key .ImprimirEtiqueta = imprimirEtiqueta})
     End Function
 
     ''' <summary>
     ''' Sugerencia 1329: la caja de lectura de Agencias › Devueltos: código de barras de la etiqueta o número de envío
     ''' (POST api/EnviosAgencias/HaVuelto). Idempotente. Lanza con el «Message» de la API tal cual (400/404/409/503).
     ''' </summary>
-    Public Function MarcarHaVueltoPorLectura(codigo As String) As Task(Of EnvioHaVueltoModel) Implements IAgenciaService.MarcarHaVueltoPorLectura
-        Return PostHaVuelto(RUTA_HA_VUELTO_POR_LECTURA, CuerpoHaVueltoPorLectura(codigo))
+    Public Function MarcarHaVueltoPorLectura(codigo As String, Optional imprimirEtiqueta As Boolean = True) As Task(Of EnvioHaVueltoModel) Implements IAgenciaService.MarcarHaVueltoPorLectura
+        Return PostHaVuelto(RUTA_HA_VUELTO_POR_LECTURA, CuerpoHaVueltoPorLectura(codigo, imprimirEtiqueta))
     End Function
 
     Private Async Function PostHaVuelto(ruta As String, cuerpoPeticion As String) As Task(Of EnvioHaVueltoModel)

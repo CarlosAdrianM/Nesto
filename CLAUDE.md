@@ -544,6 +544,19 @@ WPF control for customer selection with:
   (`CambiarDecisionEnvio` → `DecisorEnviosDevueltos.CambiarDecision`: diálogo, `POST …/{id}/CambiarDecision`, 403/409 con su texto) y
   recarga Incidentados dejando seleccionado el mismo envío. Tests: ViewModels.Tests `AgenciasViewModelIncidentadosVuelveTests`.
 
+### Agencias › Devueltos: el reenvío de GLS no saca pegatina al volver la caja (incidencia 1680, 14/12/26)
+- Caso: «Ya está aquí» de un devuelto de GLS con «Reenviar» sacaba una pegatina del reenvío, pero este seguía en Pendientes (GLS se
+  tramita al cerrar la ruta y entonces sale la buena): dos pegatinas. La sacaba la API: Nesto pedía `imprimirEtiqueta=true` y, con
+  `Agencias:GlsTramitarPorApi` encendido, `EtiquetaDelReenvio` imprime la de GLS en el servidor (sin tramitarla). Nesto no imprimía nada.
+- «Ya está aquí» y la caja de lectura ya no piden la etiqueta si el envío es de GLS (agencias 1 y 5; el reenvío va con la agencia del
+  original): `PedirEtiquetaAlVolver`; en la lectura, la agencia sale de la fila de Devueltos que casa por número o código de barras
+  (`AgenciaDelDevueltoLeido`; sin casar, como antes). Con un reenvío de GLS o con `EtiquetaEnNesto` (`ReenvioQuedaEnPendientes`) se
+  avisa «La caja del envío N ha vuelto. El reenvío M (GLS, B bultos) queda en Pendientes: su etiqueta saldrá al tramitarlo.» y se deja
+  seleccionado en Pendientes. CTT, Innovatrans y reparto propio, como antes (la API tramita e imprime; `QueHacer`/`MotivoSinEtiqueta`
+  igual). Pendiente en la API: quien siga pidiendo `ImprimirEtiqueta=true` (Ariadna, según la doc de la API) sigue sacando la pegatina
+  de GLS; el arreglo completo es que la API no la imprima. Tests: ViewModels.Tests
+  `AgenciasViewModelEtiquetaReenvioTests` (Incidencia1680_*).
+
 ### Ofertas y descuentos: «Solo activas» manda en todas las pestañas, también en Campañas (Carlos 03/12/26)
 - Caso: Carlos desmarcó «Solo activas» para consultar el Black Friday 2026 ya caducado y la pestaña Campañas no lo enseñaba (tenía su
   propia casilla «Ver también las caducadas», igual que «Ofertas de Producto»). Las dos casillas interiores se quitan: una sola fuente.

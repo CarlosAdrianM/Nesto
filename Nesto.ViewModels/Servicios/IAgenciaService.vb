@@ -119,11 +119,12 @@ Public Interface IAgenciaService
     ' NestoAPI#870: «Ya está aquí»: la caja del envío devuelto/incidentado ha vuelto (POST api/EnviosAgencias/{id}/HaVuelto).
     ' Idempotente. Lanza con el Message de la API tal cual (404/409/503). Circuito de devoluciones (02/12/26): las dos (por id y por
     ' lectura) piden imprimirEtiqueta=true: si la caja es de un reenvío que espera su etiqueta, la API la imprime ya o dice por qué no.
-    Function MarcarHaVuelto(numeroEnvio As Integer) As Task(Of EnvioHaVueltoModel)
+    ' Incidencia 1680: imprimirEtiqueta = False cuando el reenvío es de GLS (su etiqueta sale al tramitarlo, no al volver la caja).
+    Function MarcarHaVuelto(numeroEnvio As Integer, Optional imprimirEtiqueta As Boolean = True) As Task(Of EnvioHaVueltoModel)
     ' Sugerencia 1329: lo mismo desde la caja de lectura de Devueltos: el código de barras de la etiqueta (con o sin el número de
     ' bulto) o el número de envío (POST api/EnviosAgencias/HaVuelto {Codigo}, el de Ariadna). Lanza con el Message de la API tal
     ' cual (400 sin código, 404 no casa, 409 NO_HA_SALIDO / VARIOS_ENVIOS, 503 sin el script).
-    Function MarcarHaVueltoPorLectura(codigo As String) As Task(Of EnvioHaVueltoModel)
+    Function MarcarHaVueltoPorLectura(codigo As String, Optional imprimirEtiqueta As Boolean = True) As Task(Of EnvioHaVueltoModel)
     ' Circuito de devoluciones (NestoAPI, 02/12/26): el envío se abonó por fuera del circuito (POST api/EnviosAgencias/{id}/AbonoHecho
     ' {Factura, Parcial, Motivo}) y «no procede abonar» (POST …/NoProcedeAbonar {Motivo}). Lanzan ApiRepartoException con el Message
     ' y el Codigo de la API (400 FACTURA_NO_EXISTE, 409 DECISION_REENVIAR / NO_ES_ABONAR / ABONO_HECHO, 503 SIN_SCRIPT…).
