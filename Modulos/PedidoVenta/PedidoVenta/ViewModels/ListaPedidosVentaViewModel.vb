@@ -755,6 +755,15 @@ Public Class ListaPedidosVentaViewModel
             Return
         End If
         Try
+            Await LeerListaPedidosAsync()
+        Catch ex As Exception
+            dialogService.ShowError(ex.Message)
+        End Try
+    End Sub
+
+    ''' <summary>Lee mis pedidos de la API (con las casillas de presupuestos y cartera) y los pone en la lista. Lanza si falla.</summary>
+    Private Async Function LeerListaPedidosAsync() As Task
+        Try
             estaCargandoListaPedidos = True
             vendedor = Await configuracion.leerParametro("1", "Vendedor")
             If Not String.IsNullOrWhiteSpace(vendedor) Then
@@ -764,13 +773,43 @@ Public Class ListaPedidosVentaViewModel
                 End If
             End If
             ListaPedidos.ListaOriginal = New ObservableCollection(Of IFiltrableItem)(Await servicio.cargarListaPedidos(vendedor, verTodosLosVendedores, mostrarPresupuestos, mostrarSoloMiCartera))
-        Catch ex As Exception
-            dialogService.ShowError(ex.Message)
         Finally
             estaCargandoListaPedidos = False
             ListaPedidos.RefrescarFiltro()
         End Try
-    End Sub
+    End Function
+
+    ''' <summary>
+    ''' Sugerencia 1677: esta pestaña se reutiliza para el pedido que se acaba de grabar en la plantilla. Vuelve a mis pedidos sin
+    ''' filtros ni casillas (para que se vea), relee la lista de la API para que esté al día y elige el pedido, que carga el detalle.
+    ''' Si la lista no se puede leer, se queda la que había y el pedido se elige igual (como al teclear su número). No pregunta nada.
+    ''' </summary>
+    Friend Async Function MostrarPedidoRecienGrabadoAsync(empresa As String, numero As Integer) As Task
+        If ListaPedidos Is Nothing OrElse numero <= 0 Then
+            Return
+        End If
+        VolverAMisPedidos(limpiarFiltro:=True)
+        mostrarSoloPendientes = False
+        mostrarSoloPicking = False
+        mostrarSoloRetenidos = False
+        Try
+            Await LeerListaPedidosAsync()
+        Catch ex As Exception
+            System.Diagnostics.Debug.WriteLine($"[ListaPedidos] Sugerencia 1677: no se ha podido releer la lista: {ex.Message}")
+        End Try
+        If ListaPedidos.ListaOriginal Is Nothing Then
+            ListaPedidos.ListaOriginal = New ObservableCollection(Of IFiltrableItem)()
+        End If
+        Dim resumen As ResumenPedido = ListaPedidos.ListaOriginal.OfType(Of ResumenPedido)().FirstOrDefault(
+            Function(r) r.numero = numero AndAlso String.Equals(r.empresa?.Trim(), empresa?.Trim(), StringComparison.OrdinalIgnoreCase))
+        If resumen Is Nothing Then
+            ' Aún no sale en la lista de la API (o no se ha podido leer): arriba, como un pedido nuevo; el detalle lo completa al cargarlo
+            resumen = New ResumenPedido With {.empresa = empresa, .numero = numero}
+            ListaPedidos.ListaOriginal.Insert(0, resumen)
+            ListaPedidos.RefrescarFiltro()
+        End If
+        ListaPedidos.ElementoSeleccionado = resumen
+    End Function
 
 
     Private _crearPedidoCommand As RelayCommand

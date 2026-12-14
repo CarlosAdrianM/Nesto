@@ -23,4 +23,9 @@ Public Class AbridorPedidos
     Public Sub Abrir(empresa As String, pedido As Integer) Implements IAbridorPedidos.Abrir
         PedidoVentaViewModel.CargarPedido(empresa, pedido, _resolutor)
     End Sub
+
+    ' Sugerencia 1677: tras grabar un pedido nuevo, reutiliza la pestaña «Pedidos» que no tenga nada sin guardar
+    Public Sub AbrirRecienGrabado(empresa As String, pedido As Integer) Implements IAbridorPedidos.AbrirRecienGrabado
+        PedidoVentaViewModel.CargarPedidoRecienGrabado(empresa, pedido, _resolutor)
+    End Sub
 End Class

@@ -97,6 +97,16 @@ Partial Public Class DetallePedidoViewModel
         Return True
     End Function
 
+    ''' <summary>
+    ''' Sugerencia 1677: si se puede cargar otro pedido en este detalle sin perder nada (al reutilizar su pestaña para el pedido que
+    ''' se acaba de grabar en la plantilla). La regla: <see cref="ReglaPestanaPedidosReutilizable.EstadoDelDetalle"/>.
+    ''' </summary>
+    Public ReadOnly Property EstadoCambiosPestana As EstadoCambiosPestanaPedidos
+        Get
+            Return ReglaPestanaPedidosReutilizable.EstadoDelDetalle(pedido?.Model, _guardandoPedido, TieneCambiosSinGuardar, _fotoAlCargar)
+        End Get
+    End Property
+
     ''' <summary>Para los tests: hay foto con la que conservar los cambios.</summary>
     Friend ReadOnly Property TieneFotoAlCargar As Boolean
         Get

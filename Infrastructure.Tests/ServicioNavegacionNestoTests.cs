@@ -107,6 +107,26 @@ namespace Nesto.Infrastructure.Tests
         }
 
         [TestMethod]
+        public void ViewModelsDeLaRegion_DaElDataContextDeCadaVistaEnSuOrden_YVaciaSiLaRegionNoExiste()
+        {
+            // Sugerencia 1677: buscar la pestaña «Pedidos» abierta por el tipo de su ViewModel, sin conocer el de la vista
+            EnSta(() =>
+            {
+                var (navegacion, _, _) = Crear();
+                object vmPrimera = new object();
+                var sinDataContext = new VistaPrueba();
+                navegacion.AbrirVistaNueva("MainRegion", new VistaPrueba { DataContext = vmPrimera }, "Pedidos");
+                navegacion.AbrirVistaNueva("MainRegion", sinDataContext, "Otra");
+
+                IReadOnlyList<object> viewModels = navegacion.ViewModelsDeLaRegion("MainRegion");
+
+                CollectionAssert.AreEqual(new[] { vmPrimera, sinDataContext }, viewModels.ToArray(), "Sin DataContext, la vista");
+                Assert.AreEqual(0, navegacion.ViewModelsDeLaRegion("NoExiste").Count);
+                Assert.AreEqual(0, navegacion.ViewModelsDeLaRegion(null).Count, "Nunca lanza");
+            });
+        }
+
+        [TestMethod]
         public void Constructor_SinGestorOSinCrearVista_Lanza()
         {
             _ = Assert.ThrowsException<ArgumentNullException>(() => new ServicioNavegacionNesto(null, _ => null));

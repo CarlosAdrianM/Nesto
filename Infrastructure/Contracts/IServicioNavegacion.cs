@@ -61,6 +61,14 @@
         /// DataContext). Devuelve false si no está (p. ej. una pestaña ya cerrada cuyo ViewModel sigue vivo). Nunca lanza.
         /// </summary>
         bool ActivarVista(string regionName, object vistaOViewModel);
+
+        /// <summary>
+        /// Sugerencia 1677: el ViewModel (el DataContext) de cada vista de la región, en el orden en que entraron; la propia vista
+        /// si no tiene DataContext. Vacía si la región no existe. Nunca lanza. Para buscar una pestaña abierta (p. ej. la de
+        /// «Pedidos») por el tipo de su ViewModel, sin que el ViewModel conozca el tipo de la vista; para traerla al frente,
+        /// <see cref="ActivarVista"/> con ese ViewModel.
+        /// </summary>
+        System.Collections.Generic.IReadOnlyList<object> ViewModelsDeLaRegion(string regionName);
     }
 
     /// <summary>

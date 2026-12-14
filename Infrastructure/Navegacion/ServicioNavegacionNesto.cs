@@ -184,6 +184,27 @@ namespace Nesto.Infrastructure.Navegacion
             }
         }
 
+        // Sugerencia 1677: el DataContext de cada vista (o la vista), en el orden de la región
+        public IReadOnlyList<object> ViewModelsDeLaRegion(string regionName)
+        {
+            try
+            {
+                RegionNesto region = _gestor.Region(regionName);
+                if (region == null)
+                {
+                    return Array.Empty<object>();
+                }
+                return region.Vistas
+                    .Select(v => (v as System.Windows.FrameworkElement)?.DataContext ?? v)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ServicioNavegacionNesto] No se han podido leer las vistas de {regionName}: {ex.Message}");
+                return Array.Empty<object>();
+            }
+        }
+
         // Como Regions[nombre] de Prism: si no existe, KeyNotFoundException
         private RegionNesto RegionObligatoria(string regionName)
             => _gestor.Region(regionName) ?? throw new KeyNotFoundException($"No hay ninguna región llamada {regionName}");

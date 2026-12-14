@@ -107,7 +107,7 @@ namespace PlantillaVentaTests
         {
             Assert.AreEqual(1, Fake.GetCalls(_servicio).Count(c => c.Method.Name == nameof(IPlantillaVentaService.CrearPedido)));
             A.CallTo(() => _navegacion.CerrarVistaActiva("MainRegion")).MustHaveHappenedOnceExactly();
-            A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly();
         }
 
         private void NoSeAbreElDialogo()
@@ -216,7 +216,7 @@ namespace PlantillaVentaTests
                 .Then(A.CallTo(() => _pagoAPlazos.LeerDisponible("1", 930001)).MustHaveHappenedOnceExactly())
                 .Then(A.CallTo(() => _dialogos.ShowDialogAsync(PagoAPlazosDialogViewModel.NOMBRE, A<ParametrosDialogo>._)).MustHaveHappenedOnceExactly())
                 .Then(A.CallTo(() => _navegacion.CerrarVistaActiva("MainRegion")).MustHaveHappenedOnceExactly())
-                .Then(A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly());
+                .Then(A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly());
             Assert.IsNotNull(parametros);
             Assert.AreEqual("1", parametros.GetValue<string>(PagoAPlazosDialogViewModel.PARAMETRO_EMPRESA));
             Assert.AreEqual(930001, parametros.GetValue<int>(PagoAPlazosDialogViewModel.PARAMETRO_PEDIDO));
@@ -295,6 +295,7 @@ namespace PlantillaVentaTests
             A.CallTo(() => _pagoAPlazos.LeerDisponible(A<string>._, A<int>._)).MustNotHaveHappened();
             NoSeAbreElDialogo();
             A.CallTo(() => _abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened();
         }
 
         #endregion
@@ -321,6 +322,7 @@ namespace PlantillaVentaTests
             NoSeAbreElDialogo();
             A.CallTo(() => _dialogos.ShowNotification("Pago a plazos", ReglasPagoAPlazos.TEXTO_PLANTILLA_SOLO_PEDIDO_NUEVO)).MustHaveHappenedOnceExactly();
             A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened(); // sugerencia 1677: solo el pedido nuevo
         }
 
         [TestMethod]
@@ -340,6 +342,7 @@ namespace PlantillaVentaTests
             NoSeAbreElDialogo();
             A.CallTo(() => _dialogos.ShowNotification("Pago a plazos", ReglasPagoAPlazos.TEXTO_PLANTILLA_SOLO_PEDIDO_NUEVO)).MustHaveHappenedOnceExactly();
             A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened(); // sugerencia 1677: solo el pedido nuevo
         }
 
         #endregion

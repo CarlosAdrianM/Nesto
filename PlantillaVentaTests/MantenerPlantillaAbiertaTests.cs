@@ -78,10 +78,20 @@ namespace PlantillaVentaTests
             return vm;
         }
 
-        private void SeCierraYSeAbreElPedidoSinPlantillaNueva()
+        // Sugerencia 1677: el pedido nuevo va por AbrirRecienGrabado (reutiliza la pestaña «Pedidos»); modificar y ampliar, por Abrir
+        private void SeCierraYSeAbreElPedidoSinPlantillaNueva(bool pedidoNuevo = true)
         {
             A.CallTo(() => _navegacion.CerrarVistaActiva("MainRegion")).MustHaveHappenedOnceExactly();
-            A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
+            if (pedidoNuevo)
+            {
+                A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly();
+                A.CallTo(() => _abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
+            }
+            else
+            {
+                A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
+                A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened();
+            }
             A.CallTo(() => _navegacion.RequestNavigate(A<string>._, A<string>._)).MustNotHaveHappened();
             A.CallTo(() => _navegacion.RequestNavigate(A<string>._, A<string>._, A<ParametrosNavegacion>._)).MustNotHaveHappened();
         }
@@ -132,7 +142,7 @@ namespace PlantillaVentaTests
             // La plantilla del pedido grabado se quita, entra una NUEVA (sin nada del pedido anterior) y luego el pedido
             A.CallTo(() => _navegacion.CerrarVistaActiva("MainRegion")).MustHaveHappenedOnceExactly()
                 .Then(A.CallTo(() => _navegacion.RequestNavigate("MainRegion", "PlantillaVentaView")).MustHaveHappenedOnceExactly())
-                .Then(A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly());
+                .Then(A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly());
         }
 
         [TestMethod]
@@ -168,6 +178,7 @@ namespace PlantillaVentaTests
             A.CallTo(() => _navegacion.CerrarVistaActiva(A<string>._)).MustNotHaveHappened();
             A.CallTo(() => _navegacion.RequestNavigate(A<string>._, A<string>._)).MustNotHaveHappened();
             A.CallTo(() => _abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened();
             Assert.IsNotNull(vm.clienteSeleccionado, "La plantilla sigue con su pedido para corregirlo");
         }
 
@@ -324,7 +335,7 @@ namespace PlantillaVentaTests
             // El pedido se abre el ÚLTIMO: su pestaña es la que queda delante, con la plantilla nueva detrás.
             A.CallTo(() => _navegacion.CerrarVistaActiva("MainRegion")).MustHaveHappenedOnceExactly()
                 .Then(A.CallTo(() => _navegacion.RequestNavigate("MainRegion", "PlantillaVentaView")).MustHaveHappenedOnceExactly())
-                .Then(A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly());
+                .Then(A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly());
             A.CallTo(() => _configuracion.leerParametro(A<string>._, Parametros.Claves.PlantillaMantenerAbierta)).MustNotHaveHappened();
         }
 
@@ -369,7 +380,7 @@ namespace PlantillaVentaTests
 
                 A.CallTo(() => _pedidosVenta.modificarPedido(A<PedidoVentaDTO>._)).MustHaveHappened();
                 A.CallTo(() => _servicio.CrearPedido(A<PedidoVentaDTO>._)).MustNotHaveHappened();
-                SeCierraYSeAbreElPedidoSinPlantillaNueva();
+                SeCierraYSeAbreElPedidoSinPlantillaNueva(pedidoNuevo: false);
             }
         }
 
@@ -397,7 +408,7 @@ namespace PlantillaVentaTests
 
                 A.CallTo(() => _servicio.UnirPedidos("1", 930001, A<PedidoVentaDTO>._)).MustHaveHappened();
                 A.CallTo(() => _servicio.CrearPedido(A<PedidoVentaDTO>._)).MustNotHaveHappened();
-                SeCierraYSeAbreElPedidoSinPlantillaNueva();
+                SeCierraYSeAbreElPedidoSinPlantillaNueva(pedidoNuevo: false);
             }
         }
 

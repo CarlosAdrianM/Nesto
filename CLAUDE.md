@@ -713,6 +713,23 @@ WPF control for customer selection with:
   producto.» y la línea como hoy. Tests:
   PedidoVentaTests `UltimasVentasAbonoDetalleTests`, ControlesUsuario.Tests `EsLineaConCondicionesPropias_…`.
 
+### Pedido nuevo de la plantilla en la pestaña «Pedidos» ya abierta (sugerencia 1677, OK de Carlos 14/12/26)
+- Antes, grabar un pedido NUEVO en la plantilla abría siempre otra pestaña «Pedidos» y la que había se quedaba con la lista vieja.
+  Ahora la plantilla llama a `IAbridorPedidos.AbrirRecienGrabado` SOLO con `esPedidoNuevo` (modificar o ampliar con la plantilla, la
+  ficha, rapports, avisos… siguen con `Abrir`: pestaña nueva) → `PedidoVentaViewModel.CargarPedidoRecienGrabado`.
+- Regla pura `ReglaPestanaPedidosReutilizable` (módulo PedidoVenta): de las pestañas `PedidoVentaViewModel` de MainRegion
+  (`IServicioNavegacion.ViewModelsDeLaRegion`, aditivo), solo las `SinCambios`; entre ellas la activada más recientemente
+  (`OrdenActivacion`, que apunta el VM al recibir `IConActivacion.IsActive`) o la primera; ninguna → pestaña nueva como antes. Las
+  demás no se cierran.
+- Qué es «sin cambios» (`EstadoDelDetalle`, la lógica que ya había): `TieneCambiosSinGuardar` (pedido nuevo, cabecera, cupón) y, para
+  líneas, prepagos y vencimientos, la fusión de «Recargar conservando mis cambios» (`FusionCambiosPedido.Fusionar(foto, pantalla,
+  copia de la foto)` sin cambios). No se sabe (→ no se toca): guardando, sin foto (`_fotoAlCargar` Nothing), lista sin cargar u ocupada,
+  pedido elegido sin detalle a la vista, o un detalle que no es `DetallePedidoViewModel`.
+- La reutilizada se activa (`ActivarVista` con el VM) y su lista (`MostrarPedidoRecienGrabadoAsync`): «Volver a mis pedidos» sin
+  filtros ni casillas «Sólo…», relee la API y elige el pedido (si aún no sale, uno nuevo arriba). Sin preguntas nuevas.
+- Tests: PedidoVentaTests `PestanaPedidosReutilizableTests`; Infrastructure.Tests `ViewModelsDeLaRegion_…`; PlantillaVentaTests
+  (`MantenerPlantillaAbiertaTests`, `PagoAPlazosPlantillaTests`: el nuevo va por `AbrirRecienGrabado`, modificar y ampliar por `Abrir`).
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
