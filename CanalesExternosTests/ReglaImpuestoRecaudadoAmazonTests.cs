@@ -299,6 +299,20 @@ namespace CanalesExternosTests
         }
 
         [TestMethod]
+        public void TransformarLineas_Facilitador_CabeceraEX_ProductoYPortesG21AlCero()
+        {
+            // Novedad 1679: con cabecera «EX» (Suiza, Noruega…) todas las líneas, también los portes, van con «G21» al 0 % y base = importe
+            var lineas = CrearCanal().TransformarLineas(
+                new List<OrderItem> { Linea("12345", 1, "15.31", "2.55", "4.49", "0.75", facilitador: true) }, "ALG", "EX", "EUR", sinIva: true);
+
+            Assert.AreEqual(2, lineas.Count);
+            Assert.AreEqual(12.76M, lineas.Single(l => l.tipoLinea == 1).PrecioUnitario);
+            Assert.AreEqual(3.74M, lineas.Single(l => l.tipoLinea == 2).PrecioUnitario);
+            Assert.IsTrue(lineas.All(l => l.iva == "G21"));
+            Assert.IsTrue(lineas.All(l => l.PorcentajeIva == 0M));
+        }
+
+        [TestMethod]
         public void TransformarLineas_SinFacilitador_IgualQueHoy()
         {
             var lineas = CrearCanal().TransformarLineas(

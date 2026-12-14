@@ -167,15 +167,49 @@ namespace CanalesExternosTests
         // ---------- Las líneas ----------
 
         [TestMethod]
-        public void Suiza_LineasSinIva_BaseEsLoQueNosPaganYTipoEX()
+        public void Suiza_LineasSinIva_BaseEsLoQueNosPaganYTipoG21()
         {
+            // Novedad 1679 (406-0486570-4824349): con cabecera «EX» las líneas van con «G21» (G21 + EX está en ParametrosIVA al 0 %;
+            // EX + EX no existe y la API devolvía 400). La base sigue siendo el importe, sin dividir entre 1,21.
             var canal = new CanalExternoPedidosAmazon(A.Fake<IConfiguracion>(), A.Fake<Nesto.Modulos.CanalesExternos.Interfaces.IClientesPorTelefonoService>());
 
             var lineas = canal.TransformarLineas(new List<OrderItem> { Linea("17404", "59.57", "4.46", true) }, "AMZ", "EX", "EUR", sinIva: true);
 
             Assert.AreEqual(55.11M, lineas.Single().PrecioUnitario, "Base = lo que nos paga Amazon = el prepago");
+            Assert.AreEqual("G21", lineas.Single().iva);
+            Assert.AreEqual(0M, lineas.Single().PorcentajeIva);
+        }
+
+        [TestMethod]
+        public void Suiza_ProductoDeIvaReducido_TambienG21()
+        {
+            // R10 + EX tampoco está en ParametrosIVA: con cabecera «EX» los de IVA reducido van también con «G21» y la base = importe
+            var canal = new CanalExternoPedidosAmazon(A.Fake<IConfiguracion>(), A.Fake<Nesto.Modulos.CanalesExternos.Interfaces.IClientesPorTelefonoService>());
+
+            var lineas = canal.TransformarLineas(new List<OrderItem> { Linea("42203", "22.00", "2.00", true) }, "AMZ", "EX", "EUR", sinIva: true);
+
+            Assert.AreEqual(20.00M, lineas.Single().PrecioUnitario);
+            Assert.AreEqual("G21", lineas.Single().iva);
+            Assert.AreEqual(0M, lineas.Single().PorcentajeIva);
+        }
+
+        [TestMethod]
+        public void ReinoUnido_CabeceraIM_LineasSiguenEX()
+        {
+            var canal = new CanalExternoPedidosAmazon(A.Fake<IConfiguracion>(), A.Fake<Nesto.Modulos.CanalesExternos.Interfaces.IClientesPorTelefonoService>());
+
+            var lineas = canal.TransformarLineas(new List<OrderItem> { Linea("17404", "59.57", "4.46", true) }, "AMZ", "IM", "EUR", sinIva: true);
+
+            Assert.AreEqual(55.11M, lineas.Single().PrecioUnitario);
             Assert.AreEqual("EX", lineas.Single().iva);
             Assert.AreEqual(0M, lineas.Single().PorcentajeIva);
+        }
+
+        [TestMethod]
+        public void TipoIvaLineaSinIva_IMDaEX_YEXDaG21()
+        {
+            Assert.AreEqual("EX", CanalExternoPedidosAmazon.TipoIvaLineaSinIva("IM"));
+            Assert.AreEqual("G21", CanalExternoPedidosAmazon.TipoIvaLineaSinIva("EX"));
         }
 
         [TestMethod]

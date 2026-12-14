@@ -256,10 +256,11 @@ namespace Nesto.Modulos.CanalesExternos
         }
 
         /// <param name="sinIva">El pedido va sin IVA aunque la cabecera no sea «IM» (Amazon recauda el impuesto y la cabecera es «EX»,
-        /// ReglaFiscalImpuestoRecaudadoAmazon): las líneas como en Reino Unido, base = importe y tipo «EX» al 0 %.</param>
+        /// ReglaFiscalImpuestoRecaudadoAmazon): base = importe al 0 %. El TIPO de las líneas depende de la cabecera (<see cref="TipoIvaLineaSinIva"/>).</param>
         internal ObservableCollection<LineaPedidoVentaDTO> TransformarLineas(List<OrderItem> lineasAmazon, string almacen, string iva, string divisa, bool sinIva = false)
         {
             bool exento = iva == IVA_EXPORTACION || sinIva;
+            string ivaLineaExenta = TipoIvaLineaSinIva(iva);
             using (new CultureInfoScope("en-US"))
             {
                 if (divisa != Constantes.Empresas.MONEDA_CONTABILIDAD)
@@ -305,7 +306,7 @@ namespace Nesto.Modulos.CanalesExternos
                         formaVenta = FORMA_VENTA_AMAZON,
                         estado = 1,
                         fechaEntrega = DateTime.Today,
-                        iva = exento ? IVA_EXENTO : porcentajeIva == PORCENTAJE_IVA_REDUCIDO ? IVA_REDUCIDO : IVA_GENERAL,
+                        iva = exento ? ivaLineaExenta : porcentajeIva == PORCENTAJE_IVA_REDUCIDO ? IVA_REDUCIDO : IVA_GENERAL,
                         PorcentajeIva = exento ? 0 : porcentajeIva - 1,
                         PrecioUnitario = cantidad != 0 ? Math.Round(baseImponible / cantidad, 4) : baseImponible,
                         Producto = ProcesarSKU(orderItem),
@@ -335,7 +336,7 @@ namespace Nesto.Modulos.CanalesExternos
                             formaVenta = FORMA_VENTA_AMAZON,
                             estado = 1,
                             fechaEntrega = DateTime.Today,
-                            iva = exento ? IVA_EXENTO : IVA_GENERAL,
+                            iva = exento ? ivaLineaExenta : IVA_GENERAL,
                             PorcentajeIva = exento ? 0 : porcentajeIva - 1,
                             PrecioUnitario = baseImponiblePortes,
                             Producto = "62400003",
@@ -359,7 +360,7 @@ namespace Nesto.Modulos.CanalesExternos
                             formaVenta = FORMA_VENTA_AMAZON,
                             estado = 1,
                             fechaEntrega = DateTime.Today,
-                            iva = exento ? IVA_EXENTO : IVA_GENERAL,
+                            iva = exento ? ivaLineaExenta : IVA_GENERAL,
                             PorcentajeIva = exento ? 0 : porcentajeIva - 1,
                             PrecioUnitario = baseImponibleDescuentoPortes,
                             Producto = "62400003",
@@ -374,6 +375,17 @@ namespace Nesto.Modulos.CanalesExternos
 
                 return lineasNesto;
             }
+        }
+
+        /// <summary>
+        /// Tipo de IVA de las líneas de un pedido que va sin IVA. Cabecera «IM» (Reino Unido): «EX», como siempre (IM + EX existe en
+        /// ParametrosIVA). Cualquier otra (en la práctica «EX»: Suiza, Noruega y el resto en que Amazon recauda): «G21», que es lo que
+        /// se ha hecho siempre a mano (G21 + EX está en ParametrosIVA al 0 %); EX + EX NO existe y no se da de alta (novedad 1679,
+        /// pedido 406-0486570-4824349, Carlos 14/12/26). Tampoco R10 + EX, así que los productos de IVA reducido van también con «G21».
+        /// </summary>
+        internal static string TipoIvaLineaSinIva(string ivaCabecera)
+        {
+            return ivaCabecera == IVA_EXPORTACION ? IVA_EXENTO : IVA_GENERAL;
         }
 
         // Novedades 548: sin ninguna línea de producto (todas anuladas por el cliente) no hay pedido que crear.

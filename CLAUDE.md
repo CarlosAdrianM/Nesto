@@ -351,10 +351,11 @@ WPF control for customer selection with:
   vamos a cambiar si está funcionando como lo hacen». La tabla está PENDIENTE de que Enrique la valide. Ampliar = una fila en `Paises`.
   Los pedidos que Amazon no recauda (Canarias «Operación exenta…», GB «El IVA de importación será liquidado… por el comprador») no se tocan.
 - Líneas de esos pedidos: sin IVA como las de Reino Unido de siempre (`TransformarLineas(..., sinIva: true)`): base = lo que nos paga
-  Amazon (= prepago) y tipo de línea «EX» al 0 %. Se eligió «EX» y no el del producto (G21 al 0 %, como quedaba el 932434 tras cambiar
-  Enrique la cabecera) porque la API cambia hoy la cabecera por el IVA del contacto (ver abajo) y con G21 en las líneas el pedido saldría
-  con un 21 % de más; con «EX» saldría como los de GB desde el 28/10
-  (supuesto sin mirar la BD: que G21+EX y EX+EX existen en ParametrosIVA al 0 %; si EX+EX no existe, la API daría 400 al respetar «EX»).
+  Amazon (= prepago) al 0 %. Tipo de línea según la cabecera (`TipoIvaLineaSinIva`): con «IM» (GB) «EX», como siempre; con «EX»
+  (CH, NO, otros) **«G21»**, lo que se hacía a mano (22 pedidos en 2026): G21 + EX está en ParametrosIVA al 0 %, EX + EX NO existe y no
+  se da de alta, y R10 + EX tampoco (los de IVA reducido también van con «G21»). El 03/12 se pusieron «EX» también con cabecera «EX» y
+  la API daba 400 (novedad 1679, FBA 406-0486570-4824349 de Suiza; corregido el 14/12/26). Depende de que la API respete la cabecera
+  «EX» (prepago `Origen = CANAL_EXTERNO`): si la cambiara por G21, las líneas G21 saldrían con un 21 % de más.
 - ⚠️ La API (`ReglaIvaContacto`, pedido 929498, 28/10/26) sustituye al crear el IVA de cabecera por el de la ficha del contacto (G21 en
   el cliente de Amazon): el «IM»/«EX» que manda Nesto NO llega a la BD hasta que la API lo respete (propuesta: no sustituir cuando el
   pedido trae un prepago `Origen = CANAL_EXTERNO` y el IVA es «IM» o «EX»). El texto fiscal sí llega. Mientras, la cabecera la sigue
