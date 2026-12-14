@@ -104,6 +104,7 @@ namespace PlantillaVentaTests
             A.CallTo(() => _dialogos.ShowNotification(PedidoSinLineasException.TITULO, A<string>.That.Contains("930001"))).MustHaveHappenedOnceExactly();
             A.CallTo(() => _navegacion.CerrarVistaActiva("MainRegion")).MustHaveHappenedOnceExactly();
             A.CallTo(() => _abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened();
             A.CallTo(() => _dialogos.ShowError(A<string>._)).MustNotHaveHappened();
         }
 

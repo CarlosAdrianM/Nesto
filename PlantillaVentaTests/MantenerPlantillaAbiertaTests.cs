@@ -78,20 +78,13 @@ namespace PlantillaVentaTests
             return vm;
         }
 
-        // Sugerencia 1677: el pedido nuevo va por AbrirRecienGrabado (reutiliza la pestaña «Pedidos»); modificar y ampliar, por Abrir
-        private void SeCierraYSeAbreElPedidoSinPlantillaNueva(bool pedidoNuevo = true)
+        // Sugerencia 1677: el pedido grabado (nuevo y, desde la segunda parte del 14/12/26, también modificado o ampliado) va por
+        // AbrirRecienGrabado (reutiliza la pestaña «Pedidos»), nunca por Abrir
+        private void SeCierraYSeAbreElPedidoSinPlantillaNueva()
         {
             A.CallTo(() => _navegacion.CerrarVistaActiva("MainRegion")).MustHaveHappenedOnceExactly();
-            if (pedidoNuevo)
-            {
-                A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly();
-                A.CallTo(() => _abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
-            }
-            else
-            {
-                A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
-                A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened();
-            }
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
             A.CallTo(() => _navegacion.RequestNavigate(A<string>._, A<string>._)).MustNotHaveHappened();
             A.CallTo(() => _navegacion.RequestNavigate(A<string>._, A<string>._, A<ParametrosNavegacion>._)).MustNotHaveHappened();
         }
@@ -380,7 +373,7 @@ namespace PlantillaVentaTests
 
                 A.CallTo(() => _pedidosVenta.modificarPedido(A<PedidoVentaDTO>._)).MustHaveHappened();
                 A.CallTo(() => _servicio.CrearPedido(A<PedidoVentaDTO>._)).MustNotHaveHappened();
-                SeCierraYSeAbreElPedidoSinPlantillaNueva(pedidoNuevo: false);
+                SeCierraYSeAbreElPedidoSinPlantillaNueva();
             }
         }
 
@@ -408,7 +401,7 @@ namespace PlantillaVentaTests
 
                 A.CallTo(() => _servicio.UnirPedidos("1", 930001, A<PedidoVentaDTO>._)).MustHaveHappened();
                 A.CallTo(() => _servicio.CrearPedido(A<PedidoVentaDTO>._)).MustNotHaveHappened();
-                SeCierraYSeAbreElPedidoSinPlantillaNueva(pedidoNuevo: false);
+                SeCierraYSeAbreElPedidoSinPlantillaNueva();
             }
         }
 

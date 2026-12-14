@@ -113,6 +113,9 @@ Public Class PedidoVentaViewModel
     ' (IAbridorPedidos.AbrirRecienGrabado), se reutiliza una pestaña «Pedidos» abierta que no tenga nada sin guardar
     ' (ReglaPestanaPedidosReutilizable): se activa, su lista se relee y elige el pedido nuevo. Si todas tienen algo sin guardar, o no
     ' se puede saber, o no hay ninguna, una pestaña nueva como siempre. Abrir un pedido desde cualquier otro sitio no cambia.
+    ' Segunda parte (Carlos 14/12/26): también al modificar o ampliar con la plantilla. La pestaña que enseñaba ESE pedido (lo
+    ' habitual: «Modificar con plantilla» desde ella) no tiene nada sin guardar y se reutiliza: su detalle se vuelve a abrir y lee
+    ' el pedido de la API (nunca se queda la copia vieja, así que ni banda de «el pedido ha cambiado» ni 409 al guardar).
 
     Public Const REGION_PRINCIPAL As String = "MainRegion"
     Private Const REGION_LISTA As String = "ListaPedidosRegion"
@@ -205,7 +208,8 @@ Public Class PedidoVentaViewModel
     End Function
 
     ''' <summary>
-    ''' Sugerencia 1677: lo que llama <c>AbridorPedidos.AbrirRecienGrabado</c> tras grabar un pedido nuevo en la plantilla: la pestaña
+    ''' Sugerencia 1677: lo que llama <c>AbridorPedidos.AbrirRecienGrabado</c> tras grabar un pedido en la plantilla (nuevo, modificado
+    ''' o ampliado): la pestaña
     ''' «Pedidos» abierta sin nada sin guardar, o una nueva (<see cref="CargarPedido"/>) si no la hay.
     ''' </summary>
     Public Shared Sub CargarPedidoRecienGrabado(empresa As String, pedido As Integer, resolutor As IResolutorNesto)

@@ -100,7 +100,7 @@ namespace PlantillaVentaTests
             A.CallTo(() => _dialogos.ShowConfirmationAsync(ProductosRepetidosException.TITULO,
                 A<string>.That.Contains("45383 (TRIPLE GLOW): tenía 2 y se añaden 1"))).MustHaveHappenedOnceExactly();
             CollectionAssert.AreEqual(new List<(bool?, bool?)> { (true, null), (true, true) }, enviados);
-            A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly(); // sugerencia 1677, segunda parte
             A.CallTo(() => _dialogos.ShowError(A<string>._)).MustNotHaveHappened();
         }
 
@@ -117,6 +117,7 @@ namespace PlantillaVentaTests
             Assert.AreEqual(1, enviados.Count);
             Assert.AreEqual(930001, vm.NumeroPedidoEnEdicion);
             A.CallTo(() => _abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened();
             A.CallTo(() => _navegacion.CerrarVistaActiva(A<string>._)).MustNotHaveHappened();
             A.CallTo(() => _dialogos.ShowError(A<string>._)).MustNotHaveHappened();
         }
@@ -147,7 +148,7 @@ namespace PlantillaVentaTests
             A.CallTo(() => _dialogos.ShowConfirmationAsync(ProductosRepetidosException.TITULO, A<string>._)).MustHaveHappenedOnceExactly();
             A.CallTo(() => _dialogos.ShowConfirmationAsync("Pedido no válido", A<string>._)).MustHaveHappenedOnceExactly();
             CollectionAssert.AreEqual(new List<(bool?, bool?)> { (true, null), (true, true), (true, true) }, enviados);
-            A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly(); // sugerencia 1677, segunda parte
         }
     }
 }

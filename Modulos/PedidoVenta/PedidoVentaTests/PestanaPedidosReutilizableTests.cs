@@ -395,6 +395,78 @@ namespace PedidoVentaTests
             A.CallTo(() => resolutor.Resolver<PedidoVentaView>()).MustHaveHappenedOnceExactly();
         }
 
+        #region Segunda parte (14/12/26): modificar o ampliar con la plantilla
+
+        private static object ResumenNavegado(IServicioNavegacion ambito)
+            => Fake.GetCalls(ambito)
+                .Where(c => c.Method.Name == nameof(IServicioNavegacion.RequestNavigate) && c.Arguments.Count == 3
+                    && (string)c.Arguments[0] == "DetallePedidoRegion")
+                .Select(c => ((ParametrosNavegacion)c.Arguments[2]).GetValue<object>("resumenPedidoParameter"))
+                .LastOrDefault();
+
+        /// <summary>
+        /// El caso habitual: la pestaña «Pedidos» enseñaba ESE pedido, se pulsó «Modificar con plantilla» y se ha guardado. Su detalle
+        /// tiene la copia de antes (y quizá ya la banda de «el pedido ha cambiado», que no es nada sin guardar): se reutiliza, se elige
+        /// el resumen de la lista releída y se vuelve a abrir el detalle, que lee el pedido de la API. La copia vieja no se queda.
+        /// </summary>
+        [TestMethod]
+        public async Task ModificadoConPlantilla_LaPestanaQueLoEnsenaba_SeReutilizaYSeVuelveAAbrirSuDetalle()
+        {
+            DetallePedidoViewModel detalle = DetalleGuardado(); // el 930001 tal como estaba antes de modificarlo
+            detalle.pedido.Model.Version = "v1";
+            detalle.ProcesarPedidoCambiado(new PedidoCambiadoAviso { Empresa = "1", Pedido = 930001, Version = "v2", Usuario = "Carlos" });
+            Assert.IsTrue(detalle.PedidoCambiadoPorOtro, "la banda del propio guardado de la plantilla");
+            Assert.AreEqual(SIN, detalle.EstadoCambiosPestana, "la banda no es nada sin guardar");
+            Pestana pestana = CrearPestana(detalle, conPedidoElegido: true);
+            var antes = (ResumenPedido)pestana.Lista.ListaPedidos.ElementoSeleccionado;
+            IServicioNavegacion shell = ShellCon(pestana);
+
+            Task carga = PedidoVentaViewModel.MostrarEnPestanaAbierta(shell, "1", 930001);
+
+            Assert.IsNotNull(carga, "se reutiliza la pestaña, no se abre otra");
+            await carga;
+            var despues = (ResumenPedido)pestana.Lista.ListaPedidos.ElementoSeleccionado;
+            Assert.AreEqual(930001, despues.numero);
+            Assert.AreNotSame(antes, despues, "es el resumen de la lista releída");
+            IServicioNavegacion ambito = pestana.ViewModel.NavegacionAmbito;
+            A.CallTo(() => ambito.QuitarVistas("DetallePedidoRegion")).MustHaveHappened();
+            Assert.AreSame(despues, ResumenNavegado(ambito), "el detalle se vuelve a abrir con el pedido y lo lee de la API");
+        }
+
+        /// <summary>
+        /// Si la lista no se puede releer, el pedido modificado sigue siendo el mismo objeto elegido: elegirlo otra vez no hace nada, así
+        /// que se vuelve a abrir su detalle a propósito (si no, se quedaba la copia vieja y el siguiente guardado daba el 409).
+        /// </summary>
+        [TestMethod]
+        public async Task ModificadoConPlantilla_SinPoderReleerLaLista_ElDetalleSeVuelveAAbrirIgual()
+        {
+            Pestana pestana = CrearPestana(DetalleGuardado(), conPedidoElegido: true);
+            A.CallTo(() => pestana.ServicioLista.cargarListaPedidos(A<string>._, A<bool>._, A<bool>._, A<bool>._))
+                .Throws(new Exception("sin red"));
+            var elegido = (ResumenPedido)pestana.Lista.ListaPedidos.ElementoSeleccionado;
+            IServicioNavegacion ambito = pestana.ViewModel.NavegacionAmbito;
+            Fake.ClearRecordedCalls(ambito);
+
+            await PedidoVentaViewModel.MostrarEnPestanaAbierta(ShellCon(pestana), "1", 930001);
+
+            Assert.AreSame(elegido, pestana.Lista.ListaPedidos.ElementoSeleccionado);
+            A.CallTo(() => ambito.QuitarVistas("DetallePedidoRegion")).MustHaveHappened();
+            Assert.AreSame(elegido, ResumenNavegado(ambito));
+        }
+
+        [TestMethod]
+        public void ModificadoConPlantilla_LaPestanaConCambiosSinGuardar_NoSeToca()
+        {
+            DetallePedidoViewModel detalle = DetalleGuardado();
+            detalle.pedido.Model.comentarios = "a medias";
+            Pestana pestana = CrearPestana(detalle, conPedidoElegido: true);
+
+            Assert.IsNull(PedidoVentaViewModel.MostrarEnPestanaAbierta(ShellCon(pestana), "1", 930001), "pestaña nueva, como antes");
+            Assert.AreEqual("a medias", detalle.pedido.Model.comentarios);
+        }
+
+        #endregion
+
         [TestMethod]
         public void IsActive_ApuntaElOrdenDeActivacion()
         {

@@ -321,8 +321,9 @@ namespace PlantillaVentaTests
             A.CallTo(() => _pagoAPlazos.LeerDisponible(A<string>._, A<int>._)).MustNotHaveHappened();
             NoSeAbreElDialogo();
             A.CallTo(() => _dialogos.ShowNotification("Pago a plazos", ReglasPagoAPlazos.TEXTO_PLANTILLA_SOLO_PEDIDO_NUEVO)).MustHaveHappenedOnceExactly();
-            A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
-            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened(); // sugerencia 1677: solo el pedido nuevo
+            // Sugerencia 1677, segunda parte (14/12/26): modificar y ampliar también reutilizan la pestaña «Pedidos»
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
         }
 
         [TestMethod]
@@ -341,8 +342,9 @@ namespace PlantillaVentaTests
             A.CallTo(() => _pagoAPlazos.LeerDisponible(A<string>._, A<int>._)).MustNotHaveHappened();
             NoSeAbreElDialogo();
             A.CallTo(() => _dialogos.ShowNotification("Pago a plazos", ReglasPagoAPlazos.TEXTO_PLANTILLA_SOLO_PEDIDO_NUEVO)).MustHaveHappenedOnceExactly();
-            A.CallTo(() => _abridorPedidos.Abrir("1", 930001)).MustHaveHappenedOnceExactly();
-            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado(A<string>._, A<int>._)).MustNotHaveHappened(); // sugerencia 1677: solo el pedido nuevo
+            // Sugerencia 1677, segunda parte (14/12/26): modificar y ampliar también reutilizan la pestaña «Pedidos»
+            A.CallTo(() => _abridorPedidos.AbrirRecienGrabado("1", 930001)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _abridorPedidos.Abrir(A<string>._, A<int>._)).MustNotHaveHappened();
         }
 
         #endregion

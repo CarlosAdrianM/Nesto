@@ -781,9 +781,10 @@ Public Class ListaPedidosVentaViewModel
     End Function
 
     ''' <summary>
-    ''' Sugerencia 1677: esta pestaña se reutiliza para el pedido que se acaba de grabar en la plantilla. Vuelve a mis pedidos sin
-    ''' filtros ni casillas (para que se vea), relee la lista de la API para que esté al día y elige el pedido, que carga el detalle.
-    ''' Si la lista no se puede leer, se queda la que había y el pedido se elige igual (como al teclear su número). No pregunta nada.
+    ''' Sugerencia 1677: esta pestaña se reutiliza para el pedido que se acaba de grabar en la plantilla (nuevo, modificado o
+    ''' ampliado). Vuelve a mis pedidos sin filtros ni casillas (para que se vea), relee la lista de la API para que esté al día y
+    ''' elige el pedido, que carga el detalle de la API (nunca se queda la copia que hubiera en pantalla). Si la lista no se puede
+    ''' leer, se queda la que había y el pedido se elige igual (como al teclear su número). No pregunta nada.
     ''' </summary>
     Friend Async Function MostrarPedidoRecienGrabadoAsync(empresa As String, numero As Integer) As Task
         If ListaPedidos Is Nothing OrElse numero <= 0 Then
@@ -808,6 +809,13 @@ Public Class ListaPedidosVentaViewModel
             resumen = New ResumenPedido With {.empresa = empresa, .numero = numero}
             ListaPedidos.ListaOriginal.Insert(0, resumen)
             ListaPedidos.RefrescarFiltro()
+        End If
+        If ReferenceEquals(ListaPedidos.ElementoSeleccionado, resumen) Then
+            ' Sugerencia 1677 (modificar o ampliar con la plantilla): la lista no se ha podido releer y el pedido ya estaba elegido,
+            ' con la copia de antes de guardar en el detalle. Elegirlo otra vez no hace nada: se vuelve a abrir su detalle, que lo
+            ' lee de la API tal como ha quedado.
+            Await CargarResumenSeleccionado()
+            Return
         End If
         ListaPedidos.ElementoSeleccionado = resumen
     End Function

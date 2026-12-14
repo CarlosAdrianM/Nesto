@@ -5742,13 +5742,9 @@ Public Class PlantillaVentaViewModel
                 navegacion.RequestNavigate("MainRegion", "PlantillaVentaView")
             End If
 
-            ' Abrimos el pedido. Sugerencia 1677: el nuevo, en la pestaña «Pedidos» que ya esté abierta sin nada sin guardar (si no
-            ' hay ninguna, en una nueva, como antes); al modificar o ampliar con la plantilla, como siempre.
-            If esPedidoNuevo Then
-                abridorPedidos.AbrirRecienGrabado(clienteSeleccionado.empresa, numPedido)
-            Else
-                abridorPedidos.Abrir(clienteSeleccionado.empresa, numPedido)
-            End If
+            ' Abrimos el pedido. Sugerencia 1677: nuevo, modificado o ampliado, en la pestaña «Pedidos» que ya esté abierta sin nada
+            ' sin guardar (si no hay ninguna, en una nueva, como antes), leído de la API tal como ha quedado.
+            abridorPedidos.AbrirRecienGrabado(clienteSeleccionado.empresa, numPedido)
             ' Caso 931007: y, si lo añadido ha ido a un pedido nuevo, se dice con su número y se ofrece abrirlo también
             If pedidoNuevoAmpliacion.HasValue Then
                 Await AmpliacionPedidoEnPreparacion.OfrecerAbrirAsync(dialogService, abridorPedidos, clienteSeleccionado.empresa,

@@ -10,9 +10,10 @@ namespace ControlesUsuario.Dialogs
         void Abrir(string empresa, int pedido);
 
         /// <summary>
-        /// Sugerencia 1677: el pedido NUEVO que se acaba de grabar (desde la plantilla). Si hay una pestaña «Pedidos» abierta sin
-        /// nada sin guardar, se reutiliza (carga este pedido y su lista se pone al día); si no, una pestaña nueva, como
-        /// <see cref="Abrir"/>. Solo para ese camino: abrir un pedido desde cualquier otro sitio sigue siendo <see cref="Abrir"/>.
+        /// Sugerencia 1677: el pedido que se acaba de grabar desde la plantilla (nuevo, modificado o ampliado). Si hay una pestaña
+        /// «Pedidos» abierta sin nada sin guardar, se reutiliza (su lista se pone al día y el pedido se lee de la API tal como ha
+        /// quedado, aunque esa pestaña ya lo enseñara); si no, una pestaña nueva, como <see cref="Abrir"/>. Solo para ese camino:
+        /// abrir un pedido desde cualquier otro sitio sigue siendo <see cref="Abrir"/>.
         /// </summary>
         void AbrirRecienGrabado(string empresa, int pedido);
     }

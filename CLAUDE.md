@@ -719,8 +719,9 @@ WPF control for customer selection with:
 
 ### Pedido nuevo de la plantilla en la pestaña «Pedidos» ya abierta (sugerencia 1677, OK de Carlos 14/12/26)
 - Antes, grabar un pedido NUEVO en la plantilla abría siempre otra pestaña «Pedidos» y la que había se quedaba con la lista vieja.
-  Ahora la plantilla llama a `IAbridorPedidos.AbrirRecienGrabado` SOLO con `esPedidoNuevo` (modificar o ampliar con la plantilla, la
-  ficha, rapports, avisos… siguen con `Abrir`: pestaña nueva) → `PedidoVentaViewModel.CargarPedidoRecienGrabado`.
+  Ahora la plantilla llama a `IAbridorPedidos.AbrirRecienGrabado` (al principio SOLO con `esPedidoNuevo`; desde la segunda parte,
+  también al modificar o ampliar; la ficha, rapports, avisos… siguen con `Abrir`: pestaña nueva) →
+  `PedidoVentaViewModel.CargarPedidoRecienGrabado`.
 - Regla pura `ReglaPestanaPedidosReutilizable` (módulo PedidoVenta): de las pestañas `PedidoVentaViewModel` de MainRegion
   (`IServicioNavegacion.ViewModelsDeLaRegion`, aditivo), solo las `SinCambios`; entre ellas la activada más recientemente
   (`OrdenActivacion`, que apunta el VM al recibir `IConActivacion.IsActive`) o la primera; ninguna → pestaña nueva como antes. Las
@@ -732,7 +733,13 @@ WPF control for customer selection with:
 - La reutilizada se activa (`ActivarVista` con el VM) y su lista (`MostrarPedidoRecienGrabadoAsync`): «Volver a mis pedidos» sin
   filtros ni casillas «Sólo…», relee la API y elige el pedido (si aún no sale, uno nuevo arriba). Sin preguntas nuevas.
 - Tests: PedidoVentaTests `PestanaPedidosReutilizableTests`; Infrastructure.Tests `ViewModelsDeLaRegion_…`; PlantillaVentaTests
-  (`MantenerPlantillaAbiertaTests`, `PagoAPlazosPlantillaTests`: el nuevo va por `AbrirRecienGrabado`, modificar y ampliar por `Abrir`).
+  (`MantenerPlantillaAbiertaTests`, `PagoAPlazosPlantillaTests`, `ProductosRepetidosPlantillaTests`, `PedidoSinLineasPlantillaTests`).
+- Segunda parte (Carlos 14/12/26): modificar y ampliar con la plantilla TAMBIÉN van por `AbrirRecienGrabado` (la misma regla; ya
+  nada de la plantilla usa `Abrir` salvo «abrir también el pedido nuevo» de la ampliación, caso 931007). El caso habitual (la pestaña
+  enseñaba ESE pedido y se pulsó «Modificar con plantilla»): su detalle tiene la copia vieja sin nada sin guardar (la banda de «el
+  pedido ha cambiado» no cuenta), se reutiliza, se elige el resumen de la lista releída y el detalle se vuelve a abrir y lee el pedido
+  de la API: la copia vieja no se queda, así que ni banda ni 409. Si la lista no se puede releer y el pedido ya era el elegido (el
+  mismo objeto), `MostrarPedidoRecienGrabadoAsync` vuelve a abrir el detalle a propósito (`CargarResumenSeleccionado`).
 
 ### Pedido recordado al entrar en «Pedidos» que se ha pasado a la otra empresa (novedad 1674, Carlos 14/12/26)
 - Al entrar, `cargarPedidoPorDefecto` elige `UltNumPedidoVta` de `EmpresaPorDefecto` con `ResumenPedido.EsPedidoRecordado`. El
