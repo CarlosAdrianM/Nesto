@@ -260,24 +260,32 @@ Public Class PlantillaVentaService
         End Using
     End Function
 
-    Public Async Function CargarListaPendientes(empresa As String, cliente As String) As Task(Of List(Of PedidoPendientePlantilla)) Implements IPlantillaVentaService.CargarListaPendientes
+    ''' <summary>
+    ''' Nesto#550/#554 y sugerencia 1693: la URL de los pendientes. Sin presupuestos, exactamente la de siempre; con ellos, además
+    ''' «&amp;presupuestos=true» (la API los devuelve del más reciente al más antiguo).
+    ''' </summary>
+    Friend Shared Function UrlPendientes(empresa As String, cliente As String, presupuestos As Boolean) As String
+        Dim urlConsulta As String = "PlantillaVentas/PedidosPendientesDetalle?empresa=" + Uri.EscapeDataString(If(empresa?.Trim(), String.Empty))
+        urlConsulta += "&cliente=" + Uri.EscapeDataString(If(cliente?.Trim(), String.Empty))
+        If presupuestos Then
+            urlConsulta += "&presupuestos=true"
+        End If
+        Return urlConsulta
+    End Function
+
+    Public Async Function CargarListaPendientes(empresa As String, cliente As String, presupuestos As Boolean) As Task(Of List(Of PedidoPendientePlantilla)) Implements IPlantillaVentaService.CargarListaPendientes
         Using client As HttpClient = _clienteApiFactory.Crear()
             Dim response As HttpResponseMessage
 
             Try
                 ' Nesto#550/#554: con fecha, líneas, base, entrega, nota de entrega, picking y retenido (antes solo números)
-                Dim urlConsulta As String = "PlantillaVentas/PedidosPendientesDetalle?empresa=" + Uri.EscapeDataString(empresa?.Trim())
-                urlConsulta += "&cliente=" + Uri.EscapeDataString(cliente?.Trim())
-                response = Await client.GetAsync(urlConsulta)
+                response = Await client.GetAsync(UrlPendientes(empresa, cliente, presupuestos))
 
                 If response.IsSuccessStatusCode Then
                     Dim cadenaJson As String = Await response.Content.ReadAsStringAsync()
                     Dim pedidosPendientes As List(Of PedidoPendientePlantilla) = JsonConvert.DeserializeObject(Of List(Of PedidoPendientePlantilla))(cadenaJson)
-                    If pedidosPendientes Is Nothing Then
-                        pedidosPendientes = New List(Of PedidoPendientePlantilla)
-                    End If
-                    pedidosPendientes.Add(PedidoPendientePlantilla.PedidoNuevo())
-                    Return pedidosPendientes
+                    ' Sugerencia 1693: solo los del tipo pedido (una API anterior ignora el parámetro y devolvería pedidos)
+                    Return PedidoPendientePlantilla.ParaAmpliar(pedidosPendientes, presupuestos)
                 Else
                     Throw New Exception("Se ha producido un error al comprobar los pedidos pendientes del cliente")
                 End If

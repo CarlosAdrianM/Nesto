@@ -63,7 +63,7 @@ namespace PlantillaVentaTests
         {
             // Como el servicio de verdad: los pendientes de la API y «Pedido nuevo» (0) al final
             var lista = new List<PedidoPendientePlantilla>(pendientes) { PedidoPendientePlantilla.PedidoNuevo() };
-            A.CallTo(() => _servicio.CargarListaPendientes("1", "15191")).Returns(Task.FromResult(lista));
+            A.CallTo(() => _servicio.CargarListaPendientes("1", "15191", false)).Returns(Task.FromResult(lista));
             IConfiguracion configuracion = A.Fake<IConfiguracion>();
             A.CallTo(() => configuracion.LeerParametroSync(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.AlmacenRuta)).Returns("ALG");
             var vm = new PlantillaVentaViewModel(A.Fake<IAbridorPedidos>(), A.Fake<IServicioNavegacion>(), configuracion,

@@ -289,7 +289,7 @@ namespace PlantillaVentaTests
             A.CallTo(() => _servicio.CargarClientesVendedor(A<string>._, A<string>._, A<bool>._))
                 .ReturnsLazily((string filtro, string vendedor, bool todos) => Task.FromResult<ICollection<ClienteJson>>(new List<ClienteJson> { ClienteJson(filtro) }));
             A.CallTo(() => _servicio.CargarPedidoParaPlantilla("1", PEDIDO)).ReturnsLazily(() => Task.FromResult(PedidoParaPlantilla()));
-            A.CallTo(() => _servicio.CargarListaPendientes(A<string>._, A<string>._)).Returns(Task.FromResult(new List<PedidoPendientePlantilla>()));
+            A.CallTo(() => _servicio.CargarListaPendientes(A<string>._, A<string>._, A<bool>._)).Returns(Task.FromResult(new List<PedidoPendientePlantilla>()));
             // 40001 ya lo ha comprado: la línea del pedido se vuelca en la de su plantilla
             A.CallTo(() => _servicio.CargarProductosPlantilla(A<ClienteJson>._)).ReturnsLazily(() => Task.FromResult(new ObservableCollection<LineaPlantillaVenta>
             {

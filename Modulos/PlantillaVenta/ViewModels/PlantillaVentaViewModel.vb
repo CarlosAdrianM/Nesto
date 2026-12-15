@@ -1439,7 +1439,7 @@ Public Class PlantillaVentaViewModel
             _aplicandoSugerenciaModoServicio = False
         End Try
         ' Nesto#525: nada de cambiar en silencio
-        AvisoModoServicio = $"Se amplía el pedido {numero}: se queda en su modo de entrega, «{ModosServicio.Nombre(modo)}» (antes «{ModosServicio.Nombre(anterior)}»)."
+        AvisoModoServicio = $"Se amplía el {NombreTipoPedido} {numero}: se queda en su modo de entrega, «{ModosServicio.Nombre(modo)}» (antes «{ModosServicio.Nombre(anterior)}»)."
     End Function
 #End Region
 
@@ -2933,6 +2933,7 @@ Public Class PlantillaVentaViewModel
                 Estado.EsPresupuesto = value
                 OnPropertyChanged()
                 OnPropertyChanged(NameOf(SePuedeFinalizar))
+                AlCambiarPresupuestoParaAmpliar() ' Sugerencia 1693
             End If
         End Set
     End Property
@@ -5207,6 +5208,104 @@ Public Class PlantillaVentaViewModel
 
     End Sub
 
+#Region "Sugerencia 1693: ampliar un presupuesto o un pedido, nunca mezclados"
+    ' Marta (15/12/26): «Ampliar en el pedido» solo enseñaba pedidos. Decisión de Carlos: si lo que se crea es un presupuesto
+    ' (casilla «¿Crear como Presupuesto?»), solo presupuestos; si es un pedido, solo pedidos. La lista se vuelve a pedir al
+    ' cambiar la casilla; manda la última petición (versión) y no se repite la que ya está pedida para el mismo cliente y tipo.
+    Private _versionListaAmpliar As Integer
+    Private _claveListaAmpliar As String
+
+    ''' <summary>«pedido» o «presupuesto», según lo que se está creando.</summary>
+    Friend ReadOnly Property NombreTipoPedido As String
+        Get
+            Return If(EsPresupuesto, "presupuesto", "pedido")
+        End Get
+    End Property
+
+    ''' <summary>La etiqueta encima del desplegable.</summary>
+    Public ReadOnly Property TextoAmpliarEn As String
+        Get
+            Return $"Ampliar en el {NombreTipoPedido}:"
+        End Get
+    End Property
+
+    ''' <summary>El botón que deja la elección en «Pedido nuevo» o «Presupuesto nuevo».</summary>
+    Public ReadOnly Property TextoNoAmpliar As String
+        Get
+            Return If(EsPresupuesto, "No ampliar ningún presupuesto", "No ampliar ningún pedido")
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Pide a la API lo que se puede ampliar (pedidos o presupuestos) y lo pone en el desplegable. Devuelve la lista, o Nothing si
+    ''' no ha hecho falta pedirla (ya pedida para el mismo cliente y tipo, salvo <paramref name="forzar"/>) o si mientras tanto se
+    ''' ha hecho otra petición (manda la última). Si la elegida ya no está, se queda en «Pedido nuevo» / «Presupuesto nuevo».
+    ''' Lanza si la API falla. Friend para los tests.
+    ''' </summary>
+    Friend Async Function CargarListaParaAmpliarAsync(empresa As String, cliente As String, presupuestos As Boolean, forzar As Boolean) As Task(Of List(Of PedidoPendientePlantilla))
+        Dim clave As String = $"{empresa?.Trim()}|{cliente?.Trim()}|{presupuestos}"
+        If Not forzar AndAlso clave = _claveListaAmpliar Then
+            Return Nothing
+        End If
+        _claveListaAmpliar = clave
+        _versionListaAmpliar += 1
+        Dim version As Integer = _versionListaAmpliar
+        Dim deLaApi As List(Of PedidoPendientePlantilla)
+        Try
+            deLaApi = Await servicio.CargarListaPendientes(empresa, cliente, presupuestos)
+        Catch
+            If version <> _versionListaAmpliar Then
+                Return Nothing ' ya hay otra petición después: su fallo no importa
+            End If
+            _claveListaAmpliar = Nothing ' que se pueda volver a pedir
+            Throw
+        End Try
+        If version <> _versionListaAmpliar Then
+            Return Nothing
+        End If
+        Dim lista = PedidoPendientePlantilla.ParaAmpliar(deLaApi, presupuestos)
+        ListaPedidosPendientes = lista
+        If PedidoPendienteSeleccionado <> 0 AndAlso Not lista.Any(Function(p) p.Numero = PedidoPendienteSeleccionado) Then
+            PedidoPendienteSeleccionado = 0
+        End If
+        Return lista
+    End Function
+
+    ''' <summary>
+    ''' Al marcar o desmarcar «¿Crear como Presupuesto?»: lo elegido era del otro tipo, así que se quita al momento (sin esperar a la
+    ''' API) y, mientras llega la lista nueva, solo queda la opción de no ampliar.
+    ''' </summary>
+    Private Sub AlCambiarPresupuestoParaAmpliar()
+        OnPropertyChanged(NameOf(TextoAmpliarEn))
+        OnPropertyChanged(NameOf(TextoNoAmpliar))
+        If PedidoPendienteSeleccionado <> 0 Then
+            PedidoPendienteSeleccionado = 0
+        End If
+        If clienteSeleccionado Is Nothing Then
+            Return
+        End If
+        ListaPedidosPendientes = PedidoPendientePlantilla.ParaAmpliar(Nothing, EsPresupuesto)
+        RecargarListaParaAmpliar()
+    End Sub
+
+    Private Async Sub RecargarListaParaAmpliar()
+        Await RecargarListaParaAmpliarAsync()
+    End Sub
+
+    ''' <summary>Nunca lanza: si la API falla, se dice y el desplegable se queda sin nada que ampliar. Friend para los tests.</summary>
+    Friend Async Function RecargarListaParaAmpliarAsync() As Task
+        If clienteSeleccionado Is Nothing Then
+            Return
+        End If
+        Dim tipo As String = If(EsPresupuesto, "presupuestos", "pedidos")
+        Try
+            Await CargarListaParaAmpliarAsync(clienteSeleccionado.empresa, clienteSeleccionado.cliente, EsPresupuesto, forzar:=False)
+        Catch ex As Exception
+            dialogService.ShowError($"No se han podido leer los {tipo} pendientes del cliente para ampliarlos." & vbCrLf & ex.Message)
+        End Try
+    End Function
+#End Region
+
     Private _cmdComprobarPendientes As RelayCommand
     Public Property cmdComprobarPendientes As RelayCommand
         Get
@@ -5232,12 +5331,17 @@ Public Class PlantillaVentaViewModel
 
         Try
             Dim empresa As String = clienteSeleccionado.empresa
-            ListaPedidosPendientes = Await servicio.CargarListaPendientes(empresa, clienteSeleccionado.cliente)
-
-            If Not TienePedidosPendientes Then
+            ' Sugerencia 1693: la lista de «Ampliar en…» es del tipo que se está creando; el diálogo de pendientes, solo de pedidos
+            Dim presupuestos As Boolean = EsPresupuesto
+            Dim lista = Await CargarListaParaAmpliarAsync(empresa, clienteSeleccionado.cliente, presupuestos, forzar:=True)
+            If presupuestos OrElse lista Is Nothing Then
                 Return
             End If
-            Dim todosLosPendientes = ListaPedidosPendientes.Where(Function(f) f.Numero <> 0).GroupBy(Function(f) f.Numero).Select(Function(g) g.First()).ToList()
+
+            Dim todosLosPendientes = lista.Where(Function(f) f.Numero <> 0).GroupBy(Function(f) f.Numero).Select(Function(g) g.First()).ToList()
+            If Not todosLosPendientes.Any() Then
+                Return
+            End If
 
             If Not PuedeOfrecerModificarPendiente() Then
                 Dim textoMensaje As String = "Este cliente tiene otros pedidos pendientes." + vbCr + vbCr
@@ -5401,6 +5505,16 @@ Public Class PlantillaVentaViewModel
             Await CargarMantenerPlantillaAbiertaAsync()
         End If
         Dim abrirPlantillaNueva As Boolean = esPedidoNuevo AndAlso MantenerPlantillaAbierta
+
+        ' Sugerencia 1693: nunca un presupuesto en un pedido ni al revés (la casilla quita la elección al cambiar; esto es por si acaso)
+        If Not NumeroPedidoEnEdicion.HasValue AndAlso PedidoPendienteSeleccionado <> 0 Then
+            Dim elegido = ListaPedidosPendientes?.FirstOrDefault(Function(p) p IsNot Nothing AndAlso p.Numero = PedidoPendienteSeleccionado)
+            Dim motivoTipo As String = PedidoPendientePlantilla.MotivoNoSePuedeAmpliar(PedidoPendienteSeleccionado, EsPresupuesto, elegido, Nothing)
+            If motivoTipo IsNot Nothing Then
+                dialogService.ShowError(motivoTipo)
+                Return
+            End If
+        End If
 
         If formaVentaSeleccionada = 1 Then
             formaVentaPedido = "DIR"
@@ -5592,7 +5706,7 @@ Public Class PlantillaVentaViewModel
 
                     ' Ahora sí estamos fuera del Catch y podemos Await el diálogo
                     Dim mensaje As String = crearEx.Message & vbCrLf & "¿Desea crearlo de todos modos?"
-                    Dim confirmar As Boolean = Await dialogService.ShowConfirmationAsync("Pedido no válido", mensaje)
+                    Dim confirmar As Boolean = Await dialogService.ShowConfirmationAsync(TituloNoValido(pedido.Lineas IsNot Nothing AndAlso pedido.Lineas.Any(Function(l) l.estado = -3S)), mensaje)
 
                     If confirmar Then
                         pedido.CreadoSinPasarValidacion = True
@@ -5605,16 +5719,28 @@ Public Class PlantillaVentaViewModel
                     End If
                 End If
             Else
+                ' Sugerencia 1693: el número elegido, fijo durante todo el guardado, y nunca un presupuesto en un pedido ni al revés:
+                ' se mira lo que de verdad llevan las líneas que se mandan y las del pedido leído de la API.
+                Dim pedidoAAmpliar As Integer = PedidoPendienteSeleccionado
+                Dim creandoPresupuesto As Boolean = If(PedidoPendientePlantilla.EsPresupuestoPorLineas(pedido.Lineas?.Select(Function(l) l.estado)), EsPresupuesto)
+                Dim tipoAmpliado As String = If(creandoPresupuesto, "presupuesto", "pedido")
                 ' Issue #366: avisar si la ampliación lleva fechas de entrega que no coinciden con
                 ' las del pedido existente, para que el usuario no mezcle fechas sin darse cuenta.
-                Dim pedidoExistente As PedidoVentaDTO = Await servicioPedidosVenta.cargarPedido(clienteSeleccionado.empresa, PedidoPendienteSeleccionado)
+                Dim pedidoExistente As PedidoVentaDTO = Await servicioPedidosVenta.cargarPedido(clienteSeleccionado.empresa, pedidoAAmpliar)
+                Dim motivoTipo As String = PedidoPendientePlantilla.MotivoNoSePuedeAmpliar(pedidoAAmpliar, creandoPresupuesto,
+                    ListaPedidosPendientes?.FirstOrDefault(Function(p) p IsNot Nothing AndAlso p.Numero = pedidoAAmpliar),
+                    PedidoPendientePlantilla.EsPresupuestoPorLineas(pedidoExistente?.Lineas?.Select(Function(l) l.estado)))
+                If motivoTipo IsNot Nothing Then
+                    dialogService.ShowError(motivoTipo)
+                    Return
+                End If
                 ' Nesto#613: la ampliación viaja con el modo del pedido que se amplía, salvo cambio a propósito del usuario
                 If pedidoExistente IsNot Nothing Then
                     MandarModoDelPedidoExistente(pedido, pedidoExistente.modoServicio, pedidoExistente.servirJunto)
                 End If
                 Dim fechasExistente = pedidoExistente.Lineas.Where(Function(l) l.tipoLinea = 1).Select(Function(l) l.fechaEntrega)
                 Dim fechasAmpliacion = pedido.Lineas.Where(Function(l) l.tipoLinea = 1).Select(Function(l) l.fechaEntrega)
-                Dim conflicto = DetectarConflictoFechasUnion(PedidoPendienteSeleccionado, fechasExistente, fechasAmpliacion)
+                Dim conflicto = DetectarConflictoFechasUnion(pedidoAAmpliar, fechasExistente, fechasAmpliacion, creandoPresupuesto)
                 If conflicto.HayConflicto Then
                     Dim unificar As Boolean = Await dialogService.ShowConfirmationAsync("Fechas de entrega distintas", conflicto.Mensaje)
                     If unificar Then
@@ -5633,7 +5759,7 @@ Public Class PlantillaVentaViewModel
                 Try
                     ' Caso 931007: si el pedido que se amplía está en preparación, se pregunta (pedido nuevo o pedírselo a Almacén) y se repite
                     pedidoUnido = Await AmpliacionEnPreparacionPreguntando.GuardarPreguntando(pedido,
-                        Function() FechaEntregaLejanaException.GuardarPreguntando(pedido, Function() servicio.UnirPedidos(clienteSeleccionado.empresa, PedidoPendienteSeleccionado, pedido), AddressOf PreguntarFechaEntregaLejana),
+                        Function() FechaEntregaLejanaException.GuardarPreguntando(pedido, Function() servicio.UnirPedidos(clienteSeleccionado.empresa, pedidoAAmpliar, pedido), AddressOf PreguntarFechaEntregaLejana),
                         AddressOf ElegirAmpliacionEnPreparacion) ' NestoAPI#712
                 Catch ex As ValidationException
                     unirEx = ex
@@ -5645,14 +5771,14 @@ Public Class PlantillaVentaViewModel
                         Throw unirEx
                     End If
 
-                    Dim mensaje As String = unirEx.Message & vbCrLf & "¿Desea ampliar el pedido de todos modos?"
-                    Dim confirmar As Boolean = Await dialogService.ShowConfirmationAsync("Pedido no válido", mensaje)
+                    Dim mensaje As String = unirEx.Message & vbCrLf & $"¿Desea ampliar el {tipoAmpliado} de todos modos?"
+                    Dim confirmar As Boolean = Await dialogService.ShowConfirmationAsync(TituloNoValido(creandoPresupuesto), mensaje)
 
                     If confirmar Then
                         pedido.CreadoSinPasarValidacion = True
                         ' NestoAPI#324: el servidor propaga el flag de la ampliación al pedido original,
                         ' que es el que valida al persistir la unión.
-                        pedidoUnido = Await servicio.UnirPedidos(clienteSeleccionado.empresa, PedidoPendienteSeleccionado, pedido)
+                        pedidoUnido = Await servicio.UnirPedidos(clienteSeleccionado.empresa, pedidoAAmpliar, pedido)
                     Else
                         Throw unirEx
                     End If
@@ -6067,7 +6193,8 @@ Public Class PlantillaVentaViewModel
     Public Shared Function DetectarConflictoFechasUnion(
             numeroPedidoExistente As Integer,
             fechasExistente As IEnumerable(Of Date),
-            fechasAmpliacion As IEnumerable(Of Date)) As ConflictoFechasUnionResultado
+            fechasAmpliacion As IEnumerable(Of Date),
+            Optional esPresupuesto As Boolean = False) As ConflictoFechasUnionResultado
 
         Dim existentes = If(fechasExistente, Enumerable.Empty(Of Date)()).Distinct().OrderBy(Function(f) f).ToList()
         Dim ampliacion = If(fechasAmpliacion, Enumerable.Empty(Of Date)()).Distinct().OrderBy(Function(f) f).ToList()
@@ -6088,12 +6215,13 @@ Public Class PlantillaVentaViewModel
         Dim noCoincidenTxt = String.Join(", ", noCoinciden.Select(Function(f) f.ToString("d")))
         Dim opciones = vbCrLf & $"(Sí: poner todas las líneas para el {fechaDestinoTxt} / No: dejar cada línea con su fecha)"
 
+        Dim tipo As String = If(esPresupuesto, "presupuesto", "pedido") ' Sugerencia 1693
         Dim mensaje As String
         If existentes.Count = 1 Then
-            mensaje = $"Todas las líneas del pedido {numeroPedidoExistente} tienen fecha de entrega para el {fechaDestinoTxt}, pero hay líneas para el {noCoincidenTxt} en la ampliación. ¿Desea poner todas para el {fechaDestinoTxt}?" & opciones
+            mensaje = $"Todas las líneas del {tipo} {numeroPedidoExistente} tienen fecha de entrega para el {fechaDestinoTxt}, pero hay líneas para el {noCoincidenTxt} en la ampliación. ¿Desea poner todas para el {fechaDestinoTxt}?" & opciones
         Else
             Dim existentesTxt = String.Join(", ", existentes.Select(Function(f) f.ToString("d")))
-            mensaje = $"El pedido {numeroPedidoExistente} tiene líneas con fechas de entrega {existentesTxt} y la ampliación añade líneas para el {noCoincidenTxt}, que no coinciden. ¿Desea poner las líneas de la ampliación para el {fechaDestinoTxt}?" & opciones
+            mensaje = $"El {tipo} {numeroPedidoExistente} tiene líneas con fechas de entrega {existentesTxt} y la ampliación añade líneas para el {noCoincidenTxt}, que no coinciden. ¿Desea poner las líneas de la ampliación para el {fechaDestinoTxt}?" & opciones
         End If
 
         Return New ConflictoFechasUnionResultado With {
@@ -6101,6 +6229,11 @@ Public Class PlantillaVentaViewModel
             .FechaDestino = fechaDestino,
             .Mensaje = mensaje
         }
+    End Function
+
+    ''' <summary>Sugerencia 1693: el título de la pregunta «¿de todos modos?» cuando no pasa la validación.</summary>
+    Friend Shared Function TituloNoValido(esPresupuesto As Boolean) As String
+        Return If(esPresupuesto, "Presupuesto no válido", "Pedido no válido")
     End Function
 
     Private _noAmpliarPedidoCommand As RelayCommand

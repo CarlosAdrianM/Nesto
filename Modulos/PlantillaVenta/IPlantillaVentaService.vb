@@ -13,8 +13,11 @@ Public Interface IPlantillaVentaService
     ''' <summary>
     ''' Nesto#550/#554: los pedidos pendientes del cliente con lo que hace falta para describirlos (GET
     ''' api/PlantillaVentas/PedidosPendientesDetalle), más «Pedido nuevo» (Numero = 0) al final, como el 0 de siempre.
+    ''' Sugerencia 1693: con <paramref name="presupuestos"/>, solo los presupuestos (?presupuestos=true) y «Presupuesto nuevo»;
+    ''' nunca se mezclan (con presupuestos, lo que no traiga EsPresupuesto se descarta, por si la API es anterior y no conoce el
+    ''' parámetro; con pedidos, lo que mande la API tal cual, aunque alguno traiga EsPresupuesto: líneas en curso con picking).
     ''' </summary>
-    Function CargarListaPendientes(empresa As String, cliente As String) As Task(Of List(Of PedidoPendientePlantilla))
+    Function CargarListaPendientes(empresa As String, cliente As String, presupuestos As Boolean) As Task(Of List(Of PedidoPendientePlantilla))
     Function CargarProductosPlantilla(clienteSeleccionado As ClienteJson) As Task(Of ObservableCollection(Of LineaPlantillaVenta))
     ''' <summary>
     ''' Crea el pedido (POST api/PedidosVenta). Nesto#543: además del número, los pedidos que la API haya creado

@@ -881,6 +881,28 @@ WPF control for customer selection with:
   la selección ni se recarga la ficha.
 - Tests: ViewModels.Tests `ClienteComercialNulosTests`.
 
+### Plantilla de venta: «Ampliar en el presupuesto» (sugerencia 1693, Marta; decisión de Carlos 15/12/26)
+- Con «¿Crear como Presupuesto?» marcada, el desplegable de ampliar enseña SOLO presupuestos; sin marcar, SOLO pedidos. Nunca mezclados.
+- `IPlantillaVentaService.CargarListaPendientes(empresa, cliente, presupuestos)`: con presupuestos añade `&presupuestos=true` a
+  `GET api/PlantillaVentas/PedidosPendientesDetalle` (sin él, la URL de siempre: `PlantillaVentaService.UrlPendientes`). La API los da
+  del más reciente al más antiguo (tope 50) con `EsPresupuesto` (NestoAPI 26f9d8ed). `PedidoPendientePlantilla.ParaAmpliar`: con
+  presupuestos, solo lo que trae `EsPresupuesto` (una API anterior ignora el parámetro y devolvería pedidos: se descartan); con pedidos,
+  lo que mande la API tal cual, aunque alguno traiga `EsPresupuesto` (presupuesto con líneas ya en curso con picking: ahí mandan las
+  líneas). Sin repetidos y con «Pedido nuevo» / «Presupuesto nuevo» al final.
+- Unir un presupuesto sobre un pedido: la API da un 400 claro de usted (sin código de validación) y se enseña tal cual, sin «¿de todos modos?».
+- Al cambiar la casilla (`AlCambiarPresupuestoParaAmpliar`): se quita la elección al momento, el desplegable se queda solo con la opción
+  de no ampliar y se vuelve a pedir la lista (`CargarListaParaAmpliarAsync`: manda la última petición por versión; no se repite la ya
+  pedida para el mismo cliente y tipo). Si la elegida ya no está, se queda en «nuevo». Etiqueta y botón: `TextoAmpliarEn` y `TextoNoAmpliar`.
+- El diálogo de pendientes al elegir cliente (`ComprobarPendientesAsync`) sigue igual y solo con pedidos: con la casilla ya marcada no sale.
+- Al grabar (`CrearPedidoAsync`): `PedidoPendientePlantilla.MotivoNoSePuedeAmpliar` antes de nada (por la lista) y otra vez en la rama de
+  ampliar con las líneas que se mandan y las del pedido leído de la API (`EsPresupuestoPorLineas`: alguna -1..1 = pedido; si no, alguna -3
+  = presupuesto). El número a ampliar se fija al entrar en la rama (`pedidoAAmpliar`). Los textos de la ampliación dicen «presupuesto»
+  (fechas distintas, «¿Desea ampliar el presupuesto de todos modos?», «Presupuesto no válido», aviso del modo de entrega).
+- Lo demás que se dispara al ampliar, con un presupuesto: el modo de entrega pasa al del presupuesto (como con un pedido); el pedido en
+  preparación no aplica (un presupuesto no tiene picking); las muestras de Algete ya no miraban los presupuestos; el pago a plazos al
+  terminar dice, como al ampliar un pedido, que solo se ofrece al crear uno nuevo; los portes no dependen de lo elegido.
+- Tests: PlantillaVentaTests `PresupuestosAmpliarPlantillaTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
