@@ -55,6 +55,33 @@ Public Class AvisoPedidoModel
     Public Const TITULO_CAMPANA_SOLO_EN_STOCK As String = "Oferta solo para lo que hay en stock"
     ''' <summary>NestoAPI#889: se guardó con «QuitarDescuento» y la API ha partido o ajustado las líneas; el mensaje dice lo hecho.</summary>
     Public Const TIPO_CAMPANA_SOLO_EN_STOCK_APLICADO As String = "CampanaSoloEnStockAplicado"
+    ''' <summary>
+    ''' NestoAPI#926 (incidencia 1685, 15/12/26): la API ha pasado el pedido a «Al completar el pedido» porque los plazos de pago no
+    ''' son los de la ficha. Se enseña como notificación: el usuario tiene que enterarse siempre de que ha cambiado el modo.
+    ''' </summary>
+    Public Const TIPO_MODO_FACTURACION_POR_PLAZOS As String = "ModoFacturacionPorPlazos"
+    ''' <summary>NestoAPI#926: tras guardar, el modo de facturación que ha quedado no es el que se pidió. Se enseña como error.</summary>
+    Public Const TIPO_MODO_FACTURACION_NO_GUARDADO As String = "ModoFacturacionNoGuardado"
+    Public Const TITULO_MODO_FACTURACION As String = "Facturación del pedido"
+
+    ''' <summary>
+    ''' NestoAPI#926: enseña los dos avisos del modo de facturación del PUT, con el Mensaje de la API tal cual. El que la API ha
+    ''' corregido por los plazos va a <paramref name="notificar"/>; el que no ha quedado guardado, a <paramref name="avisarError"/>.
+    ''' Los demás tipos no se tocan.
+    ''' </summary>
+    Public Shared Sub MostrarModoFacturacion(avisos As IEnumerable(Of AvisoPedidoModel), notificar As Action(Of String, String),
+                                             avisarError As Action(Of String, String))
+        If avisos Is Nothing Then
+            Return
+        End If
+        For Each aviso In avisos.Where(Function(a) a IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(a.Mensaje))
+            If aviso.Tipo = TIPO_MODO_FACTURACION_POR_PLAZOS Then
+                notificar?.Invoke(TITULO_MODO_FACTURACION, aviso.Mensaje)
+            ElseIf aviso.Tipo = TIPO_MODO_FACTURACION_NO_GUARDADO Then
+                avisarError?.Invoke(TITULO_MODO_FACTURACION, aviso.Mensaje)
+            End If
+        Next
+    End Sub
 
     ''' <summary>19/11/26: enseña los avisos del curso vendido a mano (los demás tipos los trata cada pantalla).</summary>
     Public Shared Sub MostrarCursosVendidosAMano(avisos As IEnumerable(Of AvisoPedidoModel), mostrar As Action(Of String, String))
@@ -69,6 +96,18 @@ Public Class AvisoPedidoModel
                                            Not String.IsNullOrWhiteSpace(x.Mensaje))
             mostrar(TITULO_CAMPANA_SOLO_EN_STOCK, aviso.Mensaje)
         Next
+    End Sub
+
+    ''' <summary>
+    ''' NestoAPI#926: lo mismo con los diálogos de Nesto (la llamada de detalle y plantilla). ShowError no lleva título (sale
+    ''' «¡Error!»), así que «Facturación del pedido» va delante del mensaje.
+    ''' </summary>
+    Public Shared Sub MostrarModoFacturacion(avisos As IEnumerable(Of AvisoPedidoModel), dialogos As Nesto.Infrastructure.Contracts.IServicioDialogos)
+        If dialogos Is Nothing Then
+            Return
+        End If
+        MostrarModoFacturacion(avisos, Sub(titulo, mensaje) dialogos.ShowNotification(titulo, mensaje),
+                               Sub(titulo, mensaje) dialogos.ShowError(titulo & ":" & vbCrLf & mensaje))
     End Sub
 
     ''' <summary>NestoAPI#889: los «AvisosGrabacion» del alta que el servicio deja en el pedido (vacía si no hay o no se entienden).</summary>

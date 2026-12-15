@@ -807,6 +807,19 @@ WPF control for customer selection with:
   como siempre, sin mensaje; la excepción (tiempo agotado incluido) va a ELMAH por `IServicioRegistroErrores`.
 - Tests: RapportsTests `ContactoDeTrabajoTests` (uno, varios, ninguno, nada, fallo, API anterior, rapport ya guardado, URL, JSON).
 
+### Pedido: avisos del modo de facturación al guardar (gemela de NestoAPI#926, incidencia 1685, Carlos 15/12/26)
+- Regla y avisos en NestoAPI `docs/claude/pedidos-venta.md` (sección «NestoAPI#926»). El PUT puede traer `ModoFacturacionPorPlazos` (la
+  API lo ha pasado a «Al completar el pedido» porque los plazos no son los de la ficha) y `ModoFacturacionNoGuardado` (tras guardar, el
+  modo no es el que se pidió). El usuario tiene que enterarse SIEMPRE de que ha cambiado el modo.
+- UNA función: `AvisoPedidoModel.MostrarModoFacturacion` (constantes `TIPO_MODO_FACTURACION_POR_PLAZOS`, `TIPO_MODO_FACTURACION_NO_GUARDADO`,
+  `TITULO_MODO_FACTURACION` = «Facturación del pedido»), con el `Mensaje` de la API tal cual: el primero como notificación; el segundo
+  como `ShowError` (que no lleva título: «Facturación del pedido:» va delante del mensaje). La llaman `DetallePedidoViewModel.
+  ProcesarAvisosModificacion` (guardar y guardar antes del albarán/factura) y `PlantillaVentaViewModel.CrearPedidoAsync` al modificar.
+  No hay más sitios que hagan el PUT del pedido de venta.
+- El combo enseña lo que ha quedado en la BD: el PUT va con `?devolverPedido=true`, la API relee el pedido al final (modo efectivo) y
+  el detalle lo adopta (`AdoptarPedidoGuardadoSiLoHay`). Con una API que no lo devuelva, la pantalla se queda con lo que tenía.
+- Tests: PedidoVentaTests `ModoFacturacionAvisosTests`, PlantillaVentaTests `ModoFacturacionAvisosPlantillaTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

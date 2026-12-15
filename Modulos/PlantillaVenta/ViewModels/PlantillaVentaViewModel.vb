@@ -5542,6 +5542,8 @@ Public Class PlantillaVentaViewModel
                 Next
                 ' 19/11/26 (caso 33895): el curso de un evento vendido a mano (se ha guardado igual)
                 AvisoPedidoModel.MostrarCursosVendidosAMano(avisosModificacion, Sub(titulo, mensaje) dialogService.ShowNotification(titulo, mensaje))
+                ' NestoAPI#926 (incidencia 1685): la API ha cambiado el modo de facturación por los plazos, o no ha quedado el que se pidió
+                AvisoPedidoModel.MostrarModoFacturacion(avisosModificacion, dialogService)
                 ' Caso 931007: lo añadido ha ido a un pedido nuevo, o se ha pedido a Almacén que lo meta en el envío de hoy
                 pedidoNuevoAmpliacion = AmpliacionPedidoEnPreparacion.PedidoNuevo(avisosModificacion)
                 mensajePedidoNuevoAmpliacion = avisosModificacion?.FirstOrDefault(Function(a) a?.Tipo = AmpliacionEnPreparacionPreguntando.TIPO_AVISO_PEDIDO_NUEVO)?.Mensaje

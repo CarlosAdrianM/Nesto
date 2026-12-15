@@ -2678,6 +2678,8 @@ Public Class DetallePedidoViewModel
         Next
         ' 19/11/26 (caso 33895): el curso de un evento vendido a mano (se ha guardado igual)
         AvisoPedidoModel.MostrarCursosVendidosAMano(avisos, Sub(titulo, mensaje) dialogService.ShowNotification(titulo, mensaje))
+        ' NestoAPI#926 (incidencia 1685): la API ha cambiado el modo de facturación por los plazos, o no ha quedado el que se pidió
+        AvisoPedidoModel.MostrarModoFacturacion(avisos, dialogService)
         ' Nesto#588 (NestoAPI#764): va por nuestra ruta y el cliente cierra justo su día de reparto
         For Each aviso In avisos.Where(Function(a) a?.Tipo = "ClienteCierraDiaReparto")
             dialogService.ShowNotification("Día de reparto", aviso.Mensaje)
