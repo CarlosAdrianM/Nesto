@@ -128,6 +128,7 @@ Public Class AgenciasViewModel
         GuardarEnvioPendienteCommand = New RelayCommand(AddressOf OnGuardarEnvioPendiente, AddressOf CanGuardarEnvioPendiente)
         AbrirEnlaceSeguimientoCommand = New RelayCommand(AddressOf OnAbrirEnlaceSeguimientoCommand, AddressOf CanAbrirEnlaceSeguimientoCommand)
         cmdActualizarSeguimiento = New RelayCommand(AddressOf OnActualizarSeguimiento, AddressOf CanActualizarSeguimiento)
+        ExportarIncidentadosExcelCommand = New RelayCommand(AddressOf OnExportarIncidentadosExcel, AddressOf CanExportarIncidentadosExcel) ' Sugerencia 1694
         DarPorCerradoCommand = New RelayCommand(AddressOf OnDarPorCerrado, AddressOf CanDarPorCerrado)
         AnadirNotaEnvioCommand = New RelayCommand(AddressOf OnAnadirNotaEnvio, AddressOf CanAnadirNotaEnvio) ' Carlos 20/11/26
         AnularRecogidaCommand = New RelayCommand(AddressOf OnAnularRecogida, AddressOf CanAnularRecogida) ' Carlos 20/11/26 (NR930553)
@@ -1829,9 +1830,136 @@ Public Class AgenciasViewModel
             Return _listaIncidentados
         End Get
         Set(value As ObservableCollection(Of EnviosAgencia))
+            If _listaIncidentados IsNot Nothing Then
+                RemoveHandler _listaIncidentados.CollectionChanged, AddressOf AlCambiarIncidentados
+            End If
             Dim unused = SetProperty(_listaIncidentados, value)
+            If _listaIncidentados IsNot Nothing Then
+                AddHandler _listaIncidentados.CollectionChanged, AddressOf AlCambiarIncidentados
+            End If
+            ExportarIncidentadosExcelCommand?.NotifyCanExecuteChanged() ' Sugerencia 1694
         End Set
     End Property
+
+    Private Sub AlCambiarIncidentados(sender As Object, e As Specialized.NotifyCollectionChangedEventArgs)
+        ExportarIncidentadosExcelCommand?.NotifyCanExecuteChanged()
+    End Sub
+
+#Region "Sugerencia 1694: los incidentados en Excel"
+    ' Aida (15/12/26): el botón «Excel» de la pestaña Incidentados guarda en .xlsx lo que se ve, con las mismas columnas y en el mismo
+    ' orden que la rejilla, respetando su orden y su filtro. El fichero se hace en Nesto (LibroExcelSencillo), sin pedir nada a la API.
+
+    Public Const FILTRO_EXCEL As String = "Libro de Excel (*.xlsx)|*.xlsx"
+
+    ''' <summary>El diálogo de guardar (el mismo servicio que Facturae y Proyectos). Se sustituye en las pruebas.</summary>
+    Friend Property GuardadorExcel As IGuardadorFicherosDescarga = New GuardadorFicherosDescarga()
+
+    Public Property ExportarIncidentadosExcelCommand As RelayCommand
+
+    Private Function CanExportarIncidentadosExcel() As Boolean
+        Return listaIncidentados IsNot Nothing AndAlso listaIncidentados.Any()
+    End Function
+
+    Private Sub OnExportarIncidentadosExcel()
+        Dim unused = ExportarIncidentadosExcel(Date.Today)
+    End Sub
+
+    ''' <summary>«Incidentados 2026-12-15.xlsx».</summary>
+    Public Shared Function NombreExcelIncidentados(dia As Date) As String
+        Return $"Incidentados {dia.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture)}.xlsx"
+    End Function
+
+    ''' <summary>Las columnas de la rejilla, en su orden. «Al llegar» solo cuando la rejilla la enseña (la API da lo apuntado).</summary>
+    Public Shared Function ColumnasExcelIncidentados(conAlLlegar As Boolean) As List(Of ColumnaExcel)
+        Dim columnas As New List(Of ColumnaExcel) From {
+            New ColumnaExcel("Agencia"),
+            New ColumnaExcel("Fecha", TipoColumnaExcel.Fecha),
+            New ColumnaExcel("Incidencia")
+        }
+        If conAlLlegar Then
+            columnas.Add(New ColumnaExcel("Al llegar"))
+        End If
+        columnas.AddRange({
+            New ColumnaExcel("Nº Cliente"),
+            New ColumnaExcel("Contacto"),
+            New ColumnaExcel("Pedido", TipoColumnaExcel.Numero),
+            New ColumnaExcel("Nombre"),
+            New ColumnaExcel("Dirección"),
+            New ColumnaExcel("Población"),
+            New ColumnaExcel("C.P."),
+            New ColumnaExcel("Teléfono"),
+            New ColumnaExcel("Nº Envío")
+        })
+        Return columnas
+    End Function
+
+    ''' <summary>Una fila del Excel con lo mismo que pinta la rejilla (la fecha sin hora, como allí; los textos sin los espacios de relleno).</summary>
+    Public Shared Function FilaExcelIncidentado(envio As EnviosAgencia, conAlLlegar As Boolean) As Object()
+        Dim fila As New List(Of Object) From {
+            envio.AgenciasTransporte?.Nombre?.Trim(),
+            envio.Fecha.Date,
+            envio.DetalleEstado?.Trim()
+        }
+        If conAlLlegar Then
+            fila.Add(envio.TextoAlLlegar?.Trim())
+        End If
+        fila.AddRange({
+            envio.Cliente?.Trim(),
+            envio.Contacto?.Trim(),
+            If(envio.Pedido.HasValue, CObj(envio.Pedido.Value), Nothing),
+            envio.Nombre?.Trim(),
+            envio.Direccion?.Trim(),
+            envio.Poblacion?.Trim(),
+            envio.CodPostal?.Trim(),
+            envio.Telefono?.Trim(),
+            envio.CodigoBarras?.Trim()
+        })
+        Return fila.ToArray()
+    End Function
+
+    ''' <summary>
+    ''' Los incidentados tal como se ven: la vista por defecto de la colección es la que usa la rejilla, con el orden que haya puesto
+    ''' el usuario al pinchar en una cabecera y el filtro, si lo hubiera. Friend para los tests.
+    ''' </summary>
+    Friend Function IncidentadosComoSeVen() As List(Of EnviosAgencia)
+        If listaIncidentados Is Nothing Then
+            Return New List(Of EnviosAgencia)
+        End If
+        Dim vista As ICollectionView = System.Windows.Data.CollectionViewSource.GetDefaultView(listaIncidentados)
+        If vista Is Nothing Then
+            Return listaIncidentados.ToList()
+        End If
+        Return vista.Cast(Of Object)().OfType(Of EnviosAgencia)().ToList()
+    End Function
+
+    ''' <summary>
+    ''' Pregunta dónde guardar «Incidentados aaaa-MM-dd.xlsx» (en Descargas) y lo guarda. Devuelve la ruta, o Nothing si no hay nada
+    ''' que guardar, se cancela o falla (se dice). Friend para los tests.
+    ''' </summary>
+    Friend Function ExportarIncidentadosExcel(dia As Date) As String
+        Dim envios As List(Of EnviosAgencia) = IncidentadosComoSeVen()
+        If envios.Count = 0 Then
+            Return Nothing
+        End If
+        Dim conAlLlegar As Boolean = HayDecisionesIncidentados
+        Try
+            Dim carpeta As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")
+            Dim ruta As String = GuardadorExcel.ElegirDondeGuardar("Guardar los incidentados en Excel", NombreExcelIncidentados(dia), carpeta, FILTRO_EXCEL, ".xlsx")
+            If String.IsNullOrWhiteSpace(ruta) Then
+                Return Nothing
+            End If
+            Dim filas = envios.Select(Function(envio) CType(FilaExcelIncidentado(envio, conAlLlegar), IReadOnlyList(Of Object))).ToList()
+            Dim contenido As Byte() = LibroExcelSencillo.Generar("Incidentados", ColumnasExcelIncidentados(conAlLlegar), filas)
+            GuardadorExcel.Guardar(ruta, contenido)
+            Dim cuantos As String = If(envios.Count = 1, "1 envío guardado", $"{envios.Count} envíos guardados")
+            _dialogService.ShowNotification("Excel", $"{cuantos} en {ruta}.")
+            Return ruta
+        Catch ex As Exception
+            _dialogService.ShowError("No se ha podido guardar el Excel de los incidentados: " & ex.Message)
+            Return Nothing
+        End Try
+    End Function
+#End Region
 
 #Region "Nesto#468: pestaña Retrasados"
     ' Envíos que salieron hace días y que la agencia no ha dado por entregados (NestoAPI#173).

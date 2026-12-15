@@ -903,6 +903,18 @@ WPF control for customer selection with:
   terminar dice, como al ampliar un pedido, que solo se ofrece al crear uno nuevo; los portes no dependen de lo elegido.
 - Tests: PlantillaVentaTests `PresupuestosAmpliarPlantillaTests`.
 
+### Agencias › Incidentados: botón «Excel» (sugerencia 1694, Aida, 15/12/26)
+- Guarda en .xlsx los envíos que se ven: la vista por defecto de `listaIncidentados` (la de la rejilla), con el orden de la cabecera
+  pinchada y el filtro si lo hubiera (`IncidentadosComoSeVen`). Mismas columnas y orden que la rejilla (`ColumnasExcelIncidentados`;
+  «Al llegar» solo si la rejilla la enseña, `HayDecisionesIncidentados`). Fecha como fecha (sin hora, dd/mm/aaaa); C.P., teléfono,
+  cliente y nº de envío como texto; pedido como número. Sin envíos, botón desactivado.
+- El fichero se hace en Nesto, sin paquetes: `ControlesUsuario.Services.LibroExcelSencillo` (Office Open XML a mano con
+  System.IO.Compression: texto en línea con formato «@», fechas con estilo, cabecera en negrita, autofiltro y cabecera fija). Para
+  listados que ya están en pantalla; los informes de la API siguen viniendo hechos de la API.
+- El diálogo de guardar es `IGuardadorFicherosDescarga` (en Descargas, «Incidentados aaaa-MM-dd.xlsx»); no se abre (no hay Excel en el
+  escritorio remoto): se dice dónde se ha guardado.
+- Tests: ControlesUsuario.Tests `LibroExcelSencilloTests` y ViewModels.Tests `AgenciasViewModelExcelIncidentadosTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
