@@ -966,6 +966,9 @@ Public Class DetallePedidoViewModel
             ' Carlos 15/12/25: Guardar si es primera asignación (carga inicial) para no recalcular vencimiento
             Dim esPrimeraAsignacion = IsNothing(_plazoPagoCompleto)
             If SetProperty(_plazoPagoCompleto, value) Then
+                ' Sugerencia 1686: con los datos de los plazos se sabe si tienen entrada (transferencia y enlace de pago)
+                NotificarCambioDatosTransferencia()
+                Dim unusedImporte = ProponerImporteCobroAsync()
                 If IsNothing(PlazoPagoCompleto) Then
                     Return
                 End If
@@ -1533,7 +1536,7 @@ Public Class DetallePedidoViewModel
     End Property
     Private Sub OnActualizarTotales()
         OnPropertyChanged(NameOf(pedido))
-        CobroTarjetaImporte = pedido.Total
+        Dim unusedImporte = ProponerImporteCobroAsync() ' Sugerencia 1686: la entrada si los plazos la tienen; lo escrito a mano no se pisa
     End Sub
 
     Private _cmdCambiarFechaEntrega As RelayCommand
@@ -1677,7 +1680,7 @@ Public Class DetallePedidoViewModel
                     If Not IsNothing(pedido) Then
                         ' El de la ficha llega al elegir la dirección de entrega (DireccionEntregaSeleccionada)
                         RecordarIvaOriginal(Nothing, Nothing)
-                        CobroTarjetaImporte = 0
+                        FijarImporteCobroPropuesto(0) ' Sugerencia 1686
                     End If
 
                     ' CASO 2: Pedido existente
@@ -1723,7 +1726,7 @@ Public Class DetallePedidoViewModel
                     RecogerProducto = TieneEtiquetaRecogida(ListaEnlacesSeguimiento)
                     If Not IsNothing(pedido) Then
                         RecordarIvaOriginal(pedido.iva, IvaDireccionDelPedido())
-                        CobroTarjetaImporte = pedido.Total
+                        Dim unusedImporte = ProponerImporteCobroAsync(forzar:=True) ' Sugerencia 1686: otro pedido, se propone de nuevo
                     End If
                 End If
                 AlCambiarElPedidoEnPantalla() ' Nesto#642: fuera la banda y al grupo de SignalR de este pedido
@@ -3193,7 +3196,8 @@ Public Class DetallePedidoViewModel
 
     Public ReadOnly Property EsPrepagoPorTransferencia As Boolean
         Get
-            Return pedido IsNot Nothing AndAlso DatosTransferenciaPedido.EsPrepagoPorTransferencia(pedido.formaPago, pedido.plazosPago)
+            ' Sugerencia 1686: también con plazos con entrada (los datos de los plazos del selector)
+            Return pedido IsNot Nothing AndAlso DatosTransferenciaPedido.EsPrepagoPorTransferencia(pedido.formaPago, pedido.plazosPago, PlazoPagoCompleto)
         End Get
     End Property
 
@@ -3204,12 +3208,18 @@ Public Class DetallePedidoViewModel
 
     Private Sub NotificarCambioDatosTransferencia()
         OnPropertyChanged(NameOf(EsPrepagoPorTransferencia))
+        OnPropertyChanged(NameOf(ToolTipCopiarDatosTransferencia)) ' Sugerencia 1686
         CopiarDatosTransferenciaCommand?.NotifyCanExecuteChanged()
     End Sub
 
     ''' <summary>Pide los datos a la API, los copia y devuelve el texto copiado (Nothing si no se ha podido).</summary>
     Friend Async Function CopiarDatosTransferenciaAsync() As Task(Of String)
         If Not CanCopiarDatosTransferencia() Then
+            Return Nothing
+        End If
+        ' Sugerencia 1686: la API calcula con el pedido guardado; con la forma o los plazos cambiados no casaría con la pantalla
+        If FormaOPlazosPagoSinGuardar Then
+            dialogService.ShowError(DatosTransferenciaPedido.GUARDE_ANTES_PLAZOS)
             Return Nothing
         End If
         Try

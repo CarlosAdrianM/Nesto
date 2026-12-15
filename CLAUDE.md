@@ -835,6 +835,21 @@ WPF control for customer selection with:
   y facturas y podrá gestionar a las demás personas del centro.»). Ahí solo se editan nombre, correo y esa casilla de cada persona.
 - Tests: ViewModels.Tests `ClienteComercialModificarClienteTests`.
 
+### Detalle del pedido, pestaña Pago: plazos con entrada (sugerencia 1686, María José, pedido 933217; OK de Carlos 15/12/26)
+- «Tiene entrada» = más de un plazo y el primero a 0 días y 0 meses, con los datos de los plazos que ya tiene Nesto
+  (`PlazoPagoCompleto` del selector, solo si es el de `pedido.plazosPago`), nunca por el código «E…»:
+  `DatosTransferenciaPedido.TienePlazosConEntrada`.
+- «Copiar datos transferencia» (`EsPrepagoPorTransferencia`): TRN con PRE, CONTADO o plazos con entrada. Con la forma o los plazos de
+  pago cambiados sin guardar (`FormaOPlazosPagoSinGuardar`, contra la foto del guardado) no se llama a la API: `GUARDE_ANTES_PLAZOS`.
+  Sin guardar (sin número) sigue deshabilitado, con el ToolTip `GUARDE_ANTES_NUEVO`.
+- Importe de «Mandar enlace pago» (`DetallePedidoViewModel.EntradaCobro.vb`): `ProponerImporteCobroAsync` propone el total y, si
+  los plazos guardados tienen entrada, el `Importe` de `GET PedidosVenta/{empresa}/{numero}/DatosTransferencia` cuando trae
+  `TieneEntrada = true` (con cualquier forma de pago), con «Entrada de 450,00 €» (`ImporteTotal`) al lado. API anterior (sin
+  `TieneEntrada`), fallo, pedido sin guardar o plazos cambiados → el total. Lo escrito a mano no se pisa al recalcular (totales,
+  tras guardar, al llegar los plazos); al cargar otro pedido, sí (`forzar`). La entrada NO pasa por el setter de `CobroTarjetaImporte`,
+  porque ese setter pone su importe como `Efectos.ImporteTotal` del pedido (y cuadra el último efecto).
+- Tests: PedidoVentaTests `EntradaPedidoTransferenciaTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

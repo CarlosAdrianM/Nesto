@@ -899,12 +899,17 @@
                                 </Grid.RowDefinitions>
                                 <xctk:WatermarkTextBox Grid.Row="0" Text="{Binding CobroTarjetaCorreo, UpdateSourceTrigger=PropertyChanged}" Watermark="Correo electrónico para el cobro con tarjeta" Margin="0,3"></xctk:WatermarkTextBox>
                                 <xctk:WatermarkTextBox Grid.Row="1" Text="{Binding CobroTarjetaMovil, UpdateSourceTrigger=PropertyChanged}" Watermark="Móvil para el cobro con tarjeta" Margin="0,3"></xctk:WatermarkTextBox>
-                                <xctk:WatermarkTextBox Grid.Row="2" Text="{Binding CobroTarjetaImporte, StringFormat=c}" Watermark="Importe para el cobro con tarjeta" Margin="0,3"></xctk:WatermarkTextBox>
+                                <!-- Sugerencia 1686: con plazos con entrada, el importe propuesto es la entrada y al lado se dice -->
+                                <DockPanel Grid.Row="2">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TextoEntradaCobro}" VerticalAlignment="Center" Margin="5,0,0,0" FontStyle="Italic"
+                                               Visibility="{Binding HayEntradaCobro, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    <xctk:WatermarkTextBox Text="{Binding CobroTarjetaImporte, StringFormat=c}" Watermark="Importe para el cobro con tarjeta" Margin="0,3"></xctk:WatermarkTextBox>
+                                </DockPanel>
                                 <Button Grid.Row="3" Command="{Binding EnviarCobroTarjetaCommand}">Mandar enlace pago</Button>
-                                <!-- Sugerencia 396 (y 864: también al contado): en transferencia PRE o CONTADO, copiar IBAN, beneficiario, concepto e importe para el cliente -->
+                                <!-- Sugerencia 396 (y 864: también al contado; 1686: y con plazos con entrada): en transferencia PRE o CONTADO, copiar IBAN, beneficiario, concepto e importe para el cliente -->
                                 <Button Grid.Row="4" Margin="0,3,0,0" Command="{Binding CopiarDatosTransferenciaCommand}"
                                         Visibility="{Binding EsPrepagoPorTransferencia, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                        ToolTip="Copia al portapapeles el IBAN, el beneficiario, el concepto y el importe para que el cliente haga la transferencia">
+                                        ToolTip="{Binding ToolTipCopiarDatosTransferencia}" ToolTipService.ShowOnDisabled="True">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock FontFamily="Segoe UI Symbol" Text="&#xE16F;" Margin="0,0,5,0" VerticalAlignment="Center"/>
                                         <TextBlock Text="Copiar datos transferencia" VerticalAlignment="Center"/>

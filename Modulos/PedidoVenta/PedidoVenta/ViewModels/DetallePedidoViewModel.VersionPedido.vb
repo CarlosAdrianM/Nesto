@@ -88,7 +88,7 @@ Partial Public Class DetallePedidoViewModel
         _snapshotPedidoGuardado = guardado.CrearSnapshot()
         ' Solo el IVA del doble clic: pedido.iva no se toca (ni se le quitan los espacios), así que no hay falso «el pedido ha cambiado»
         RecordarIvaOriginal(pedido.iva, IvaDireccionDelPedido())
-        CobroTarjetaImporte = pedido.Total
+        Dim unusedImporte = ProponerImporteCobroAsync() ' Sugerencia 1686
         If idSeleccionada > 0 Then
             lineaActual = pedido.Lineas.FirstOrDefault(Function(l) l.id = idSeleccionada)
         ElseIf posicionSeleccionada >= 0 AndAlso posicionSeleccionada < pedido.Lineas.Count Then

@@ -625,7 +625,7 @@ Partial Public Class DetallePedidoViewModel
             ListaEnlacesSeguimiento = New List(Of EnvioAgenciaDTO)()
             RecogerProducto = False
             RecordarIvaOriginal(Nothing, pedido.iva) ' nota nueva: el IVA que acaba de copiar de la ficha (o del pedido anterior)
-            CobroTarjetaImporte = 0
+            FijarImporteCobroPropuesto(0) ' Sugerencia 1686
 
             Dim linea As New LineaPedidoVentaWrapper() With {
                 .tipoLinea = CByte(0),
