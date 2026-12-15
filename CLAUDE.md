@@ -834,6 +834,16 @@ WPF control for customer selection with:
 - `CrearClienteView`: ToolTip en «Facturación Electrónica» («Recibirá las facturas por correo. En la app de clientes, además, verá precios
   y facturas y podrá gestionar a las demás personas del centro.»). Ahí solo se editan nombre, correo y esa casilla de cada persona.
 - Tests: ViewModels.Tests `ClienteComercialModificarClienteTests`.
+- Aviso antes de perder el cargo (OK de Carlos 15/12/26): la API, al modificar, pone el cargo 22 a quien tenga marcada «Facturación
+  Electrónica» y, al desmarcarla, el de por defecto (14), no el que tenía. En `CrearClienteView`, al MARCAR la casilla con el ratón o el
+  teclado (`Command` de la casilla → `CrearClienteViewModel.MarcarFacturacionElectronicaCommand`; nunca al cargar los datos) en una
+  persona que ya existe (`Numero` ≠ 0) con un cargo distinto de 14 y de 22 (`ReglaCargoFacturacionElectronica.HayQuePreguntar`,
+  `Constantes.Clientes.PersonasContacto`), se pregunta con «No» por defecto (`ShowConfirmationAnswer(…, porDefectoNo: true)`); con «No»
+  la casilla vuelve a quedar sin marcar (`PersonaContactoDTO` avisa de los cambios de `FacturacionElectronica`). Personas nuevas, cargo
+  por defecto, al desmarcar o sin cargo conocido: sin pregunta.
+- El cargo sale de `GET Clientes/GetClienteCrear` (`PersonaContactoDTO.Cargo` `short?` y `CargoDescripcion` `string` de NestoAPI, que ya
+  existían): Nesto los lee y NO los manda al guardar (`ShouldSerializeCargo`/`ShouldSerializeCargoDescripcion` = false).
+- Tests: ClienteTests `CargoFacturacionElectronicaTests`.
 
 ### Detalle del pedido, pestaña Pago: plazos con entrada (sugerencia 1686, María José, pedido 933217; OK de Carlos 15/12/26)
 - «Tiene entrada» = más de un plazo y el primero a 0 días y 0 meses, con los datos de los plazos que ya tiene Nesto

@@ -52,6 +52,15 @@ namespace Nesto.Infrastructure.Shared
                 /// NestoAPI Constantes.ClientesEspeciales.PUBLICO_FINAL). Está en estado 3, no en 8.</summary>
                 public const string PUBLICO_FINAL = "10458";
             }
+            /// <summary>
+            /// Sugerencia 1687: cargos de las personas de contacto (espejo de NestoAPI Constantes.Clientes.CARGO_POR_DEFECTO y
+            /// Constantes.Clientes.PersonasContacto.CARGO_FACTURA_POR_CORREO).
+            /// </summary>
+            public class PersonasContacto
+            {
+                public const short CARGO_POR_DEFECTO = 14;
+                public const short CARGO_FACTURA_POR_CORREO = 22;
+            }
         }
 
         public class CorreosEmpresa

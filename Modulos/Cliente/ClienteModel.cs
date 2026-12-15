@@ -147,12 +147,44 @@ namespace Nesto.Modulos.Cliente
 
         public virtual ICollection<PersonaContactoDTO> PersonasContacto { get; set; }
     }
-    public class PersonaContactoDTO
+    public class PersonaContactoDTO : System.ComponentModel.INotifyPropertyChanged
     {
         public int Numero { get; set; }
         public string Nombre { get; set; }
         public string CorreoElectronico { get; set; }
-        public bool FacturacionElectronica { get; set; }
+
+        private bool _facturacionElectronica;
+        /// <summary>
+        /// Avisa de sus cambios (sugerencia 1687): si el usuario dice «No» a perder el cargo, la casilla tiene que volver a verse sin marcar.
+        /// </summary>
+        public bool FacturacionElectronica
+        {
+            get => _facturacionElectronica;
+            set
+            {
+                if (_facturacionElectronica == value)
+                {
+                    return;
+                }
+                _facturacionElectronica = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(FacturacionElectronica)));
+            }
+        }
+
+        /// <summary>
+        /// Sugerencia 1687: el cargo guardado de la persona, tal como lo manda GET Clientes/GetClienteCrear (PersonaContactoDTO.Cargo de
+        /// NestoAPI). Solo se lee: no viaja en el PUT ni en el POST (la API no lo usa al guardar; decide el cargo por la casilla).
+        /// Null = persona nueva o API que no lo manda: entonces no se pregunta nada.
+        /// </summary>
+        public short? Cargo { get; set; }
+
+        /// <summary>Sugerencia 1687: la descripción del cargo guardado (PersonaContactoDTO.CargoDescripcion de NestoAPI). Solo se lee.</summary>
+        public string CargoDescripcion { get; set; }
+
+        public bool ShouldSerializeCargo() => false;
+        public bool ShouldSerializeCargoDescripcion() => false;
+
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
     }
     public class RespuestaNifNombreCliente
     {

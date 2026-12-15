@@ -66,6 +66,7 @@ namespace Nesto.Modulos.Cliente
             AbrirClubOroPlatinoCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", NotificacionBuzon.VISTA_CLUB_ORO_PLATINO));
             AnnadirPersonaContactoCommand = new RelayCommand(OnAnnadirPersonaContacto);
             BorrarPersonaContactoCommand = new RelayCommand<PersonaContactoDTO>(OnBorrarPersonaContacto);
+            MarcarFacturacionElectronicaCommand = new RelayCommand<PersonaContactoDTO>(OnMarcarFacturacionElectronica); // sugerencia 1687
             CrearClienteCommand = new RelayCommand(OnCrearCliente);
             LimpiarDireccionCommand = DireccionFiscal.LimpiarDireccionCommand;
             LimpiarDireccionCalleNumeroCommand = DireccionFiscal.LimpiarDireccionCalleNumeroCommand; // Nesto#480
@@ -902,6 +903,24 @@ namespace Nesto.Modulos.Cliente
         {
             PersonasContacto.Remove(persona);
         }
+
+        /// <summary>
+        /// Sugerencia 1687: lo lanza la casilla «Facturación Electrónica» al hacer clic (la casilla ya ha cambiado el valor), nunca al
+        /// cargar los datos. Si se acaba de marcar en una persona que perdería su cargo, se pregunta con «No» por defecto y, con «No»,
+        /// la casilla vuelve a quedar sin marcar.
+        /// </summary>
+        public ICommand MarcarFacturacionElectronicaCommand { get; private set; }
+        internal void OnMarcarFacturacionElectronica(PersonaContactoDTO persona)
+        {
+            if (persona == null || !persona.FacturacionElectronica || !ReglaCargoFacturacionElectronica.HayQuePreguntar(persona))
+            {
+                return;
+            }
+            if (!DialogService.ShowConfirmationAnswer(ReglaCargoFacturacionElectronica.TITULO, ReglaCargoFacturacionElectronica.Mensaje(persona), porDefectoNo: true))
+            {
+                persona.FacturacionElectronica = false;
+            }
+        }
         public ICommand CrearClienteCommand { get; private set; }
         /// <summary>
         /// NestoAPI#541: si la API no guarda porque el cambio de días cierra un día con pedidos ya en picking,
@@ -1288,7 +1307,9 @@ namespace Nesto.Modulos.Cliente
                         Numero = primera.Numero,
                         Nombre = primera.Nombre,
                         CorreoElectronico = correo.Trim(),
-                        FacturacionElectronica = primera.FacturacionElectronica
+                        FacturacionElectronica = primera.FacturacionElectronica,
+                        Cargo = primera.Cargo, // sugerencia 1687: la copia sigue sabiendo su cargo
+                        CargoDescripcion = primera.CargoDescripcion
                     };
                 }
             }
