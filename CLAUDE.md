@@ -820,6 +820,21 @@ WPF control for customer selection with:
   el detalle lo adopta (`AdoptarPedidoGuardadoSiLoHay`). Con una API que no lo devuelva, la pantalla se queda con lo que tenía.
 - Tests: PedidoVentaTests `ModoFacturacionAvisosTests`, PlantillaVentaTests `ModoFacturacionAvisosPlantillaTests`.
 
+### Ficha comercial: «Modificar cliente…» junto a las personas de contacto (sugerencia 1687, Laura; OK de Carlos 15/12/26)
+- La lista de personas de la ficha (`Ventanas/ClienteComercial.xaml`, `dgrPersonasContacto`) SIGUE de solo lectura. El botón
+  «Modificar cliente…» (`ClienteComercialViewModel.ModificarClienteCommand`, en `ClienteComercialViewModel.ModificarCliente.vb`) abre
+  `CrearClienteView` en MainRegion con `empresaParameter`/`clienteParameter`/`contactoParameter` del cliente Y CONTACTO que se ven (como
+  `PlantillaVentaViewModel.NavegarAClienteCrear` y «Fichas equivalentes»). Deshabilitado sin cliente cargado o sin navegación.
+- `Navegacion` y `Mensajero` llegan como opcionales al constructor largo (el del contenedor); los tests los ponen como propiedades.
+- Al volver: escucha `ClienteCreadoMensaje` solo desde que se pulsa el botón; si se guarda ESE cliente/contacto y la ficha sigue en él,
+  `ActualizarClienteAsync` la relee y deja de escuchar; otro cliente guardado no cuenta; si la ficha ya enseña otro, no se toca.
+- Permisos: ni la ventana (al modificar) ni el `PUT api/Clientes` (`ClienteCrear`, sin `[Authorize]` ni grupos) exigen nada hoy, y ya
+  se llega a ella desde la plantilla y el selector de clientes: el botón no abre ninguna puerta nueva. Ojo: esa ventana guarda también
+  el vendedor (`GestorClientes.PrepararClienteModificar`), sin el control de Nesto#458 de la ficha comercial.
+- `CrearClienteView`: ToolTip en «Facturación Electrónica» («Recibirá las facturas por correo. En la app de clientes, además, verá precios
+  y facturas y podrá gestionar a las demás personas del centro.»). Ahí solo se editan nombre, correo y esa casilla de cada persona.
+- Tests: ViewModels.Tests `ClienteComercialModificarClienteTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

@@ -46,7 +46,10 @@ Public Class ClienteComercialViewModel
     Private EquipoUsuario As New List(Of String)
 
 
-    Public Sub New(configuracion As IConfiguracion, abridorPedidos As IAbridorPedidos, dialogService As IServicioDialogos, servicio As IClienteComercialService, servicioRapports As IRapportService, servicioAutenticacion As IServicioAutenticacion, servicioErrores As IServicioRegistroErrores, servicioPedidos As IPedidoVentaService)
+    Public Sub New(configuracion As IConfiguracion, abridorPedidos As IAbridorPedidos, dialogService As IServicioDialogos, servicio As IClienteComercialService, servicioRapports As IRapportService, servicioAutenticacion As IServicioAutenticacion, servicioErrores As IServicioRegistroErrores, servicioPedidos As IPedidoVentaService,
+                   Optional navegacion As IServicioNavegacion = Nothing, Optional mensajero As CommunityToolkit.Mvvm.Messaging.IMessenger = Nothing)
+        Me.Navegacion = navegacion ' Sugerencia 1687: «Modificar cliente…»
+        Me.Mensajero = mensajero
         Me.configuracion = configuracion
         Me.abridorPedidos = abridorPedidos
         Me.servicioErrores = servicioErrores
@@ -2237,6 +2240,7 @@ Public Class ClienteComercialViewModel
     End Sub
 
     Protected Overrides Sub AlCambiarClienteActivo(value As ClienteJson)
+        _modificarClienteCommand?.NotifyCanExecuteChanged() ' Sugerencia 1687
         ' Nesto#558: el estado con que llegó la ficha (el TextBox edita este mismo objeto, así que es la única
         ' ocasión de saber de qué estado se viene al guardar).
         _estadoCargado = value?.estado
