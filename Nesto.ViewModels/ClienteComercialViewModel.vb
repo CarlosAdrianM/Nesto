@@ -997,12 +997,45 @@ Public Class ClienteComercialViewModel
         End If
         mensajeError = Nothing
 
+        ' Sugerencia 1691: la API puede guardar algo distinto de lo que se ve (al anular deja el vendedor en NV aunque se
+        ' mande otro). Se relee la ficha para enseñar lo guardado de verdad y para que el «original» del siguiente guardado
+        ' sea ese (si no, un 409 CLIENTE_CAMBIADO falso contra uno mismo).
+        Await ReleerTrasGuardarAsync(clienteServidor.empresa, clienteServidor.cliente, clienteServidor.contacto)
+
         Dim c As New ParametrosDialogo From {
             {"message", "Se han guardado correctamente los cambios"}
         }
         dialogService.ShowDialog("NotificationDialog", c, Sub(r)
 
                                                           End Sub)
+    End Function
+
+    ''' <summary>
+    ''' Sugerencia 1691: tras guardar, la ficha se vuelve a leer de la API (solo la ficha: las cuentas no las toca este
+    ''' guardado). Si no se puede leer, o si mientras tanto se ha elegido otro cliente, se deja la pantalla como está; en el
+    ''' primer caso se avisa en la ficha de que lo que se ve puede no ser lo guardado.
+    ''' </summary>
+    Private Async Function ReleerTrasGuardarAsync(empresa As String, numero As String, contacto As String) As Task
+        Dim clave As String = ClaveCliente(clienteActivo)
+        Dim leido As ClienteJson = Nothing
+        Dim motivo As String = Nothing
+        Try
+            leido = Await servicio.LeerCliente(empresa, numero, contacto)
+        Catch ex As Exception
+            motivo = MotivoExcepcion(ex)
+        End Try
+        If ClaveCliente(clienteActivo) <> clave Then
+            Return ' el usuario ya está en otro cliente
+        End If
+        If leido Is Nothing OrElse ClaveCliente(leido) <> clave Then
+            mensajeError = $"Se ha guardado el cliente {numero?.Trim()}, pero no se ha podido volver a leer la ficha{If(motivo Is Nothing, String.Empty, ": " & motivo)}. Lo que ve puede no ser lo guardado: vuelva a elegirlo en la lista antes de cambiar nada más."
+            Return
+        End If
+        clienteActivo = leido
+        ' En pantalla AlCambiarClienteActivo ya lo ha hecho; no dos veces (el setter de peluquería añade una fila vacía)
+        If clienteServidor IsNot clienteActivo Then
+            cargarVendedoresPorGrupo()
+        End If
     End Function
 
     ''' <summary>Lo que contesta un PUT de Clientes/ClienteComercial.</summary>
@@ -2158,9 +2191,11 @@ Public Class ClienteComercialViewModel
     Friend Async Function BuscarClientesAsync(filtro As String) As Task
         Dim busqueda As Integer = System.Threading.Interlocked.Increment(_busquedaClientes)
         If IsNothing(filtro) OrElse (filtro.Length < 4 AndAlso Not IsNumeric(filtro)) Then
+            _ultimoFiltroBuscado = Nothing
             ListaClientesFiltrable.ListaOriginal = Nothing
             Return
         End If
+        _ultimoFiltroBuscado = filtro
 
         Try
             estaOcupado = True
@@ -2170,6 +2205,10 @@ Public Class ClienteComercialViewModel
                     url += "&vendedor=" + Uri.EscapeDataString(If(vendedor, String.Empty))
                 End If
                 url += "&filtro=" + Uri.EscapeDataString(filtro)
+                ' Sugerencia 1691: con la casilla, también los contactos anulados (la API los pone detrás; una anterior lo ignora)
+                If VerTambienNulos Then
+                    url += "&incluirNulos=true"
+                End If
                 Dim response As HttpResponseMessage = Await client.GetAsync(url)
                 If Not EsLaUltimaBusqueda(busqueda) Then
                     Return
@@ -2196,6 +2235,44 @@ Public Class ClienteComercialViewModel
                 estaOcupado = False
             End If
         End Try
+    End Function
+
+    ' Sugerencia 1691: el texto que se ha mandado a la API en la última búsqueda (para repetirla al cambiar la casilla)
+    Private _ultimoFiltroBuscado As String
+
+    ''' <summary>
+    ''' Sugerencia 1691 (Manuel): «Ver también los nulos». Desmarcada al abrir la ficha y no se recuerda. Marcada, la búsqueda
+    ''' trae también los contactos anulados (estado -1), para poder abrirlos y recuperarlos. Si al cambiarla ya hay un texto
+    ''' buscado, se repite la búsqueda con ese texto (los filtros puestos encima se quitan: la lista vuelve a ser la de la API).
+    ''' Solo en esta ficha: el SelectorCliente de los pedidos, la plantilla, etc. nunca los pide.
+    ''' </summary>
+    Private _verTambienNulos As Boolean
+    Public Property VerTambienNulos As Boolean
+        Get
+            Return _verTambienNulos
+        End Get
+        Set(value As Boolean)
+            If SetProperty(_verTambienNulos, value) Then
+                BusquedaRepetida = RepetirBusquedaAsync()
+            End If
+        End Set
+    End Property
+
+    ''' <summary>Sugerencia 1691: la búsqueda que ha relanzado la casilla (para los tests); Nothing si no ha hecho falta.</summary>
+    Friend Property BusquedaRepetida As Task
+
+    Private Function RepetirBusquedaAsync() As Task
+        If ListaClientesFiltrable Is Nothing OrElse String.IsNullOrWhiteSpace(_ultimoFiltroBuscado) Then
+            Return Nothing
+        End If
+        ' Con los filtros quitados (lista vacía) no hay búsqueda que repetir
+        If ListaClientesFiltrable.FiltrosPuestos Is Nothing OrElse Not ListaClientesFiltrable.FiltrosPuestos.Any() Then
+            Return Nothing
+        End If
+        While ListaClientesFiltrable.FiltrosPuestos.Count > 1
+            ListaClientesFiltrable.FiltrosPuestos.RemoveAt(ListaClientesFiltrable.FiltrosPuestos.Count - 1)
+        End While
+        Return BuscarClientesAsync(_ultimoFiltroBuscado)
     End Function
 
     Private Function EsLaUltimaBusqueda(busqueda As Integer) As Boolean

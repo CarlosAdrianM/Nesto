@@ -27,6 +27,32 @@ Public Class ClienteJson
     Public Property cifNif() As String
     Public Property provincia() As String
     Public Property estado() As Integer
+    ''' <summary>
+    ''' Nesto#656 / sugerencia 1691: el nombre del estado que pone la API en las búsquedas («Nulo» en los -1). Con una API
+    ''' anterior no llega. Solo para pantalla: nunca se manda de vuelta.
+    ''' </summary>
+    Public Property nombreEstado() As String
+    Public Function ShouldSerializenombreEstado() As Boolean
+        Return False
+    End Function
+    ''' <summary>Sugerencia 1691: contacto anulado (estado -1). Solo salen en la búsqueda de la ficha comercial con «Ver también los nulos».</summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public ReadOnly Property EsNulo As Boolean
+        Get
+            Return estado = ESTADO_NULO
+        End Get
+    End Property
+    ''' <summary>Sugerencia 1691: lo que se pinta en la lista junto a un nulo: el nombre que da la API o, si no llega, «Nulo».</summary>
+    <Newtonsoft.Json.JsonIgnore>
+    Public ReadOnly Property TextoEstadoNulo As String
+        Get
+            If Not EsNulo Then
+                Return Nothing
+            End If
+            Return If(String.IsNullOrWhiteSpace(nombreEstado), "Nulo", nombreEstado.Trim())
+        End Get
+    End Property
+    Public Const ESTADO_NULO As Integer = -1
     Public Property iva() As String
     Public Property grupo() As String
     Public Property periodoFacturacion() As String
@@ -103,7 +129,7 @@ Public Class ClienteJson
 
     Public ReadOnly Property colorEstado As Brush
         Get
-            If estado = -1 Then
+            If estado = ESTADO_NULO Then
                 Return Brushes.DarkRed
             ElseIf estado = 5 Then
                 Return Brushes.Red

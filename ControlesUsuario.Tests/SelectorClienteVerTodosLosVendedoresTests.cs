@@ -183,6 +183,19 @@ namespace ControlesUsuario.Tests
             Assert.AreEqual("Clientes?empresa=1&vendedor=&filtro=peluquería&contactoTelefonicoPrimero=true", url);
         }
 
+        // Sugerencia 1691: los contactos anulados solo se buscan en la ficha comercial, con su casilla. El selector compartido
+        // (pedidos, plantilla, Rapports…) no los pide nunca.
+        [TestMethod]
+        public async Task ElSelectorCompartido_NuncaPideLosNulos()
+        {
+            var service = new SelectorClienteService();
+            var normal = await service.ConstruirUrlBusqueda(Configuracion("1", direccion: true), EMPRESA, "PA", FILTRO, false);
+            var telefonico = await service.ConstruirUrlBusqueda(Configuracion("0"), EMPRESA, "PA", FILTRO, true);
+
+            Assert.IsFalse(normal.Contains("incluirNulos"), normal);
+            Assert.IsFalse(telefonico.Contains("incluirNulos"), telefonico);
+        }
+
         [TestMethod]
         public void EsSi_UnoOTrue_SiYLoDemasNo()
         {

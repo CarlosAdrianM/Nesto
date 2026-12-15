@@ -860,6 +860,22 @@ WPF control for customer selection with:
   porque ese setter pone su importe como `Efectos.ImporteTotal` del pedido (y cuadra el último efecto).
 - Tests: PedidoVentaTests `EntradaPedidoTransferenciaTests`.
 
+### Ficha comercial: recuperar un contacto en nulo (sugerencia 1691, Manuel; encargo de Carlos 15/12/26)
+- El buscador de la ficha comercial NO es el `SelectorCliente`: es la `BarraFiltro` + `ListView` de `Ventanas/ClienteComercial.xaml`
+  con `ClienteComercialViewModel.BuscarClientesAsync` (`GET Clientes?empresa=1&vendedor=&filtro=`). El `SelectorCliente` compartido
+  (pedidos, plantilla, Rapports…) no se ha tocado y no pide nulos nunca (test en `SelectorClienteVerTodosLosVendedoresTests`).
+- Casilla «Ver también los nulos» debajo de la barra (`VerTambienNulos`): desmarcada al abrir y sin recordarse. Marcada, la búsqueda
+  añade `&incluirNulos=true` (la API pone los nulos detrás; una anterior lo ignora). Al cambiarla con un texto ya buscado (y filtros
+  puestos), se repite la búsqueda con ese texto y se quitan los filtros puestos encima en local.
+- En la lista, el nulo (`ClienteJson.EsNulo`, estado -1) lleva el texto `TextoEstadoNulo` (`nombreEstado` de la API o «Nulo») en rojo
+  oscuro y lo demás en gris; el borde ya era rojo oscuro (`colorEstado`). `nombreEstado` no viaja en el PUT (`ShouldSerialize` false).
+- La ficha de un nulo se abre entera (`GET Clientes?empresa=&cliente=&contacto=` no filtra por estado) y se recupera cambiando estado y
+  vendedor y Guardar, con los permisos de siempre (`PuedeEditarComercial`). Recuperar dejando NV no se bloquea.
+- Tras guardar bien, la ficha se relee de la API (`ReleerTrasGuardarAsync`): al anular la API deja el vendedor en NV aunque se mande
+  otro, y así se ve NV y el `original` del siguiente guardado es el de verdad (sin 409 CLIENTE_CAMBIADO falso). Si no se puede releer,
+  la pantalla se queda como está y se avisa en `mensajeError`. La lista de la izquierda no se refresca (sigue con el estado de la búsqueda).
+- Tests: ViewModels.Tests `ClienteComercialNulosTests`.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config
