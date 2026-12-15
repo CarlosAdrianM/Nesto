@@ -865,7 +865,10 @@ WPF control for customer selection with:
   con `ClienteComercialViewModel.BuscarClientesAsync` (`GET Clientes?empresa=1&vendedor=&filtro=`). El `SelectorCliente` compartido
   (pedidos, plantilla, Rapports…) no se ha tocado y no pide nulos nunca (test en `SelectorClienteVerTodosLosVendedoresTests`).
 - Casilla «Ver también los nulos» debajo de la barra (`VerTambienNulos`): desmarcada al abrir y sin recordarse. Marcada, la búsqueda
-  añade `&incluirNulos=true` (la API pone los nulos detrás; una anterior lo ignora). Al cambiarla con un texto ya buscado (y filtros
+  añade `&incluirNulos=true` (la API pone los nulos detrás; una anterior lo ignora) y lleva SIEMPRE `vendedor` (vacío = todos para
+  quien tiene `PermitirVerClientesTodosLosVendedores`): sin `vendedor` la API va por la acción del índice Lucene, que ignora
+  `incluirNulos` (`UrlBusquedaClientes`). Desmarcada, la URL es la de siempre. Con la casilla, la oficina busca por la acción
+  clásica (subcadena exacta, sin el orden del índice). Al cambiarla con un texto ya buscado (y filtros
   puestos), se repite la búsqueda con ese texto y se quitan los filtros puestos encima en local.
 - En la lista, el nulo (`ClienteJson.EsNulo`, estado -1) lleva el texto `TextoEstadoNulo` (`nombreEstado` de la API o «Nulo») en rojo
   oscuro y lo demás en gris; el borde ya era rojo oscuro (`colorEstado`). `nombreEstado` no viaja en el PUT (`ShouldSerialize` false).
@@ -873,7 +876,9 @@ WPF control for customer selection with:
   vendedor y Guardar, con los permisos de siempre (`PuedeEditarComercial`). Recuperar dejando NV no se bloquea.
 - Tras guardar bien, la ficha se relee de la API (`ReleerTrasGuardarAsync`): al anular la API deja el vendedor en NV aunque se mande
   otro, y así se ve NV y el `original` del siguiente guardado es el de verdad (sin 409 CLIENTE_CAMBIADO falso). Si no se puede releer,
-  la pantalla se queda como está y se avisa en `mensajeError`. La lista de la izquierda no se refresca (sigue con el estado de la búsqueda).
+  la pantalla se queda como está y se avisa en `mensajeError`. La fila de la lista de la izquierda toma el estado y `nombreEstado`
+  releídos (`ClienteJson` avisa de `estado`, `EsNulo`, `TextoEstadoNulo` y `colorEstado`), sin tocar `clienteActivoDTO`: ni se pierde
+  la selección ni se recarga la ficha.
 - Tests: ViewModels.Tests `ClienteComercialNulosTests`.
 
 ## Configuration

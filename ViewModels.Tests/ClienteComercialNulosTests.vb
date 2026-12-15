@@ -144,6 +144,66 @@ Public Class ClienteComercialNulosTests
         Assert.AreEqual(1, vm.ListaClientesFiltrable.ListaOriginal.Count)
     End Function
 
+    ' Revisión de 8d2bde85: sin «vendedor» la API va por la acción del índice, que ignora incluirNulos. Las cuatro combinaciones.
+    <TestMethod()>
+    Public Sub Url_PuedeVerTodos_SinCasilla_ComoHoySinVendedor()
+        Assert.AreEqual("Clientes?empresa=1&filtro=rosa", ClienteComercialViewModel.UrlBusquedaClientes(True, "PA", "rosa", False))
+    End Sub
+
+    <TestMethod()>
+    Public Sub Url_PuedeVerTodos_ConCasilla_LlevaVendedorVacio()
+        Assert.AreEqual("Clientes?empresa=1&vendedor=&filtro=rosa&incluirNulos=true", ClienteComercialViewModel.UrlBusquedaClientes(True, "PA", "rosa", True))
+    End Sub
+
+    <TestMethod()>
+    Public Sub Url_SinPermiso_SinCasilla_ComoHoyConSuVendedor()
+        Assert.AreEqual("Clientes?empresa=1&vendedor=PA&filtro=rosa", ClienteComercialViewModel.UrlBusquedaClientes(False, "PA", "rosa", False))
+    End Sub
+
+    <TestMethod()>
+    Public Sub Url_SinPermiso_ConCasilla_ConSuVendedor()
+        Assert.AreEqual("Clientes?empresa=1&vendedor=PA&filtro=rosa&incluirNulos=true", ClienteComercialViewModel.UrlBusquedaClientes(False, "PA", "rosa", True))
+    End Sub
+
+    <TestMethod()>
+    Public Async Function ConElParametroDeVerTodos_YLaCasilla_LaBusquedaRealLlevaVendedorVacio() As Task
+        Dim vm = Comercial() ' el parámetro PermitirVerClientesTodosLosVendedores = 1, como la oficina
+        vm.ListaClientesFiltrable = New ColeccionFiltrable()
+        vm.VerTambienNulos = True
+
+        Await Buscar(vm, "rosa")
+
+        StringAssert.EndsWith(_api.Gets().Single(), "/api/Clientes?empresa=1&vendedor=&filtro=rosa&incluirNulos=true")
+    End Function
+
+    <TestMethod()>
+    Public Async Function TrasRecuperar_LaFilaDeLaListaDejaDeSerNula_SinPerderLaSeleccion() As Task
+        Dim lecturas As Integer = 0
+        A.CallTo(Function() _servicio.LeerCliente("1", "24971", "0")).ReturnsLazily(Function()
+                                                                                        lecturas += 1
+                                                                                        Return Task.FromResult(If(lecturas <= 2, Ficha(-1, "NV"), Ficha(0, "PA")))
+                                                                                    End Function)
+        Dim vm = Comercial()
+        Dim fila As New ClienteJson With {.empresa = "1", .cliente = "24971", .contacto = "0", .estado = -1, .nombreEstado = "Nulo"}
+        Dim avisos As New List(Of String)
+        AddHandler fila.PropertyChanged, Sub(s, e) avisos.Add(e.PropertyName)
+        vm.clienteActivoDTO = fila ' como al hacer clic en la lista (lanza la carga)
+        Await vm.ActualizarClienteAsync("1", "24971", "0")
+        vm.cargarVendedoresPorGrupo()
+        Dim lecturasAntes As Integer = lecturas
+
+        vm.clienteActivo.estado = 0
+        vm.clienteServidor.vendedor = "PA"
+        Await vm.GuardarFichaComercialAsync()
+
+        Assert.AreSame(fila, vm.clienteActivoDTO, "La selección no cambia")
+        Assert.AreEqual(0, fila.estado)
+        Assert.IsFalse(fila.EsNulo)
+        Assert.IsNull(fila.TextoEstadoNulo)
+        CollectionAssert.Contains(avisos, NameOf(ClienteJson.EsNulo), "La lista se entera y repinta la fila")
+        Assert.AreEqual(lecturasAntes + 1, lecturas, "Una sola relectura: no se vuelve a cargar la ficha en bucle")
+    End Function
+
     <TestMethod()>
     Public Async Function AlCambiarLaCasilla_ConLosFiltrosQuitados_NoBusca() As Task
         Dim vm = Comercial()

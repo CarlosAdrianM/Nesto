@@ -4,6 +4,10 @@ Imports Nesto.Models
 
 Public Class ClienteJson
     Implements IFiltrableItem
+    Implements System.ComponentModel.INotifyPropertyChanged
+
+    ''' <summary>Sugerencia 1691: solo avisa del estado (y lo que depende de él), para que la lista de la ficha comercial lo refresque al guardar.</summary>
+    Public Event PropertyChanged As System.ComponentModel.PropertyChangedEventHandler Implements System.ComponentModel.INotifyPropertyChanged.PropertyChanged
     Public Property empresa() As String
     Public Property cliente() As String
     Public Property contacto() As String
@@ -26,7 +30,21 @@ Public Class ClienteJson
     Public Property codigoPostal() As String
     Public Property cifNif() As String
     Public Property provincia() As String
+    Private _estado As Integer
     Public Property estado() As Integer
+        Get
+            Return _estado
+        End Get
+        Set(value As Integer)
+            If _estado = value Then
+                Return
+            End If
+            _estado = value
+            For Each nombre As String In {NameOf(estado), NameOf(EsNulo), NameOf(TextoEstadoNulo), NameOf(colorEstado)}
+                RaiseEvent PropertyChanged(Me, New System.ComponentModel.PropertyChangedEventArgs(nombre))
+            Next
+        End Set
+    End Property
     ''' <summary>
     ''' Nesto#656 / sugerencia 1691: el nombre del estado que pone la API en las búsquedas («Nulo» en los -1). Con una API
     ''' anterior no llega. Solo para pantalla: nunca se manda de vuelta.

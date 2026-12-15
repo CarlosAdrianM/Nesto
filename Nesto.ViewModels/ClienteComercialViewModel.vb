@@ -1036,6 +1036,13 @@ Public Class ClienteComercialViewModel
         If clienteServidor IsNot clienteActivo Then
             cargarVendedoresPorGrupo()
         End If
+        ' La fila de la lista de la izquierda, con el estado guardado (un recuperado deja de salir como «Nulo»). Se cambia el
+        ' objeto de la fila, no clienteActivoDTO: ni se pierde la selección ni se vuelve a cargar la ficha.
+        Dim fila As ClienteJson = clienteActivoDTO
+        If fila IsNot Nothing AndAlso fila IsNot leido AndAlso ClaveCliente(fila) = clave Then
+            fila.nombreEstado = leido.nombreEstado
+            fila.estado = leido.estado
+        End If
     End Function
 
     ''' <summary>Lo que contesta un PUT de Clientes/ClienteComercial.</summary>
@@ -2200,15 +2207,8 @@ Public Class ClienteComercialViewModel
         Try
             estaOcupado = True
             Using client As HttpClient = _clienteApiFactory.Crear()
-                Dim url As String = "Clientes?empresa=1"
-                If Not Parametros.EsSi(Await configuracion.leerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.PermitirVerClientesTodosLosVendedores)) Then
-                    url += "&vendedor=" + Uri.EscapeDataString(If(vendedor, String.Empty))
-                End If
-                url += "&filtro=" + Uri.EscapeDataString(filtro)
-                ' Sugerencia 1691: con la casilla, también los contactos anulados (la API los pone detrás; una anterior lo ignora)
-                If VerTambienNulos Then
-                    url += "&incluirNulos=true"
-                End If
+                Dim verTodos As Boolean = Parametros.EsSi(Await configuracion.leerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.PermitirVerClientesTodosLosVendedores))
+                Dim url As String = UrlBusquedaClientes(verTodos, vendedor, filtro, VerTambienNulos)
                 Dim response As HttpResponseMessage = Await client.GetAsync(url)
                 If Not EsLaUltimaBusqueda(busqueda) Then
                     Return
@@ -2235,6 +2235,25 @@ Public Class ClienteComercialViewModel
                 estaOcupado = False
             End If
         End Try
+    End Function
+
+    ''' <summary>
+    ''' La URL del buscador de la ficha. Sin la casilla de los nulos, la de siempre: con el vendedor si no puede ver todos y, si
+    ''' puede, sin «vendedor» (la API va por la acción del índice). Sugerencia 1691: con la casilla, SIEMPRE con «vendedor» (vacío
+    ''' = todos), porque solo la acción con vendedor entiende incluirNulos; la del índice lo ignoraría.
+    ''' </summary>
+    Friend Shared Function UrlBusquedaClientes(verTodosLosVendedores As Boolean, vendedor As String, filtro As String, incluirNulos As Boolean) As String
+        Dim url As String = "Clientes?empresa=1"
+        If Not verTodosLosVendedores Then
+            url += "&vendedor=" + Uri.EscapeDataString(If(vendedor, String.Empty))
+        ElseIf incluirNulos Then
+            url += "&vendedor="
+        End If
+        url += "&filtro=" + Uri.EscapeDataString(If(filtro, String.Empty))
+        If incluirNulos Then
+            url += "&incluirNulos=true" ' la API los pone detrás; una anterior lo ignora
+        End If
+        Return url
     End Function
 
     ' Sugerencia 1691: el texto que se ha mandado a la API en la última búsqueda (para repetirla al cambiar la casilla)
