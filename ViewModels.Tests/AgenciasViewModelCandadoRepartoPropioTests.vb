@@ -43,15 +43,16 @@ Public Class AgenciasViewModelCandadoRepartoPropioTests
         Return EnvioRepartoPropioBloqueadoException.DesdeRespuesta(409, CUERPO_FURGONETA)
     End Function
 
-    ' ---- a) «Dar por cerrado» no se ofrece para la 14 ----
+    ' ---- a) Sugerencia 1701 (Carlos 16/12/26): «Dar por cerrado» se ofrece también para la 14; la respuesta la da la API ----
 
     <TestMethod()>
-    Public Sub DarPorCerrado_IncidentadoDelRepartoPropio_NoSeOfreceYSeDiceElMotivo()
+    Public Sub DarPorCerrado_IncidentadoDelRepartoPropio_SeOfreceConElAviso()
         viewModel.envioActual = Envio(251169, REPARTO_PROPIO, AgenciasViewModel.ESTADO_INCIDENTADO)
 
-        Assert.IsFalse(viewModel.DarPorCerradoCommand.CanExecute(Nothing))
-        Assert.AreEqual("Un envío del reparto propio no se da por cerrado: se entrega en Ariadna o se anula con sus bultos de vuelta en el almacén.",
+        Assert.IsTrue(viewModel.DarPorCerradoCommand.CanExecute(Nothing))
+        Assert.AreEqual("Reparto propio: solo se da por cerrado con todos sus bultos de vuelta en el almacén (leídos en Ariadna).",
                         viewModel.MotivoNoDarPorCerrado)
+        Assert.IsFalse(viewModel.MotivoNoDarPorCerrado.Contains("anula"), "Anular no admite incidentados")
     End Sub
 
     <TestMethod()>
@@ -63,15 +64,59 @@ Public Class AgenciasViewModelCandadoRepartoPropioTests
     End Sub
 
     <TestMethod()>
-    Public Async Function DarPorCerrado_RepartoPropio_NiPreguntaNiLlama() As Task
-        viewModel.envioActual = Envio(251169, REPARTO_PROPIO, AgenciasViewModel.ESTADO_INCIDENTADO)
+    Public Async Function DarPorCerrado_RepartoPropio_PreguntaElMotivoLlamaYLoQuitaDeLaLista() As Task
+        Dim incidentado = Envio(251500, REPARTO_PROPIO, AgenciasViewModel.ESTADO_INCIDENTADO)
+        viewModel.listaIncidentados = New ObservableCollection(Of EnviosAgencia) From {incidentado}
+        viewModel.envioActual = incidentado
+        A.CallTo(Function() dialogService.GetText(A(Of String).Ignored, A(Of String).Ignored)).Returns("Abonado")
 
         Await viewModel.DarPorCerradoSeleccionado()
 
-        A.CallTo(Function() dialogService.GetText(A(Of String).Ignored, A(Of String).Ignored)).MustNotHaveHappened()
-        A.CallTo(Function() servicio.DarPorCerradoEnvio(A(Of Integer).Ignored, A(Of String).Ignored)).MustNotHaveHappened()
-        A.CallTo(Sub() dialogService.ShowError(AgenciasViewModel.MOTIVO_NO_CERRAR_REPARTO_PROPIO)).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() servicio.DarPorCerradoEnvio(251500, "Abonado")).MustHaveHappenedOnceExactly()
+        Assert.IsFalse(viewModel.listaIncidentados.Contains(incidentado))
+        A.CallTo(Sub() dialogService.ShowError(A(Of String).Ignored)).MustNotHaveHappened()
     End Function
+
+    <TestMethod()>
+    Public Async Function DarPorCerrado_RepartoPropio_LaApiDiceBultosSinLocalizar_SuMensajeTalCualYSigueEnLaLista() As Task
+        Const MENSAJE As String = "No se puede dar por cerrado el envío 251510: falta por localizar el bulto RP251510-2 (no tiene ninguna lectura)."
+        Dim cuerpo = "{""error"":{""code"":""BULTOS_SIN_LOCALIZAR"",""message"":""" & MENSAJE & """},""Message"":""" & MENSAJE &
+            """,""Codigo"":""BULTOS_SIN_LOCALIZAR"",""Bultos"":[{""Codigo"":""RP251510-2""}]}"
+        Dim incidentado = Envio(251510, REPARTO_PROPIO, AgenciasViewModel.ESTADO_INCIDENTADO)
+        viewModel.listaIncidentados = New ObservableCollection(Of EnviosAgencia) From {incidentado}
+        viewModel.envioActual = incidentado
+        A.CallTo(Function() dialogService.GetText(A(Of String).Ignored, A(Of String).Ignored)).Returns("Abonado")
+        A.CallTo(Function() servicio.DarPorCerradoEnvio(251510, "Abonado")).Throws(EnvioRepartoPropioBloqueadoException.DesdeRespuesta(409, cuerpo))
+
+        Await viewModel.DarPorCerradoSeleccionado()
+
+        A.CallTo(Sub() dialogService.ShowError(MENSAJE)).MustHaveHappenedOnceExactly()
+        Assert.IsTrue(viewModel.listaIncidentados.Contains(incidentado))
+    End Function
+
+    <TestMethod()>
+    Public Async Function DarPorCerrado_RepartoPropio_ApiViejaConCierreNoPermitido_SuMensajeTalCual() As Task
+        Dim incidentado = Envio(251169, REPARTO_PROPIO, AgenciasViewModel.ESTADO_INCIDENTADO)
+        viewModel.listaIncidentados = New ObservableCollection(Of EnviosAgencia) From {incidentado}
+        viewModel.envioActual = incidentado
+        A.CallTo(Function() dialogService.GetText(A(Of String).Ignored, A(Of String).Ignored)).Returns("Abonado")
+        A.CallTo(Function() servicio.DarPorCerradoEnvio(251169, "Abonado")).Throws(EnvioRepartoPropioBloqueadoException.DesdeRespuesta(409, CUERPO_CIERRE))
+
+        Await viewModel.DarPorCerradoSeleccionado()
+
+        A.CallTo(Sub() dialogService.ShowError("Un envío del reparto propio no se cierra a mano.")).MustHaveHappenedOnceExactly()
+        Assert.IsTrue(viewModel.listaIncidentados.Contains(incidentado))
+    End Function
+
+    <TestMethod()>
+    Public Sub DesdeRespuesta_CodigosDeLaSugerencia1701_SuMensaje()
+        For Each codigo In {"BULTOS_SIN_LOCALIZAR", "BULTOS_SIN_COMPROBAR", "DECISION_PENDIENTE"}
+            Dim ex = EnvioRepartoPropioBloqueadoException.DesdeRespuesta(409, "{""Message"":""No se puede."",""Codigo"":""" & codigo & """}")
+            Assert.IsNotNull(ex, codigo)
+            Assert.AreEqual(codigo, ex.Codigo)
+            Assert.AreEqual("No se puede.", ex.Message)
+        Next
+    End Sub
 
     ' ---- b) el 409 de la API, tal cual, en cada acción ----
 

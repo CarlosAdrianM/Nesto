@@ -4501,15 +4501,17 @@ Public Class AgenciasViewModel
     Public Const ESTADO_INCIDENTADO As Short = Constantes.Agencias.ESTADO_INCIDENTADO_ENVIO
     Public Property DarPorCerradoCommand As RelayCommand
     Private Function CanDarPorCerrado() As Boolean
-        Return envioActual IsNot Nothing AndAlso envioActual.Estado = ESTADO_INCIDENTADO AndAlso Not EsRepartoPropio(envioActual)
+        ' Sugerencia 1701 (Carlos 16/12/26): también la 14; si no se puede (bultos sin localizar, en una furgoneta…), lo dice la API
+        Return envioActual IsNot Nothing AndAlso envioActual.Estado = ESTADO_INCIDENTADO
     End Function
 
     ''' <summary>
-    ''' Carlos 20/11/26 («en el reparto propio manda el bulto»): por qué no se ofrece «Dar por cerrado» al envío seleccionado. Hoy solo
-    ''' el reparto propio (14): la API lo rechaza igual (CIERRE_NO_PERMITIDO), pero aquí ni se ofrece y se dice qué hacer.
+    ''' Sugerencia 1701 (Carlos 16/12/26): en el reparto propio (14) «Dar por cerrado» se ofrece, pero la API solo lo cierra con TODOS sus
+    ''' bultos de vuelta en el almacén (leídos en Ariadna); si no, su 409 dice qué bultos faltan y qué hacer. Esto es solo el aviso a la vista.
+    ''' (Antes decía «o se anula con sus bultos de vuelta», pero Anular no admite incidentados.)
     ''' </summary>
     Friend Const MOTIVO_NO_CERRAR_REPARTO_PROPIO As String =
-        "Un envío del reparto propio no se da por cerrado: se entrega en Ariadna o se anula con sus bultos de vuelta en el almacén."
+        "Reparto propio: solo se da por cerrado con todos sus bultos de vuelta en el almacén (leídos en Ariadna)."
 
     Public ReadOnly Property MotivoNoDarPorCerrado As String
         Get
@@ -4537,10 +4539,6 @@ Public Class AgenciasViewModel
     Friend Async Function DarPorCerradoSeleccionado() As Task
         Dim envio As EnviosAgencia = envioActual
         If envio Is Nothing OrElse envio.Estado <> ESTADO_INCIDENTADO Then
-            Return
-        End If
-        If EsRepartoPropio(envio) Then
-            _dialogService.ShowError(MOTIVO_NO_CERRAR_REPARTO_PROPIO) ' Carlos 20/11/26: ni se pregunta el motivo
             Return
         End If
         Dim descripcion As String = If(envio.Pedido.HasValue, $"el envío del pedido {envio.Pedido}", $"el envío {envio.Numero}")

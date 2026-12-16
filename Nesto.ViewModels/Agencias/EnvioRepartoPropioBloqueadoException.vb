@@ -7,7 +7,10 @@ Imports Newtonsoft.Json.Linq
 ''' tocar así:
 ''' <list type="bullet">
 ''' <item>«EN_FURGONETA»: algún bulto lo lleva un repartidor (trae además Repartidor y Desde).</item>
-''' <item>«CIERRE_NO_PERMITIDO»: un envío del reparto propio no se cierra a mano (se entrega en Ariadna o se anula con sus bultos de vuelta).</item>
+''' <item>«CIERRE_NO_PERMITIDO»: la parada de una nota de recogida o de cobro no se cierra a mano (una API anterior a la sugerencia 1701 lo
+''' decía de cualquier envío de la 14).</item>
+''' <item>Sugerencia 1701: «BULTOS_SIN_LOCALIZAR» (qué bultos no constan en el almacén y qué hacer), «BULTOS_SIN_COMPROBAR» (no se ha
+''' podido leer dónde están: no se cierra) y «DECISION_PENDIENTE» (algo sin resolver en Devueltos).</item>
 ''' </list>
 ''' El Message ya está pensado para el usuario: es el texto de la excepción y se enseña tal cual (nunca el JSON). No se ha tocado nada.
 ''' </summary>
@@ -16,6 +19,12 @@ Public Class EnvioRepartoPropioBloqueadoException
 
     Public Const CODIGO_EN_FURGONETA As String = "EN_FURGONETA"
     Public Const CODIGO_CIERRE_NO_PERMITIDO As String = "CIERRE_NO_PERMITIDO"
+    Public Const CODIGO_BULTOS_SIN_LOCALIZAR As String = "BULTOS_SIN_LOCALIZAR"
+    Public Const CODIGO_BULTOS_SIN_COMPROBAR As String = "BULTOS_SIN_COMPROBAR"
+    Public Const CODIGO_DECISION_PENDIENTE As String = "DECISION_PENDIENTE"
+
+    Private Shared ReadOnly CODIGOS As String() = {CODIGO_EN_FURGONETA, CODIGO_CIERRE_NO_PERMITIDO, CODIGO_BULTOS_SIN_LOCALIZAR,
+        CODIGO_BULTOS_SIN_COMPROBAR, CODIGO_DECISION_PENDIENTE}
 
     Public Sub New(mensaje As String, codigo As String, repartidor As String, desde As Date?)
         MyBase.New(mensaje)
@@ -49,7 +58,7 @@ Public Class EnvioRepartoPropioBloqueadoException
             Return Nothing
         End If
         Dim codigo As String = Texto(respuesta, "Codigo")
-        If codigo <> CODIGO_EN_FURGONETA AndAlso codigo <> CODIGO_CIERRE_NO_PERMITIDO Then
+        If codigo Is Nothing OrElse Array.IndexOf(CODIGOS, codigo) < 0 Then
             Return Nothing
         End If
         Dim mensaje As String = Texto(respuesta, "Message")

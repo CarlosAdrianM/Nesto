@@ -716,10 +716,10 @@
                         <Button Content="Actualizar estado" MinWidth="120" Margin="3" Command="{Binding cmdActualizarSeguimiento}"
                                 ToolTip="Consulta a la agencia y actualiza el estado del envío seleccionado, sin esperar al proceso automático"/>
                         <!-- NestoAPI#676: para los incidentados que la agencia nunca cerró. Pide el motivo. -->
-                        <!-- Carlos 20/11/26: un envío del reparto propio no se da por cerrado (el motivo, a la vista y en la ayuda) -->
+                        <!-- Sugerencia 1701: en el reparto propio se ofrece; la API solo lo cierra con todos sus bultos en el almacén (el aviso, a la vista) -->
                         <TextBlock Text="{Binding MotivoNoDarPorCerrado}" Foreground="Gray" FontSize="11" VerticalAlignment="Center" Margin="6,0" TextWrapping="Wrap" MaxWidth="320"/>
                         <Button Content="Dar por cerrado" MinWidth="120" Margin="3" Command="{Binding DarPorCerradoCommand}" ToolTipService.ShowOnDisabled="True"
-                                ToolTip="Da por cerrado el envío seleccionado aunque la agencia no lo haya cerrado. Se le pedirá el motivo, que queda en la historia del envío. Un envío del reparto propio no se da por cerrado."/>
+                                ToolTip="Da por cerrado el envío seleccionado aunque la agencia no lo haya cerrado. Se le pedirá el motivo, que queda en la historia del envío. Un envío del reparto propio solo se cierra con todos sus bultos de vuelta en el almacén: si falta alguno, se le dirá cuál y qué hacer."/>
                     </StackPanel>
                     <!-- Nesto#625 (NestoAPI#726): gestión en tránsito (CTT). Cada botón se activa según GET …/Gestiones. -->
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="3,0,3,0">
