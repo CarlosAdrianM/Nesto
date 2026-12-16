@@ -185,8 +185,19 @@ namespace Nesto.Modulos.OfertasCombinadas.Views
             if (dataGrid == null)
                 return;
 
+            // Rejillas con selección múltiple («Para las seleccionadas», 16/12/26): Ctrl/Mayús + clic selecciona
+            // como siempre en Windows, sin entrar a editar la celda.
+            bool multiple = dataGrid.SelectionMode == DataGridSelectionMode.Extended;
+            if (multiple && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0)
+                return;
+
             var row = FindVisualParent<DataGridRow>(cell);
-            if (row != null && !row.IsSelected)
+            if (row != null && multiple && (!row.IsSelected || dataGrid.SelectedItems.Count > 1))
+            {
+                // Un clic normal deja seleccionada solo esa fila, como en las rejillas de selección simple.
+                dataGrid.SelectedItem = row.Item;
+            }
+            else if (row != null && !row.IsSelected)
             {
                 row.IsSelected = true;
             }

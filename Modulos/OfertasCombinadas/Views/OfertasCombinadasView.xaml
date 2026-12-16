@@ -472,7 +472,8 @@
                         </Grid.RowDefinitions>
 
                         <!-- Boton nueva oferta familia -->
-                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,5">
+                        <StackPanel Grid.Row="0" Margin="0,0,0,5">
+                        <StackPanel Orientation="Horizontal">
                             <Button Command="{Binding NuevaOfertaFamiliaCommand}"
                                     Padding="10,5" Margin="0,0,10,0">
                                 Nueva oferta familia
@@ -482,6 +483,45 @@
                                      Text="{Binding FiltroOfertasFamilia, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="Filtra por familia, descripción o filtro de producto (sin distinguir mayúsculas ni acentos)"/>
                         </StackPanel>
+                            <!-- «Para quién» y «En la web» (16/12/26): filtro y «Para las seleccionadas» -->
+                            <StackPanel Orientation="Horizontal" Margin="0,5,0,0" IsEnabled="{Binding ApiConDestinatarios}">
+                                <TextBlock Text="Para quién:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <ComboBox Width="160" VerticalAlignment="Center"
+                                          ItemsSource="{Binding OpcionesFiltroDestinatarios}"
+                                          SelectedValuePath="Valor" DisplayMemberPath="Texto"
+                                          SelectedValue="{Binding PublicoFamilia.FiltroDestinatarios}"
+                                          ToolTip="Ver solo las ofertas con este «Para quién»"/>
+                                <TextBlock Text="En la web:" VerticalAlignment="Center" Margin="10,0,5,0"/>
+                                <ComboBox Width="120" VerticalAlignment="Center"
+                                          ItemsSource="{Binding OpcionesFiltroEnLaWeb}"
+                                          SelectedValuePath="Valor" DisplayMemberPath="Texto"
+                                          SelectedValue="{Binding PublicoFamilia.FiltroEnLaWeb}"
+                                          ToolTip="Ver solo las ofertas que están (o no) en la web"/>
+                                <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="15,0"/>
+                                <Button Content="Seleccionar todas"
+                                        Command="{x:Static DataGrid.SelectAllCommand}"
+                                        CommandTarget="{Binding ElementName=dgOfertasFamilia}"
+                                        Padding="10,2" Margin="0,0,10,0" VerticalAlignment="Center"
+                                        ToolTip="Selecciona todas las ofertas que se ven con los filtros de ahora"/>
+                                <TextBlock Text="Para las seleccionadas:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,5,0"/>
+                                <ComboBox Width="160" VerticalAlignment="Center"
+                                          ItemsSource="{Binding OpcionesBloqueDestinatarios}"
+                                          SelectedValuePath="Valor" DisplayMemberPath="Texto"
+                                          SelectedValue="{Binding PublicoFamilia.BloqueDestinatarios}"
+                                          ToolTip="«Para quién» que se pondrá a todas las filas seleccionadas"/>
+                                <TextBlock Text="En la web:" VerticalAlignment="Center" Margin="10,0,5,0"/>
+                                <ComboBox Width="100" VerticalAlignment="Center"
+                                          ItemsSource="{Binding OpcionesBloqueEnLaWeb}"
+                                          SelectedValuePath="Valor" DisplayMemberPath="Texto"
+                                          SelectedValue="{Binding PublicoFamilia.BloqueEnLaWeb}"
+                                          ToolTip="«En la web» que se pondrá a todas las filas seleccionadas. Para «Sí», las ofertas tienen que tener «Para quién»."/>
+                                <Button Content="Aplicar y guardar"
+                                        Command="{Binding AplicarPublicoFamiliaCommand}"
+                                        CommandParameter="{Binding SelectedItems, ElementName=dgOfertasFamilia}"
+                                        Padding="10,2" Margin="10,0,0,0" VerticalAlignment="Center"
+                                        ToolTip="Pone lo elegido en las filas seleccionadas (Ctrl o Mayús + clic, o «Seleccionar todas» para todas las que se ven) y guarda cada una. Al final dice cuáles no se han podido guardar."/>
+                            </StackPanel>
+                        </StackPanel>
 
                         <!-- DataGrid ofertas por familia -->
                         <DataGrid x:Name="dgOfertasFamilia"
@@ -490,7 +530,7 @@
                                   AutoGenerateColumns="False"
                                   CanUserAddRows="False"
                                   CanUserDeleteRows="False"
-                                  SelectionMode="Single"
+                                  SelectionMode="Extended"
                                   IsReadOnly="False"
                                   RowHeight="28"
                                   GridLinesVisibility="Horizontal"
@@ -621,6 +661,53 @@
                                     </DataGridCheckBoxColumn.EditingElementStyle>
                                 </DataGridCheckBoxColumn>
 
+                                <!-- «Para quién» (16/12/26): desactivado con «Denegar» o con una API anterior -->
+                                <DataGridComboBoxColumn Header="Para quién" Width="150"
+                                                        SelectedValueBinding="{Binding Publico.Destinatarios, UpdateSourceTrigger=PropertyChanged}"
+                                                        SelectedValuePath="Valor"
+                                                        DisplayMemberPath="Texto">
+                                    <DataGridComboBoxColumn.ElementStyle>
+                                        <Style TargetType="ComboBox">
+                                            <Setter Property="ItemsSource" Value="{Binding Data.DestinatariosOferta, Source={StaticResource ViewModelProxy}}"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding Publico.PuedeElegirDestinatarios}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Publico.TooltipDestinatarios}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                                        </Style>
+                                    </DataGridComboBoxColumn.ElementStyle>
+                                    <DataGridComboBoxColumn.EditingElementStyle>
+                                        <Style TargetType="ComboBox">
+                                            <Setter Property="ItemsSource" Value="{Binding Data.DestinatariosOferta, Source={StaticResource ViewModelProxy}}"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding Publico.PuedeElegirDestinatarios}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Publico.TooltipDestinatarios}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                                        </Style>
+                                    </DataGridComboBoxColumn.EditingElementStyle>
+                                </DataGridComboBoxColumn>
+
+                                <!-- «En la web» (16/12/26): solo con «Para quién» elegido; el tooltip dice por qué está desactivada -->
+                                <DataGridCheckBoxColumn Header="En la web" Binding="{Binding Publico.EnLaWeb, UpdateSourceTrigger=PropertyChanged}" Width="70">
+                                    <DataGridCheckBoxColumn.ElementStyle>
+                                        <Style TargetType="CheckBox">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding Publico.PuedeMarcarEnLaWeb}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Publico.TooltipEnLaWeb}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                                        </Style>
+                                    </DataGridCheckBoxColumn.ElementStyle>
+                                    <DataGridCheckBoxColumn.EditingElementStyle>
+                                        <Style TargetType="CheckBox">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding Publico.PuedeMarcarEnLaWeb}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Publico.TooltipEnLaWeb}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                                        </Style>
+                                    </DataGridCheckBoxColumn.EditingElementStyle>
+                                </DataGridCheckBoxColumn>
+
                                 <!-- Sugerencia 643: caducidad (mismas columnas que Ofertas de Producto) -->
                                 <DataGridTemplateColumn Header="Desde" Width="110">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -706,7 +793,7 @@
                         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,5,0,0">
                             <TextBlock Text="Total ofertas familia: " VerticalAlignment="Center"/>
                             <TextBlock Text="{Binding OfertasFamilia.Count}" VerticalAlignment="Center" FontWeight="Bold"/>
-                            <TextBlock Text=" | El filtro busca productos cuyo nombre empiece por el texto indicado (dentro de la familia). Las fechas son inclusivas; sin «Hasta», la oferta es permanente."
+                            <TextBlock Text=" | El filtro busca productos cuyo nombre empiece por el texto indicado (dentro de la familia). Las fechas son inclusivas; sin «Hasta», la oferta es permanente. Para marcar «En la web», elija antes «Para quién»."
                                        VerticalAlignment="Center" Margin="20,0,0,0"
                                        Foreground="Gray" FontStyle="Italic"/>
                         </StackPanel>
@@ -1384,7 +1471,8 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,5">
+                        <StackPanel Grid.Row="0" Margin="0,0,0,5">
+                        <StackPanel Orientation="Horizontal">
                             <Button Command="{Binding NuevaOfertaProductoCommand}"
                                     Padding="10,5" Margin="0,0,10,0">
                                 Nueva oferta
@@ -1395,6 +1483,45 @@
                                      ToolTip="Filtra por producto, nombre o filtro de producto (sin distinguir mayúsculas ni acentos)"/>
                             <!-- Sin casilla propia de caducadas: manda «Solo activas» de arriba (Carlos 03/12/26). -->
                         </StackPanel>
+                            <!-- «Para quién» y «En la web» (16/12/26): filtro y «Para las seleccionadas» -->
+                            <StackPanel Orientation="Horizontal" Margin="0,5,0,0" IsEnabled="{Binding ApiConDestinatarios}">
+                                <TextBlock Text="Para quién:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <ComboBox Width="160" VerticalAlignment="Center"
+                                          ItemsSource="{Binding OpcionesFiltroDestinatarios}"
+                                          SelectedValuePath="Valor" DisplayMemberPath="Texto"
+                                          SelectedValue="{Binding PublicoProducto.FiltroDestinatarios}"
+                                          ToolTip="Ver solo las ofertas con este «Para quién»"/>
+                                <TextBlock Text="En la web:" VerticalAlignment="Center" Margin="10,0,5,0"/>
+                                <ComboBox Width="120" VerticalAlignment="Center"
+                                          ItemsSource="{Binding OpcionesFiltroEnLaWeb}"
+                                          SelectedValuePath="Valor" DisplayMemberPath="Texto"
+                                          SelectedValue="{Binding PublicoProducto.FiltroEnLaWeb}"
+                                          ToolTip="Ver solo las ofertas que están (o no) en la web"/>
+                                <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="15,0"/>
+                                <Button Content="Seleccionar todas"
+                                        Command="{x:Static DataGrid.SelectAllCommand}"
+                                        CommandTarget="{Binding ElementName=dgOfertasProducto}"
+                                        Padding="10,2" Margin="0,0,10,0" VerticalAlignment="Center"
+                                        ToolTip="Selecciona todas las ofertas que se ven con los filtros de ahora"/>
+                                <TextBlock Text="Para las seleccionadas:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,5,0"/>
+                                <ComboBox Width="160" VerticalAlignment="Center"
+                                          ItemsSource="{Binding OpcionesBloqueDestinatarios}"
+                                          SelectedValuePath="Valor" DisplayMemberPath="Texto"
+                                          SelectedValue="{Binding PublicoProducto.BloqueDestinatarios}"
+                                          ToolTip="«Para quién» que se pondrá a todas las filas seleccionadas"/>
+                                <TextBlock Text="En la web:" VerticalAlignment="Center" Margin="10,0,5,0"/>
+                                <ComboBox Width="100" VerticalAlignment="Center"
+                                          ItemsSource="{Binding OpcionesBloqueEnLaWeb}"
+                                          SelectedValuePath="Valor" DisplayMemberPath="Texto"
+                                          SelectedValue="{Binding PublicoProducto.BloqueEnLaWeb}"
+                                          ToolTip="«En la web» que se pondrá a todas las filas seleccionadas. Para «Sí», las ofertas tienen que tener «Para quién»."/>
+                                <Button Content="Aplicar y guardar"
+                                        Command="{Binding AplicarPublicoProductoCommand}"
+                                        CommandParameter="{Binding SelectedItems, ElementName=dgOfertasProducto}"
+                                        Padding="10,2" Margin="10,0,0,0" VerticalAlignment="Center"
+                                        ToolTip="Pone lo elegido en las filas seleccionadas (Ctrl o Mayús + clic, o «Seleccionar todas» para todas las que se ven) y guarda cada una. Al final dice cuáles no se han podido guardar."/>
+                            </StackPanel>
+                        </StackPanel>
 
                         <DataGrid x:Name="dgOfertasProducto"
                                   Grid.Row="1"
@@ -1402,7 +1529,7 @@
                                   AutoGenerateColumns="False"
                                   CanUserAddRows="False"
                                   CanUserDeleteRows="False"
-                                  SelectionMode="Single"
+                                  SelectionMode="Extended"
                                   IsReadOnly="False"
                                   RowHeight="28"
                                   GridLinesVisibility="Horizontal"
@@ -1575,6 +1702,53 @@
                                     </DataGridCheckBoxColumn.EditingElementStyle>
                                 </DataGridCheckBoxColumn>
 
+                                <!-- «Para quién» (16/12/26): desactivado con «Denegar» o con una API anterior -->
+                                <DataGridComboBoxColumn Header="Para quién" Width="150"
+                                                        SelectedValueBinding="{Binding Publico.Destinatarios, UpdateSourceTrigger=PropertyChanged}"
+                                                        SelectedValuePath="Valor"
+                                                        DisplayMemberPath="Texto">
+                                    <DataGridComboBoxColumn.ElementStyle>
+                                        <Style TargetType="ComboBox">
+                                            <Setter Property="ItemsSource" Value="{Binding Data.DestinatariosOferta, Source={StaticResource ViewModelProxy}}"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding Publico.PuedeElegirDestinatarios}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Publico.TooltipDestinatarios}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                                        </Style>
+                                    </DataGridComboBoxColumn.ElementStyle>
+                                    <DataGridComboBoxColumn.EditingElementStyle>
+                                        <Style TargetType="ComboBox">
+                                            <Setter Property="ItemsSource" Value="{Binding Data.DestinatariosOferta, Source={StaticResource ViewModelProxy}}"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding Publico.PuedeElegirDestinatarios}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Publico.TooltipDestinatarios}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                                        </Style>
+                                    </DataGridComboBoxColumn.EditingElementStyle>
+                                </DataGridComboBoxColumn>
+
+                                <!-- «En la web» (16/12/26): solo con «Para quién» elegido; el tooltip dice por qué está desactivada -->
+                                <DataGridCheckBoxColumn Header="En la web" Binding="{Binding Publico.EnLaWeb, UpdateSourceTrigger=PropertyChanged}" Width="70">
+                                    <DataGridCheckBoxColumn.ElementStyle>
+                                        <Style TargetType="CheckBox">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding Publico.PuedeMarcarEnLaWeb}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Publico.TooltipEnLaWeb}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                                        </Style>
+                                    </DataGridCheckBoxColumn.ElementStyle>
+                                    <DataGridCheckBoxColumn.EditingElementStyle>
+                                        <Style TargetType="CheckBox">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="IsEnabled" Value="{Binding Publico.PuedeMarcarEnLaWeb}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Publico.TooltipEnLaWeb}"/>
+                                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                                        </Style>
+                                    </DataGridCheckBoxColumn.EditingElementStyle>
+                                </DataGridCheckBoxColumn>
+
                                 <DataGridTextColumn Header="Filtro (nombre empieza por)" Binding="{Binding FiltroProducto, UpdateSourceTrigger=LostFocus}" Width="170">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
@@ -1628,7 +1802,7 @@
                         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,5,0,0">
                             <TextBlock Text="Ofertas: " VerticalAlignment="Center"/>
                             <TextBlock Text="{Binding OfertasProducto.Count}" VerticalAlignment="Center" FontWeight="Bold"/>
-                            <TextBlock Text=" | Un 6+2 son 6 cobradas y 2 de regalo. Las fechas son inclusivas; sin «Hasta», la oferta es permanente. Las ofertas de un cliente concreto no se gestionan aquí."
+                            <TextBlock Text=" | Un 6+2 son 6 cobradas y 2 de regalo. Las fechas son inclusivas; sin «Hasta», la oferta es permanente. Para marcar «En la web», elija antes «Para quién». Las ofertas de un cliente concreto no se gestionan aquí."
                                        VerticalAlignment="Center" Margin="20,0,0,0"
                                        Foreground="Gray" FontStyle="Italic" TextWrapping="Wrap"/>
                         </StackPanel>

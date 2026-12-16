@@ -73,6 +73,16 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             GuardarOfertaProductoCommand = new RelayCommand<object>(async (o) => await OnGuardarOfertaProducto(o as OfertaProductoWrapper));
             EliminarOfertaProductoCommand = new RelayCommand<object>(async (o) => await OnEliminarOfertaProducto(o as OfertaProductoWrapper));
 
+            // «Para quién» y «En la web» (16/12/26): filtro y «Para las seleccionadas» en las dos rejillas N+M.
+            PublicoProducto = new ControlesPublicoRejilla();
+            PublicoProducto.FiltroCambiado += AplicarFiltroOfertasProducto;
+            PublicoFamilia = new ControlesPublicoRejilla();
+            PublicoFamilia.FiltroCambiado += AplicarFiltroOfertasFamilia;
+            AplicarPublicoProductoCommand = new RelayCommand<object>(async (o) => await AplicarPublicoEnBloque(
+                Filas<OfertaProductoWrapper>(o), PublicoProducto, GuardarOfertaProductoEnServidor, AplicarFiltroOfertasProducto));
+            AplicarPublicoFamiliaCommand = new RelayCommand<object>(async (o) => await AplicarPublicoEnBloque(
+                Filas<OfertaPermitidaFamiliaWrapper>(o), PublicoFamilia, GuardarOfertaFamiliaEnServidor, AplicarFiltroOfertasFamilia));
+
             NuevoDetalleCommand = new RelayCommand(OnNuevoDetalle, () => OfertaCombinadaSeleccionada != null);
             NuevoDetalleAlternativoCommand = new RelayCommand(OnNuevoDetalleAlternativo, () => DetalleSeleccionado != null);
             EliminarDetalleCommand = new RelayCommand<object>(OnEliminarDetalle);
@@ -200,7 +210,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         public ObservableCollection<OfertaPermitidaFamiliaWrapper> OfertasFamilia
         {
             get => _ofertasFamilia;
-            set { if (SetProperty(ref _ofertasFamilia, value) && !string.IsNullOrWhiteSpace(FiltroOfertasFamilia)) AplicarFiltro(value, FiltroOfertasFamilia, CoincideOfertaFamilia); }
+            set { if (SetProperty(ref _ofertasFamilia, value) && (!string.IsNullOrWhiteSpace(FiltroOfertasFamilia) || PublicoFamilia?.HayFiltro == true)) AplicarFiltroOfertasFamilia(); }
         }
 
         // Ofertas Escalonadas (tab 3)
@@ -269,7 +279,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         public ObservableCollection<OfertaProductoWrapper> OfertasProducto
         {
             get => _ofertasProducto;
-            set { if (SetProperty(ref _ofertasProducto, value) && !string.IsNullOrWhiteSpace(FiltroOfertasProducto)) AplicarFiltro(value, FiltroOfertasProducto, CoincideOfertaProducto); }
+            set { if (SetProperty(ref _ofertasProducto, value) && (!string.IsNullOrWhiteSpace(FiltroOfertasProducto) || PublicoProducto?.HayFiltro == true)) AplicarFiltroOfertasProducto(); }
         }
 
         #region Filtro de texto por pestana (peticion 01/09/26)
@@ -290,7 +300,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         public string FiltroOfertasFamilia
         {
             get => _filtroOfertasFamilia;
-            set { if (SetProperty(ref _filtroOfertasFamilia, value)) AplicarFiltro(OfertasFamilia, value, CoincideOfertaFamilia); }
+            set { if (SetProperty(ref _filtroOfertasFamilia, value)) AplicarFiltroOfertasFamilia(); }
         }
 
         private string _filtroOfertasEscalonadas;
@@ -311,7 +321,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         public string FiltroOfertasProducto
         {
             get => _filtroOfertasProducto;
-            set { if (SetProperty(ref _filtroOfertasProducto, value)) AplicarFiltro(OfertasProducto, value, CoincideOfertaProducto); }
+            set { if (SetProperty(ref _filtroOfertasProducto, value)) AplicarFiltroOfertasProducto(); }
         }
 
         internal static bool CoincideOfertaCombinada(OfertaCombinadaWrapper oferta, string filtro) =>
@@ -341,6 +351,14 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         // recarga posterior desde otro hilo revienta con NotSupportedException).
         internal static void AplicarFiltro<T>(ObservableCollection<T> coleccion, string filtro, Func<T, string, bool> coincide)
         {
+            AplicarFiltro(coleccion, filtro, coincide, null);
+        }
+
+        /// <summary>
+        /// El filtro de texto y, si lo hay, otro más (el de «Para quién» y «En la web» de las rejillas N+M), a la vez.
+        /// </summary>
+        internal static void AplicarFiltro<T>(ObservableCollection<T> coleccion, string filtro, Func<T, string, bool> coincide, Func<T, bool> otroFiltro)
+        {
             if (coleccion == null)
             {
                 return;
@@ -351,10 +369,22 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
                 return;
             }
             string texto = filtro?.Trim();
-            vista.Filter = string.IsNullOrEmpty(texto)
-                ? (Predicate<object>)null
-                : o => o is T fila && coincide(fila, texto);
+            bool hayTexto = !string.IsNullOrEmpty(texto);
+            if (!hayTexto && otroFiltro == null)
+            {
+                vista.Filter = null;
+                return;
+            }
+            vista.Filter = o => o is T fila && (!hayTexto || coincide(fila, texto)) && (otroFiltro == null || otroFiltro(fila));
         }
+
+        internal void AplicarFiltroOfertasProducto() =>
+            AplicarFiltro(OfertasProducto, FiltroOfertasProducto, CoincideOfertaProducto,
+                PublicoProducto?.HayFiltro == true ? (Func<OfertaProductoWrapper, bool>)(f => PublicoProducto.Coincide(f.Publico)) : null);
+
+        internal void AplicarFiltroOfertasFamilia() =>
+            AplicarFiltro(OfertasFamilia, FiltroOfertasFamilia, CoincideOfertaFamilia,
+                PublicoFamilia?.HayFiltro == true ? (Func<OfertaPermitidaFamiliaWrapper, bool>)(f => PublicoFamilia.Coincide(f.Publico)) : null);
 
         #endregion
 
@@ -415,9 +445,44 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         public List<AudienciaCampanaOpcion> AudienciasCampana { get; } = new List<AudienciaCampanaOpcion>
         {
             new AudienciaCampanaOpcion { Valor = 0, Texto = "No va a la web" },
-            new AudienciaCampanaOpcion { Valor = 1, Texto = "Solo profesionales" },
-            new AudienciaCampanaOpcion { Valor = 2, Texto = "Profesionales y publico" }
+            new AudienciaCampanaOpcion { Valor = 1, Texto = TextosPublicoOferta.SOLO_PROFESIONALES },
+            new AudienciaCampanaOpcion { Valor = 2, Texto = TextosPublicoOferta.PROFESIONALES_Y_PUBLICO }
         };
+
+        /// <summary>
+        /// «Para quién» de una oferta N+M (16/12/26). Los valores 1 y 2 significan lo mismo que en la audiencia de las
+        /// campañas y llevan sus mismos textos; el 0 aquí es «sin elegir» (vale para todos), no «no va a la web»: la web
+        /// es la casilla aparte.
+        /// </summary>
+        public List<AudienciaCampanaOpcion> DestinatariosOferta { get; } = new List<AudienciaCampanaOpcion>
+        {
+            new AudienciaCampanaOpcion { Valor = PublicoOferta.SIN_ELEGIR, Texto = TextosPublicoOferta.SIN_ELEGIR },
+            new AudienciaCampanaOpcion { Valor = PublicoOferta.SOLO_PROFESIONALES, Texto = TextosPublicoOferta.SOLO_PROFESIONALES },
+            new AudienciaCampanaOpcion { Valor = PublicoOferta.PROFESIONALES_Y_PUBLICO, Texto = TextosPublicoOferta.PROFESIONALES_Y_PUBLICO }
+        };
+
+        public ControlesPublicoRejilla PublicoProducto { get; }
+        public ControlesPublicoRejilla PublicoFamilia { get; }
+        public List<OpcionPublicoOferta> OpcionesFiltroDestinatarios => ControlesPublicoRejilla.OpcionesFiltroDestinatarios;
+        public List<OpcionPublicoOferta> OpcionesFiltroEnLaWeb => ControlesPublicoRejilla.OpcionesFiltroEnLaWeb;
+        public List<OpcionPublicoOferta> OpcionesBloqueDestinatarios => ControlesPublicoRejilla.OpcionesBloqueDestinatarios;
+        public List<OpcionPublicoOferta> OpcionesBloqueEnLaWeb => ControlesPublicoRejilla.OpcionesBloqueEnLaWeb;
+
+        private bool _apiConDestinatarios;
+        /// <summary>
+        /// Si la API conectada admite «Para quién» y «En la web»: lo dice el GET (la API nueva siempre manda «En la web»).
+        /// Sin ellos, las columnas, el filtro y «Para las seleccionadas» quedan desactivados y no se manda nada.
+        /// </summary>
+        public bool ApiConDestinatarios
+        {
+            get => _apiConDestinatarios;
+            private set => SetProperty(ref _apiConDestinatarios, value);
+        }
+
+        private void ActualizarApiConDestinatarios()
+        {
+            ApiConDestinatarios = OfertasProducto.Any(o => o.Publico.Disponible) || OfertasFamilia.Any(o => o.Publico.Disponible);
+        }
 
         // Texto pegado con las referencias separadas por comas, espacios o saltos de línea.
         private string _referenciasTexto;
@@ -462,6 +527,8 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         public ICommand NuevaOfertaProductoCommand { get; }
         public ICommand GuardarOfertaProductoCommand { get; }
         public ICommand EliminarOfertaProductoCommand { get; }
+        public ICommand AplicarPublicoProductoCommand { get; }
+        public ICommand AplicarPublicoFamiliaCommand { get; }
 
         public event NuevaOfertaCombinadaCreadaHandler NuevaOfertaCombinadaCreada;
         public event NuevaOfertaFamiliaCreadaHandler NuevaOfertaFamiliaCreada;
@@ -516,6 +583,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
 
                 await CargarCampanas();
                 await CargarOfertasProducto();
+                ActualizarApiConDestinatarios();
             }
             catch (Exception ex)
             {
@@ -1183,29 +1251,46 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         private void OnNuevaOfertaProducto()
         {
             var nuevo = new OfertaProductoWrapper { CantidadConPrecio = 6, CantidadRegalo = 2, UsuarioPuedeMarcarAcumulable = PuedeMarcarAcumulable };
+            nuevo.Publico.Nueva(ApiConDestinatarios);
             OfertasProducto.Add(nuevo);
             NuevaOfertaProductoCreada?.Invoke(nuevo);
+        }
+
+        /// <summary>
+        /// Solo lo que se ve a simple vista: los solapes de fechas y que el producto exista los comprueba la API, que es
+        /// la única que puede. null = nada que objetar.
+        /// </summary>
+        internal static string ErrorAntesDeGuardar(OfertaProductoWrapper oferta)
+        {
+            if (string.IsNullOrWhiteSpace(oferta.Producto)) return "Debe introducir el producto.";
+            if (oferta.CantidadConPrecio < 1 || oferta.CantidadRegalo < 1) return "Las cantidades tienen que ser al menos 1.";
+            if (FechasAlReves(oferta.FechaDesde, oferta.FechaHasta)) return ERROR_FECHAS_AL_REVES;
+            return oferta.Publico.ErrorAntesDeGuardar();
+        }
+
+        /// <summary>El guardado de una oferta de producto, sin diálogos: lo usan «Guardar» y «Para las seleccionadas». Lanza si falla.</summary>
+        private async Task<string> GuardarOfertaProductoEnServidor(OfertaProductoWrapper oferta)
+        {
+            string error = ErrorAntesDeGuardar(oferta);
+            if (error != null) throw new InvalidOperationException(error);
+
+            OfertaProductoModel aGuardar = oferta.AModelo();
+            OfertaProductoModel resultado = oferta.NOrden == 0
+                ? await _service.CreateOfertaProducto(aGuardar)
+                : await _service.UpdateOfertaProducto(oferta.NOrden, aGuardar);
+
+            oferta.ActualizarDesdeServidor(resultado);
+            return resultado.Producto;
         }
 
         private async Task OnGuardarOfertaProducto(OfertaProductoWrapper oferta)
         {
             if (oferta == null) return;
 
-            // Solo lo que se ve a simple vista: los solapes de fechas y que el producto exista
-            // los comprueba la API, que es la unica que puede.
-            if (string.IsNullOrWhiteSpace(oferta.Producto))
+            string error = ErrorAntesDeGuardar(oferta);
+            if (error != null)
             {
-                _dialogService.ShowError("Debe introducir el producto.");
-                return;
-            }
-            if (oferta.CantidadConPrecio < 1 || oferta.CantidadRegalo < 1)
-            {
-                _dialogService.ShowError("Las cantidades tienen que ser al menos 1.");
-                return;
-            }
-            if (FechasAlReves(oferta.FechaDesde, oferta.FechaHasta))
-            {
-                _dialogService.ShowError(ERROR_FECHAS_AL_REVES);
+                _dialogService.ShowError(error);
                 return;
             }
             // Nesto#506: lo acumulable con el precio especial suele ser una promo puntual; se recuerda
@@ -1219,14 +1304,8 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             try
             {
                 EstaCargando = true;
-                OfertaProductoModel aGuardar = oferta.AModelo();
-
-                OfertaProductoModel resultado = oferta.NOrden == 0
-                    ? await _service.CreateOfertaProducto(aGuardar)
-                    : await _service.UpdateOfertaProducto(oferta.NOrden, aGuardar);
-
-                oferta.ActualizarDesdeServidor(resultado);
-                _dialogService.ShowNotification($"Oferta de {resultado.Producto} guardada");
+                string producto = await GuardarOfertaProductoEnServidor(oferta);
+                _dialogService.ShowNotification($"Oferta de {producto} guardada");
             }
             catch (Exception ex)
             {
@@ -1278,22 +1357,41 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         private void OnNuevaOfertaFamilia()
         {
             var nuevo = new OfertaPermitidaFamiliaWrapper { CantidadConPrecio = 6, CantidadRegalo = 1 };
+            nuevo.Publico.Nueva(ApiConDestinatarios);
             OfertasFamilia.Add(nuevo);
             NuevaOfertaFamiliaCreada?.Invoke(nuevo);
+        }
+
+        internal static string ErrorAntesDeGuardar(OfertaPermitidaFamiliaWrapper oferta)
+        {
+            if (string.IsNullOrWhiteSpace(oferta.Familia)) return "Debe introducir una familia.";
+            if (FechasAlReves(oferta.FechaDesde, oferta.FechaHasta)) return ERROR_FECHAS_AL_REVES;
+            return oferta.Publico.ErrorAntesDeGuardar();
+        }
+
+        /// <summary>El guardado de una oferta por familia, sin diálogos: lo usan «Guardar» y «Para las seleccionadas». Lanza si falla.</summary>
+        private async Task<OfertaPermitidaFamiliaModel> GuardarOfertaFamiliaEnServidor(OfertaPermitidaFamiliaWrapper oferta)
+        {
+            string error = ErrorAntesDeGuardar(oferta);
+            if (error != null) throw new InvalidOperationException(error);
+
+            var createModel = oferta.CrearModeloGuardado(Empresa);
+            OfertaPermitidaFamiliaModel resultado = oferta.NOrden == 0
+                ? await _service.CreateOfertaPermitidaFamilia(createModel)
+                : await _service.UpdateOfertaPermitidaFamilia(oferta.NOrden, createModel);
+
+            oferta.ActualizarDesdeServidor(resultado);
+            return resultado;
         }
 
         private async Task OnGuardarOfertaFamilia(OfertaPermitidaFamiliaWrapper oferta)
         {
             if (oferta == null) return;
 
-            if (string.IsNullOrWhiteSpace(oferta.Familia))
+            string error = ErrorAntesDeGuardar(oferta);
+            if (error != null)
             {
-                _dialogService.ShowError("Debe introducir una familia.");
-                return;
-            }
-            if (FechasAlReves(oferta.FechaDesde, oferta.FechaHasta))
-            {
-                _dialogService.ShowError(ERROR_FECHAS_AL_REVES);
+                _dialogService.ShowError(error);
                 return;
             }
 
@@ -1301,20 +1399,8 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             {
                 EstaCargando = true;
 
-                var createModel = oferta.CrearModeloGuardado(Empresa);
-
-                OfertaPermitidaFamiliaModel resultado;
                 bool esNueva = oferta.NOrden == 0;
-                if (esNueva)
-                {
-                    resultado = await _service.CreateOfertaPermitidaFamilia(createModel);
-                }
-                else
-                {
-                    resultado = await _service.UpdateOfertaPermitidaFamilia(oferta.NOrden, createModel);
-                }
-
-                oferta.ActualizarDesdeServidor(resultado);
+                OfertaPermitidaFamiliaModel resultado = await GuardarOfertaFamiliaEnServidor(oferta);
                 string mensajeGuardado = $"Oferta por familia '{resultado.Familia}' {(esNueva ? "creada" : "actualizada")}.";
                 if (resultado.Denegar)
                 {
@@ -1366,6 +1452,163 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             {
                 EstaCargando = false;
             }
+        }
+
+        #endregion
+
+        #region «Para quién» y «En la web» en bloque (16/12/26)
+
+        internal const string ERROR_BLOQUE_SIN_FILAS =
+            "Seleccione antes las ofertas en la rejilla: Ctrl o Mayús + clic, o «Seleccionar todas».";
+        internal const string ERROR_BLOQUE_SIN_VALORES = "Elija qué poner: «Para quién», «En la web» o los dos.";
+
+        internal static List<T> Filas<T>(object seleccion) =>
+            (seleccion as System.Collections.IEnumerable)?.OfType<T>().ToList() ?? new List<T>();
+
+        /// <summary>
+        /// Pone el mismo «Para quién» y/o «En la web» a varias ofertas y las guarda una a una por el camino de siempre
+        /// (su PUT), sin parar si una falla: al final se dice cuáles se han guardado, cuáles no y por qué. Las que no
+        /// se pueden tocar (sin guardar, con otros cambios pendientes o denegaciones) se dejan como están y se dicen.
+        /// Una que falla vuelve a lo que tenía.
+        /// </summary>
+        internal async Task AplicarPublicoEnBloque<T>(List<T> filas, ControlesPublicoRejilla controles, Func<T, Task> guardar, Action reaplicarFiltro)
+            where T : IOfertaConPublico
+        {
+            if (!ApiConDestinatarios)
+            {
+                _dialogService.ShowError(TextosPublicoOferta.TOOLTIP_API_ANTERIOR);
+                return;
+            }
+            if (filas == null || filas.Count == 0)
+            {
+                _dialogService.ShowError(ERROR_BLOQUE_SIN_FILAS);
+                return;
+            }
+            int destinatarios = controles.BloqueDestinatarios;
+            int enLaWeb = controles.BloqueEnLaWeb;
+            if (destinatarios == OpcionPublicoOferta.NINGUNA && enLaWeb == OpcionPublicoOferta.NINGUNA)
+            {
+                _dialogService.ShowError(ERROR_BLOQUE_SIN_VALORES);
+                return;
+            }
+            if (destinatarios == PublicoOferta.SIN_ELEGIR && enLaWeb == 1)
+            {
+                _dialogService.ShowError(TextosPublicoOferta.TOOLTIP_WEB_SIN_DESTINATARIOS);
+                return;
+            }
+
+            string queSePone = string.Join(" y ", new[]
+            {
+                destinatarios == OpcionPublicoOferta.NINGUNA ? null : $"«Para quién»: {PublicoOferta.Texto((byte)destinatarios)}",
+                enLaWeb == OpcionPublicoOferta.NINGUNA ? null : $"«En la web»: {(enLaWeb == 1 ? "sí" : "no")}"
+            }.Where(t => t != null));
+            string cuantas = filas.Count == 1 ? "la oferta seleccionada" : $"las {filas.Count} ofertas seleccionadas";
+            if (!_dialogService.ShowConfirmationAnswer("Para las seleccionadas",
+                $"Se va a poner {queSePone} en {cuantas} y se guardará cada una. ¿Desea continuar?"))
+            {
+                return;
+            }
+
+            int guardadas = 0;
+            int yaEstaban = 0;
+            var omitidas = new List<string>();
+            var fallos = new List<string>();
+            try
+            {
+                EstaCargando = true;
+                foreach (T fila in filas)
+                {
+                    if (fila.NOrden == 0)
+                    {
+                        omitidas.Add($"{fila.Descripcion}: aún no está guardada");
+                        continue;
+                    }
+                    if (fila.HaCambiado)
+                    {
+                        omitidas.Add($"{fila.Descripcion}: tiene otros cambios sin guardar");
+                        continue;
+                    }
+                    if (fila.Denegar)
+                    {
+                        omitidas.Add($"{fila.Descripcion}: es una denegación (vale para todos)");
+                        continue;
+                    }
+
+                    var antes = fila.Publico.Instantanea();
+                    if (destinatarios != OpcionPublicoOferta.NINGUNA)
+                    {
+                        fila.Publico.Destinatarios = (byte)destinatarios;
+                    }
+                    if (enLaWeb != OpcionPublicoOferta.NINGUNA)
+                    {
+                        fila.Publico.EnLaWeb = enLaWeb == 1;
+                    }
+                    if (enLaWeb == 1 && !fila.Publico.EnLaWeb)
+                    {
+                        fila.Publico.Restaurar(antes);
+                        fila.HaCambiado = false;
+                        fallos.Add($"{fila.Descripcion}: {TextosPublicoOferta.TOOLTIP_WEB_SIN_DESTINATARIOS}");
+                        continue;
+                    }
+                    if (!fila.Publico.TieneCambios)
+                    {
+                        fila.HaCambiado = false;
+                        yaEstaban++;
+                        continue;
+                    }
+
+                    try
+                    {
+                        await guardar(fila);
+                        guardadas++;
+                    }
+                    catch (Exception ex)
+                    {
+                        fila.Publico.Restaurar(antes);
+                        fila.HaCambiado = false;
+                        fallos.Add($"{fila.Descripcion}: {SinPrefijoError(ex.Message)}");
+                    }
+                }
+            }
+            finally
+            {
+                EstaCargando = false;
+            }
+
+            reaplicarFiltro?.Invoke();
+            string resumen = ResumenBloque(guardadas, yaEstaban, omitidas, fallos);
+            if (fallos.Count == 0 && omitidas.Count == 0)
+            {
+                _dialogService.ShowNotification("Para las seleccionadas", resumen);
+            }
+            else
+            {
+                _dialogService.ShowError(resumen);
+            }
+        }
+
+        private static string SinPrefijoError(string mensaje) =>
+            mensaje != null && mensaje.StartsWith("Error: ") ? mensaje.Substring("Error: ".Length) : mensaje;
+
+        internal static string ResumenBloque(int guardadas, int yaEstaban, List<string> omitidas, List<string> fallos)
+        {
+            var texto = new System.Text.StringBuilder();
+            texto.Append(guardadas == 1 ? "Se ha guardado 1 oferta." : $"Se han guardado {guardadas} ofertas.");
+            if (yaEstaban > 0)
+            {
+                texto.Append(yaEstaban == 1 ? " 1 ya estaba así." : $" {yaEstaban} ya estaban así.");
+            }
+            if (fallos.Count > 0)
+            {
+                texto.Append(fallos.Count == 1 ? "\n\nNo se ha podido guardar 1:" : $"\n\nNo se han podido guardar {fallos.Count}:");
+                foreach (string fallo in fallos) texto.Append("\n- ").Append(fallo);
+            }
+            if (omitidas.Count > 0)
+            {
+                texto.Append(omitidas.Count == 1 ? "\n\nSe ha dejado como estaba 1:" : $"\n\nSe han dejado como estaban {omitidas.Count}:");
+                foreach (string omitida in omitidas) texto.Append("\n- ").Append(omitida);
+            }
+            return texto.ToString();
         }
 
         #endregion
@@ -2133,13 +2376,16 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         }
     }
 
-    public class OfertaPermitidaFamiliaWrapper : ObservableObject
+    public class OfertaPermitidaFamiliaWrapper : ObservableObject, IOfertaConPublico
     {
         private bool _rastreandoCambios = true;
 
-        public OfertaPermitidaFamiliaWrapper() { }
+        public OfertaPermitidaFamiliaWrapper()
+        {
+            Publico.Cambiado += () => { if (_rastreandoCambios) HaCambiado = true; };
+        }
 
-        public OfertaPermitidaFamiliaWrapper(OfertaPermitidaFamiliaModel model)
+        public OfertaPermitidaFamiliaWrapper(OfertaPermitidaFamiliaModel model) : this()
         {
             _rastreandoCambios = false;
             NOrden = model.NOrden;
@@ -2153,6 +2399,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             FechaDesde = model.FechaDesde;
             FechaHasta = model.FechaHasta;
             Vigente = model.Vigente;
+            Publico.Cargar(model.Destinatarios, model.EnLaWeb, model.Denegar);
             Usuario = model.Usuario;
             FechaModificacion = model.FechaModificacion;
             _rastreandoCambios = true;
@@ -2173,6 +2420,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             FechaDesde = model.FechaDesde;
             FechaHasta = model.FechaHasta;
             Vigente = model.Vigente;
+            Publico.Cargar(model.Destinatarios, model.EnLaWeb, model.Denegar);
             Usuario = model.Usuario;
             FechaModificacion = model.FechaModificacion;
             _rastreandoCambios = true;
@@ -2197,7 +2445,10 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
                 // Sugerencia 643: sin «Hasta» la oferta es permanente.
                 FechaDesde = FechaDesde?.Date,
                 FechaHasta = FechaHasta?.Date,
-                ActualizarFechas = true
+                ActualizarFechas = true,
+                // Solo si el usuario los ha cambiado: null = no tocar (y no se mandan).
+                Destinatarios = Publico.DestinatariosParaEnviar,
+                EnLaWeb = Publico.EnLaWebParaEnviar
             };
         }
 
@@ -2251,8 +2502,22 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
         public bool Denegar
         {
             get => _denegar;
-            set { if (SetProperty(ref _denegar, value) && _rastreandoCambios) HaCambiado = true; }
+            set
+            {
+                if (!SetProperty(ref _denegar, value)) return;
+                if (_rastreandoCambios) HaCambiado = true;
+                // Una denegación vale para todos: ni «Para quién» ni web.
+                Publico.Denegar = value;
+            }
         }
+
+        /// <summary>«Para quién» y «En la web» (16/12/26): la misma regla que en las ofertas de producto.</summary>
+        public PublicoOferta Publico { get; } = new PublicoOferta();
+
+        public string Descripcion => $"familia {Familia?.Trim()}" +
+            (string.IsNullOrWhiteSpace(SubGrupo) ? string.Empty : $"/{SubGrupo.Trim()}") +
+            (string.IsNullOrWhiteSpace(FiltroProducto) ? string.Empty : $" «{FiltroProducto.Trim()}»") +
+            $" {CantidadConPrecio}+{CantidadRegalo}";
 
         // Sugerencia 643: caducidad de la oferta. Sin «Hasta» = permanente.
         private DateTime? _fechaDesde;
@@ -2499,13 +2764,16 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
     /// Una oferta "6+2" en la rejilla. A diferencia de las campanas, aqui no hay conversion de
     /// unidades: las cantidades son las que son.
     /// </summary>
-    public class OfertaProductoWrapper : ObservableObject
+    public class OfertaProductoWrapper : ObservableObject, IOfertaConPublico
     {
         private bool _rastreandoCambios = true;
 
-        public OfertaProductoWrapper() { }
+        public OfertaProductoWrapper()
+        {
+            Publico.Cambiado += () => { if (_rastreandoCambios) HaCambiado = true; };
+        }
 
-        public OfertaProductoWrapper(OfertaProductoModel model)
+        public OfertaProductoWrapper(OfertaProductoModel model) : this()
         {
             _rastreandoCambios = false;
             Volcar(model);
@@ -2530,6 +2798,7 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
             CantidadRegalo = model.CantidadRegalo;
             Denegar = model.Denegar;
             AcumulaPrecioEspecial = model.AcumulaPrecioEspecial && !model.Denegar;
+            Publico.Cargar(model.Destinatarios, model.EnLaWeb, model.Denegar);
             FiltroProducto = model.FiltroProducto;
             FechaDesde = model.FechaDesde;
             FechaHasta = model.FechaHasta;
@@ -2548,6 +2817,9 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
                 CantidadRegalo = CantidadRegalo,
                 Denegar = Denegar,
                 AcumulaPrecioEspecial = AcumulaPrecioEspecial,
+                // Solo si el usuario los ha cambiado: null = no tocar (y no se mandan).
+                Destinatarios = Publico.DestinatariosParaEnviar,
+                EnLaWeb = Publico.EnLaWebParaEnviar,
                 FiltroProducto = string.IsNullOrWhiteSpace(FiltroProducto) ? null : FiltroProducto.Trim(),
                 FechaDesde = FechaDesde,
                 FechaHasta = FechaHasta
@@ -2558,6 +2830,11 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
 
         /// <summary>Como se lee la oferta: "6+2".</summary>
         public string Resumen => $"{CantidadConPrecio}+{CantidadRegalo}";
+
+        /// <summary>«Para quién» y «En la web» (16/12/26): la misma regla que en las ofertas por familia.</summary>
+        public PublicoOferta Publico { get; } = new PublicoOferta();
+
+        public string Descripcion => $"producto {Producto?.Trim()} {Resumen}";
 
         private string _producto;
         public string Producto
@@ -2597,6 +2874,8 @@ namespace Nesto.Modulos.OfertasCombinadas.ViewModels
                 if (_rastreandoCambios) HaCambiado = true;
                 // Nesto#506: una oferta denegada no puede acumular con el precio especial (la API da 400).
                 if (value) AcumulaPrecioEspecial = false;
+                // Ni lleva «Para quién» ni va a la web.
+                Publico.Denegar = value;
                 OnPropertyChanged(nameof(PuedeAcumularPrecioEspecial));
             }
         }

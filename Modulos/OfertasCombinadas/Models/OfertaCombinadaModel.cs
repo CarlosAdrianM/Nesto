@@ -104,6 +104,10 @@ namespace Nesto.Modulos.OfertasCombinadas.Models
         /// <summary>Lo calcula el servidor: si la oferta está en vigor hoy. Por defecto true: una API
         /// anterior a la sugerencia 643 no lo manda y sus ofertas no tienen fechas.</summary>
         public bool Vigente { get; set; } = true;
+        /// <summary>«Para quién»: 1 solo profesionales, 2 profesionales y público, null sin elegir (como en OfertaProductoModel).</summary>
+        public byte? Destinatarios { get; set; }
+        /// <summary>«En la web». La API nueva lo manda siempre; null = una API anterior que no lo conoce.</summary>
+        public bool? EnLaWeb { get; set; }
         public string Usuario { get; set; }
         public DateTime FechaModificacion { get; set; }
     }
@@ -124,6 +128,12 @@ namespace Nesto.Modulos.OfertasCombinadas.Models
         public DateTime? FechaDesde { get; set; }
         public DateTime? FechaHasta { get; set; }
         public bool ActualizarFechas { get; set; } = true;
+        // «Para quién» y «En la web» (16/12/26): null = no tocar y no se mandan; Destinatarios 0 = quitarlo.
+        // Nunca se manda Audiencia: la calcula la API.
+        public byte? Destinatarios { get; set; }
+        public bool? EnLaWeb { get; set; }
+        public bool ShouldSerializeDestinatarios() => Destinatarios.HasValue;
+        public bool ShouldSerializeEnLaWeb() => EnLaWeb.HasValue;
     }
 
     /// <summary>NestoAPI#233: lo que se ha mandado a los vendedores de NestoApp y a cuántos dispositivos ha llegado.</summary>
