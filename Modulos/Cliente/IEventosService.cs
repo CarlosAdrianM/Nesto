@@ -24,6 +24,11 @@ namespace Nesto.Modulos.Cliente
         Task<InscripcionEventoModel> Inscribir(int eventoId, InscribirEventoModel peticion);
         /// <summary>Anula una inscripción sin pagar (Reservada).</summary>
         Task<InscripcionEventoModel> AnularInscripcion(int id);
+        /// <summary>
+        /// Carlos 16/12/26: con <paramref name="anularEnlace"/>, también su enlace de pago pendiente (DELETE …?anularEnlace=true, todo o nada;
+        /// si lo acaban de pagar, la API contesta 409 y no se anula nada). La respuesta trae ResultadoEnlacePago y la frase en Avisos.
+        /// </summary>
+        Task<InscripcionEventoModel> AnularInscripcion(int id, bool anularEnlace);
         Task<InscripcionEventoModel> MarcarPagada(int id, MarcarPagoInscripcionModel peticion);
         /// <summary>Las pagadas que vienen en <paramref name="asistentes"/> pasan a Asistió y el resto a No asistió.</summary>
         Task<List<InscripcionEventoModel>> PasarLista(int eventoId, IEnumerable<int> asistentes);

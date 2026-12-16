@@ -113,6 +113,18 @@ namespace Nesto.Modulos.Cliente
             return JsonConvert.DeserializeObject<InscripcionEventoModel>(body);
         }
 
+        public async Task<InscripcionEventoModel> AnularInscripcion(int id, bool anularEnlace)
+        {
+            if (!anularEnlace)
+            {
+                return await AnularInscripcion(id);
+            }
+            // Carlos 16/12/26: el 409 (lo acaban de pagar) llega con el mensaje de la API tal cual. Una API anterior ignora el parámetro.
+            string body = await Enviar(c => c.DeleteAsync($"Eventos/Inscripciones/{id}?anularEnlace=true"), "No se pudo anular la inscripción",
+                mensajeTalCual: true);
+            return JsonConvert.DeserializeObject<InscripcionEventoModel>(body);
+        }
+
         public async Task<InscripcionEventoModel> MarcarPagada(int id, MarcarPagoInscripcionModel peticion)
         {
             string body = await Enviar(c => c.PostAsync($"Eventos/Inscripciones/{id}/Pago", Json(peticion)),
