@@ -582,7 +582,7 @@ namespace Nesto.Modulos.CanalesExternos
 
                 if (pedidoSalida.iva != null)
                 {
-                    lineaPortes.PrecioUnitario /= (decimal)1.21;
+                    lineaPortes.PrecioUnitario /= 1.21M;
                     lineaPortes.PorcentajeIva = .21M;
                 }
 
@@ -612,7 +612,7 @@ namespace Nesto.Modulos.CanalesExternos
 
                 if (pedidoSalida.iva != null)
                 {
-                    lineaEmbalaje.PrecioUnitario /= (decimal)1.21;
+                    lineaEmbalaje.PrecioUnitario /= 1.21M;
                     lineaEmbalaje.PorcentajeIva = .21M;
                 }
 
@@ -1272,7 +1272,7 @@ namespace Nesto.Modulos.CanalesExternos
 
             if (iva != null)
             {
-                lineaCupon.PrecioUnitario /= (decimal)1.21;
+                lineaCupon.PrecioUnitario /= 1.21M;
                 lineaCupon.PorcentajeIva = .21M;
             }
 
