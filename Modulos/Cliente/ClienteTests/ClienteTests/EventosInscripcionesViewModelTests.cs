@@ -237,6 +237,124 @@ namespace ClienteTests
             Assert.AreEqual(InscripcionEventoModel.ANULADA, vm.Inscripciones.Single(i => i.Id == 1).Estado);
         }
 
+        // ---------------- Anular con su enlace de pago (Carlos 16/12/26) ----------------
+
+        private static InscripcionEventoModel ConEnlace(int id, decimal? importe = 120m, List<int> compartido = null)
+        {
+            InscripcionEventoModel i = Inscripcion(id, InscripcionEventoModel.RESERVADA);
+            i.UrlPago = "https://api.nuevavision.es/pago/abc";
+            i.ImporteEnlacePago = importe;
+            i.EnlacePagoCompartidoCon = compartido;
+            return i;
+        }
+
+        private readonly List<string> notificaciones = new();
+
+        private void ContestarEnlace(bool si)
+        {
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(TextosAnularInscripcion.TITULO_ENLACE, A<string>.Ignored)).Returns(si);
+            A.CallTo(() => dialogos.ShowNotification(A<string>.Ignored, A<string>.Ignored)).Invokes((string t, string m) => notificaciones.Add(m));
+        }
+
+        [TestMethod]
+        public async Task AnularConEnlace_ContestaSi_AnulaTambienElEnlace()
+        {
+            MantenimientoEventosViewModel vm = await MantenimientoConEvento(Evento(7, DateTime.Today.AddDays(5)), ConEnlace(1));
+            InscripcionEventoModel respuesta = Inscripcion(1, InscripcionEventoModel.ANULADA);
+            respuesta.ResultadoEnlacePago = TextosAnularInscripcion.RESULTADO_ANULADO;
+            respuesta.Avisos = new List<string> { "Se han anulado la inscripción y su enlace de pago de 120,00 €: el cliente ya no puede pagarlo." };
+            A.CallTo(() => eventos.AnularInscripcion(1, true)).Returns(respuesta);
+            ContestarEnlace(true);
+            vm.InscripcionSeleccionada = vm.Inscripciones.Single();
+
+            await vm.AnularInscripcionAsync();
+
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(TextosAnularInscripcion.TITULO_ENLACE,
+                "Esta inscripción tiene un enlace de pago de 120,00 € sin pagar. ¿Anula también el enlace? Si no lo anula, el cliente podría seguir pagándolo."))
+                .MustHaveHappenedOnceExactly();
+            A.CallTo(() => eventos.AnularInscripcion(1, true)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => eventos.AnularInscripcion(1)).MustNotHaveHappened();
+            StringAssert.Contains(notificaciones.Single(), "su enlace de pago de 120,00 €");
+            Assert.AreEqual(InscripcionEventoModel.ANULADA, vm.Inscripciones.Single().Estado);
+        }
+
+        [TestMethod]
+        public async Task AnularConEnlace_ContestaNo_SoloLaInscripcionYElEnlaceSiguePendiente()
+        {
+            MantenimientoEventosViewModel vm = await MantenimientoConEvento(Evento(7, DateTime.Today.AddDays(5)), ConEnlace(1));
+            A.CallTo(() => eventos.AnularInscripcion(1)).Returns(Inscripcion(1, InscripcionEventoModel.ANULADA));
+            ContestarEnlace(false);
+            vm.InscripcionSeleccionada = vm.Inscripciones.Single();
+
+            await vm.AnularInscripcionAsync();
+
+            A.CallTo(() => eventos.AnularInscripcion(1)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => eventos.AnularInscripcion(A<int>.Ignored, true)).MustNotHaveHappened();
+            StringAssert.Contains(notificaciones.Single(), "sigue pendiente");
+        }
+
+        [TestMethod]
+        public async Task AnularConEnlace_Compartido_NoSeOfreceYSeExplica()
+        {
+            MantenimientoEventosViewModel vm = await MantenimientoConEvento(Evento(7, DateTime.Today.AddDays(5)),
+                ConEnlace(1, 240m, new List<int> { 3 }));
+            A.CallTo(() => eventos.AnularInscripcion(1)).Returns(Inscripcion(1, InscripcionEventoModel.ANULADA));
+            ContestarEnlace(true);
+            vm.InscripcionSeleccionada = vm.Inscripciones.Single();
+
+            await vm.AnularInscripcionAsync();
+
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(TextosAnularInscripcion.TITULO_ENLACE, A<string>.Ignored)).MustNotHaveHappened();
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(TextosAnularInscripcion.TITULO,
+                A<string>.That.Contains("lo comparte con la inscripción 3"))).MustHaveHappenedOnceExactly();
+            A.CallTo(() => eventos.AnularInscripcion(1)).MustHaveHappenedOnceExactly();
+            StringAssert.Contains(notificaciones.Single(), "pídaselo a Administración");
+        }
+
+        [TestMethod]
+        public async Task AnularConEnlace_PagadoEntreMedias_ElMensajeDeLaApiYNadaCambia()
+        {
+            MantenimientoEventosViewModel vm = await MantenimientoConEvento(Evento(7, DateTime.Today.AddDays(5)), ConEnlace(1));
+            A.CallTo(() => eventos.AnularInscripcion(1, true)).Throws(new Exception("El enlace de pago 700 de esta inscripción acaba de cambiar"));
+            ContestarEnlace(true);
+            vm.InscripcionSeleccionada = vm.Inscripciones.Single();
+
+            await vm.AnularInscripcionAsync();
+
+            StringAssert.Contains(errores.Single(), "acaba de cambiar");
+            Assert.AreEqual(InscripcionEventoModel.RESERVADA, vm.Inscripciones.Single().Estado);
+            Assert.IsFalse(notificaciones.Any());
+        }
+
+        [TestMethod]
+        public async Task AnularConEnlace_ApiAnterior_DiceQueElEnlaceNoSeHaAnulado()
+        {
+            MantenimientoEventosViewModel vm = await MantenimientoConEvento(Evento(7, DateTime.Today.AddDays(5)), ConEnlace(1, importe: null));
+            vm.Inscripciones.Single().ImporteSenal = 50m;
+            A.CallTo(() => eventos.AnularInscripcion(1, true)).Returns(Inscripcion(1, InscripcionEventoModel.ANULADA));
+            ContestarEnlace(true);
+            vm.InscripcionSeleccionada = vm.Inscripciones.Single();
+
+            await vm.AnularInscripcionAsync();
+
+            StringAssert.Contains(notificaciones.Single(), "NO el enlace de pago de 50,00 €");
+        }
+
+        [TestMethod]
+        public async Task Anular_SinEnlace_NiSegundaPreguntaNiMensaje()
+        {
+            MantenimientoEventosViewModel vm = await MantenimientoConEvento(Evento(7, DateTime.Today.AddDays(5)), Inscripcion(1, InscripcionEventoModel.RESERVADA));
+            A.CallTo(() => eventos.AnularInscripcion(1)).Returns(Inscripcion(1, InscripcionEventoModel.ANULADA));
+            ContestarEnlace(true);
+            vm.InscripcionSeleccionada = vm.Inscripciones.Single();
+
+            await vm.AnularInscripcionAsync();
+
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(TextosAnularInscripcion.TITULO_ENLACE, A<string>.Ignored)).MustNotHaveHappened();
+            A.CallTo(() => eventos.AnularInscripcion(1)).MustHaveHappenedOnceExactly();
+            Assert.IsFalse(notificaciones.Any());
+        }
+
         [TestMethod]
         public async Task MarcarPagada_EnEfectivo_MandaFormaEImporte_YHoyEsAhora()
         {

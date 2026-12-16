@@ -2537,15 +2537,25 @@ namespace Nesto.Modulos.Cliente
             {
                 return;
             }
-            if (!_dialogService.ShowConfirmationAnswer("Anular inscripción",
-                $"¿Anula la inscripción de {inscripcion.Nombre?.Trim()} ({inscripcion.ClienteContacto}) en «{inscripcion.Evento}»? Libera la plaza."))
+            // Carlos 16/12/26: con un enlace de pago sin pagar, una segunda pregunta (Sí = la inscripción y el enlace; No = solo la
+            // inscripción). Si el enlace lo comparten otras inscripciones (pedido de cursos), no se ofrece y se explica en la primera.
+            if (!_dialogService.ShowConfirmationAnswer(TextosAnularInscripcion.TITULO, TextosAnularInscripcion.PreguntaAnular(inscripcion)))
             {
                 return;
             }
+            bool anularEnlace = inscripcion.TieneEnlacePendiente && !inscripcion.EnlaceCompartido
+                && _dialogService.ShowConfirmationAnswer(TextosAnularInscripcion.TITULO_ENLACE, TextosAnularInscripcion.PreguntaEnlace(inscripcion));
             try
             {
                 EstaOcupado = true;
-                Reemplazar(await _servicio.AnularInscripcion(inscripcion.Id));
+                InscripcionEventoModel anulada = anularEnlace
+                    ? await _servicio.AnularInscripcion(inscripcion.Id, true)
+                    : await _servicio.AnularInscripcion(inscripcion.Id);
+                Reemplazar(anulada);
+                if (inscripcion.TieneEnlacePendiente)
+                {
+                    _dialogService.ShowNotification(TextosAnularInscripcion.TITULO, TextosAnularInscripcion.Resultado(inscripcion, anulada, anularEnlace));
+                }
             }
             catch (Exception ex)
             {

@@ -51,6 +51,15 @@ namespace Nesto.Modulos.Cliente.Models
         public int? PagoTPVId { get; set; }
         /// <summary>La página del enlace de pago, solo mientras se puede pagar (Reservada o Caducada).</summary>
         public string UrlPago { get; set; }
+        /// <summary>Carlos 16/12/26: el importe del enlace mientras se puede pagar (con <see cref="UrlPago"/>). Null con una API anterior.</summary>
+        public decimal? ImporteEnlacePago { get; set; }
+        /// <summary>
+        /// Carlos 16/12/26 (NestoAPI#691): las otras inscripciones sin anular que usan el mismo enlace (pedido de cursos): al anular esta, el
+        /// enlace no se anula. Null si no lo comparte (o con una API anterior).
+        /// </summary>
+        public List<int> EnlacePagoCompartidoCon { get; set; }
+        /// <summary>Carlos 16/12/26: en la respuesta de anular con el enlace: Anulado, Compartido, NoPendiente o SinEnlace. Null con una API anterior.</summary>
+        public string ResultadoEnlacePago { get; set; }
         public int? EventoSenalId { get; set; }
         public string UsuarioCreacion { get; set; }
         public DateTime FechaCreacion { get; set; }
@@ -362,6 +371,14 @@ namespace Nesto.Modulos.Cliente.Models
         /// <summary>Se anula como una Reservada; NestoAPI#690: también la Inscrita (gratuita).</summary>
         [JsonIgnore]
         public bool SePuedeAnular => Estado == RESERVADA || Estado == INSCRITA;
+
+        /// <summary>Carlos 16/12/26: tiene un enlace de pago que el cliente todavía puede pagar (la API solo manda UrlPago entonces).</summary>
+        [JsonIgnore]
+        public bool TieneEnlacePendiente => !string.IsNullOrWhiteSpace(UrlPago);
+
+        /// <summary>Carlos 16/12/26: su enlace lo usan otras inscripciones (pedido de cursos): al anular esta, no se ofrece anularlo.</summary>
+        [JsonIgnore]
+        public bool EnlaceCompartido => EnlacePagoCompartidoCon != null && EnlacePagoCompartidoCon.Any();
 
         /// <summary>Se puede marcar como pagada a mano: Reservada o Caducada (paga tarde).</summary>
         [JsonIgnore]
@@ -692,5 +709,69 @@ namespace Nesto.Modulos.Cliente.Models
     public class ConfirmarAsistenciaModel
     {
         public string Respuesta { get; set; }
+    }
+
+    /// <summary>
+    /// Carlos 16/12/26 («que se anule, pero preguntando primero al usuario»): los textos de «Anular inscripción» cuando tiene un enlace de
+    /// pago sin pagar. Puros, para los tests. Lo que se anula de verdad lo decide la API (DELETE …?anularEnlace=true).
+    /// </summary>
+    public static class TextosAnularInscripcion
+    {
+        public const string TITULO = "Anular inscripción";
+        public const string TITULO_ENLACE = "Anular el enlace de pago";
+        public const string RESULTADO_ANULADO = "Anulado";
+
+        private static readonly System.Globalization.CultureInfo es = new("es-ES");
+
+        /// <summary>«de 120,00 €» (el importe del enlace; con una API anterior, el de la señal).</summary>
+        public static string Importe(InscripcionEventoModel inscripcion)
+        {
+            decimal? importe = inscripcion?.ImporteEnlacePago ?? inscripcion?.ImporteSenal;
+            return importe.HasValue ? string.Format(es, "de {0:N2} € ", importe.Value) : string.Empty;
+        }
+
+        public static string PreguntaAnular(InscripcionEventoModel inscripcion)
+        {
+            string pregunta = $"¿Anula la inscripción de {inscripcion.Nombre?.Trim()} ({inscripcion.ClienteContacto}) en «{inscripcion.Evento}»? Libera la plaza.";
+            return inscripcion.TieneEnlacePendiente && inscripcion.EnlaceCompartido
+                ? pregunta + "\n\n" + Compartido(inscripcion)
+                : pregunta;
+        }
+
+        public static string PreguntaEnlace(InscripcionEventoModel inscripcion) =>
+            $"Esta inscripción tiene un enlace de pago {Importe(inscripcion)}sin pagar. ¿Anula también el enlace? " +
+            "Si no lo anula, el cliente podría seguir pagándolo.";
+
+        public static string Compartido(InscripcionEventoModel inscripcion)
+        {
+            List<int> otras = inscripcion.EnlacePagoCompartidoCon ?? new List<int>();
+            return $"Su enlace de pago {Importe(inscripcion)}lo comparte con {(otras.Count == 1 ? "la inscripción" : "las inscripciones")} " +
+                $"{string.Join(", ", otras)} (pedido de cursos): no se anulará y el cliente podrá seguir pagándolo. Si hay que anularlo, pídaselo a Administración.";
+        }
+
+        /// <summary>Lo que se dice al terminar (solo si tenía un enlace sin pagar).</summary>
+        /// <param name="antes">La inscripción como estaba en pantalla.</param>
+        /// <param name="respuesta">Lo que ha devuelto la API.</param>
+        /// <param name="anularEnlace">Si se pidió anular también el enlace.</param>
+        public static string Resultado(InscripcionEventoModel antes, InscripcionEventoModel respuesta, bool anularEnlace)
+        {
+            if (anularEnlace)
+            {
+                if (respuesta?.Avisos != null && respuesta.Avisos.Any())
+                {
+                    return string.Join("\n", respuesta.Avisos);
+                }
+                if (string.IsNullOrWhiteSpace(respuesta?.ResultadoEnlacePago))
+                {
+                    // Una API anterior no conoce el parámetro: solo ha anulado la inscripción.
+                    return $"Se ha anulado la inscripción, pero NO el enlace de pago {Importe(antes)}(esta versión de la API todavía no lo hace): " +
+                        "el cliente podría seguir pagándolo. Pida a Administración que lo anule.";
+                }
+                return "Se ha anulado la inscripción.";
+            }
+            return antes.EnlaceCompartido
+                ? "Se ha anulado la inscripción. " + Compartido(antes)
+                : $"Se ha anulado la inscripción. Su enlace de pago {Importe(antes)}sigue pendiente: el cliente podría pagarlo.";
+        }
     }
 }
