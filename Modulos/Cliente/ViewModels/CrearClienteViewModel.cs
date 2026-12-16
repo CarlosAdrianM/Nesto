@@ -1365,6 +1365,15 @@ namespace Nesto.Modulos.Cliente
                 return;
             }
 
+            // Retención por NIF incorrecto (NestoAPI, 16/12/26): con el país en España y un NIF que no tiene la forma de uno español, se
+            // pide el país que expidió el documento en vez de preguntarlo al censo (que lo daría por incorrecto y retendría sus pedidos).
+            string motivoNifPais = ReglaNifPaisAlta.Motivo(ClienteNif, ClientePais);
+            if (motivoNifPais != null)
+            {
+                DialogService.ShowError(motivoNifPais);
+                return;
+            }
+
             // NestoAPI#355: cliente extranjero → el NIF-IVA no se valida contra el censo español;
             // se acepta tal cual con el nombre introducido (la validez fiscal la lleva #354/#339).
             // Estado 8 = no profesional / público final (los extranjeros se dan de alta así, no como
