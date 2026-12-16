@@ -1500,6 +1500,14 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
+                <!-- Retención por NIF incorrecto (16/12/26): el NIF del cliente no está en el censo de la AEAT y sus pedidos quedan
+                     retenidos hasta que se corrija. Solo avisa; no bloquea nada. Colores del sistema, con el texto en rojo oscuro. -->
+                <Border Margin="5,2" Padding="8,4" BorderThickness="1" CornerRadius="3" HorizontalAlignment="Left"
+                        Background="{DynamicResource {x:Static SystemColors.InfoBrushKey}}"
+                        BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
+                        Visibility="{Binding HayAvisoNifCliente, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock Text="{Binding AvisoNifCliente}" TextWrapping="Wrap" MaxWidth="700" FontWeight="SemiBold" Foreground="#B71C1C"/>
+                </Border>
                 <!-- NestoAPI#912: el regalo de bienvenida que se ha añadido a este pedido nuevo (primer pedido del cliente). Se puede quitar
                      con el botón o borrando la línea, y no vuelve en este pedido. Sin stock, el aviso de la API debajo, en naranja. -->
                 <Border Margin="5,2" Padding="8,4" BorderThickness="1" CornerRadius="3" HorizontalAlignment="Left"
