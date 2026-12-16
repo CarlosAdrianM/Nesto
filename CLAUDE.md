@@ -332,6 +332,18 @@ WPF control for customer selection with:
   OFERTA N+M: …» o «REVISAR CLUB: …» en los comentarios.
 - Solo con las reglas leídas (`LeerReglasCarritoAsync`: tienda que canjea cheques o cupones y pedido con descuento). Tests:
   CanalesExternosTests (`ReglaOfertasYClubTiendaTests`, con la regresión de los pedidos sin estos códigos).
+- Regalos de Ganavisiones (Carlos 16/12/26, módulo nestoganavisiones): `GANA-{producto de Nesto exacto}-{10 letras o números}`, UNA fila
+  por unidad regalada; el producto se lee hasta el ÚLTIMO guion. Regla pura aparte `ReglaGanavisionesTienda` (núcleo común con la de ofertas:
+  `NucleoReglasCarritoTienda`), que `ReglaOfertasYClubTienda.Decidir` llama ANTES de las ofertas: las N+M deciden sobre las unidades que
+  quedan, así que en la misma línea pago + oferta + Ganavisión suman la cantidad de la tienda. La línea de regalo queda IGUAL que la de la
+  plantilla de venta (`PlantillaVentaState`, «Añadir líneas de regalos») y TNV (`ConstructorPedidoCliente.ConstruirRegalo`): línea aparte de
+  producto, a tarifa (PVP de la ficha por `LeerFichaProductoAsync`, la misma llamada que el IVA; sin ficha, el precio de la línea),
+  DescuentoLinea 1, DescuentoProducto 0, sin Aplicar Dto, oferta null, «NOMBRE (BONIFICADO)» recortado a 50; si son todas las unidades, la
+  línea entera (`PasarUnidadesARegaloGanavision`). El valor de las filas se resta de total_discounts como el de las ofertas (y cuenta en
+  `SoloQuedaRedondeo`); el reparto del resto (`AplicarDescuentoCupon`) no toca ni cuenta las líneas de regalo (si el porcentaje solo cuadra
+  contando las unidades regaladas a su precio de la tienda, se reconoce igual y se aplica solo a las de pago). Lo que no casa (producto que
+  no está o en varias líneas, más filas que unidades, importe distinto, GANA- sin esa forma) se importa como antes con «REVISAR GANAVISIÓN: …».
+  Nesto no valida puntos: lo hace la API (ValidadorGanavisiones: BaseImponible 0 y sin oferta). Tests: `ReglaGanavisionesTiendaTests`.
 
 ### Amazon: impuesto que recauda Amazon fuera del prepago (caso 932434, novedad 1545, Carlos 03/12/26)
 - En las líneas con `TaxCollection.Model` = `MarketplaceFacilitator` o `LowValueGoods` (los dos únicos valores del enum en FikaAmazonAPI

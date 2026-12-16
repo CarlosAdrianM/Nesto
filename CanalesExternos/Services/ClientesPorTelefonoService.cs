@@ -73,6 +73,12 @@ namespace Nesto.Modulos.CanalesExternos.Services
 
         public async Task<string> LeerIvaProductoAsync(string empresa, string producto)
         {
+            FichaProductoCanal ficha = await LeerFichaProductoAsync(empresa, producto);
+            return string.IsNullOrWhiteSpace(ficha?.Iva) ? null : ficha.Iva.Trim();
+        }
+
+        public async Task<FichaProductoCanal> LeerFichaProductoAsync(string empresa, string producto)
+        {
             if (string.IsNullOrWhiteSpace(producto))
             {
                 return null;
@@ -85,17 +91,27 @@ namespace Nesto.Modulos.CanalesExternos.Services
                 {
                     return null;
                 }
-                var datos = JsonConvert.DeserializeObject<IvaProductoRespuesta>(await respuesta.Content.ReadAsStringAsync());
-                return string.IsNullOrWhiteSpace(datos?.iva) ? null : datos.iva.Trim();
+                var datos = JsonConvert.DeserializeObject<FichaProductoRespuesta>(await respuesta.Content.ReadAsStringAsync());
+                return datos == null ? null : new FichaProductoCanal
+                {
+                    Producto = datos.producto?.Trim(),
+                    Nombre = datos.nombre?.Trim(),
+                    Precio = datos.precio,
+                    Iva = datos.iva?.Trim()
+                };
             }
             catch (Exception)
             {
-                return null; // sin ficha, se deduce del precio como antes
+                return null; // sin ficha: el IVA se deduce del precio y el regalo va al precio de la línea, como antes
             }
         }
 
-        private class IvaProductoRespuesta
+        /// <summary>ProductoPlantillaDTO de la API.</summary>
+        private class FichaProductoRespuesta
         {
+            public string producto { get; set; }
+            public string nombre { get; set; }
+            public decimal precio { get; set; }
             public string iva { get; set; }
         }
 

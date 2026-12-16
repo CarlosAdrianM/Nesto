@@ -59,6 +59,8 @@ namespace Nesto.Modulos.CanalesExternos
         public static DecisionOfertasYClubTienda Ninguna => new();
 
         public List<RegaloOfertaTienda> Regalos { get; } = new();
+        /// <summary>Regalos de Ganavisiones (GANA-{producto}-…, <see cref="ReglaGanavisionesTienda"/>).</summary>
+        public List<RegaloGanavisionTienda> Ganavisiones { get; } = new();
         /// <summary>Null si no hay nada del club que aplicar.</summary>
         public CondonacionPortesClub Portes { get; set; }
         /// <summary>Lo que hay que quitar de total_discounts (las reglas aplicadas aquí) antes de repartir el resto como siempre.</summary>
@@ -67,7 +69,7 @@ namespace Nesto.Modulos.CanalesExternos
         /// <summary>Textos para los comentarios del pedido (lo dudoso, que se queda como se importaba antes).</summary>
         public List<string> Avisos { get; } = new();
 
-        public bool HayAlgo => Regalos.Any() || Portes != null || Avisos.Any();
+        public bool HayAlgo => Regalos.Any() || Ganavisiones.Any() || Portes != null || Avisos.Any();
     }
 
     /// <summary>
@@ -77,6 +79,8 @@ namespace Nesto.Modulos.CanalesExternos
     /// y el descuento como regla de carrito, UNA FILA POR UNIDAD REGALADA (equipo de la tienda, 09/12/26). Las unidades se pasan a
     /// regalo con la forma de la plantilla de venta (línea de pago y línea de oferta a precio 0 con el mismo número de oferta).</item>
     /// <item><c>CLUBP_xxxxxxxxxxxx</c> (Platino, 100 % de los portes) y <c>CLUBO_xxxxxxxxxxxx</c> (Oro, 50 %): condonación de los portes.</item>
+    /// <item><c>GANA-{producto}-xxxxxxxxxx</c> (16/12/26): regalo de Ganavisiones, en su propia regla (<see cref="ReglaGanavisionesTienda"/>). Se decide
+    /// ANTES que las ofertas: las N+M deciden sobre las unidades que quedan de cada línea.</item>
     /// </list>
     /// Pura: no lee nada. Se reconoce por el PREFIJO, sin mirar mayúsculas; cualquier otro código no se toca (sigue el camino de
     /// siempre). Las filas de valor 0 no cuentan. Si no se sabe con seguridad qué hacer, no se inventa: esa regla se queda como se
@@ -89,7 +93,7 @@ namespace Nesto.Modulos.CanalesExternos
         internal const string AVISO_OFERTA = "REVISAR OFERTA N+M: ";
         internal const string AVISO_CLUB = "REVISAR CLUB: ";
         /// <summary>Tolerancia por unidad al comparar los importes de PrestaShop (PHP) con los de las líneas.</summary>
-        internal const decimal TOLERANCIA = 0.01M;
+        internal const decimal TOLERANCIA = NucleoReglasCarritoTienda.TOLERANCIA;
 
         private static readonly Regex FormatoOferta = new(@"^(?:OF|NM)-(\d+)-", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -114,16 +118,16 @@ namespace Nesto.Modulos.CanalesExternos
 
         public static bool EsCodigoClub(string codigo) => EsCodigoClubPlatino(codigo) || EsCodigoClubOro(codigo);
 
-        private static bool EsValorCero(ReglaCarritoPrestashop r)
-            => Redondear(r.ValorConIva) == 0 && Redondear(r.ValorSinIva) == 0;
+        private static bool EsValorCero(ReglaCarritoPrestashop r) => NucleoReglasCarritoTienda.EsValorCero(r);
 
-        private static decimal Redondear(decimal importe) => Math.Round(importe, 2, MidpointRounding.AwayFromZero);
+        private static decimal Redondear(decimal importe) => NucleoReglasCarritoTienda.Redondear(importe);
 
         public static DecisionOfertasYClubTienda Decidir(IEnumerable<LineaProductoTienda> lineas, IEnumerable<ReglaCarritoPrestashop> reglas,
             decimal portesSinIva, decimal portesConIva, decimal comisionSinIva = 0, decimal comisionConIva = 0)
         {
             List<ReglaCarritoPrestashop> utiles = (reglas ?? Enumerable.Empty<ReglaCarritoPrestashop>())
-                .Where(r => r != null && (EsCodigoOferta(r.Codigo) || EsCodigoClub(r.Codigo)) && !EsValorCero(r))
+                .Where(r => r != null && (EsCodigoOferta(r.Codigo) || EsCodigoClub(r.Codigo)
+                    || ReglaGanavisionesTienda.EsCodigoGanavision(r.Codigo) || ReglaGanavisionesTienda.PareceGanavision(r.Codigo)) && !EsValorCero(r))
                 .ToList();
             DecisionOfertasYClubTienda decision = new();
             if (!utiles.Any())
@@ -131,7 +135,10 @@ namespace Nesto.Modulos.CanalesExternos
                 return decision;
             }
             List<LineaProductoTienda> productos = (lineas ?? Enumerable.Empty<LineaProductoTienda>()).Where(l => l != null).ToList();
-            DecidirOfertas(decision, productos, utiles.Where(r => EsCodigoOferta(r.Codigo)).ToList());
+            // Primero los Ganavisiones (el producto va en el código: no hay duda de la línea); las N+M, con las unidades que quedan
+            List<LineaProductoTienda> restantes = ReglaGanavisionesTienda.Decidir(decision, productos,
+                utiles.Where(r => ReglaGanavisionesTienda.EsCodigoGanavision(r.Codigo) || ReglaGanavisionesTienda.PareceGanavision(r.Codigo)));
+            DecidirOfertas(decision, restantes, utiles.Where(r => EsCodigoOferta(r.Codigo)).ToList());
             DecidirClub(decision, utiles.Where(r => EsCodigoClub(r.Codigo)).ToList(), portesSinIva, portesConIva, comisionSinIva, comisionConIva);
             return decision;
         }
@@ -227,28 +234,8 @@ namespace Nesto.Modulos.CanalesExternos
             return null;
         }
 
-        /// <summary>Cuántas unidades de la línea (a su unit_price, ya con el descuento de la clienta) vale UNA fila, sin IVA o con IVA y 1 céntimo por unidad; 0 si no cuadra.</summary>
         private static int UnidadesPorAplicacion(LineaProductoTienda linea, ReglaCarritoPrestashop fila)
-        {
-            if (fila.ValorSinIva > 0)
-            {
-                int m = (int)Math.Round(fila.ValorSinIva / linea.PrecioSinIva, 0, MidpointRounding.AwayFromZero);
-                if (m >= 1 && Math.Abs(m * linea.PrecioSinIva - fila.ValorSinIva) <= TOLERANCIA * m)
-                {
-                    return m;
-                }
-            }
-            decimal precioConIva = Redondear(linea.PrecioConIva);
-            if (fila.ValorConIva > 0 && precioConIva > 0)
-            {
-                int m = (int)Math.Round(fila.ValorConIva / precioConIva, 0, MidpointRounding.AwayFromZero);
-                if (m >= 1 && Math.Abs(m * precioConIva - fila.ValorConIva) <= TOLERANCIA * m)
-                {
-                    return m;
-                }
-            }
-            return 0;
-        }
+            => NucleoReglasCarritoTienda.UnidadesPorAplicacion(linea, fila);
 
         private static string AvisoOferta(int idOferta, List<ReglaCarritoPrestashop> filas, string motivo)
         {
@@ -330,7 +317,7 @@ namespace Nesto.Modulos.CanalesExternos
         /// </summary>
         public static bool SoloQuedaRedondeo(DecisionOfertasYClubTienda decision, decimal restoSinIva, decimal restoConIva)
         {
-            int filas = (decision?.Regalos.Sum(r => r.Filas) ?? 0) + (decision?.Portes != null ? 1 : 0);
+            int filas = (decision?.Regalos.Sum(r => r.Filas) ?? 0) + (decision?.Ganavisiones.Sum(g => g.Filas) ?? 0) + (decision?.Portes != null ? 1 : 0);
             if (filas == 0)
             {
                 return false;

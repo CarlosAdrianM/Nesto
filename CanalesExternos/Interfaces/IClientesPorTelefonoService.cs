@@ -22,6 +22,16 @@ namespace Nesto.Modulos.CanalesExternos.Interfaces
         public string Nombre { get; set; }
     }
 
+    /// <summary>Lo que se lee de la ficha del producto (GET api/Productos?empresa&amp;id).</summary>
+    public class FichaProductoCanal
+    {
+        public string Producto { get; set; }
+        public string Nombre { get; set; }
+        /// <summary>PVP de la ficha: la tarifa, sin IVA.</summary>
+        public decimal Precio { get; set; }
+        public string Iva { get; set; }
+    }
+
     public interface IClientesPorTelefonoService
     {
         Task<List<ClientePorTelefono>> BuscarClientesPorTelefonoAsync(string telefono);
@@ -35,5 +45,8 @@ namespace Nesto.Modulos.CanalesExternos.Interfaces
         // NestoAPI#583: el IVA de la ficha del producto (GET api/Productos?empresa&id). Null si no existe o no
         // se puede leer: entonces la importación lo deduce del precio, como antes.
         Task<string> LeerIvaProductoAsync(string empresa, string producto);
+        // Regalos de Ganavisiones de la tienda (16/12/26): la ficha del producto (la misma llamada), para poner el regalo a tarifa y con
+        // su nombre, como la plantilla de venta. Null si no existe o no se puede leer.
+        Task<FichaProductoCanal> LeerFichaProductoAsync(string empresa, string producto);
     }
 }
