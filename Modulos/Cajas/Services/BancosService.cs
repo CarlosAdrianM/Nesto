@@ -493,7 +493,7 @@ namespace Nesto.Modulos.Cajas.Services
 
             try
             {
-                string urlConsulta = $"Bancos/LeerProveedorPorNombre?nombreProveedor={nombreProveedor}";
+                string urlConsulta = $"Bancos/LeerProveedorPorNombre?nombreProveedor={Uri.EscapeDataString(nombreProveedor ?? string.Empty)}";
 
                 response = await client.GetAsync(urlConsulta);
 
