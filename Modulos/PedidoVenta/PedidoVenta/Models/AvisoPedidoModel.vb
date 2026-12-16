@@ -63,6 +63,13 @@ Public Class AvisoPedidoModel
     ''' <summary>NestoAPI#926: tras guardar, el modo de facturación que ha quedado no es el que se pidió. Se enseña como error.</summary>
     Public Const TIPO_MODO_FACTURACION_NO_GUARDADO As String = "ModoFacturacionNoGuardado"
     Public Const TITULO_MODO_FACTURACION As String = "Facturación del pedido"
+    ''' <summary>
+    ''' Retención por NIF incorrecto (NestoAPI, 16/12/26): el pedido se ha guardado, pero queda RETENIDO porque el NIF del cliente no está
+    ''' en el censo de la AEAT (se libera solo al corregirlo). Y, en un pedido ya retenido por el NIF, que el modo de servicio no se ha cambiado.
+    ''' </summary>
+    Public Const TIPO_PEDIDO_RETENIDO_NIF As String = "PedidoRetenidoNifIncorrecto"
+    Public Const TIPO_MODO_SERVICIO_RETENIDO_NIF As String = "ModoServicioRetenidoNif"
+    Public Const TITULO_PEDIDO_RETENIDO_NIF As String = "Pedido retenido por el NIF"
 
     ''' <summary>
     ''' NestoAPI#926: enseña los dos avisos del modo de facturación del PUT, con el Mensaje de la API tal cual. El que la API ha
@@ -90,6 +97,11 @@ Public Class AvisoPedidoModel
         End If
         For Each aviso In avisos.Where(Function(a) a?.Tipo = TIPO_CURSO_VENDIDO_A_MANO AndAlso Not String.IsNullOrWhiteSpace(a.Mensaje))
             mostrar(TITULO_CURSO_VENDIDO_A_MANO, aviso.Mensaje)
+        Next
+        ' Retención por NIF incorrecto (16/12/26): también aquí, que está en los tres guardados
+        For Each aviso In avisos.Where(Function(a) (a?.Tipo = TIPO_PEDIDO_RETENIDO_NIF OrElse a?.Tipo = TIPO_MODO_SERVICIO_RETENIDO_NIF) AndAlso
+                                           Not String.IsNullOrWhiteSpace(a.Mensaje))
+            mostrar(TITULO_PEDIDO_RETENIDO_NIF, aviso.Mensaje)
         Next
         ' NestoAPI#889: va aquí porque esta llamada ya está en los tres guardados (detalle, plantilla al crear y al modificar)
         For Each aviso In avisos.Where(Function(x) (x?.Tipo = TIPO_CAMPANA_SOLO_EN_STOCK OrElse x?.Tipo = TIPO_CAMPANA_SOLO_EN_STOCK_APLICADO) AndAlso

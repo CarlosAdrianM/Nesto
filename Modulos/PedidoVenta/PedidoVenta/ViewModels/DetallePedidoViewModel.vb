@@ -109,6 +109,7 @@ Public Class DetallePedidoViewModel
         ServicioChequesRegalo = New Nesto.Infrastructure.Services.ServicioChequesRegalo(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)) ' NestoAPI#593
         AnadirChequeRegaloCommand = New RelayCommand(AddressOf AnadirChequeRegalo, Function() MostrarAvisoChequeRegalo) ' NestoAPI#593
         ServicioRegaloPrimerPedido = New Nesto.Infrastructure.Services.ServicioRegaloPrimerPedido(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)) ' NestoAPI#912
+        ServicioEstadoNifCliente = New Nesto.Infrastructure.Services.ServicioEstadoNifCliente(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)) ' Retención por NIF incorrecto (16/12/26)
         ServicioCupones = New Nesto.Infrastructure.Services.ServicioCupones(New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)) ' Nesto#518
         AnadirCuponCommand = New RelayCommand(AddressOf AnadirCupon, Function() MostrarAvisoCupon) ' Nesto#518
         QuitarCuponCommand = New RelayCommand(AddressOf QuitarCupon, Function() SePuedeQuitarCupon) ' Nesto#518
@@ -873,6 +874,7 @@ Public Class DetallePedidoViewModel
                 Dim unusedCheque = CargarChequeRegaloAsync() ' NestoAPI#593 (c5): sin esperar, la carga sigue
                 Dim unusedCupon = CargarCuponAsync() ' Nesto#518: sin esperar, la carga sigue
                 ProponerRegaloBienvenida() ' NestoAPI#912: otro pedido en pantalla; solo propone en uno nuevo con cliente
+                CargarAvisoNifCliente() ' Retención por NIF incorrecto (16/12/26): sin esperar, no lanza
                 Dim unusedSuPedido = CargarSuPedidoObligatorioAsync() ' Nesto#562: sin esperar, no lanza
                 Dim unusedBultos = BultosPedido?.Cargar(_pedido.empresa, _pedido.numero) ' Nesto#522: sin esperar, no lanza
                 Dim unusedRetencionFalta = CargarRetencionPorFaltaAsync() ' NestoAPI#858: sin esperar, no lanza
@@ -4732,6 +4734,7 @@ Public Class DetallePedidoViewModel
             Dim unusedCheque = CargarChequeRegaloAsync()
             Dim unusedCupon = CargarCuponAsync() ' Nesto#518
             ProponerRegaloBienvenida() ' NestoAPI#912: pedido nuevo al que se le pone (o cambia) el cliente
+            CargarAvisoNifCliente() ' Retención por NIF incorrecto (16/12/26): otro cliente, otro aviso
         End If
 
         ' Sugerencia 1554: otro cliente o contacto, otro móvil y correo para el cobro con tarjeta (sin pisar lo tecleado)
