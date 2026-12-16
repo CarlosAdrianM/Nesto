@@ -317,7 +317,7 @@ WPF control for customer selection with:
 - Tests: PedidoVentaTests (`PrepagoAutomaticoTests`), CanalesExternosTests (`CanalExternoPedidosPrestashopTiendasTests`).
 
 ### Tienda PrestaShop: ofertas N+M y portes del club en el carrito (NestoAPI#877 y #918, 09/12/26; inerte hasta que la tienda mande los códigos)
-- Reglas de carrito nuevas, por PREFIJO y sin mirar mayúsculas: `NM-{Id}-…` (oferta N+M de OfertasPermitidas; una fila por aplicación,
+- Reglas de carrito nuevas, por PREFIJO y sin mirar mayúsculas: `OF-{Id}-…` (el que manda la tienda desde el 14/12/26; el antiguo `NM-{Id}-…` se sigue aceptando; oferta N+M de OfertasPermitidas; una fila por aplicación,
   la unidad regalada viene dentro de la cantidad de la línea) y `CLUBP_…` / `CLUBO_…` (portes condonados al 100 % / 50 % por el club
   Platino / Oro). Las filas de valor 0 no cuentan. Cualquier otro código sigue el camino de siempre (`AplicarDescuentoCupon`).
 - LA REGLA (pura) `ReglaOfertasYClubTienda` (CanalesExternos): la tienda manda UNA FILA POR UNIDAD REGALADA (pedidos reales, 09/12/26);

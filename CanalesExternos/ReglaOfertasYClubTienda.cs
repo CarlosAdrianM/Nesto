@@ -26,7 +26,7 @@ namespace Nesto.Modulos.CanalesExternos
         public string Producto { get; set; }
         /// <summary>Unidades de regalo en total (la suma de lo que vale cada fila en unidades de la línea).</summary>
         public int Unidades { get; set; }
-        /// <summary>El Id de la oferta en OfertasPermitidas (el de NM-{Id}-…).</summary>
+        /// <summary>El Id de la oferta en OfertasPermitidas (el de OF-{Id}-…).</summary>
         public int IdOferta { get; set; }
         /// <summary>Filas de la regla con valor (una por unidad regalada en la tienda de Nueva Visión).</summary>
         public int Filas { get; set; }
@@ -73,7 +73,7 @@ namespace Nesto.Modulos.CanalesExternos
     /// <summary>
     /// NestoAPI#877 y NestoAPI#918 (club Oro y Platino, en vigor el 01/01/2027): dos reglas de carrito nuevas de la tienda PrestaShop.
     /// <list type="bullet">
-    /// <item><c>NM-{Id}-xxxxxxxxxxxx</c>: oferta N+M de OfertasPermitidas (Id). La unidad regalada viene dentro de la cantidad de la línea
+    /// <item><c>OF-{Id}-xxxxxxxxxxxx</c> (la tienda, desde el 14/12/26; antes <c>NM-{Id}-…</c>, que se sigue aceptando): oferta N+M de OfertasPermitidas (Id). La unidad regalada viene dentro de la cantidad de la línea
     /// y el descuento como regla de carrito, UNA FILA POR UNIDAD REGALADA (equipo de la tienda, 09/12/26). Las unidades se pasan a
     /// regalo con la forma de la plantilla de venta (línea de pago y línea de oferta a precio 0 con el mismo número de oferta).</item>
     /// <item><c>CLUBP_xxxxxxxxxxxx</c> (Platino, 100 % de los portes) y <c>CLUBO_xxxxxxxxxxxx</c> (Oro, 50 %): condonación de los portes.</item>
@@ -91,9 +91,9 @@ namespace Nesto.Modulos.CanalesExternos
         /// <summary>Tolerancia por unidad al comparar los importes de PrestaShop (PHP) con los de las líneas.</summary>
         internal const decimal TOLERANCIA = 0.01M;
 
-        private static readonly Regex FormatoOferta = new(@"^NM-(\d+)-", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex FormatoOferta = new(@"^(?:OF|NM)-(\d+)-", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        /// <summary>El Id de la oferta de un código NM-{Id}-…; null si el código no tiene esa forma.</summary>
+        /// <summary>El Id de la oferta de un código OF-{Id}-… (o el antiguo NM-{Id}-…); null si el código no tiene esa forma.</summary>
         public static int? IdOferta(string codigo)
         {
             if (string.IsNullOrWhiteSpace(codigo))

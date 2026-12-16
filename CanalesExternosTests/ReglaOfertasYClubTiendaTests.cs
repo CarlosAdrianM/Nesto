@@ -15,7 +15,7 @@ using System.Xml.Linq;
 namespace CanalesExternosTests
 {
     /// <summary>
-    /// NestoAPI#877 (ofertas N+M en el carrito de la tienda, reglas NM-{Id}-…) y NestoAPI#918 (portes del club Oro y Platino, reglas
+    /// NestoAPI#877 (ofertas N+M en el carrito de la tienda, reglas OF-{Id}-…) y NestoAPI#918 (portes del club Oro y Platino, reglas
     /// CLUBO_…/CLUBP_…): la regla pura y el importador. Un pedido sin esos códigos se importa exactamente como antes.
     /// </summary>
     [TestClass]
@@ -53,7 +53,7 @@ namespace CanalesExternosTests
         public void Oferta_UnaAplicacion_UnaUnidadDeRegaloDeLaLineaQueCasa()
         {
             var lineas = new[] { Linea(0, "37800", 7, 10M), Linea(1, "41000", 2, 25M) };
-            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M) };
+            var reglas = new[] { Regla("OF-25-ABCDEFGHIJKL", 10M) };
 
             DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
 
@@ -72,7 +72,7 @@ namespace CanalesExternosTests
         public void Oferta_VariasAplicaciones_SeCuentanLasFilas()
         {
             var lineas = new[] { Linea(0, "37800", 14, 10M) };
-            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("NM-25-MNOPQRSTUVWX", 10M) };
+            var reglas = new[] { Regla("OF-25-ABCDEFGHIJKL", 10M), Regla("OF-25-MNOPQRSTUVWX", 10M) };
 
             DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
 
@@ -87,7 +87,7 @@ namespace CanalesExternosTests
         {
             // 8+2: una aplicación de 2 unidades de 10 €
             var lineas = new[] { Linea(0, "37800", 10, 10M) };
-            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("NM-7-ABCDEFGHIJKL", 20M) }, 0, 0);
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("OF-7-ABCDEFGHIJKL", 20M) }, 0, 0);
             Assert.AreEqual(2, d.Regalos.Single().Unidades);
         }
 
@@ -95,7 +95,7 @@ namespace CanalesExternosTests
         public void Oferta_FilasDeValorCero_NoCuentan()
         {
             var lineas = new[] { Linea(0, "37800", 14, 10M) };
-            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("NM-25-MNOPQRSTUVWX", 0M) };
+            var reglas = new[] { Regla("OF-25-ABCDEFGHIJKL", 10M), Regla("OF-25-MNOPQRSTUVWX", 0M) };
 
             DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
 
@@ -103,7 +103,7 @@ namespace CanalesExternosTests
             Assert.AreEqual(1, d.Regalos.Single().Filas);
 
             DecisionOfertasYClubTienda soloCero = ReglaOfertasYClubTienda.Decidir(lineas,
-                new[] { Regla("NM-25-ABCDEFGHIJKL", 0M), Regla("CLUBP_ABCDEFGHIJKL", 0M) }, 5M, 6.05M);
+                new[] { Regla("OF-25-ABCDEFGHIJKL", 0M), Regla("CLUBP_ABCDEFGHIJKL", 0M) }, 5M, 6.05M);
             Assert.IsFalse(soloCero.HayAlgo, "Solo filas a 0: como si no estuvieran");
             Assert.AreEqual(0M, soloCero.DescuentoConIva);
         }
@@ -112,7 +112,7 @@ namespace CanalesExternosTests
         public void Oferta_SinLineaQueCase_DudosoConAviso_YNoSeQuitaDelDescuento()
         {
             var lineas = new[] { Linea(0, "37800", 7, 10M) };
-            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("NM-25-ABCDEFGHIJKL", 7.5M) }, 0, 0);
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("OF-25-ABCDEFGHIJKL", 7.5M) }, 0, 0);
 
             Assert.IsFalse(d.Regalos.Any());
             Assert.AreEqual(0M, d.DescuentoSinIva, "Se queda en el descuento de la tienda, como antes");
@@ -127,7 +127,7 @@ namespace CanalesExternosTests
         {
             // Una sola unidad de 10 € y regalo de 10 €: no queda ninguna de pago (¿oferta de familia mezclada?)
             var lineas = new[] { Linea(0, "37800", 1, 10M), Linea(1, "41000", 6, 30M) };
-            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("NM-25-ABCDEFGHIJKL", 10M) }, 0, 0);
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("OF-25-ABCDEFGHIJKL", 10M) }, 0, 0);
             Assert.IsFalse(d.Regalos.Any());
             Assert.AreEqual(1, d.Avisos.Count);
         }
@@ -136,7 +136,7 @@ namespace CanalesExternosTests
         public void Oferta_VariasLineasPosibles_Dudoso()
         {
             var lineas = new[] { Linea(0, "37800", 7, 10M), Linea(1, "41000", 7, 10M) };
-            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("NM-25-ABCDEFGHIJKL", 10M) }, 0, 0);
+            DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, new[] { Regla("OF-25-ABCDEFGHIJKL", 10M) }, 0, 0);
             Assert.IsFalse(d.Regalos.Any());
             StringAssert.Contains(d.Avisos.Single(), "37800, 41000");
         }
@@ -145,7 +145,7 @@ namespace CanalesExternosTests
         public void Oferta_DosOfertasEnLaMismaLinea_Dudosas()
         {
             var lineas = new[] { Linea(0, "37800", 20, 10M) };
-            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("NM-26-ABCDEFGHIJKL", 20M) };
+            var reglas = new[] { Regla("OF-25-ABCDEFGHIJKL", 10M), Regla("OF-26-ABCDEFGHIJKL", 20M) };
             DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
             Assert.IsFalse(d.Regalos.Any());
             Assert.AreEqual(2, d.Avisos.Count);
@@ -156,7 +156,7 @@ namespace CanalesExternosTests
         public void Oferta_DosOfertasEnLineasDistintas_SeAplicanLasDos()
         {
             var lineas = new[] { Linea(0, "37800", 7, 10M), Linea(1, "41000", 4, 33M) };
-            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("NM-30-ABCDEFGHIJKL", 33M) };
+            var reglas = new[] { Regla("OF-25-ABCDEFGHIJKL", 10M), Regla("OF-30-ABCDEFGHIJKL", 33M) };
             DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 0, 0);
             Assert.AreEqual(2, d.Regalos.Count);
             Assert.AreEqual(25, d.Regalos[0].IdOferta);
@@ -297,7 +297,7 @@ namespace CanalesExternosTests
         public void ClubYOferta_ALaVez()
         {
             var lineas = new[] { Linea(0, "37800", 7, 10M) };
-            var reglas = new[] { Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("CLUBP_ABCDEFGHIJKL", 5M), Regla("OTONO10", 6M) };
+            var reglas = new[] { Regla("OF-25-ABCDEFGHIJKL", 10M), Regla("CLUBP_ABCDEFGHIJKL", 5M), Regla("OTONO10", 6M) };
 
             DecisionOfertasYClubTienda d = ReglaOfertasYClubTienda.Decidir(lineas, reglas, 5M, 6.05M);
 
@@ -330,6 +330,16 @@ namespace CanalesExternosTests
         {
             Assert.AreEqual(25, ReglaOfertasYClubTienda.IdOferta(" nm-25-abcdefghijkl "));
             Assert.IsNull(ReglaOfertasYClubTienda.IdOferta("NM--abc"));
+            // El prefijo que manda la tienda desde el 14/12/26 (código real), y los que se le parecen
+            Assert.AreEqual(9201, ReglaOfertasYClubTienda.IdOferta("OF-9201-PITXS3INVNB3"));
+            Assert.AreEqual(9201, ReglaOfertasYClubTienda.IdOferta(" of-9201-pitxs3invnb3 "));
+            Assert.IsNull(ReglaOfertasYClubTienda.IdOferta("OF--abc"));
+            Assert.IsNull(ReglaOfertasYClubTienda.IdOferta("OF-9201"));
+            Assert.IsNull(ReglaOfertasYClubTienda.IdOferta("OFX-25-ABC"));
+            Assert.IsNull(ReglaOfertasYClubTienda.IdOferta("OF25-ABC"));
+            Assert.IsNull(ReglaOfertasYClubTienda.IdOferta("MN-2610-7K3Q"));
+            Assert.IsNull(ReglaOfertasYClubTienda.IdOferta("EV-2610-7K3Q"));
+            Assert.IsNull(ReglaOfertasYClubTienda.IdOferta("XOF-25-ABC"));
             Assert.IsTrue(ReglaOfertasYClubTienda.EsCodigoClubPlatino("clubp_x"));
             Assert.IsTrue(ReglaOfertasYClubTienda.EsCodigoClubOro("ClubO_x"));
             Assert.IsFalse(ReglaOfertasYClubTienda.EsCodigoClub("CLUB_x"));
@@ -415,7 +425,7 @@ namespace CanalesExternosTests
         {
             PedidoPrestashop entrada = Pedido(0, 10M, 12.10M, Fila("37800", 7, 10M));
 
-            var (lineas, comentarios) = await Importar(entrada, Regla("NM-25-ABCDEFGHIJKL", 10M));
+            var (lineas, comentarios) = await Importar(entrada, Regla("OF-25-ABCDEFGHIJKL", 10M));
 
             Assert.AreEqual(2, lineas.Count);
             Assert.AreEqual("37800", lineas[0].Producto);
@@ -458,7 +468,7 @@ namespace CanalesExternosTests
         {
             PedidoPrestashop entrada = Pedido(5M, 12.5M, 15.13M, Fila("37800", 7, 10M));
 
-            var (lineas, _) = await Importar(entrada, Regla("NM-25-ABCDEFGHIJKL", 10M), Regla("CLUBO_ABCDEFGHIJKL", 2.5M));
+            var (lineas, _) = await Importar(entrada, Regla("OF-25-ABCDEFGHIJKL", 10M), Regla("CLUBO_ABCDEFGHIJKL", 2.5M));
 
             Assert.AreEqual(3, lineas.Count);
             Assert.AreEqual((short)6, lineas[0].Cantidad);
@@ -476,7 +486,7 @@ namespace CanalesExternosTests
             PedidoPrestashop entrada = Pedido(0, 7.5M, 9.08M, Fila("37800", 7, 10M));
             PedidoPrestashop igual = Pedido(0, 7.5M, 9.08M, Fila("37800", 7, 10M));
 
-            var (lineas, comentarios) = await Importar(entrada, Regla("NM-25-ABCDEFGHIJKL", 7.5M));
+            var (lineas, comentarios) = await Importar(entrada, Regla("OF-25-ABCDEFGHIJKL", 7.5M));
             var (lineasAntes, comentariosAntes) = await Importar(igual, Regla("OTRO", 7.5M));
 
             Assert.AreEqual(Foto(lineasAntes), Foto(lineas), "Las líneas, como antes");
@@ -513,7 +523,7 @@ namespace CanalesExternosTests
                 }
                 // Los nuevos con valor 0 junto al descuento de siempre: tampoco cambian nada
                 var (lineasCero, comentariosCero) = await Importar(caso.Pedido(), Regla("OTRO", caso.Valor),
-                    Regla("NM-25-ABCDEFGHIJKL", 0M), Regla("CLUBP_ABCDEFGHIJKL", 0M));
+                    Regla("OF-25-ABCDEFGHIJKL", 0M), Regla("CLUBP_ABCDEFGHIJKL", 0M));
                 Assert.AreEqual(Foto(lineasAntes), Foto(lineasCero));
                 Assert.AreEqual(comentariosAntes, comentariosCero);
                 // Y sin reglas leídas (la tienda no las lee o han fallado), lo mismo que con un código cualquiera
@@ -540,7 +550,7 @@ namespace CanalesExternosTests
             PedidoPrestashop entrada = Pedido(0, 11.80M, 14.28M, FilaReal("37800", 9, 6.50825M, 9.37M, 5.898427M, 7.137097M));
 
             var (lineas, comentarios) = await Importar(entrada,
-                FilaRegla("NM-25-ABCDEFGHIJKL", 7.14M, 5.90M), FilaRegla("NM-25-MNOPQRSTUVWX", 7.14M, 5.90M));
+                FilaRegla("OF-25-ABCDEFGHIJKL", 7.14M, 5.90M), FilaRegla("OF-25-MNOPQRSTUVWX", 7.14M, 5.90M));
 
             Assert.AreEqual(2, lineas.Count);
             Assert.AreEqual((short)7, lineas[0].Cantidad);
@@ -561,7 +571,7 @@ namespace CanalesExternosTests
         {
             PedidoPrestashop entrada = Pedido(0, 42.85M, 51.85M, FilaReal("41000", 3, 42.85M, 0M, 42.85M, 51.8485M));
 
-            var (lineas, _) = await Importar(entrada, FilaRegla("NM-30-ABCDEFGHIJKL", 51.85M, 42.85M));
+            var (lineas, _) = await Importar(entrada, FilaRegla("OF-30-ABCDEFGHIJKL", 51.85M, 42.85M));
 
             Assert.AreEqual((short)2, lineas[0].Cantidad);
             Assert.AreEqual((short)1, lineas[1].Cantidad);
@@ -575,7 +585,7 @@ namespace CanalesExternosTests
             PedidoPrestashop entrada = Pedido(0, 11.80M, 14.28M, FilaReal("37800", 10, 6.50825M, 9.37M, 5.898427M, 7.137097M));
 
             var (lineas, _) = await Importar(entrada,
-                FilaRegla("NM-25-ABCDEFGHIJKL", 7.14M, 5.90M), FilaRegla("NM-25-MNOPQRSTUVWX", 7.14M, 5.90M));
+                FilaRegla("OF-25-ABCDEFGHIJKL", 7.14M, 5.90M), FilaRegla("OF-25-MNOPQRSTUVWX", 7.14M, 5.90M));
 
             Assert.AreEqual((short)8, lineas[0].Cantidad);
             Assert.AreEqual((short)2, lineas[1].Cantidad);
@@ -636,7 +646,7 @@ namespace CanalesExternosTests
             // 6 de A + 1 de B (la más barata, de regalo): la regla vale B, que no deja unidades de pago
             PedidoPrestashop entrada = Pedido(0, 8M, 9.68M, Fila("37800", 6, 10M), Fila("41000", 1, 8M));
 
-            var (lineas, comentarios) = await Importar(entrada, FilaRegla("NM-40-ABCDEFGHIJKL", 9.68M, 8M));
+            var (lineas, comentarios) = await Importar(entrada, FilaRegla("OF-40-ABCDEFGHIJKL", 9.68M, 8M));
 
             Assert.IsFalse(lineas.Any(l => l.PrecioUnitario == 0 && l.oferta != null && l.Producto == "37800"), "No se inventa el regalo");
             StringAssert.Contains(comentarios, "REVISAR OFERTA N+M: ");

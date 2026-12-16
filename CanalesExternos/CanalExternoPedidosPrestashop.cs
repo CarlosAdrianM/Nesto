@@ -626,7 +626,7 @@ namespace Nesto.Modulos.CanalesExternos
                 decimal totalDescuentosConIva = Math.Round(Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_discounts_tax_incl")?.Value) / 1000000, 4);
                 decimal totalProductosSinIva = Math.Round(Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_products")?.Value) / 1000000, 4);
 
-                // NestoAPI#877 y #918: ofertas N+M (NM-{Id}-…) y portes del club (CLUBP_…/CLUBO_…). Sin esos códigos no hace nada.
+                // NestoAPI#877 y #918: ofertas N+M (OF-{Id}-…) y portes del club (CLUBP_…/CLUBO_…). Sin esos códigos no hace nada.
                 DecisionOfertasYClubTienda ofertasClub = DecidirOfertasYClub(pedidoEntrada, productosTienda.Select(p => p.Tienda));
                 AplicarOfertasYClub(pedidoSalida, productosTienda.Select(p => p.Linea).ToList(), lineaPortes, ofertasClub);
                 totalDescuentosSinIva -= ofertasClub.DescuentoSinIva;
