@@ -42,30 +42,16 @@ namespace Nesto.Modulos.Cajas.Views
             Redibujar();
         }
 
-        // Los mismos colores que las notas de la tabla (EstiloNota de TableroKpiView): el pastel de fondo para las bandas y un tono vivo de
-        // la misma familia para los puntos.
+        // Los colores de las notas, de ColoresNotaKpi (los mismos que la tabla, Carlos 16/12/26): el fondo suave para las bandas y el tono
+        // intenso para los puntos; el gris, sin nota y provisional.
         private static readonly Brush GrisLinea = Congelado("#495057");
-        private static readonly Brush GrisSinNota = Congelado("#6C757D");
+        private static readonly Brush GrisSinNota = ColoresNotaKpi.GrisIntenso;
         private static readonly Brush GrisMediana = Congelado("#8A8F94");
         private static readonly Brush GrisRejilla = Congelado("#E0E0E0");
 
-        private static Brush ColorPunto(string? clave) => clave switch
-        {
-            ReglasTableroKpi.NOTA_POOR => Congelado("#DC3545"),
-            ReglasTableroKpi.NOTA_FAIR => Congelado("#E0A800"),
-            ReglasTableroKpi.NOTA_GOOD => Congelado("#198754"),
-            ReglasTableroKpi.NOTA_FANTASTIC => Congelado("#0D6EFD"),
-            _ => GrisSinNota
-        };
+        private static Brush ColorPunto(string? clave) => ColoresNotaKpi.Intenso(clave);
 
-        private static Brush ColorBanda(string clave) => clave switch
-        {
-            ReglasTableroKpi.NOTA_POOR => Congelado("#F8D7DA"),
-            ReglasTableroKpi.NOTA_FAIR => Congelado("#FFF3CD"),
-            ReglasTableroKpi.NOTA_GOOD => Congelado("#D1E7DD"),
-            ReglasTableroKpi.NOTA_FANTASTIC => Congelado("#CFE2FF"),
-            _ => Brushes.Transparent
-        };
+        private static Brush ColorBanda(string clave) => ColoresNotaKpi.Fondo(clave);
 
         private static Brush Congelado(string color)
         {

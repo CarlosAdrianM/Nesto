@@ -12,26 +12,27 @@
     <!-- Calidad: tablero de KPI (NestoAPI#914), solo lectura. De momento solo para quien tiene Calidad.VerTableroKpi = 1 (Carlos 30/11/26). -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolAVisibilidad"/>
-        <!-- La nota, con un color discreto; lo provisional o en curso, en gris y cursiva (nunca como nota definitiva) -->
+        <!-- La nota en su color (Carlos 16/12/26: Mal rojo, Regular naranja, Bien azul, Excelente verde), de ColoresNotaKpi como el gráfico;
+             lo provisional o en curso, en gris y cursiva (nunca como nota definitiva) -->
         <Style x:Key="EstiloNota" TargetType="TextBlock">
             <Setter Property="Padding" Value="6,1"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ColorNota}" Value="POOR">
-                    <Setter Property="Background" Value="#F8D7DA"/>
-                    <Setter Property="Foreground" Value="#842029"/>
+                    <Setter Property="Background" Value="{x:Static vistas:ColoresNotaKpi.MalFondo}"/>
+                    <Setter Property="Foreground" Value="{x:Static vistas:ColoresNotaKpi.MalTexto}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ColorNota}" Value="FAIR">
-                    <Setter Property="Background" Value="#FFF3CD"/>
-                    <Setter Property="Foreground" Value="#664D03"/>
+                    <Setter Property="Background" Value="{x:Static vistas:ColoresNotaKpi.RegularFondo}"/>
+                    <Setter Property="Foreground" Value="{x:Static vistas:ColoresNotaKpi.RegularTexto}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ColorNota}" Value="GOOD">
-                    <Setter Property="Background" Value="#D1E7DD"/>
-                    <Setter Property="Foreground" Value="#0F5132"/>
+                    <Setter Property="Background" Value="{x:Static vistas:ColoresNotaKpi.BienFondo}"/>
+                    <Setter Property="Foreground" Value="{x:Static vistas:ColoresNotaKpi.BienTexto}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ColorNota}" Value="FANTASTIC">
-                    <Setter Property="Background" Value="#CFE2FF"/>
-                    <Setter Property="Foreground" Value="#084298"/>
+                    <Setter Property="Background" Value="{x:Static vistas:ColoresNotaKpi.ExcelenteFondo}"/>
+                    <Setter Property="Foreground" Value="{x:Static vistas:ColoresNotaKpi.ExcelenteTexto}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ColorNota}" Value="Provisional">
                     <Setter Property="Foreground" Value="Gray"/>
@@ -39,6 +40,11 @@
                     <Setter Property="FontWeight" Value="Normal"/>
                 </DataTrigger>
             </Style.Triggers>
+        </Style>
+        <!-- El valor, en el color de su nota (el mismo que la columna Nota), a la derecha y sin negrita -->
+        <Style x:Key="EstiloValorNota" TargetType="TextBlock" BasedOn="{StaticResource EstiloNota}">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="FontWeight" Value="Normal"/>
         </Style>
     </UserControl.Resources>
 
@@ -87,13 +93,8 @@
                                           ToolTip="Elija una fila para ver su evolución">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Dueño" Binding="{Binding DuenoParaMostrar}" MinWidth="140"/>
-                                        <DataGridTextColumn Header="Valor" Binding="{Binding Valor}" MinWidth="90">
-                                            <DataGridTextColumn.ElementStyle>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="HorizontalAlignment" Value="Right"/>
-                                                </Style>
-                                            </DataGridTextColumn.ElementStyle>
-                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Header="Valor" Binding="{Binding Valor}" MinWidth="90"
+                                                            ElementStyle="{StaticResource EstiloValorNota}"/>
                                         <DataGridTemplateColumn Header="Nota" MinWidth="150">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
@@ -157,7 +158,7 @@
                                   PreviewMouseWheel="TablaKpi_PreviewMouseWheel">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Semana" Binding="{Binding TextoSemana}"/>
-                                <DataGridTextColumn Header="Valor" Binding="{Binding Valor}"/>
+                                <DataGridTextColumn Header="Valor" Binding="{Binding Valor}" ElementStyle="{StaticResource EstiloValorNota}"/>
                                 <DataGridTextColumn Header="Mediana del resto" Binding="{Binding TextoMedianaResto}"/>
                                 <DataGridTemplateColumn Header="Nota">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -183,7 +184,7 @@
                                       PreviewMouseWheel="TablaKpi_PreviewMouseWheel">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Semana" Binding="{Binding TextoSemana}"/>
-                                    <DataGridTextColumn Header="Valor" Binding="{Binding Valor}"/>
+                                    <DataGridTextColumn Header="Valor" Binding="{Binding Valor}" ElementStyle="{StaticResource EstiloValorNota}"/>
                                     <DataGridTextColumn Header="Mediana del resto" Binding="{Binding TextoMedianaResto}"/>
                                     <DataGridTemplateColumn Header="Nota">
                                         <DataGridTemplateColumn.CellTemplate>
