@@ -40,6 +40,23 @@ namespace Nesto.Modulos.OfertasCombinadas.Models
         /// </summary>
         public bool AcumulaPrecioEspecial { get; set; }
 
+        /// <summary>
+        /// «Para quién» (NestoAPI, ofertas solo para profesionales, 16/12/26): 1 solo profesionales, 2 profesionales y
+        /// público, null sin elegir (vale para todos, como siempre). En el POST/PUT: null = no tocar, 0 = quitarlo.
+        /// Si es null no se manda (<see cref="ShouldSerializeDestinatarios"/>).
+        /// </summary>
+        public byte? Destinatarios { get; set; }
+
+        /// <summary>
+        /// «En la web»: la tienda online la aplica en el carrito. La API nueva lo manda SIEMPRE (true/false) en el GET:
+        /// null al leer = una API anterior que no conoce el campo (ver PublicoOferta.Disponible en el ViewModel).
+        /// En el POST/PUT: null = no tocar, y entonces no se manda.
+        /// </summary>
+        public bool? EnLaWeb { get; set; }
+
+        public bool ShouldSerializeDestinatarios() => Destinatarios.HasValue;
+        public bool ShouldSerializeEnLaWeb() => EnLaWeb.HasValue;
+
         public string FiltroProducto { get; set; }
 
         /// <summary>Nulas = sin límite por ese lado. Inclusivas: hasta el 30/09 vale todo el día 30.</summary>
