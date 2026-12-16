@@ -5680,7 +5680,10 @@ Public Class PlantillaVentaViewModel
                 Await PreguntarCampanaSoloEnStockAsync(pedido) ' NestoAPI#889 (en el reintento, la misma respuesta)
                 Dim crearEx As Exception = Nothing
                 Try
-                    respuestaCrear = Await FechaEntregaLejanaException.GuardarPreguntando(pedido, Function() servicio.CrearPedido(pedido), AddressOf PreguntarFechaEntregaLejana) ' NestoAPI#712
+                    ' NestoAPI#712 y, 15/12/26, el resto al contado de un pedido «Por entregas» con plazos partidos
+                    respuestaCrear = Await FechaEntregaLejanaException.GuardarPreguntando(pedido,
+                        Function() RestoAlContadoException.GuardarPreguntando(pedido, Function() servicio.CrearPedido(pedido), AddressOf PreguntarFechaEntregaLejana),
+                        AddressOf PreguntarFechaEntregaLejana)
                     numPedido = respuestaCrear?.Numero
                 Catch ex As ValidationException
                     crearEx = ex
@@ -5711,7 +5714,8 @@ Public Class PlantillaVentaViewModel
                     If confirmar Then
                         pedido.CreadoSinPasarValidacion = True
                         ' Reintento (si vuelve a fallar, la excepción se propagará y será capturada por el Catch exterior)
-                        respuestaCrear = Await servicio.CrearPedido(pedido)
+                        ' 15/12/26: si ya aceptó el resto al contado en el primer intento, no se vuelve a preguntar
+                        respuestaCrear = Await RestoAlContadoException.GuardarPreguntando(pedido, Function() servicio.CrearPedido(pedido), AddressOf PreguntarFechaEntregaLejana)
                         numPedido = respuestaCrear?.Numero
                     Else
                         ' El usuario no quiere forzar el pedido: relanzamos la excepción original para que la maneje el Catch exterior
@@ -5888,6 +5892,9 @@ Public Class PlantillaVentaViewModel
         Catch ex As ProductosRepetidosException
             ' 11/12/26: productos repetidos que la API no deja confirmar: su mensaje tal cual, sin borrador automático.
             dialogService.ShowError(ex.Message)
+        Catch ex As RestoAlContadoException
+            ' 15/12/26: resto al contado que la API no deja aceptar: su mensaje tal cual, sin borrador automático.
+            dialogService.ShowError(ex.Message)
         Catch ex As ModoServicioNoPermitidoException
             ' NestoAPI#518: el stock cambió y el modo ya no vale; se enseña el mensaje y se preselecciona el que sí.
             dialogService.ShowError(ex.Message)
@@ -5905,6 +5912,7 @@ Public Class PlantillaVentaViewModel
             GuardarBorradorAutomatico(ex.Message)
         Finally
             estaOcupado = False
+            RestoAlContadoException.OlvidarAceptacion(pedido) ' 15/12/26: la aceptación valía solo para este guardado
         End Try
 
         If rechazoConPicking IsNot Nothing Then

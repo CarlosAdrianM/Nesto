@@ -394,6 +394,9 @@ Public Class PlantillaVentaService
                     ElseIf errorCode = FechaEntregaLejanaException.CODIGO_ERROR Then
                         ' NestoAPI#712: alguna línea va a más de 60 días; el ViewModel pregunta y reintenta confirmando.
                         Throw FechaEntregaLejanaException.DesdeRespuesta(detallesError, contenido)
+                    ElseIf errorCode = RestoAlContadoException.CODIGO_ERROR Then
+                        ' 15/12/26: «Por entregas» con plazos partidos; el ViewModel pregunta si el resto va al contado y repite aceptando.
+                        Throw RestoAlContadoException.DesdeRespuesta(detallesError, contenido)
                     Else
                         Throw New Exception(contenido)
                     End If
@@ -404,6 +407,8 @@ Public Class PlantillaVentaService
                 Throw
             Catch ex As FechaEntregaLejanaException
                 Throw ' NestoAPI#712
+            Catch ex As RestoAlContadoException
+                Throw ' 15/12/26: resto al contado
             Catch ex As Exception
                 Throw New Exception(ex.Message)
             End Try

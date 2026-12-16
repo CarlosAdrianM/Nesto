@@ -147,6 +147,21 @@ Public Class PedidoVentaDTO
     ''' </summary>
     <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
     Public Property ConfirmarRepetidos As Boolean?
+    ''' <summary>
+    ''' Carlos 15/12/26 (NestoAPI ReglaRestoAlContado): True = la API avisa con 409 RESTO_AL_CONTADO_SIN_ACEPTAR si el pedido queda «Por
+    ''' entregas» con plazos partidos que la ficha solo admite desde un importe (PUT y POST). Lo pone
+    ''' <see cref="RestoAlContadoException.GuardarPreguntando"/> solo durante la llamada; solo viaja si tiene valor; no cuenta como
+    ''' cambio sin guardar (no está en Equals).
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property AvisaRestoAlContado As Boolean?
+    ''' <summary>
+    ''' Carlos 15/12/26: True = el usuario acepta que el resto que no llegue al mínimo de la ficha se facture al contado. Lo pone
+    ''' <see cref="RestoAlContadoException.GuardarPreguntando"/> y vale solo para ese guardado (<see cref="RestoAlContadoException.OlvidarAceptacion"/>);
+    ''' solo viaja si tiene valor; no cuenta como cambio sin guardar.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property AceptaRestoAlContado As Boolean?
     ''' <summary>NestoAPI#538: el último PUT ha borrado el pedido (PedidoBorrado = true en la respuesta). Lo pone el servicio; no viaja.</summary>
     <Newtonsoft.Json.JsonIgnore>
     Public Property PedidoBorradoEnServidor As Boolean

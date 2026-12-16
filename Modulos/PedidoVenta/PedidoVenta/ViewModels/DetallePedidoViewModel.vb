@@ -2803,6 +2803,7 @@ Public Class DetallePedidoViewModel
         Dim modoDeseado As Byte = pedido.ModoServicio
         PrepararServirPendienteParaGuardar() ' NestoAPI#688
         pedido.Model.ConfirmarFechaEntregaLejana = False ' NestoAPI#712: cada guardado vuelve a preguntar si hace falta
+        RestoAlContadoException.OlvidarAceptacion(pedido.Model) ' 15/12/26: la aceptación vale solo para este guardado
         Dim rechazoPedidoCambiado As PedidoCambiadoException = Nothing ' Nesto#642
         Dim falloTrasCrear As Exception = Nothing ' novedad 1453
         Dim pedidoBorradoAlGuardar As Boolean = False ' NestoAPI#538
@@ -2813,7 +2814,7 @@ Public Class DetallePedidoViewModel
 
             Await PreguntarCampanasAntesDeGuardarAsync(EstaCreandoPedido) ' Feria online 11/26 (contado) y NestoAPI#889 (solo en stock)
             If EstaCreandoPedido Then
-                Dim numeroPedidoCreado As Integer = Await FechaEntregaLejanaException.GuardarPreguntando(pedido.Model, Function() servicio.CrearPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana)
+                Dim numeroPedidoCreado As Integer = Await CrearPedidoPreguntandoAsync() ' NestoAPI#712 y resto al contado (15/12/26)
                 pedido.numero = numeroPedidoCreado
                 Try ' novedad 1453: el pedido YA está creado; lo que falle a partir de aquí es de la pantalla
                     AvisoPedidoModel.MostrarCursosVendidosAMano(AvisoPedidoModel.DelAlta(pedido.Model), Sub(tituloAviso, textoAviso) dialogService.ShowNotification(tituloAviso, textoAviso)) ' NestoAPI#889
@@ -2881,6 +2882,7 @@ Public Class DetallePedidoViewModel
             Return False ' Error al guardar, cancelar operación
         Finally
             estaBloqueado = False
+            RestoAlContadoException.OlvidarAceptacion(pedido.Model) ' 15/12/26: no viaja en el guardado siguiente
             TerminarGuardadoPedido() ' Nesto#642
         End Try
 
@@ -3367,6 +3369,7 @@ Public Class DetallePedidoViewModel
         Dim versionAntesDeGuardar As String = pedido.Model.Version
         Dim recogeEnTiendaTocado As Boolean = pedido.Model.RecogeEnTiendaTocado ' Nesto#503: tras guardar se vuelve a leer
         pedido.Model.ConfirmarFechaEntregaLejana = False ' NestoAPI#712: cada guardado vuelve a preguntar si hace falta
+        RestoAlContadoException.OlvidarAceptacion(pedido.Model) ' 15/12/26: la aceptación vale solo para este guardado
         Dim quitoDescuentoSoloEnStock As Boolean = False ' NestoAPI#889
         Dim adoptadoTrasGuardar As Boolean = False
         Dim falloTrasCrear As Exception = Nothing ' novedad 1453
@@ -3380,7 +3383,7 @@ Public Class DetallePedidoViewModel
 
             If esPedidoNuevo Then
                 Try
-                    Dim numeroPedidoCreado As Integer = Await FechaEntregaLejanaException.GuardarPreguntando(pedido.Model, Function() servicio.CrearPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana)
+                    Dim numeroPedidoCreado As Integer = Await CrearPedidoPreguntandoAsync() ' NestoAPI#712 y resto al contado (15/12/26)
                     pedido.numero = numeroPedidoCreado
                 Catch ex As ValidationException
                     crearModificarEx = ex
@@ -3400,7 +3403,8 @@ Public Class DetallePedidoViewModel
 
                     If confirmar Then
                         pedido.Model.CreadoSinPasarValidacion = True
-                        Dim numeroPedidoCreado As Integer = Await servicio.CrearPedido(pedido.Model)
+                        ' 15/12/26: si ya aceptó el resto al contado en el primer intento, no se vuelve a preguntar
+                        Dim numeroPedidoCreado As Integer = Await RestoAlContadoException.GuardarPreguntando(pedido.Model, Function() servicio.CrearPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana)
                         pedido.numero = numeroPedidoCreado
                     Else
                         Throw crearModificarEx
@@ -3466,9 +3470,11 @@ Public Class DetallePedidoViewModel
                         pedido.Model.CreadoSinPasarValidacion = True
                         avisosModificacion = Await InscripcionesEventoAnularException.GuardarPreguntando(pedido.Model,
                             Function() PedidoSinLineasException.GuardarPreguntando(pedido.Model,
-                                Function() ProductosRepetidosException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana),
+                                Function() RestoAlContadoException.GuardarPreguntando(pedido.Model,
+                                    Function() ProductosRepetidosException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana),
+                                    AddressOf PreguntarFechaEntregaLejana),
                                 AddressOf PreguntarFechaEntregaLejana),
-                            AddressOf PreguntarFechaEntregaLejana) ' Nesto#567, NestoAPI#538 y productos repetidos (11/12/26)
+                            AddressOf PreguntarFechaEntregaLejana) ' Nesto#567, NestoAPI#538, productos repetidos (11/12/26) y resto al contado (15/12/26)
                     Else
                         Throw crearModificarEx
                     End If
@@ -3524,6 +3530,9 @@ Public Class DetallePedidoViewModel
         Catch ex As ProductosRepetidosException
             ' 11/12/26: productos repetidos que la API no deja confirmar: su mensaje tal cual; no se ha guardado nada.
             dialogService.ShowError(ex.Message)
+        Catch ex As RestoAlContadoException
+            ' 15/12/26: resto al contado que la API no deja aceptar: su mensaje tal cual; no se ha guardado nada.
+            dialogService.ShowError(ex.Message)
         Catch ex As PedidoAjenoException
             ' Permisos de los pedidos (02/12/26): 403 PEDIDO_AJENO (solo con el control encendido; en sombra no llega). Su mensaje de
             ' usted tal cual; no se ha guardado nada y el pedido se queda en pantalla con lo tecleado.
@@ -3540,6 +3549,7 @@ Public Class DetallePedidoViewModel
             CrearAlbaranVentaCommand.NotifyCanExecuteChanged()
             CrearFacturaVentaCommand.NotifyCanExecuteChanged()
             CrearAlbaranYFacturaVentaCommand.NotifyCanExecuteChanged()
+            RestoAlContadoException.OlvidarAceptacion(pedido.Model) ' 15/12/26: no viaja en el guardado siguiente
             TerminarGuardadoPedido() ' Nesto#642: el «pedidoCambiado» que llegó mientras, ya con la versión nueva
         End Try
 
@@ -3676,6 +3686,16 @@ Public Class DetallePedidoViewModel
     ''' <summary>NestoAPI#712: «La fecha de entrega de las líneas es el miércoles 27/10/2027 (dentro de 365 días). ¿Es correcta?»</summary>
     Private Function PreguntarFechaEntregaLejana(titulo As String, mensaje As String) As Task(Of Boolean)
         Return dialogService.ShowConfirmationAsync(titulo, mensaje)
+    End Function
+
+    ''' <summary>
+    ''' El POST del pedido nuevo con sus preguntas: fecha de entrega lejana (NestoAPI#712) y, 15/12/26, el resto al contado de un pedido
+    ''' «Por entregas» con plazos partidos (se manda AvisaRestoAlContado; con «Sí» se repite aceptando, con «No» no se crea nada).
+    ''' </summary>
+    Private Function CrearPedidoPreguntandoAsync() As Task(Of Integer)
+        Return FechaEntregaLejanaException.GuardarPreguntando(pedido.Model,
+            Function() RestoAlContadoException.GuardarPreguntando(pedido.Model, Function() servicio.CrearPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana),
+            AddressOf PreguntarFechaEntregaLejana)
     End Function
 
     ''' <summary>Caso 931007: el pedido está en preparación: pedido nuevo con lo añadido, pedírselo a Almacén o cancelar.</summary>

@@ -288,6 +288,13 @@ Public Class FacturarRutasPopupViewModel
             ' Mostrar resultado
             MostrarResumen(response)
 
+            ' 15/12/26: los avisos de cada factura (resto al contado, NIF de la AEAT…) le tienen que llegar al que factura, como en
+            ' Agencias y en el detalle del pedido. Antes aquí no se enseñaban.
+            Dim avisosFacturas As String = TextoAvisosFacturas(response)
+            If avisosFacturas IsNot Nothing Then
+                dialogService.ShowNotification(TITULO_AVISOS_FACTURAS, avisosFacturas)
+            End If
+
             ' Verificar si hay documentos para imprimir (Nesto#580: también las notas de entrega y de recogida)
             Dim totalDocumentosParaImprimir = response.TotalDocumentosParaImprimir
             If totalDocumentosParaImprimir > 0 Then
@@ -318,6 +325,22 @@ Public Class FacturarRutasPopupViewModel
         Finally
             EstaProcesando = False
         End Try
+    End Function
+
+    Public Const TITULO_AVISOS_FACTURAS As String = "Avisos de la facturación"
+
+    ''' <summary>15/12/26: los avisos de las facturas creadas, uno por renglón con su factura y su pedido; Nothing si no hay ninguno.</summary>
+    Friend Shared Function TextoAvisosFacturas(response As FacturarRutasResponseDTO) As String
+        Dim lineas As New List(Of String)
+        For Each factura In If(response?.Facturas, New List(Of FacturaCreadaDTO))
+            If factura Is Nothing Then
+                Continue For
+            End If
+            For Each aviso In If(factura.Avisos, New List(Of String)).Where(Function(a) Not String.IsNullOrWhiteSpace(a))
+                lineas.Add($"Factura {factura.NumeroFactura?.Trim()} (pedido {factura.NumeroPedido}): {aviso.Trim()}")
+            Next
+        Next
+        Return If(lineas.Any(), String.Join(Environment.NewLine & Environment.NewLine, lineas), Nothing)
     End Function
 
     Private Sub MostrarResumen(response As FacturarRutasResponseDTO)

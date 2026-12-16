@@ -265,6 +265,8 @@ Public Class PedidoVentaService
                 Throw ' NestoAPI#538: el ViewModel pregunta si lo borra y reintenta (o enseña el mensaje de la API tal cual)
             Catch ex As ProductosRepetidosException
                 Throw ' 11/12/26: el ViewModel pregunta si los añade igualmente y reintenta
+            Catch ex As RestoAlContadoException
+                Throw ' 15/12/26: el ViewModel pregunta si acepta el resto al contado y reintenta
             Catch ex As FechaEntregaAgenciaRechazadaException
                 Throw ' Nesto#629: el mensaje de la API ya dice que no se ha guardado el pedido
             Catch ex As PedidoYaEnAgenciaException
@@ -646,6 +648,9 @@ Public Class PedidoVentaService
         ElseIf errorCode = ProductosRepetidosException.CODIGO_ERROR Then
             ' 11/12/26 (NestoAPI ReglaProductosRepetidos): se añade otra vez un producto que el pedido ya tenía; se pregunta y se repite confirmando.
             Return ProductosRepetidosException.DesdeRespuesta(detallesError, contenido)
+        ElseIf errorCode = RestoAlContadoException.CODIGO_ERROR Then
+            ' 15/12/26 (NestoAPI ReglaRestoAlContado): «Por entregas» con plazos partidos; se pregunta si el resto va al contado y se repite aceptando.
+            Return RestoAlContadoException.DesdeRespuesta(detallesError, contenido)
         ElseIf errorCode = FechaEntregaAgenciaRechazadaException.CODIGO_RECHAZA OrElse errorCode = FechaEntregaAgenciaRechazadaException.CODIGO_NO_RESPONDE Then
             ' Nesto#629 (NestoAPI#722): la agencia rechaza la fecha nueva o no contesta; el pedido no se ha guardado.
             Return FechaEntregaAgenciaRechazadaException.DesdeRespuesta(detallesError, contenido)
@@ -1633,6 +1638,8 @@ Public Class PedidoVentaService
                         Throw ModoServicioNoPermitidoException.DesdeRespuesta(detallesError, contenido) ' Nesto#484
                     ElseIf errorCode = FechaEntregaLejanaException.CODIGO_ERROR Then
                         Throw FechaEntregaLejanaException.DesdeRespuesta(detallesError, contenido) ' NestoAPI#712
+                    ElseIf errorCode = RestoAlContadoException.CODIGO_ERROR Then
+                        Throw RestoAlContadoException.DesdeRespuesta(detallesError, contenido) ' 15/12/26: resto al contado
                     Else
                         Throw New Exception(contenido)
                     End If
@@ -1644,6 +1651,8 @@ Public Class PedidoVentaService
                 Throw
             Catch ex As FechaEntregaLejanaException
                 Throw ' NestoAPI#712
+            Catch ex As RestoAlContadoException
+                Throw ' 15/12/26: el ViewModel pregunta si acepta el resto al contado y reintenta
             Catch ex As Exception
                 Throw New Exception("Error al crear el pedido: " + ex.Message)
             End Try
