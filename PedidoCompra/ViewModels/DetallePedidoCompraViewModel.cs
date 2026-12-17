@@ -534,9 +534,19 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         }
 
         public ICommand InsertarLineaCommand { get; private set; }
-        private void OnInsertarLinea()
+        private void OnInsertarLinea() => InsertarLinea();
+
+        /// <summary>
+        /// Inserta una línea encima de la seleccionada. Nesto#664: sin ninguna seleccionada (pedido vacío, por ejemplo) la posición era −1 y
+        /// la inserción fallaba; ahora va al final.
+        /// </summary>
+        internal void InsertarLinea()
         {
-            int posicion = Pedido.Lineas.IndexOf(LineaSeleccionada);
+            if (Pedido?.Model == null || Pedido.Lineas == null)
+            {
+                return;
+            }
+            int posicion = LineaSeleccionada != null ? Pedido.Lineas.IndexOf(LineaSeleccionada) : -1;
             LineaPedidoCompraDTO nuevaLineaDTO = new()
             {
                 Id = -1,
@@ -549,8 +559,25 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 Pedido = Pedido
             };
-            ((List<LineaPedidoCompraDTO>)Pedido.Model.Lineas).Insert(posicion, nuevaLineaDTO);
-            Pedido.Lineas.Insert(posicion, nuevaLinea);
+            var lineasModelo = Pedido.Model.Lineas as List<LineaPedidoCompraDTO>;
+            int posicionModelo = lineasModelo != null && LineaSeleccionada?.Model != null ? lineasModelo.IndexOf(LineaSeleccionada.Model) : -1;
+            if (posicionModelo >= 0)
+            {
+                lineasModelo.Insert(posicionModelo, nuevaLineaDTO);
+            }
+            else
+            {
+                Pedido.Model.Lineas.Add(nuevaLineaDTO);
+            }
+            if (posicion >= 0)
+            {
+                Pedido.Lineas.Insert(posicion, nuevaLinea);
+            }
+            else
+            {
+                Pedido.Lineas.Add(nuevaLinea);
+            }
+            LineaSeleccionada = nuevaLinea;
         }
 
         public RelayCommand<string> PedidoAmpliarCommand { get; private set; }

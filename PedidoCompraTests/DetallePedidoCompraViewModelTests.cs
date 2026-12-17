@@ -7,6 +7,7 @@ using Nesto.Modulos.PedidoCompra.Models;
 using Nesto.Modulos.PedidoCompra.ViewModels;
 using CommunityToolkit.Mvvm.Messaging;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Data;
 using System.Threading.Tasks;
 
@@ -50,6 +51,54 @@ namespace PedidoCompraTests
         private static LineaPedidoCompraDTO LineaProducto(string producto, int cantidad = 1, decimal precio = 10M)
         {
             return new LineaPedidoCompraDTO { TipoLinea = Constantes.LineasPedido.TiposLinea.PRODUCTO, Producto = producto, Cantidad = cantidad, PrecioUnitario = precio };
+        }
+
+        // Nesto#664: insertar una línea sin ninguna seleccionada daba error (posición −1)
+        [TestMethod]
+        public void InsertarLinea_PedidoVacioSinSeleccion_LaAnadeAlFinal()
+        {
+            var vm = CrearVm();
+            vm.Pedido = new PedidoCompraWrapper(new PedidoCompraDTO { Empresa = "1", Proveedor = "123" }, _servicio);
+            vm.LineaSeleccionada = null;
+
+            vm.InsertarLinea();
+
+            Assert.AreEqual(1, vm.Pedido.Lineas.Count);
+            Assert.AreEqual(1, vm.Pedido.Model.Lineas.Count);
+            Assert.AreSame(vm.Pedido.Lineas[0], vm.LineaSeleccionada, "La nueva queda seleccionada");
+        }
+
+        [TestMethod]
+        public void InsertarLinea_ConLineasSinSeleccion_LaAnadeAlFinal()
+        {
+            var dto = new PedidoCompraDTO { Empresa = "1", Proveedor = "123" };
+            dto.Lineas.Add(new LineaPedidoCompraDTO { Id = 1, TipoLinea = Constantes.LineasPedido.TiposLinea.PRODUCTO, Producto = "AAA", Cantidad = 1 });
+            var vm = CrearVm();
+            vm.Pedido = new PedidoCompraWrapper(dto, _servicio);
+            vm.LineaSeleccionada = null;
+
+            vm.InsertarLinea();
+
+            Assert.AreEqual(2, vm.Pedido.Lineas.Count);
+            Assert.AreEqual("AAA", vm.Pedido.Lineas[0].Producto);
+            Assert.AreEqual(-1, vm.Pedido.Model.Lineas.Last().Id);
+        }
+
+        [TestMethod]
+        public void InsertarLinea_ConSeleccion_LaPoneEncima()
+        {
+            var dto = new PedidoCompraDTO { Empresa = "1", Proveedor = "123" };
+            dto.Lineas.Add(new LineaPedidoCompraDTO { Id = 1, TipoLinea = Constantes.LineasPedido.TiposLinea.PRODUCTO, Producto = "AAA", Cantidad = 1 });
+            dto.Lineas.Add(new LineaPedidoCompraDTO { Id = 2, TipoLinea = Constantes.LineasPedido.TiposLinea.PRODUCTO, Producto = "BBB", Cantidad = 1 });
+            var vm = CrearVm();
+            vm.Pedido = new PedidoCompraWrapper(dto, _servicio);
+            vm.LineaSeleccionada = vm.Pedido.Lineas[1];
+
+            vm.InsertarLinea();
+
+            Assert.AreEqual(3, vm.Pedido.Lineas.Count);
+            Assert.AreEqual(-1, vm.Pedido.Lineas[1].Model.Id);
+            Assert.AreEqual(-1, ((List<LineaPedidoCompraDTO>)vm.Pedido.Model.Lineas)[1].Id);
         }
 
         [TestMethod]
