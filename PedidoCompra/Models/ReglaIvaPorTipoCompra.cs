@@ -12,7 +12,19 @@ namespace Nesto.Modulos.PedidoCompra.Models
     {
         private static decimal Redondear(decimal importe) => Math.Round(importe, 2, MidpointRounding.AwayFromZero);
 
-        public static decimal Total(IEnumerable<LineaPedidoCompraDTO> lineas)
+        /// <summary>
+        /// Lo que se debe al proveedor: bases e IVA por tipo MENOS el IRPF, como LinPedidoCmp.Total, prdCrearFacturaCmp y la API (17/12/26).
+        /// </summary>
+        public static decimal Total(IEnumerable<LineaPedidoCompraDTO> lineas) => TotalAntesIrpf(lineas) - Irpf(lineas);
+
+        /// <summary>El IRPF retenido: round(sum(base × % IRPF) agrupado por porcentaje, 2), como prdCrearFacturaCmp.</summary>
+        public static decimal Irpf(IEnumerable<LineaPedidoCompraDTO> lineas)
+            => Redondear((lineas ?? Enumerable.Empty<LineaPedidoCompraDTO>())
+                .Where(l => l != null && l.PorcentajeIrpf != 0)
+                .GroupBy(l => l.PorcentajeIrpf)
+                .Sum(g => g.Sum(l => l.BaseImponible) * g.Key));
+
+        public static decimal TotalAntesIrpf(IEnumerable<LineaPedidoCompraDTO> lineas)
             => (lineas ?? Enumerable.Empty<LineaPedidoCompraDTO>())
                 .Where(l => l != null)
                 .GroupBy(l => new { l.PorcentajeIva, l.PorcentajeRecargoEquivalencia })

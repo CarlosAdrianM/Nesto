@@ -79,6 +79,21 @@ namespace PedidoCompraTests
         };
 
         [TestMethod]
+        public void Resumen_ConIrpf_DiceElIrpfYLoQueSePaga()
+        {
+            var r = new ResultadoFacturaCompra
+            {
+                NumeroFactura = "F-1", Proveedor = "1", Fecha = new DateTime(2026, 12, 17),
+                Previsualizacion = new PrevisualizacionFacturaCompra { BaseImponible = 2625M, TotalAntesIrpf = 2625M, ImporteIrpf = 393.75M, Total = 2231.25M }
+            };
+
+            string resumen = TextosFacturaCompra.Resumen(r);
+
+            StringAssert.Contains(resumen, "IRPF -393,75");
+            StringAssert.Contains(resumen, "a pagar 2.231,25");
+        }
+
+        [TestMethod]
         public void CrearFactura_PedidoSinGuardar_NoSePuede()
         {
             Assert.IsFalse(VmConPedido(id: 0).CrearFacturaCommand.CanExecute(null));

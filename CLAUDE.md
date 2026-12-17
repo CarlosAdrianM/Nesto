@@ -737,6 +737,11 @@ WPF control for customer selection with:
   recargo redondeados POR TIPO (`ReglaIvaPorTipoCompra`, la misma regla que la API). Con un solo tipo, igual que antes.
 - «Insertar línea» sin ninguna línea seleccionada (pedido vacío) fallaba con la posición −1: ahora la añade al final y la deja
   seleccionada (`DetallePedidoCompraViewModel.InsertarLinea`). Tests en `PedidoCompraDTOTests` y `DetallePedidoCompraViewModelTests`.
+- **IRPF (17/12/26)**: `LinPedidoCmp.Total` ya resta el IRPF y el pedido también. `LineaPedidoCompraDTO.PorcentajeIrpf` (lo manda la API,
+  aditivo) y su `Total` lo resta; `ReglaIvaPorTipoCompra.Total` = bases + IVA por tipo − `Irpf` (round(sum(base × %), 2), como
+  `prdCrearFacturaCmp`). Junto al total del detalle, «IRPF −393,75 €; a pagar 2.231,25 €» si lo lleva (`PedidoCompraWrapper.TextoIrpf`), y
+  el resumen de «Crear factura» dice el total antes del IRPF, el IRPF y lo que se paga (`TotalAntesIrpf`/`ImporteIrpf` de la previsión).
+  Antes el total del pedido NO restaba el IRPF.
 
 ### Abono con las condiciones de la última venta (sugerencia 1660, Paloma; OK de Carlos 11/12/26)
 - Detalle del pedido, pestaña «Líneas»: una línea NUEVA (id 0) de producto en negativo sin albarán copia el precio y el descuento de la última

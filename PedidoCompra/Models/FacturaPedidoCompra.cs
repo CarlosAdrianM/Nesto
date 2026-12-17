@@ -58,7 +58,11 @@ namespace Nesto.Modulos.PedidoCompra.Models
         public DateTime Fecha { get; set; }
         public List<ImportePorTipoIvaCompra> ImportesPorTipoIva { get; set; } = new List<ImportePorTipoIvaCompra>();
         public decimal BaseImponible { get; set; }
+        /// <summary>Lo que se debe al proveedor (después del IRPF).</summary>
         public decimal Total { get; set; }
+        /// <summary>Aditivos de la API (17/12/26): bases más IVA antes del IRPF y el IRPF retenido.</summary>
+        public decimal TotalAntesIrpf { get; set; }
+        public decimal ImporteIrpf { get; set; }
         public List<VencimientoFacturaCompra> Vencimientos { get; set; } = new List<VencimientoFacturaCompra>();
         public List<AvisoFacturaCompra> Avisos { get; set; } = new List<AvisoFacturaCompra>();
         /// <summary>Si las compras de esa fecha están cerradas: la primera que se puede usar.</summary>
@@ -170,6 +174,9 @@ namespace Nesto.Modulos.PedidoCompra.Models
         private static string Porcentaje(decimal tanto) => (tanto * 100).ToString("0.##", es) + " %";
 
         /// <summary>El resumen del ensayo: bases e IVA por tipo, total, vencimientos y avisos.</summary>
+        /// <summary>«IRPF −393,75 €; a pagar 2.231,25 €».</summary>
+        public static string TextoIrpf(decimal importeIrpf, decimal aPagar) => $"IRPF {Euros(-importeIrpf)}; a pagar {Euros(aPagar)}";
+
         public static string Resumen(ResultadoFacturaCompra r)
         {
             if (r == null)
@@ -189,7 +196,15 @@ namespace Nesto.Modulos.PedidoCompra.Models
                 }
                 _ = sb.AppendLine(linea);
             }
-            _ = sb.AppendLine($"Base imponible: {Euros(p.BaseImponible)}   Total: {Euros(p.Total)}");
+            if (p.ImporteIrpf != 0)
+            {
+                _ = sb.AppendLine($"Base imponible: {Euros(p.BaseImponible)}   Total: {Euros(p.TotalAntesIrpf)}");
+                _ = sb.AppendLine(TextoIrpf(p.ImporteIrpf, p.Total));
+            }
+            else
+            {
+                _ = sb.AppendLine($"Base imponible: {Euros(p.BaseImponible)}   Total: {Euros(p.Total)}");
+            }
             List<VencimientoFacturaCompra> vencimientos = p.Vencimientos ?? new List<VencimientoFacturaCompra>();
             if (vencimientos.Any())
             {

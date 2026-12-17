@@ -192,6 +192,9 @@
                     ToolTip="Crea y contabiliza la factura del proveedor de las líneas con albarán. Antes enseña las bases, el IVA, el total y los vencimientos.">Crear factura</Button>
         </UniformGrid>        
         <Grid Grid.Row="3" Grid.Column="0">
+            <Grid.Resources>
+                <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+            </Grid.Resources>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
@@ -215,6 +218,9 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
+            <!-- 17/12/26: el total ya resta el IRPF (como LinPedidoCmp.Total); se dice cuánto se retiene y lo que se paga. -->
+            <TextBlock Grid.Column="2" HorizontalAlignment="Right" Margin="12,3,3,3" VerticalAlignment="Center" Foreground="DarkSlateGray"
+                       Text="{Binding Pedido.TextoIrpf, Mode=OneWay}" Visibility="{Binding Pedido.TieneIrpf, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             <TextBlock Grid.Column="3" Margin="3">Total</TextBlock>
             <TextBox Grid.Column="4" Text="{Binding Pedido.Total, StringFormat=c, Mode=OneWay}" IsReadOnly="True" Margin="3"></TextBox>
         </Grid>

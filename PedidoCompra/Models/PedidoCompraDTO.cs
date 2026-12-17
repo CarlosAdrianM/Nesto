@@ -41,6 +41,10 @@ namespace Nesto.Modulos.PedidoCompra.Models
         /// </summary>
         public override decimal Total => ReglaIvaPorTipoCompra.Total(Lineas);
 
+        /// <summary>El IRPF retenido del pedido (17/12/26): el Total ya lo resta, como LinPedidoCmp.Total.</summary>
+        public decimal ImporteIrpf => ReglaIvaPorTipoCompra.Irpf(Lineas);
+        public decimal TotalAntesIrpf => ReglaIvaPorTipoCompra.TotalAntesIrpf(Lineas);
+
         public override ICollection<LineaPedidoCompraDTO> Lineas { get; set; }
         public new IEnumerable<ParametrosIvaBase> ParametrosIva { get; set; }
     }

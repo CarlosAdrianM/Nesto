@@ -125,6 +125,14 @@ namespace Nesto.Modulos.PedidoCompra.Models
         public int? CantidadRegalo { get; set; }
 
         /// <summary>
+        /// LinPedidoCmp.[% IRPF] (0,15 = 15 %), lo manda la API (aditivo, 17/12/26). El total de la línea lo resta, como en la BD
+        /// (base 2.625 con 15 % → 2.231,25).
+        /// </summary>
+        public decimal PorcentajeIrpf { get; set; }
+        public decimal ImporteIrpf => BaseImponible * PorcentajeIrpf;
+        public override decimal Total => base.Total - ImporteIrpf;
+
+        /// <summary>
         /// Nesto#403: oferta puntual pactada con el proveedor SOLO para este pedido (no está en
         /// OfertasProveedores). Mientras está activa, el recálculo automático por cambio de
         /// cantidad no pisa las cantidades manuales. Al crear el pedido, el servidor genera las

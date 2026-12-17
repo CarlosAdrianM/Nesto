@@ -78,6 +78,9 @@ namespace Nesto.Modulos.PedidoCompra.Models
             if (e.PropertyName == nameof(Total))
             {
                 OnPropertyChanged(nameof(Total));
+                OnPropertyChanged(nameof(ImporteIrpf));
+                OnPropertyChanged(nameof(TieneIrpf));
+                OnPropertyChanged(nameof(TextoIrpf));
             }
         }
 
@@ -95,6 +98,10 @@ namespace Nesto.Modulos.PedidoCompra.Models
 
         public decimal BaseImponible => Model != null ? Model.BaseImponible : 0;
         public decimal Total => Model != null ? Model.Total : 0;
+        /// <summary>17/12/26: «IRPF −393,75 €; a pagar 2.231,25 €» junto al total, solo si el pedido lleva IRPF.</summary>
+        public decimal ImporteIrpf => Model != null ? Model.ImporteIrpf : 0;
+        public bool TieneIrpf => ImporteIrpf != 0;
+        public string TextoIrpf => TieneIrpf ? TextosFacturaCompra.TextoIrpf(ImporteIrpf, Total) : string.Empty;
         /// <summary>NestoAPI#510: pronto pago del plazo (tanto por uno). Lo fija el servidor al leer y al crear.</summary>
         public decimal DescuentoPP => Model != null ? Model.DescuentoPP : 0;
         public bool TieneDescuentoPP => DescuentoPP > 0;
