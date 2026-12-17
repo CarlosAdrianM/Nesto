@@ -998,6 +998,9 @@
                         <Button Content="Actualizar lista" MinWidth="110" Margin="3" Command="{Binding cmdCargarRetrasados}"/>
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="3">
+                        <!-- Sugerencia 1713 (Aida): los envíos que se ven, con las columnas de la rejilla, su orden y los filtros de arriba -->
+                        <Button Content="Excel" MinWidth="80" Margin="3" Command="{Binding ExportarRetrasadosExcelCommand}"
+                                ToolTip="Guarda en Excel los envíos de esta lista, con las mismas columnas y en el mismo orden en que se ven"/>
                         <Button Content="Abrir seguimiento" MinWidth="120" Margin="3" Command="{Binding AbrirEnlaceSeguimientoCommand}"
                                 ToolTip="Abre el enlace de seguimiento del envío seleccionado (o haga doble clic en la fila)"/>
                         <Button Content="Copiar nº de envío" MinWidth="120" Margin="3" Command="{Binding CopiarNumeroEnvioCommand}"

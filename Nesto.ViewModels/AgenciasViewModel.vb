@@ -156,6 +156,7 @@ Public Class AgenciasViewModel
         AbonarIncidentadoCommand = New RelayCommand(AddressOf OnAbonarIncidentado, AddressOf CanDecidirIncidentado)
         CambiarDecisionIncidentadoCommand = New RelayCommand(AddressOf OnCambiarDecisionIncidentado, AddressOf CanCambiarDecisionIncidentado)
         cmdCargarRetrasados = New RelayCommand(AddressOf CargarRetrasados)
+        ExportarRetrasadosExcelCommand = New RelayCommand(AddressOf OnExportarRetrasadosExcel, AddressOf CanExportarRetrasadosExcel) ' Sugerencia 1713
         cmdPegarCodigoBarras = New RelayCommand(AddressOf OnPegarCodigoBarras, AddressOf CanPegarCodigoBarras)
         CopiarNumeroPedidoCommand = New RelayCommand(AddressOf OnCopiarNumeroPedido, AddressOf CanCopiarNumeroPedido)
         VerFotosBultosAriadnaCommand = New RelayCommand(AddressOf OnVerFotosBultosAriadna, AddressOf CanVerFotosBultosAriadna)
@@ -1866,7 +1867,7 @@ Public Class AgenciasViewModel
 
     ''' <summary>«Incidentados 2026-12-15.xlsx».</summary>
     Public Shared Function NombreExcelIncidentados(dia As Date) As String
-        Return $"Incidentados {dia.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture)}.xlsx"
+        Return NombreExcel("Incidentados", dia)
     End Function
 
     ''' <summary>Las columnas de la rejilla, en su orden. «Al llegar» solo cuando la rejilla la enseña (la API da lo apuntado).</summary>
@@ -1922,14 +1923,7 @@ Public Class AgenciasViewModel
     ''' el usuario al pinchar en una cabecera y el filtro, si lo hubiera. Friend para los tests.
     ''' </summary>
     Friend Function IncidentadosComoSeVen() As List(Of EnviosAgencia)
-        If listaIncidentados Is Nothing Then
-            Return New List(Of EnviosAgencia)
-        End If
-        Dim vista As ICollectionView = System.Windows.Data.CollectionViewSource.GetDefaultView(listaIncidentados)
-        If vista Is Nothing Then
-            Return listaIncidentados.ToList()
-        End If
-        Return vista.Cast(Of Object)().OfType(Of EnviosAgencia)().ToList()
+        Return FilasComoSeVen(listaIncidentados)
     End Function
 
     ''' <summary>
@@ -1937,27 +1931,58 @@ Public Class AgenciasViewModel
     ''' que guardar, se cancela o falla (se dice). Friend para los tests.
     ''' </summary>
     Friend Function ExportarIncidentadosExcel(dia As Date) As String
-        Dim envios As List(Of EnviosAgencia) = IncidentadosComoSeVen()
-        If envios.Count = 0 Then
+        Dim conAlLlegar As Boolean = HayDecisionesIncidentados
+        Return ExportarEnviosExcel(IncidentadosComoSeVen(), "Incidentados", "los incidentados", dia,
+                                   ColumnasExcelIncidentados(conAlLlegar), Function(envio) FilaExcelIncidentado(envio, conAlLlegar))
+    End Function
+
+    ''' <summary>
+    ''' Núcleo común de los botones «Excel» de las pestañas (Incidentados, sugerencia 1694; Retrasados, sugerencia 1713): las filas de
+    ''' una lista tal como se ven en su rejilla. La vista por defecto de la colección es la que usa la rejilla, con el orden que haya
+    ''' puesto el usuario al pinchar en una cabecera y el filtro, si lo hubiera.
+    ''' </summary>
+    Friend Shared Function FilasComoSeVen(Of T)(lista As IEnumerable(Of T)) As List(Of T)
+        If lista Is Nothing Then
+            Return New List(Of T)
+        End If
+        Dim vista As ICollectionView = System.Windows.Data.CollectionViewSource.GetDefaultView(lista)
+        If vista Is Nothing Then
+            Return lista.ToList()
+        End If
+        Return vista.Cast(Of Object)().OfType(Of T)().ToList()
+    End Function
+
+    ''' <summary>
+    ''' Núcleo común: pregunta dónde guardar «{prefijo} aaaa-MM-dd.xlsx» (en Descargas), lo guarda con LibroExcelSencillo y dice cuántos
+    ''' envíos y dónde. Devuelve la ruta, o Nothing si no hay nada que guardar, se cancela o falla (se dice). <paramref name="queSeGuarda"/>
+    ''' va en el título del diálogo y en el error («los incidentados», «los retrasados»).
+    ''' </summary>
+    Private Function ExportarEnviosExcel(Of T)(envios As List(Of T), prefijo As String, queSeGuarda As String, dia As Date,
+                                               columnas As List(Of ColumnaExcel), fila As Func(Of T, Object())) As String
+        If envios Is Nothing OrElse envios.Count = 0 Then
             Return Nothing
         End If
-        Dim conAlLlegar As Boolean = HayDecisionesIncidentados
         Try
             Dim carpeta As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")
-            Dim ruta As String = GuardadorExcel.ElegirDondeGuardar("Guardar los incidentados en Excel", NombreExcelIncidentados(dia), carpeta, FILTRO_EXCEL, ".xlsx")
+            Dim ruta As String = GuardadorExcel.ElegirDondeGuardar($"Guardar {queSeGuarda} en Excel", NombreExcel(prefijo, dia), carpeta, FILTRO_EXCEL, ".xlsx")
             If String.IsNullOrWhiteSpace(ruta) Then
                 Return Nothing
             End If
-            Dim filas = envios.Select(Function(envio) CType(FilaExcelIncidentado(envio, conAlLlegar), IReadOnlyList(Of Object))).ToList()
-            Dim contenido As Byte() = LibroExcelSencillo.Generar("Incidentados", ColumnasExcelIncidentados(conAlLlegar), filas)
+            Dim filas = envios.Select(Function(envio) CType(fila(envio), IReadOnlyList(Of Object))).ToList()
+            Dim contenido As Byte() = LibroExcelSencillo.Generar(prefijo, columnas, filas)
             GuardadorExcel.Guardar(ruta, contenido)
             Dim cuantos As String = If(envios.Count = 1, "1 envío guardado", $"{envios.Count} envíos guardados")
             _dialogService.ShowNotification("Excel", $"{cuantos} en {ruta}.")
             Return ruta
         Catch ex As Exception
-            _dialogService.ShowError("No se ha podido guardar el Excel de los incidentados: " & ex.Message)
+            _dialogService.ShowError($"No se ha podido guardar el Excel de {queSeGuarda}: " & ex.Message)
             Return Nothing
         End Try
+    End Function
+
+    ''' <summary>«{prefijo} 2026-12-15.xlsx».</summary>
+    Public Shared Function NombreExcel(prefijo As String, dia As Date) As String
+        Return $"{prefijo} {dia.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture)}.xlsx"
     End Function
 #End Region
 
@@ -1971,9 +1996,80 @@ Public Class AgenciasViewModel
             Return _listaRetrasados
         End Get
         Set(value As ObservableCollection(Of EnvioRetrasadoModel))
+            If _listaRetrasados IsNot Nothing Then
+                RemoveHandler _listaRetrasados.CollectionChanged, AddressOf AlCambiarRetrasados
+            End If
             Dim unused = SetProperty(_listaRetrasados, value)
+            If _listaRetrasados IsNot Nothing Then
+                AddHandler _listaRetrasados.CollectionChanged, AddressOf AlCambiarRetrasados
+            End If
+            ExportarRetrasadosExcelCommand?.NotifyCanExecuteChanged() ' Sugerencia 1713
         End Set
     End Property
+
+    Private Sub AlCambiarRetrasados(sender As Object, e As Specialized.NotifyCollectionChangedEventArgs)
+        ExportarRetrasadosExcelCommand?.NotifyCanExecuteChanged()
+    End Sub
+
+    ' Sugerencia 1713 (Aida, 17/12/26): el botón «Excel» de la pestaña Retrasados, como el de Incidentados (1694) y con su mismo núcleo.
+    ' Guarda lo que se ve: la lista ya viene filtrada por días, vendedor y «Solo la agencia seleccionada», y se respeta el orden de la rejilla.
+    Public Property ExportarRetrasadosExcelCommand As RelayCommand
+
+    Private Function CanExportarRetrasadosExcel() As Boolean
+        Return listaRetrasados IsNot Nothing AndAlso listaRetrasados.Any()
+    End Function
+
+    Private Sub OnExportarRetrasadosExcel()
+        Dim unused = ExportarRetrasadosExcel(Date.Today)
+    End Sub
+
+    ''' <summary>Las columnas de la rejilla de Retrasados, en su orden. Días y Pedido como número, Salida como fecha y el resto como texto
+    ''' (nº de cliente, teléfonos y el nº de envío, que tiene hasta 22 cifras con ceros delante, sin que Excel los redondee).</summary>
+    Public Shared Function ColumnasExcelRetrasados() As List(Of ColumnaExcel)
+        Return New List(Of ColumnaExcel) From {
+            New ColumnaExcel("Días", TipoColumnaExcel.Numero),
+            New ColumnaExcel("Último evento"),
+            New ColumnaExcel("Agencia"),
+            New ColumnaExcel("Salida", TipoColumnaExcel.Fecha),
+            New ColumnaExcel("Pedido", TipoColumnaExcel.Numero),
+            New ColumnaExcel("Nº Cliente"),
+            New ColumnaExcel("Nombre"),
+            New ColumnaExcel("Población"),
+            New ColumnaExcel("Teléfono"),
+            New ColumnaExcel("Móvil"),
+            New ColumnaExcel("Correo"),
+            New ColumnaExcel("Vendedor"),
+            New ColumnaExcel("Nº Envío")
+        }
+    End Function
+
+    ''' <summary>Una fila del Excel con lo mismo que pinta la rejilla (la salida sin hora; los textos sin los espacios de relleno).</summary>
+    Public Shared Function FilaExcelRetrasado(envio As EnvioRetrasadoModel) As Object()
+        Return New Object() {
+            envio.DiasTranscurridos,
+            envio.DetalleEstado?.Trim(),
+            envio.NombreAgencia?.Trim(),
+            If(envio.Fecha.HasValue, CObj(envio.Fecha.Value.Date), Nothing),
+            If(envio.Pedido.HasValue, CObj(envio.Pedido.Value), Nothing),
+            envio.Cliente?.Trim(),
+            envio.Nombre?.Trim(),
+            envio.Poblacion?.Trim(),
+            envio.Telefono?.Trim(),
+            envio.Movil?.Trim(),
+            envio.Email?.Trim(),
+            envio.Vendedor?.Trim(),
+            envio.CodigoBarras?.Trim()
+        }
+    End Function
+
+    ''' <summary>
+    ''' Pregunta dónde guardar «Retrasados aaaa-MM-dd.xlsx» (en Descargas) y lo guarda. Devuelve la ruta, o Nothing si no hay nada
+    ''' que guardar, se cancela o falla (se dice). Friend para los tests.
+    ''' </summary>
+    Friend Function ExportarRetrasadosExcel(dia As Date) As String
+        Return ExportarEnviosExcel(FilasComoSeVen(listaRetrasados), "Retrasados", "los retrasados", dia,
+                                   ColumnasExcelRetrasados(), AddressOf FilaExcelRetrasado)
+    End Function
 
     ''' <summary>Umbral por defecto 4: con 3 entran los que salieron el viernes (3 días naturales,
     ''' 1 hábil), que no son un retraso. Calibrado con producción el 07/09/26.</summary>
