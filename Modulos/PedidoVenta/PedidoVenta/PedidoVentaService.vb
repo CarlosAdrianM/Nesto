@@ -1256,10 +1256,10 @@ Public Class PedidoVentaService
         End Using
     End Function
 
-    Public Async Function PagarTodoYServirLoQueFalta(empresa As String, pedido As Integer, entrega As String, ensayo As Boolean) As Task(Of ResultadoPagarTodoYServirLoQueFaltaDTO) Implements IPedidoVentaService.PagarTodoYServirLoQueFalta
+    Public Async Function PagarTodoYServirLoQueFalta(empresa As String, pedido As Integer, entrega As String, ensayo As Boolean,
+                                                     noSeLlevaHoy As IEnumerable(Of LineaNoSeLlevaHoyDTO)) As Task(Of ResultadoPagarTodoYServirLoQueFaltaDTO) Implements IPedidoVentaService.PagarTodoYServirLoQueFalta
         Using client As HttpClient = _clienteApiFactory.Crear()
-            Dim cuerpoPeticion = New With {.Entrega = entrega, .Ensayo = ensayo}
-            Dim content As HttpContent = New StringContent(JsonConvert.SerializeObject(cuerpoPeticion), Encoding.UTF8, "application/json")
+            Dim content As HttpContent = New StringContent(CuerpoPagarTodo(entrega, ensayo, noSeLlevaHoy), Encoding.UTF8, "application/json")
             Dim response As HttpResponseMessage = Await client.PostAsync($"PedidosVenta/{empresa?.Trim()}/{pedido}/PagarTodoYServirLoQueFalta", content)
             Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
             If Not response.IsSuccessStatusCode Then
@@ -1267,6 +1267,15 @@ Public Class PedidoVentaService
             End If
             Return JsonConvert.DeserializeObject(Of ResultadoPagarTodoYServirLoQueFaltaDTO)(cuerpo)
         End Using
+    End Function
+
+    ''' <summary>Novedad 1711: el cuerpo de «Pagar todo». Sin líneas que no se lleva hoy, el de antes ({Entrega, Ensayo}).</summary>
+    Friend Shared Function CuerpoPagarTodo(entrega As String, ensayo As Boolean, noSeLlevaHoy As IEnumerable(Of LineaNoSeLlevaHoyDTO)) As String
+        Dim lista As List(Of LineaNoSeLlevaHoyDTO) = If(noSeLlevaHoy, Enumerable.Empty(Of LineaNoSeLlevaHoyDTO)()).Where(Function(l) l IsNot Nothing).ToList()
+        If Not lista.Any() Then
+            Return JsonConvert.SerializeObject(New With {.Entrega = entrega, .Ensayo = ensayo})
+        End If
+        Return JsonConvert.SerializeObject(New With {.Entrega = entrega, .Ensayo = ensayo, .NoSeLlevaHoy = lista})
     End Function
 
     Public Function CrearFacturaVenta(empresa As String, numeroPedido As Integer) As Task(Of CrearFacturaResponseDTO) Implements IPedidoVentaService.CrearFacturaVenta

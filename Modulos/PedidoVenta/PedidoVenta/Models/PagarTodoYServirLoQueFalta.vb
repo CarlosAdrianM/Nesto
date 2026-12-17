@@ -28,7 +28,20 @@ Public Class LineaPagarTodoYServirLoQueFaltaDTO
     Public Property Disponible As Integer
     Public Property SeLleva As Integer
     Public Property Queda As Integer
+    ''' <summary>Novedad 1711: de lo que queda, lo que no se lleva hoy aunque hay stock en la tienda.</summary>
+    Public Property NoSeLleva As Integer
+    ''' <summary>Novedad 1711: de lo que queda, lo que falta por stock.</summary>
+    Public Property Falta As Integer
     Public Property RecogerAntes As Integer
+End Class
+
+''' <summary>
+''' Novedad 1711 (Carlos 17/12/26): una línea que la clienta no se lleva hoy aunque haya stock en la tienda (en la petición de «Pagar todo»).
+''' Sin unidades, la línea entera.
+''' </summary>
+Public Class LineaNoSeLlevaHoyDTO
+    Public Property NumeroOrden As Integer
+    Public Property Unidades As Integer?
 End Class
 
 ''' <summary>Novedad 1564: las dos formas de servir lo que falta (los valores que entiende la API).</summary>

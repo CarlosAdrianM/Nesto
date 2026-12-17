@@ -25,10 +25,10 @@ Public Class DetallePedidoViewModelPagarTodoTests
         servicio = A.Fake(Of IPedidoVentaService)
         dialogService = A.Fake(Of IServicioDialogos)
         A.CallTo(Function() dialogService.ShowConfirmationAnswer(A(Of String).Ignored, A(Of String).Ignored)).Returns(True)
-        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, A(Of String).Ignored, True)).
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, A(Of String).Ignored, True, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).
             Returns(Task.FromResult(New ResultadoPagarTodoYServirLoQueFaltaDTO With {
                 .Ensayo = True, .Mensaje = "Se facturará y se cobrará todo el pedido 900001… ¿Continuar?", .UnidadesQuedan = 29}))
-        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, A(Of String).Ignored, False)).
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, A(Of String).Ignored, False, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).
             Returns(Task.FromResult(New ResultadoPagarTodoYServirLoQueFaltaDTO With {.Mensaje = "Hecho: quedan 29."}))
     End Sub
 
@@ -124,10 +124,10 @@ Public Class DetallePedidoViewModelPagarTodoTests
 
         Await vm.PagarTodoYServirLoQueFaltaAsync()
 
-        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "RecogeEnTienda", True)).MustHaveHappenedOnceExactly().
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "RecogeEnTienda", True, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).MustHaveHappenedOnceExactly().
             Then(A.CallTo(Function() dialogService.ShowConfirmationAnswer("Pagar todo y servir lo que falta",
                 "Se facturará y se cobrará todo el pedido 900001… ¿Continuar?")).MustHaveHappened()).
-            Then(A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "RecogeEnTienda", False)).MustHaveHappened()).
+            Then(A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "RecogeEnTienda", False, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).MustHaveHappened()).
             Then(A.CallTo(Function() servicio.cargarPedido("1", NUMERO_PEDIDO)).MustHaveHappened())
         A.CallTo(Sub() dialogService.ShowNotification("Pagar todo y servir lo que falta", "Hecho: quedan 29.")).MustHaveHappenedOnceExactly()
     End Function
@@ -141,13 +141,13 @@ Public Class DetallePedidoViewModelPagarTodoTests
 
         Await vm.PagarTodoYServirLoQueFaltaAsync()
 
-        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "Ruta", True)).MustHaveHappenedOnceExactly()
-        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta(A(Of String).Ignored, A(Of Integer).Ignored, A(Of String).Ignored, False)).MustNotHaveHappened()
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "Ruta", True, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta(A(Of String).Ignored, A(Of Integer).Ignored, A(Of String).Ignored, False, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).MustNotHaveHappened()
     End Function
 
     <TestMethod()>
     Public Async Function Pagar_LaApiDiceQueHayStockParaTodo_LoEnsenaYNoPregunta() As Task
-        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "Ruta", True)).
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "Ruta", True, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).
             ThrowsAsync(New Exception("Hay stock en la tienda para todo el pedido. Si hay que enviarlo por ruta, hágalo como un pedido del almacén de Algete."))
         Dim vm = CrearVm()
         vm.pedido = Pedido()
@@ -157,12 +157,12 @@ Public Class DetallePedidoViewModelPagarTodoTests
 
         A.CallTo(Sub() dialogService.ShowError(A(Of String).That.Contains("Hay stock en la tienda para todo el pedido."))).MustHaveHappenedOnceExactly()
         A.CallTo(Function() dialogService.ShowConfirmationAnswer(A(Of String).Ignored, A(Of String).Ignored)).MustNotHaveHappened()
-        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta(A(Of String).Ignored, A(Of Integer).Ignored, A(Of String).Ignored, False)).MustNotHaveHappened()
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta(A(Of String).Ignored, A(Of Integer).Ignored, A(Of String).Ignored, False, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).MustNotHaveHappened()
     End Function
 
     <TestMethod()>
     Public Async Function Pagar_FallaAlEscribir_LoDiceYNoRecarga() As Task
-        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "RecogeEnTienda", False)).
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta("1", NUMERO_PEDIDO, "RecogeEnTienda", False, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).
             ThrowsAsync(New Exception("La línea 1 del pedido 900001 ha cambiado mientras tanto."))
         Dim vm = CrearVm()
         vm.pedido = Pedido()
@@ -181,7 +181,7 @@ Public Class DetallePedidoViewModelPagarTodoTests
 
         Await vm.PagarTodoYServirLoQueFaltaAsync()
 
-        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta(A(Of String).Ignored, A(Of Integer).Ignored, A(Of String).Ignored, A(Of Boolean).Ignored)).MustNotHaveHappened()
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta(A(Of String).Ignored, A(Of Integer).Ignored, A(Of String).Ignored, A(Of Boolean).Ignored, A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).MustNotHaveHappened()
     End Function
 
     <TestMethod()>
@@ -191,6 +191,100 @@ Public Class DetallePedidoViewModelPagarTodoTests
 
         Assert.AreEqual("Mensaje" & vbCrLf & vbCrLf & "Avisos:" & vbCrLf & "  · No se sabe cuándo es la próxima reposición.", texto)
         Assert.AreEqual("Solo", DetallePedidoViewModel.TextoConfirmacionPagarTodo(New ResultadoPagarTodoYServirLoQueFaltaDTO With {.Mensaje = "Solo"}))
+    End Sub
+#End Region
+
+#Region "No se lo lleva hoy (novedad 1711)"
+    Private Shared Function LineaN(id As Integer, producto As String, cantidad As Integer, Optional almacen As String = "REI") As LineaPedidoVentaDTO
+        Return New LineaPedidoVentaDTO With {.id = id, .Producto = producto, .texto = "Texto " & producto, .tipoLinea = 1, .Cantidad = cantidad,
+            .estado = 1, .picking = 0, .almacen = almacen}
+    End Function
+
+    <TestMethod()>
+    Public Sub Lista_LasLineasVivasSinMarcar_YAlRecargarSeDesmarcan()
+        Dim vm = CrearVm()
+        Dim texto = LineaN(3, "TXT", 1)
+        texto.tipoLinea = 0
+        vm.pedido = Pedido(lineas:={LineaN(1, "33253", 2), LineaN(2, "43951", 1), texto})
+
+        Assert.AreEqual(2, vm.LineasNoSeLlevaHoy.Count)
+        Assert.IsTrue(vm.LineasNoSeLlevaHoy.All(Function(l) Not l.NoSeLlevaHoy), "Sin marcar por defecto")
+        Assert.AreEqual(2, vm.LineasNoSeLlevaHoy(0).Unidades, "Por defecto, la línea entera")
+
+        vm.LineasNoSeLlevaHoy(0).NoSeLlevaHoy = True
+        vm.pedido = Pedido(lineas:={LineaN(1, "33253", 2), LineaN(2, "43951", 1)})
+
+        Assert.IsTrue(vm.LineasNoSeLlevaHoy.All(Function(l) Not l.NoSeLlevaHoy), "Recargado: desmarcado")
+    End Sub
+
+    <TestMethod()>
+    Public Sub Lista_SinPermisoOAlgete_Vacia()
+        Dim vm = CrearVm(puedeFacturar:=False)
+        vm.pedido = Pedido(lineas:={LineaN(1, "33253", 2)})
+        Assert.AreEqual(0, vm.LineasNoSeLlevaHoy.Count)
+
+        vm.EsGrupoQuePuedeFacturar = True
+        Assert.AreEqual(1, vm.LineasNoSeLlevaHoy.Count, "El permiso llega después: aparecen")
+
+        vm.pedido = Pedido(lineas:={LineaN(1, "33253", 2, "ALG")})
+        Assert.AreEqual(0, vm.LineasNoSeLlevaHoy.Count)
+    End Sub
+
+    <TestMethod()>
+    Public Sub Unidades_SiempreEntreUnaYLaCantidad()
+        Dim l = New LineaNoSeLlevaHoyViewModel(1, "33253", "Texto", 3)
+        l.Unidades = 0
+        Assert.AreEqual(1, l.Unidades)
+        l.Unidades = 9
+        Assert.AreEqual(3, l.Unidades)
+        l.Unidades = 2
+        Assert.AreEqual(2, l.Unidades)
+    End Sub
+
+    <TestMethod()>
+    Public Async Function Pagar_LaMismaListaEnElEnsayoYEnElDeVerdad() As Task
+        Dim enviadas As New List(Of List(Of LineaNoSeLlevaHoyDTO))
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta(A(Of String).Ignored, A(Of Integer).Ignored, A(Of String).Ignored, A(Of Boolean).Ignored,
+            A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).
+            Invokes(Sub(e As String, p As Integer, en As String, ens As Boolean, l As IEnumerable(Of LineaNoSeLlevaHoyDTO)) enviadas.Add(l.ToList())).
+            Returns(Task.FromResult(New ResultadoPagarTodoYServirLoQueFaltaDTO With {.Mensaje = "¿Continuar?"}))
+        Dim vm = CrearVm()
+        vm.pedido = Pedido(lineas:={LineaN(1, "33253", 2), LineaN(2, "43951", 1)})
+        vm.EntregaRecogeEnTienda = True
+        vm.LineasNoSeLlevaHoy(0).NoSeLlevaHoy = True
+        vm.LineasNoSeLlevaHoy(0).Unidades = 1
+
+        Await vm.PagarTodoYServirLoQueFaltaAsync()
+
+        Assert.AreEqual(2, enviadas.Count, "Ensayo y de verdad")
+        For Each lista In enviadas
+            Assert.AreEqual(1, lista.Single().NumeroOrden)
+            Assert.AreEqual(1, lista.Single().Unidades)
+        Next
+    End Function
+
+    <TestMethod()>
+    Public Async Function Pagar_SinMarcarNada_ListaVacia() As Task
+        Dim enviadas As New List(Of List(Of LineaNoSeLlevaHoyDTO))
+        A.CallTo(Function() servicio.PagarTodoYServirLoQueFalta(A(Of String).Ignored, A(Of Integer).Ignored, A(Of String).Ignored, A(Of Boolean).Ignored,
+            A(Of IEnumerable(Of LineaNoSeLlevaHoyDTO)).Ignored)).
+            Invokes(Sub(e As String, p As Integer, en As String, ens As Boolean, l As IEnumerable(Of LineaNoSeLlevaHoyDTO)) enviadas.Add(l.ToList())).
+            Returns(Task.FromResult(New ResultadoPagarTodoYServirLoQueFaltaDTO With {.Mensaje = "¿Continuar?"}))
+        Dim vm = CrearVm()
+        vm.pedido = Pedido(lineas:={LineaN(1, "33253", 2)})
+        vm.EntregaPorRuta = True
+
+        Await vm.PagarTodoYServirLoQueFaltaAsync()
+
+        Assert.IsTrue(enviadas.All(Function(l) l.Count = 0))
+    End Function
+
+    <TestMethod()>
+    Public Sub Cuerpo_SinLineas_ElDeAntes_ConLineas_LasLleva()
+        Assert.AreEqual("{""Entrega"":""Ruta"",""Ensayo"":true}", PedidoVentaService.CuerpoPagarTodo("Ruta", True, Nothing))
+        Assert.AreEqual("{""Entrega"":""Ruta"",""Ensayo"":true}", PedidoVentaService.CuerpoPagarTodo("Ruta", True, New List(Of LineaNoSeLlevaHoyDTO)))
+        Assert.AreEqual("{""Entrega"":""RecogeEnTienda"",""Ensayo"":false,""NoSeLlevaHoy"":[{""NumeroOrden"":3,""Unidades"":2}]}",
+            PedidoVentaService.CuerpoPagarTodo("RecogeEnTienda", False, {New LineaNoSeLlevaHoyDTO With {.NumeroOrden = 3, .Unidades = 2}}))
     End Sub
 #End Region
 

@@ -78,8 +78,10 @@ Public Interface IPedidoVentaService
     ''' <summary>
     ''' Novedad 1564: POST api/PedidosVenta/{empresa}/{pedido}/PagarTodoYServirLoQueFalta {Entrega, Ensayo}. Con ensayo solo calcula
     ''' qué se lleva hoy la clienta y qué queda; sin él lo escribe. Si la API no puede, lanza con su motivo.
+    ''' Novedad 1711: <paramref name="noSeLlevaHoy"/>, las líneas que no se lleva hoy aunque haya stock (vacía o Nothing: no se manda).
     ''' </summary>
-    Function PagarTodoYServirLoQueFalta(empresa As String, pedido As Integer, entrega As String, ensayo As Boolean) As Task(Of ResultadoPagarTodoYServirLoQueFaltaDTO)
+    Function PagarTodoYServirLoQueFalta(empresa As String, pedido As Integer, entrega As String, ensayo As Boolean,
+                                        noSeLlevaHoy As IEnumerable(Of LineaNoSeLlevaHoyDTO)) As Task(Of ResultadoPagarTodoYServirLoQueFaltaDTO)
     ''' <summary>Nesto#552: las líneas pendientes de entregar de todos los almacenes (filtros opcionales).</summary>
     Function LeerPendientesEntregar(empresa As String, almacen As String, producto As String, vendedor As String) As Task(Of List(Of LineaPendienteEntregar))
     ''' <summary>Sugerencia 1627: las mismas líneas agrupadas por la API, una fila por pedido.</summary>

@@ -1402,6 +1402,7 @@
                      sirve cuando haya. La API calcula lo que se lleva y lo que queda («A recoger» sigue de solo lectura). -->
                 <Border Background="White" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3" Padding="6,3" Margin="0,0,0,2"
                         Visibility="{Binding PuedePagarTodoYServirLoQueFalta, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="Lo que falta en la tienda:" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <RadioButton GroupName="EntregaLoQueFalta" IsChecked="{Binding EntregaRecogeEnTienda}" Content="Lo recoge en la tienda"
@@ -1412,6 +1413,23 @@
                                      ToolTip="Sale de Algete por la ruta de su ficha en cuanto haya stock de todo."/>
                         <Button Content="Pagar todo y servir lo que falta" Padding="6,1" Command="{Binding PagarTodoYServirLoQueFaltaCommand}"
                                 ToolTip="Se factura y se cobra todo el pedido; hoy se entrega lo que hay en la tienda. Antes de hacerlo le dirá qué se lleva y qué queda."/>
+                    </StackPanel>
+                    <!-- Novedad 1711: lo que la clienta no se lleva hoy aunque haya stock (sin marcar por defecto; al recargar, desmarcado) -->
+                    <ItemsControl ItemsSource="{Binding LineasNoSeLlevaHoy}" Margin="0,3,0,0" Background="White">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,1">
+                                    <CheckBox IsChecked="{Binding NoSeLlevaHoy}" Content="No se lo lleva hoy" VerticalAlignment="Center" Margin="0,0,8,0"
+                                              ToolTip="Hay stock en la tienda pero la clienta no se lo lleva: con «Lo recoge en la tienda» se queda allí para cuando venga; con «Se le envía por ruta» sale de Algete con lo demás, todo junto."/>
+                                    <TextBox Width="40" Text="{Binding Unidades, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding NoSeLlevaHoy}"
+                                             VerticalAlignment="Center" HorizontalContentAlignment="Right" ToolTip="Unidades que no se lleva hoy"/>
+                                    <TextBlock Text="{Binding TextoCantidad}" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                                    <TextBlock Text="{Binding Producto}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding Texto}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     </StackPanel>
                 </Border>
                 <!-- Nesto#485: barra de facturación común a todas las pestañas (antes solo en Cabecera), para
