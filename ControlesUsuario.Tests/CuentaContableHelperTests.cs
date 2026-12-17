@@ -11,6 +11,13 @@ namespace ControlesUsuario.Tests
     [TestClass]
     public class CuentaContableHelperTests
     {
+        // Prepagos (Carlos 17/12/26): la búsqueda no devuelve las anuladas, así que el aviso dice las dos cosas.
+        [TestMethod]
+        public void CuentaNoEncontrada_DiceQuePuedeEstarAnulada()
+        {
+            Assert.AreEqual("La cuenta no existe o está anulada en el plan de cuentas", CuentaContableBehavior.MENSAJE_CUENTA_NO_ENCONTRADA);
+        }
+
         #region ExpandirCuenta Tests
 
         [TestMethod]

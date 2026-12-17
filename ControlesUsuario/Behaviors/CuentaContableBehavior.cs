@@ -35,6 +35,13 @@ namespace ControlesUsuario.Behaviors
     /// </summary>
     public class CuentaContableBehavior : Behavior<TextBox>
     {
+        /// <summary>
+        /// Prepagos (Carlos 17/12/26): la API de búsqueda (api/PlanCuentas/Buscar) no devuelve las cuentas anuladas, así que «no encontrada»
+        /// puede ser también anulada; se dice (en las líneas de cuenta contable y en la cuenta de los prepagos). Guardar un prepago nuevo,
+        /// o cambiarle la cuenta, con una anulada o que no existe lo rechaza la API con la cuenta y su nombre.
+        /// </summary>
+        public const string MENSAJE_CUENTA_NO_ENCONTRADA = "La cuenta no existe o está anulada en el plan de cuentas";
+
         #region Dependency Properties
 
         /// <summary>
@@ -449,8 +456,8 @@ namespace ControlesUsuario.Behaviors
             else
             {
                 System.Diagnostics.Debug.WriteLine($"[CuentaContableBehavior] ValidarCuenta: Cuenta NO encontrada para '{cuentaExpandida}'");
-                MostrarError("Cuenta no encontrada");
-                OnCuentaNoEncontrada(cuentaExpandida, "La cuenta no existe en el plan contable");
+                MostrarError(MENSAJE_CUENTA_NO_ENCONTRADA);
+                OnCuentaNoEncontrada(cuentaExpandida, MENSAJE_CUENTA_NO_ENCONTRADA);
             }
         }
 
