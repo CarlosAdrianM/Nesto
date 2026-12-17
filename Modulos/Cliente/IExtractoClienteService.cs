@@ -21,6 +21,10 @@ namespace Nesto.Modulos.Cliente
         /// adelantadas server-side). Lanza Exception con el motivo legible si no se puede.</summary>
         Task<ResultadoLiquidacionModel> LiquidarEfectos(string empresa, int origen, int destino);
 
+        /// <summary>Sugerencia 1714: deshace una liquidación del movimiento (POST api/ExtractosCliente/Desliquidar). Con
+        /// <paramref name="ensayo"/>, solo dice qué se desharía. Lanza Exception con el motivo legible si no se puede.</summary>
+        Task<ResultadoDesliquidarModel> Desliquidar(string empresa, int movimiento, int? con, bool ensayo);
+
         /// <summary>Nesto#478: PDF de una factura (GET api/Facturas?empresa&amp;numeroFactura). Lanza
         /// Exception con el motivo legible si la API no la puede servir.</summary>
         Task<byte[]> DescargarFacturaPdf(string empresa, string numeroFactura);

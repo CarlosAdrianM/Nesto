@@ -26,6 +26,8 @@ namespace Nesto.Modulos.Cliente
             // Carlos 29/10/26: copiar el enlace de pago de las inscripciones (inyectable para las pruebas)
             registro.Transitorio<ControlesUsuario.Services.IServicioPortapapeles, ControlesUsuario.Services.ServicioPortapapeles>();
             registro.RegistrarDialogo<ElegirEventoDialog, ElegirEventoDialogViewModel>(ElegirEventoDialogViewModel.NOMBRE);
+            // Sugerencia 1714: el ensayo de «Desliquidar» del Extracto de Cliente
+            registro.RegistrarDialogo<DesliquidarDialog, DesliquidarDialogViewModel>(DesliquidarDialogViewModel.NOMBRE);
             // Nesto#517: inscribir en un evento (desde el mantenimiento y desde la ficha del cliente)
             registro.RegistrarDialogo<InscribirEventoDialog, InscribirEventoDialogViewModel>(InscribirEventoDialogViewModel.NOMBRE);
             // Nesto#545: «Anunciar otra vez» con el reclamo del aviso

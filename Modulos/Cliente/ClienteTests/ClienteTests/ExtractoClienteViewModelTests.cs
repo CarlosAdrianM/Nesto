@@ -315,5 +315,199 @@ namespace ClienteTests
 
             Assert.IsTrue(mensajesDialogo.Any(m => m.Contains("remesados")));
         }
+
+        // ---------------- Sugerencia 1714: Desliquidar ----------------
+
+        private static LiquidacionDeshacerModel Liq(int con, bool sePuede = true, string motivo = null) => new LiquidacionDeshacerModel
+        {
+            Movimiento = 111,
+            Con = con,
+            DocumentoCon = "NV" + con,
+            Fecha = new DateTime(2026, 12, 14),
+            Importe = 100m,
+            PendienteMovimientoAntes = 0m,
+            PendienteMovimientoDespues = 100m,
+            PendienteConAntes = 0m,
+            PendienteConDespues = -100m,
+            SePuede = sePuede,
+            Motivo = motivo,
+            Resumen = "Se deshará la liquidación…"
+        };
+
+        private async Task<ExtractoClienteViewModel> VmConUnoMarcado(params ExtractoClienteModel[] movimientos)
+        {
+            A.CallTo(() => servicio.LeerExtractoPendiente("15191")).Returns(movimientos.ToList());
+            var vm = CrearViewModel();
+            vm.ClienteSeleccionado = "15191";
+            await vm.CargarAsync();
+            return vm;
+        }
+
+        private void ElDialogoElige(int? con)
+        {
+            A.CallTo(() => dialogService.ShowDialogAsync(DesliquidarDialogViewModel.NOMBRE, A<ParametrosDialogo>.Ignored))
+                .Returns(con.HasValue
+                    ? new ResultadoDialogo(ResultadoBoton.OK, new ParametrosDialogo { { "con", con.Value } })
+                    : new ResultadoDialogo(ResultadoBoton.Cancel));
+        }
+
+        [TestMethod]
+        public async Task Desliquidar_SoloConUnMovimientoMarcadoOLaFilaSeleccionada_YNuncaDeOtraFicha()
+        {
+            var vm = await VmConUnoMarcado(Movimiento(111, 50m), Movimiento(222, -20m));
+            Assert.IsFalse(vm.DesliquidarCommand.CanExecute(null), "Sin nada marcado ni seleccionado");
+
+            vm.MovimientoSeleccionado = vm.Movimientos[1];
+            Assert.AreEqual(222, vm.MovimientoParaDesliquidar.Id, "Sin marcas, la fila seleccionada");
+
+            vm.Movimientos[0].Seleccionado = true;
+            Assert.AreEqual(111, vm.MovimientoParaDesliquidar.Id, "Con uno marcado, el marcado");
+            vm.Movimientos[1].Seleccionado = true;
+            Assert.IsNull(vm.MovimientoParaDesliquidar, "Con dos marcados no se sabe cuál");
+            Assert.IsFalse(vm.DesliquidarCommand.CanExecute(null));
+
+            vm.Movimientos[0].Seleccionado = false;
+            vm.Movimientos[1].Seleccionado = false;
+            vm.Movimientos[1].EsDeOtraFicha = true;
+            Assert.IsNull(vm.MovimientoParaDesliquidar, "Una fila de otra ficha no se toca");
+        }
+
+        [TestMethod]
+        public async Task Desliquidar_SinLiquidaciones_LoDiceYNoAbreNada()
+        {
+            var vm = await VmConUnoMarcado(Movimiento(111, 50m, seleccionado: true));
+            A.CallTo(() => servicio.Desliquidar("1", 111, null, true)).Returns(new ResultadoDesliquidarModel
+            {
+                Movimiento = 111,
+                Mensaje = "El movimiento 111 no está liquidado con ningún otro: no hay nada que deshacer."
+            });
+
+            await vm.DesliquidarAsync();
+
+            Assert.IsTrue(mensajesDialogo.Contains("El movimiento 111 no está liquidado con ningún otro: no hay nada que deshacer."));
+            A.CallTo(() => dialogService.ShowDialogAsync(A<string>.Ignored, A<ParametrosDialogo>.Ignored)).MustNotHaveHappened();
+            A.CallTo(() => servicio.Desliquidar(A<string>.Ignored, A<int>.Ignored, A<int?>.Ignored, false)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task Desliquidar_NingunaSePuede_EnsenaLosMotivosYNoAbreNada()
+        {
+            var vm = await VmConUnoMarcado(Movimiento(111, 50m, seleccionado: true));
+            A.CallTo(() => servicio.Desliquidar("1", 111, null, true)).Returns(new ResultadoDesliquidarModel
+            {
+                Movimiento = 111,
+                Liquidaciones = new List<LiquidacionDeshacerModel> { Liq(222, false, "El movimiento 222 está en la remesa 4567: no se puede desliquidar un efecto remesado.") }
+            });
+
+            await vm.DesliquidarAsync();
+
+            Assert.IsTrue(mensajesDialogo.Any(m => m.StartsWith("No se puede desliquidar el movimiento 111:") && m.Contains("· Con el 222: El movimiento 222 está en la remesa 4567")));
+            A.CallTo(() => dialogService.ShowDialogAsync(A<string>.Ignored, A<ParametrosDialogo>.Ignored)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task Desliquidar_EligeEnElDialogo_LoHaceConEsaYRecargaYAvisaARemesas()
+        {
+            var vm = await VmConUnoMarcado(Movimiento(111, 50m, seleccionado: true));
+            var ensayo = new ResultadoDesliquidarModel { Movimiento = 111, HayQueElegir = true, Liquidaciones = new List<LiquidacionDeshacerModel> { Liq(222), Liq(333) } };
+            A.CallTo(() => servicio.Desliquidar("1", 111, null, true)).Returns(ensayo);
+            ElDialogoElige(333);
+            A.CallTo(() => servicio.Desliquidar("1", 111, 333, false)).Returns(new ResultadoDesliquidarModel
+            {
+                Hecho = true,
+                Mensaje = "Liquidación deshecha: el movimiento 111 queda con 150,00 € pendientes y el 333 con -100,00 €.",
+                Liquidaciones = new List<LiquidacionDeshacerModel> { Liq(333) }
+            });
+            EfectosLiquidadosPayload capturado = null;
+            messenger.Register<EfectosLiquidadosMensaje>(this, (r, m) => capturado = m.Value);
+
+            await vm.DesliquidarAsync();
+
+            A.CallTo(() => dialogService.ShowDialogAsync(DesliquidarDialogViewModel.NOMBRE,
+                A<ParametrosDialogo>.That.Matches(p => p.GetValue<ResultadoDesliquidarModel>("resultado") == ensayo))).MustHaveHappenedOnceExactly();
+            A.CallTo(() => servicio.Desliquidar("1", 111, 333, false)).MustHaveHappenedOnceExactly();
+            Assert.IsTrue(mensajesDialogo.Any(m => m.StartsWith("Liquidación deshecha")));
+            A.CallTo(() => servicio.LeerExtractoPendiente("15191")).MustHaveHappenedTwiceExactly(); // carga + recarga
+            Assert.IsNotNull(capturado);
+            Assert.AreEqual(100m, capturado.NuevosImportesPendientes[111]);
+            Assert.AreEqual(-100m, capturado.NuevosImportesPendientes[333]);
+            Assert.IsFalse(vm.EstaOcupado);
+        }
+
+        [TestMethod]
+        public async Task Desliquidar_CancelaElDialogo_NoHaceNada()
+        {
+            var vm = await VmConUnoMarcado(Movimiento(111, 50m, seleccionado: true));
+            A.CallTo(() => servicio.Desliquidar("1", 111, null, true)).Returns(new ResultadoDesliquidarModel
+            {
+                Movimiento = 111,
+                Liquidaciones = new List<LiquidacionDeshacerModel> { Liq(222) }
+            });
+            ElDialogoElige(null);
+
+            await vm.DesliquidarAsync();
+
+            A.CallTo(() => servicio.Desliquidar(A<string>.Ignored, A<int>.Ignored, A<int?>.Ignored, false)).MustNotHaveHappened();
+            A.CallTo(() => servicio.LeerExtractoPendiente("15191")).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task Desliquidar_LaApiRechaza_MuestraElMotivoYNoRevienta()
+        {
+            var vm = await VmConUnoMarcado(Movimiento(111, 50m, seleccionado: true));
+            A.CallTo(() => servicio.Desliquidar("1", 111, null, true)).Returns(new ResultadoDesliquidarModel
+            {
+                Movimiento = 111,
+                Liquidaciones = new List<LiquidacionDeshacerModel> { Liq(222) }
+            });
+            ElDialogoElige(222);
+            A.CallTo(() => servicio.Desliquidar("1", 111, 222, false))
+                .Throws(new Exception("La liquidación del movimiento 111 con el 222 ha cambiado mientras tanto. Recargue el extracto y vuelva a intentarlo."));
+
+            await vm.DesliquidarAsync();
+
+            Assert.IsTrue(mensajesDialogo.Any(m => m.Contains("ha cambiado mientras tanto")));
+            Assert.IsFalse(vm.EstaOcupado);
+        }
+
+        [TestMethod]
+        public void DialogoDesliquidar_ProponeLaUnicaQueSePuede_YSoloDevuelveUnaQueSePuede()
+        {
+            var dialogo = new DesliquidarDialogViewModel();
+            dialogo.OnDialogOpened(new ParametrosDialogo
+            {
+                { "resultado", new ResultadoDesliquidarModel { Movimiento = 111, Documento = "NV2620046", ImportePendiente = 0m,
+                    Liquidaciones = new List<LiquidacionDeshacerModel> { Liq(222, false, "No."), Liq(333) } } }
+            });
+
+            Assert.AreEqual(2, dialogo.Liquidaciones.Count);
+            Assert.AreEqual(333, dialogo.Seleccionada.Con);
+            Assert.AreEqual("Se deshará la liquidación…", dialogo.Detalle);
+            StringAssert.StartsWith(dialogo.Cabecera, "El movimiento 111 (NV2620046), con ");
+            Assert.IsTrue(dialogo.AceptarCommand.CanExecute(null));
+
+            dialogo.Seleccionada = dialogo.Liquidaciones[0];
+            Assert.IsFalse(dialogo.AceptarCommand.CanExecute(null), "La que no se puede no se acepta");
+            Assert.AreEqual("No se puede deshacer: No.", dialogo.Detalle);
+        }
+
+        [TestMethod]
+        public void DialogoDesliquidar_ConVariasQueSePueden_NoProponeNingunaSalvoLaElegida()
+        {
+            var dialogo = new DesliquidarDialogViewModel();
+            dialogo.OnDialogOpened(new ParametrosDialogo
+            {
+                { "resultado", new ResultadoDesliquidarModel { Movimiento = 111, Liquidaciones = new List<LiquidacionDeshacerModel> { Liq(222), Liq(333) } } }
+            });
+            Assert.IsNull(dialogo.Seleccionada);
+            Assert.AreEqual("Elija la liquidación que quiere deshacer.", dialogo.Detalle);
+            Assert.IsFalse(dialogo.AceptarCommand.CanExecute(null));
+        }
+
+        [TestMethod]
+        public void LiquidacionDeshacer_Texto()
+        {
+            StringAssert.StartsWith(Liq(222).Texto, "Con el 222 (NV222) del 14/12/2026: ");
+        }
     }
 }

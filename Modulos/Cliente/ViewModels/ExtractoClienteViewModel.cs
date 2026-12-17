@@ -72,6 +72,7 @@ namespace Nesto.Modulos.Cliente
             Titulo = "Extracto de Cliente";
             CargarCommand = new RelayCommand(OnCargar, CanCargar);
             LiquidarCommand = new RelayCommand(OnLiquidar, CanLiquidar);
+            DesliquidarCommand = new AsyncRelayCommand(DesliquidarAsync, CanDesliquidar);
             AbrirFacturaCommand = new RelayCommand<ExtractoClienteModel>(OnAbrirFactura, CanAbrirFactura);
             MarcarSenalCommand = new AsyncRelayCommand(MarcarSenalAsync, CanMarcarSenal);
             QuitarSenalCommand = new AsyncRelayCommand(QuitarSenalAsync, CanQuitarSenal);
@@ -145,6 +146,7 @@ namespace Nesto.Modulos.Cliente
                 }
                 OnPropertyChanged(nameof(TotalPendiente));
                 LiquidarCommand.NotifyCanExecuteChanged();
+                DesliquidarCommand.NotifyCanExecuteChanged();
             }
         }
 
@@ -153,6 +155,7 @@ namespace Nesto.Modulos.Cliente
             if (e.PropertyName == nameof(ExtractoClienteModel.Seleccionado))
             {
                 LiquidarCommand.NotifyCanExecuteChanged();
+                DesliquidarCommand.NotifyCanExecuteChanged();
             }
         }
 
@@ -322,6 +325,100 @@ namespace Nesto.Modulos.Cliente
             }
         }
 
+        // ---------------- Sugerencia 1714: Desliquidar ----------------
+
+        /// <summary>
+        /// Sugerencia 1714 (Laura, 17/12/26): deshace UNA liquidación del movimiento, como «Desliquidar» de Nesto viejo, por la API
+        /// (POST api/ExtractosCliente/Desliquidar). Primero el ensayo: si no tiene liquidaciones se dice; si ninguna se puede deshacer, por
+        /// qué; si no, el diálogo enseña cada una con cómo quedarían los pendientes y el asiento que se borraría, se elige una y el botón
+        /// «Desliquidar» es la confirmación. Después se recarga el extracto.
+        /// </summary>
+        public AsyncRelayCommand DesliquidarCommand { get; }
+
+        /// <summary>El movimiento marcado si hay uno solo; sin ninguno marcado, la fila seleccionada. Nunca de otra ficha.</summary>
+        public ExtractoClienteModel MovimientoParaDesliquidar
+        {
+            get
+            {
+                List<ExtractoClienteModel> marcados = Seleccionados;
+                ExtractoClienteModel movimiento = marcados.Count == 1 ? marcados[0] : marcados.Count == 0 ? MovimientoSeleccionado : null;
+                return movimiento == null || movimiento.EsDeOtraFicha ? null : movimiento;
+            }
+        }
+
+        private bool CanDesliquidar() => MovimientoParaDesliquidar != null;
+
+        public async Task DesliquidarAsync()
+        {
+            ExtractoClienteModel movimiento = MovimientoParaDesliquidar;
+            if (movimiento == null)
+            {
+                return;
+            }
+            string empresa = movimiento.Empresa?.Trim();
+            try
+            {
+                EstaOcupado = true;
+                ResultadoDesliquidarModel ensayo = await _servicio.Desliquidar(empresa, movimiento.Id, null, true);
+                EstaOcupado = false;
+                List<LiquidacionDeshacerModel> liquidaciones = ensayo?.Liquidaciones ?? new List<LiquidacionDeshacerModel>();
+                if (liquidaciones.Count == 0)
+                {
+                    _dialogService.ShowNotification("Desliquidar", ensayo?.Mensaje
+                        ?? $"El movimiento {movimiento.Id} no está liquidado con ningún otro: no hay nada que deshacer.");
+                    return;
+                }
+                if (!liquidaciones.Any(l => l.SePuede))
+                {
+                    _dialogService.ShowError(TextoNingunaSePuede(movimiento.Id, liquidaciones));
+                    return;
+                }
+                ResultadoDialogo eleccion = await _dialogService.ShowDialogAsync(DesliquidarDialogViewModel.NOMBRE,
+                    new ParametrosDialogo { { "resultado", ensayo } });
+                if (eleccion?.Result != ResultadoBoton.OK || eleccion.Parameters == null || !eleccion.Parameters.ContainsKey("con"))
+                {
+                    return;
+                }
+                int con = eleccion.Parameters.GetValue<int>("con");
+
+                EstaOcupado = true;
+                ResultadoDesliquidarModel hecho = await _servicio.Desliquidar(empresa, movimiento.Id, con, false);
+                LiquidacionDeshacerModel deshecha = hecho?.Liquidaciones?.FirstOrDefault();
+                _dialogService.ShowNotification("Liquidación deshecha", hecho?.Mensaje ?? "Liquidación deshecha.");
+                await CargarAsync();
+
+                // Como al liquidar: la ventana de Remesas actualiza en sitio los dos pendientes.
+                if (deshecha != null)
+                {
+                    var nuevos = new Dictionary<int, decimal> { [movimiento.Id] = deshecha.PendienteMovimientoDespues };
+                    if (deshecha.PendienteConDespues.HasValue)
+                    {
+                        nuevos[con] = deshecha.PendienteConDespues.Value;
+                    }
+                    _messenger?.Send(new EfectosLiquidadosMensaje(new EfectosLiquidadosPayload
+                    {
+                        Empresa = empresa,
+                        Cliente = ClienteSeleccionado?.Trim(),
+                        NuevosImportesPendientes = nuevos,
+                        ClienteSigueConNegativos = Movimientos.Any(m => !m.EsDeOtraFicha && m.ImportePendiente < 0)
+                    }));
+                }
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowError(ex.Message);
+            }
+            finally
+            {
+                EstaOcupado = false;
+            }
+        }
+
+        /// <summary>«No se puede desliquidar el movimiento 123:» y una línea por liquidación con su motivo.</summary>
+        public static string TextoNingunaSePuede(int movimiento, IEnumerable<LiquidacionDeshacerModel> liquidaciones)
+            => $"No se puede desliquidar el movimiento {movimiento}:" + string.Concat(liquidaciones.Select(l =>
+                Environment.NewLine + $"· Con el {l.Con}: {l.Motivo}"));
+
         // ---------------- NestoAPI#591: señales de eventos ----------------
 
         /// <summary>Solo Administración (y Dirección/Informática) marca y desmarca señales.</summary>
@@ -341,6 +438,7 @@ namespace Nesto.Modulos.Cliente
                     AvisoFilaSeleccionada = value?.MotivoSoloLectura;
                     MarcarSenalCommand.NotifyCanExecuteChanged();
                     QuitarSenalCommand.NotifyCanExecuteChanged();
+                    DesliquidarCommand.NotifyCanExecuteChanged();
                 }
             }
         }

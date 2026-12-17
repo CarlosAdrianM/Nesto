@@ -109,6 +109,30 @@ namespace Nesto.Modulos.Cliente
             }
         }
 
+        public async Task<ResultadoDesliquidarModel> Desliquidar(string empresa, int movimiento, int? con, bool ensayo)
+        {
+            using (HttpClient client = CrearHttpClient())
+            {
+                client.BaseAddress = new Uri(configuracion.servidorAPI);
+                if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+                {
+                    throw new UnauthorizedAccessException("No se pudo configurar la autorización");
+                }
+
+                HttpContent contenido = new StringContent(
+                    JsonConvert.SerializeObject(new { Empresa = empresa, Movimiento = movimiento, Con = con, Ensayo = ensayo }),
+                    Encoding.UTF8, "application/json");
+                HttpResponseMessage response = await client.PostAsync("ExtractosCliente/Desliquidar", contenido);
+                string body = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    // 404/409 traen {"Message": "...", "Codigo": "..."} con el motivo de usted.
+                    throw new Exception(ExtraerMensaje(body));
+                }
+                return JsonConvert.DeserializeObject<ResultadoDesliquidarModel>(body);
+            }
+        }
+
         // Los errores de Web API llegan como {"Message":"..."}: extraer el texto legible.
         private static string ExtraerMensaje(string body)
         {

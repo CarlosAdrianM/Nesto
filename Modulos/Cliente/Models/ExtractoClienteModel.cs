@@ -102,6 +102,46 @@ namespace Nesto.Modulos.Cliente.Models
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
+    /// <summary>Sugerencia 1714: una liquidación del movimiento (LiquidacionDeshacerDTO de POST api/ExtractosCliente/Desliquidar).</summary>
+    public class LiquidacionDeshacerModel
+    {
+        public int Movimiento { get; set; }
+        public int Con { get; set; }
+        public string DocumentoCon { get; set; }
+        public string ConceptoCon { get; set; }
+        public DateTime Fecha { get; set; }
+        public decimal Importe { get; set; }
+        public decimal PendienteMovimientoAntes { get; set; }
+        public decimal PendienteMovimientoDespues { get; set; }
+        public decimal? PendienteConAntes { get; set; }
+        public decimal? PendienteConDespues { get; set; }
+        public int? Asiento { get; set; }
+        public int ApuntesAsiento { get; set; }
+        public decimal ImporteAsiento { get; set; }
+        public bool SePuede { get; set; }
+        public string Motivo { get; set; }
+        public string Resumen { get; set; }
+
+        /// <summary>«Con el 123 (NV2620046) del 14/12/2026: 85,56 €».</summary>
+        public string Texto => $"Con el {Con}{(string.IsNullOrWhiteSpace(DocumentoCon) ? string.Empty : $" ({DocumentoCon.Trim()})")} " +
+            $"del {Fecha:dd/MM/yyyy}: {Importe:C}";
+    }
+
+    /// <summary>Sugerencia 1714: respuesta de POST api/ExtractosCliente/Desliquidar (ensayo o de verdad).</summary>
+    public class ResultadoDesliquidarModel
+    {
+        public bool Ensayo { get; set; }
+        public string Empresa { get; set; }
+        public int Movimiento { get; set; }
+        public string Documento { get; set; }
+        public decimal ImportePendiente { get; set; }
+        public System.Collections.Generic.List<LiquidacionDeshacerModel> Liquidaciones { get; set; } = new System.Collections.Generic.List<LiquidacionDeshacerModel>();
+        public int? Elegida { get; set; }
+        public bool HayQueElegir { get; set; }
+        public bool Hecho { get; set; }
+        public string Mensaje { get; set; }
+    }
+
     /// <summary>Respuesta del POST ExtractosCliente/Liquidar (NestoAPI#333).</summary>
     public class ResultadoLiquidacionModel
     {

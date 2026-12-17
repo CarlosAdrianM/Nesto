@@ -37,6 +37,9 @@
                                            Cliente="{Binding Path=DataContext.ClienteSeleccionado, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                 <Button Content="Cargar pendientes" Command="{Binding CargarCommand}" Margin="10,0,0,0" Padding="10,2"/>
                 <Button Content="Liquidar seleccionados" Command="{Binding LiquidarCommand}" Margin="10,0,0,0" Padding="10,2" FontWeight="Bold"/>
+                <!-- Sugerencia 1714: deshace una liquidación del movimiento marcado (o de la fila seleccionada) -->
+                <Button Content="Desliquidar" Command="{Binding DesliquidarCommand}" Margin="10,0,0,0" Padding="10,2"
+                        ToolTip="Deshace una liquidación del movimiento marcado (o de la fila seleccionada): los dos movimientos vuelven a quedar pendientes. Antes le enseña qué se va a deshacer."/>
                 <!-- NestoAPI#591: marcar un cobro a favor como señal de un evento (solo Administración) -->
                 <Button Content="Es la señal del evento…" Command="{Binding MarcarSenalCommand}" Margin="20,0,0,0" Padding="10,2"
                         ToolTip="El apunte seleccionado (un cobro a favor) es la señal de un curso o evento"
