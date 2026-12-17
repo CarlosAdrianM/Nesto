@@ -1,4 +1,4 @@
-# CLAUDE.md
+﻿# CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -720,6 +720,12 @@ WPF control for customer selection with:
   ancho). Si falla, 404 (API anterior) o respuesta rara: null, no se guarda y el botón se ve como antes. Un 403 al crearlo enseña el texto
   de la API (cadena JSON, la lee `HttpErrorHelper`).
 - Tests: PedidoCompraTests `CrearAlbaranPedidoCompraTests` y `PermisoCrearAlbaranPedidoCompraTests`.
+
+### Pedido de compra: total con el IVA redondeado por tipo e «Insertar línea» sin selección (NestoAPI#933 y Nesto#664, 17/12/26)
+- `PedidoCompraDTO.Total` (C#) sobrescribe el de `PedidoBase` (ahora `Overridable`): bases agrupadas por tipo de IVA y de recargo, IVA y
+  recargo redondeados POR TIPO (`ReglaIvaPorTipoCompra`, la misma regla que la API). Con un solo tipo, igual que antes.
+- «Insertar línea» sin ninguna línea seleccionada (pedido vacío) fallaba con la posición −1: ahora la añade al final y la deja
+  seleccionada (`DetallePedidoCompraViewModel.InsertarLinea`). Tests en `PedidoCompraDTOTests` y `DetallePedidoCompraViewModelTests`.
 
 ### Abono con las condiciones de la última venta (sugerencia 1660, Paloma; OK de Carlos 11/12/26)
 - Detalle del pedido, pestaña «Líneas»: una línea NUEVA (id 0) de producto en negativo sin albarán copia el precio y el descuento de la última
