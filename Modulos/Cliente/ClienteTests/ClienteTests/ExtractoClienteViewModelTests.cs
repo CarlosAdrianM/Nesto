@@ -509,5 +509,97 @@ namespace ClienteTests
         {
             StringAssert.StartsWith(Liq(222).Texto, "Con el 222 (NV222) del 14/12/2026: ");
         }
+
+        // ---------------- Sugerencia 1714 (17/12/26): «Ver también los liquidados» ----------------
+
+        [TestMethod]
+        public async Task VerLiquidados_DesmarcadaPorDefecto_ComoSiempreYTresMeses()
+        {
+            A.CallTo(() => servicio.LeerExtractoPendiente("15191")).Returns(new List<ExtractoClienteModel> { Movimiento(1, 500m) });
+            var vm = CrearViewModel();
+            vm.ClienteSeleccionado = "15191";
+
+            await vm.CargarAsync();
+
+            Assert.IsFalse(vm.VerLiquidados);
+            Assert.AreEqual(DateTime.Today.AddMonths(-3), vm.LiquidadosDesde);
+            Assert.IsNull(vm.AvisoLiquidados);
+            A.CallTo(() => servicio.LeerExtractoConLiquidados(A<string>.Ignored, A<bool>.Ignored, A<DateTime>.Ignored)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task VerLiquidados_PideConLaFecha_NoSumanEnElTotalYSeDiceCuantos()
+        {
+            var desde = new DateTime(2026, 9, 1);
+            A.CallTo(() => servicio.LeerExtractoConLiquidados("15191", false, desde)).Returns(new List<ExtractoClienteModel>
+            {
+                Movimiento(1, 500m),
+                Movimiento(2, 0m)
+            });
+            var vm = CrearViewModel();
+            vm.VerLiquidados = true;
+            vm.LiquidadosDesde = desde;
+            vm.ClienteSeleccionado = "15191";
+
+            await vm.CargarAsync();
+
+            Assert.AreEqual(2, vm.Movimientos.Count);
+            Assert.AreEqual(500m, vm.TotalPendiente);
+            Assert.IsTrue(vm.Movimientos[1].EsLiquidado);
+            StringAssert.StartsWith(vm.AvisoLiquidados, "1 movimiento liquidado desde el 01/09/2026 (en gris).");
+            StringAssert.Contains(vm.AvisoLiquidados, "500");
+            A.CallTo(() => servicio.LeerExtractoPendiente(A<string>.Ignored)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public void Liquidado_NoSeMarcaNiSeLiquidaNiEsSenal()
+        {
+            var vm = CrearViewModel();
+            var liquidado = Movimiento(2, 0m);
+            liquidado.Seleccionado = true;
+
+            Assert.IsFalse(liquidado.Seleccionado, "No se marca para liquidar");
+            Assert.IsFalse(liquidado.SePuedeTocar);
+            Assert.AreEqual(ExtractoClienteModel.MOTIVO_LIQUIDADO, liquidado.MotivoSoloLectura);
+            Assert.IsFalse(Movimiento(3, 10m).EsLiquidado);
+        }
+
+        [TestMethod]
+        public async Task Liquidado_SeleccionadoSePuedeDesliquidar()
+        {
+            A.CallTo(() => servicio.LeerExtractoConLiquidados("15191", false, A<DateTime>.Ignored)).Returns(new List<ExtractoClienteModel>
+            {
+                Movimiento(2, 0m)
+            });
+            var vm = CrearViewModel();
+            vm.VerLiquidados = true;
+            vm.ClienteSeleccionado = "15191";
+            await vm.CargarAsync();
+
+            vm.MovimientoSeleccionado = vm.Movimientos[0];
+
+            Assert.IsTrue(vm.DesliquidarCommand.CanExecute(null));
+            Assert.AreEqual(ExtractoClienteModel.MOTIVO_LIQUIDADO, vm.AvisoFilaSeleccionada);
+        }
+
+        [TestMethod]
+        public void TextoAvisoLiquidados_SinCasillaNadaYEnElTopeLoDice()
+        {
+            var desde = new DateTime(2026, 9, 17);
+            Assert.IsNull(ExtractoClienteViewModel.TextoAvisoLiquidados(false, 3, desde));
+            StringAssert.StartsWith(ExtractoClienteViewModel.TextoAvisoLiquidados(true, 0, desde), "No hay movimientos liquidados desde el 17/09/2026.");
+            StringAssert.StartsWith(ExtractoClienteViewModel.TextoAvisoLiquidados(true, 2, desde), "2 movimientos liquidados desde el 17/09/2026 (en gris).");
+            Assert.AreEqual("Se ven los 500 liquidados más recientes desde el 17/09/2026; hay más. Acerque la fecha para ver los demás.",
+                ExtractoClienteViewModel.TextoAvisoLiquidados(true, 500, desde));
+        }
+
+        [TestMethod]
+        public void Servicio_UrlConLiquidados()
+        {
+            Assert.AreEqual("ExtractosCliente?cliente=15191&incluirLiquidados=true&liquidadosDesde=2026-09-17",
+                ExtractoClienteService.UrlConLiquidados(" 15191", false, new DateTime(2026, 9, 17, 10, 0, 0)));
+            Assert.AreEqual("ExtractosCliente?cliente=15191&incluirEquivalentes=true&incluirLiquidados=true&liquidadosDesde=2026-09-17",
+                ExtractoClienteService.UrlConLiquidados("15191", true, new DateTime(2026, 9, 17)));
+        }
     }
 }

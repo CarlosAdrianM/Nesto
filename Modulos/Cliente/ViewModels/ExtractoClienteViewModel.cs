@@ -78,6 +78,73 @@ namespace Nesto.Modulos.Cliente
             QuitarSenalCommand = new AsyncRelayCommand(QuitarSenalAsync, CanQuitarSenal);
             Equivalentes = new CasillaFichasEquivalentes(equivalentes);
             Equivalentes.IncluirCambiado += async (s, e) => await CargarAsync();
+            _liquidadosDesde = DateTime.Today.AddMonths(-MESES_LIQUIDADOS_POR_DEFECTO);
+        }
+
+        // ---------------- Sugerencia 1714: «Ver también los liquidados» ----------------
+
+        /// <summary>Por defecto, los liquidados de los últimos 3 meses (la API tiene el mismo valor si no se le da fecha).</summary>
+        public const int MESES_LIQUIDADOS_POR_DEFECTO = 3;
+        /// <summary>El tope de la API (ReglaExtractoLiquidados): como mucho 24 meses atrás y los 500 liquidados más recientes.</summary>
+        public const int MESES_LIQUIDADOS_MAXIMO = 24;
+        public const int TOPE_LIQUIDADOS = 500;
+
+        public const string TEXTO_TOPE_LIQUIDADOS = "Como mucho, los 500 liquidados más recientes y hasta 24 meses atrás. Los liquidados se ven en gris, no suman en el total pendiente y solo se pueden consultar o desliquidar.";
+
+        private bool _verLiquidados;
+        /// <summary>
+        /// Sugerencia 1714 (Laura, 17/12/26): además de lo pendiente, los movimientos ya liquidados desde <see cref="LiquidadosDesde"/>, para
+        /// poder desliquidar uno. Desmarcada por defecto (lo de siempre). Al cambiarla se recarga.
+        /// </summary>
+        public bool VerLiquidados
+        {
+            get => _verLiquidados;
+            set
+            {
+                if (SetProperty(ref _verLiquidados, value))
+                {
+                    _ = CargarAsync();
+                }
+            }
+        }
+
+        private DateTime _liquidadosDesde;
+        /// <summary>Desde qué fecha se ven los liquidados (por defecto, hace 3 meses). Con la casilla marcada, cambiarla recarga.</summary>
+        public DateTime LiquidadosDesde
+        {
+            get => _liquidadosDesde;
+            set
+            {
+                if (SetProperty(ref _liquidadosDesde, value.Date) && VerLiquidados)
+                {
+                    _ = CargarAsync();
+                }
+            }
+        }
+
+        private string _avisoLiquidados;
+        /// <summary>Con la casilla marcada: cuántos liquidados se ven y, si se llega al tope, que hay más.</summary>
+        public string AvisoLiquidados
+        {
+            get => _avisoLiquidados;
+            private set => SetProperty(ref _avisoLiquidados, value);
+        }
+
+        /// <summary>El texto bajo la lista con los liquidados que han llegado (null sin la casilla).</summary>
+        public static string TextoAvisoLiquidados(bool verLiquidados, int liquidados, DateTime desde)
+        {
+            if (!verLiquidados)
+            {
+                return null;
+            }
+            if (liquidados >= TOPE_LIQUIDADOS)
+            {
+                return $"Se ven los {TOPE_LIQUIDADOS} liquidados más recientes desde el {desde:dd/MM/yyyy}; hay más. Acerque la fecha para ver los demás.";
+            }
+            string cuantos = liquidados == 0
+                ? $"No hay movimientos liquidados desde el {desde:dd/MM/yyyy}."
+                : $"{liquidados} movimiento{(liquidados == 1 ? "" : "s")} liquidado{(liquidados == 1 ? "" : "s")} desde el {desde:dd/MM/yyyy} (en gris).";
+            return cuantos + $" Como mucho se ven los {TOPE_LIQUIDADOS} más recientes y hasta {MESES_LIQUIDADOS_MAXIMO} meses atrás.";
         }
 
         /// <summary>
@@ -122,6 +189,7 @@ namespace Nesto.Modulos.Cliente
                     CargarCommand.NotifyCanExecuteChanged();
                     // Cambiar de cliente invalida lo que hubiera en pantalla
                     Movimientos = new ObservableCollection<ExtractoClienteModel>();
+                    AvisoLiquidados = null;
                 }
             }
         }
@@ -159,7 +227,8 @@ namespace Nesto.Modulos.Cliente
             }
         }
 
-        public decimal TotalPendiente => Movimientos?.Sum(m => m.ImportePendiente) ?? 0;
+        // Sugerencia 1714: los liquidados no suman (su pendiente es 0, pero se excluyen a propósito).
+        public decimal TotalPendiente => Movimientos?.Where(m => !m.EsLiquidado).Sum(m => m.ImportePendiente) ?? 0;
 
         public List<ExtractoClienteModel> Seleccionados =>
             Movimientos?.Where(m => m.Seleccionado).ToList() ?? new List<ExtractoClienteModel>();
@@ -190,7 +259,11 @@ namespace Nesto.Modulos.Cliente
                     await Equivalentes.ComprobarAsync(Constantes.Empresas.EMPRESA_DEFECTO, ClienteSeleccionado); // apaga la casilla
                 }
                 bool incluir = Equivalentes.Incluir;
-                List<ExtractoClienteModel> movimientos = incluir
+                bool conLiquidados = VerLiquidados;
+                DateTime desde = LiquidadosDesde;
+                List<ExtractoClienteModel> movimientos = conLiquidados
+                    ? await _servicio.LeerExtractoConLiquidados(ClienteSeleccionado, incluir, desde)
+                    : incluir
                     ? await _servicio.LeerExtractoPendiente(ClienteSeleccionado, true)
                     : await _servicio.LeerExtractoPendiente(ClienteSeleccionado);
                 foreach (ExtractoClienteModel m in movimientos ?? new List<ExtractoClienteModel>())
@@ -198,11 +271,13 @@ namespace Nesto.Modulos.Cliente
                     m.EsDeOtraFicha = incluir && ReglasPantallaEquivalentes.EsDeOtraFicha(m.Cliente, ClienteSeleccionado);
                 }
                 Movimientos = new ObservableCollection<ExtractoClienteModel>(movimientos ?? new List<ExtractoClienteModel>());
+                AvisoLiquidados = TextoAvisoLiquidados(conLiquidados, Movimientos.Count(m => m.EsLiquidado), desde);
                 await CargarSenalesAsync();
             }
             catch (Exception ex)
             {
                 Movimientos = new ObservableCollection<ExtractoClienteModel>();
+                AvisoLiquidados = null;
                 _dialogService.ShowError(ex.Message);
             }
             finally
@@ -259,7 +334,7 @@ namespace Nesto.Modulos.Cliente
 
         // Exactamente dos movimientos marcados; el resto de reglas (mismo cliente, signos
         // opuestos, remesas, estados bloqueados) las valida la API con mensaje claro.
-        private bool CanLiquidar() => Seleccionados.Count == 2 && Seleccionados.All(m => !m.EsDeOtraFicha);
+        private bool CanLiquidar() => Seleccionados.Count == 2 && Seleccionados.All(m => !m.EsDeOtraFicha && !m.EsLiquidado);
 
         private async void OnLiquidar() => await LiquidarAsync();
 
@@ -479,7 +554,7 @@ namespace Nesto.Modulos.Cliente
         public AsyncRelayCommand MarcarSenalCommand { get; }
 
         private bool CanMarcarSenal() => PuedeMarcarSenales && MovimientoSeleccionado != null && !MovimientoSeleccionado.EsDeOtraFicha
-            && MovimientoSeleccionado.ImportePendiente < 0 && !MovimientoSeleccionado.EsSenal;
+            && !MovimientoSeleccionado.EsLiquidado && MovimientoSeleccionado.ImportePendiente < 0 && !MovimientoSeleccionado.EsSenal;
 
         /// <summary>«Es la señal del evento…»: elegir el evento (activos, los próximos primero) y marcarlo en la API.</summary>
         public async Task MarcarSenalAsync()
@@ -535,7 +610,9 @@ namespace Nesto.Modulos.Cliente
 
         public AsyncRelayCommand QuitarSenalCommand { get; }
 
-        private bool CanQuitarSenal() => PuedeMarcarSenales && MovimientoSeleccionado?.EsSenal == true && !MovimientoSeleccionado.EsDeOtraFicha;
+        // Sugerencia 1714: la señal de un movimiento ya liquidado (la señal ya se usó) no se quita desde aquí.
+        private bool CanQuitarSenal() => PuedeMarcarSenales && MovimientoSeleccionado?.EsSenal == true && !MovimientoSeleccionado.EsDeOtraFicha
+            && !MovimientoSeleccionado.EsLiquidado;
 
         public async Task QuitarSenalAsync()
         {

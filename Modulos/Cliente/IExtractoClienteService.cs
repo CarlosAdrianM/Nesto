@@ -1,4 +1,5 @@
 ﻿using Nesto.Modulos.Cliente.Models;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -16,6 +17,10 @@ namespace Nesto.Modulos.Cliente
         /// <summary>NestoAPI#876 (27/11/26): como el anterior; con <paramref name="incluirEquivalentes"/>, también lo pendiente de sus
         /// fichas equivalentes (cada movimiento dice de qué ficha es en Cliente). GET api/ExtractosCliente?cliente=&amp;incluirEquivalentes=true</summary>
         Task<List<ExtractoClienteModel>> LeerExtractoPendiente(string cliente, bool incluirEquivalentes);
+
+        /// <summary>Sugerencia 1714 (17/12/26): lo pendiente y, además, los movimientos ya liquidados desde <paramref name="liquidadosDesde"/>
+        /// (la API pone el tope: 24 meses atrás y los 500 más recientes). GET api/ExtractosCliente?cliente=&amp;incluirLiquidados=true&amp;liquidadosDesde=</summary>
+        Task<List<ExtractoClienteModel>> LeerExtractoConLiquidados(string cliente, bool incluirEquivalentes, DateTime liquidadosDesde);
 
         /// <summary>Liquida dos movimientos (NestoAPI#333, prdLiquidar con validaciones
         /// adelantadas server-side). Lanza Exception con el motivo legible si no se puede.</summary>

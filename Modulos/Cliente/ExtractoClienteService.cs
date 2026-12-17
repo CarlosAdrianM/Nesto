@@ -35,7 +35,17 @@ namespace Nesto.Modulos.Cliente
         internal static string UrlPendiente(string cliente, bool incluirEquivalentes)
             => $"ExtractosCliente?cliente={Uri.EscapeDataString(cliente?.Trim() ?? string.Empty)}" + (incluirEquivalentes ? "&incluirEquivalentes=true" : string.Empty);
 
-        public async Task<List<ExtractoClienteModel>> LeerExtractoPendiente(string cliente, bool incluirEquivalentes)
+        /// <summary>Sugerencia 1714: la URL de lo pendiente con los liquidados desde una fecha (yyyy-MM-dd).</summary>
+        internal static string UrlConLiquidados(string cliente, bool incluirEquivalentes, DateTime liquidadosDesde)
+            => UrlPendiente(cliente, incluirEquivalentes) + "&incluirLiquidados=true&liquidadosDesde=" + liquidadosDesde.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        public Task<List<ExtractoClienteModel>> LeerExtractoPendiente(string cliente, bool incluirEquivalentes)
+            => LeerExtracto(cliente, UrlPendiente(cliente, incluirEquivalentes));
+
+        public Task<List<ExtractoClienteModel>> LeerExtractoConLiquidados(string cliente, bool incluirEquivalentes, DateTime liquidadosDesde)
+            => LeerExtracto(cliente, UrlConLiquidados(cliente, incluirEquivalentes, liquidadosDesde));
+
+        private async Task<List<ExtractoClienteModel>> LeerExtracto(string cliente, string url)
         {
             using (HttpClient client = CrearHttpClient())
             {
@@ -45,7 +55,7 @@ namespace Nesto.Modulos.Cliente
                     throw new UnauthorizedAccessException("No se pudo configurar la autorización");
                 }
 
-                HttpResponseMessage response = await client.GetAsync(UrlPendiente(cliente, incluirEquivalentes));
+                HttpResponseMessage response = await client.GetAsync(url);
                 string body = await response.Content.ReadAsStringAsync();
                 if (!response.IsSuccessStatusCode)
                 {

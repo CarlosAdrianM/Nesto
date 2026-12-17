@@ -60,8 +60,8 @@ namespace Nesto.Modulos.Cliente.Models
             get => _seleccionado;
             set
             {
-                // NestoAPI#876: un movimiento de otra ficha equivalente no se marca para liquidar
-                bool nuevo = value && !EsDeOtraFicha;
+                // NestoAPI#876: un movimiento de otra ficha equivalente no se marca para liquidar; sugerencia 1714: uno liquidado tampoco
+                bool nuevo = value && !EsDeOtraFicha && !EsLiquidado;
                 if (_seleccionado != nuevo)
                 {
                     _seleccionado = nuevo;
@@ -94,10 +94,18 @@ namespace Nesto.Modulos.Cliente.Models
             }
         }
 
-        public bool SePuedeTocar => !EsDeOtraFicha;
+        public bool SePuedeTocar => !EsDeOtraFicha && !EsLiquidado;
+
+        /// <summary>
+        /// Sugerencia 1714 (17/12/26): movimiento ya liquidado (pendiente 0), que solo llega con «Ver también los liquidados». Se ve en gris,
+        /// no suma en el total pendiente y no se marca para liquidar ni como señal: solo se consulta o se desliquida (fila seleccionada).
+        /// </summary>
+        public bool EsLiquidado => ImportePendiente == 0;
+
+        public const string MOTIVO_LIQUIDADO = "Movimiento liquidado: solo para consultar o para deshacer su liquidación con «Desliquidar». No se puede liquidar ni marcar como señal.";
 
         /// <summary>Por qué la fila no se puede tocar (null si se puede).</summary>
-        public string MotivoSoloLectura => EsDeOtraFicha ? ReglasPantallaEquivalentes.MOTIVO_SOLO_LECTURA : null;
+        public string MotivoSoloLectura => EsDeOtraFicha ? ReglasPantallaEquivalentes.MOTIVO_SOLO_LECTURA : EsLiquidado ? MOTIVO_LIQUIDADO : null;
 
         public event PropertyChangedEventHandler PropertyChanged;
     }
