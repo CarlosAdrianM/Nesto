@@ -288,14 +288,18 @@ namespace CanalesExternosTests
             };
         }
 
-        private async Task<(List<LineaPedidoVentaDTO> Lineas, string Comentarios)> Importar(PedidoPrestashop entrada, params ReglaCarritoPrestashop[] reglas)
+        private Task<(List<LineaPedidoVentaDTO> Lineas, string Comentarios)> Importar(PedidoPrestashop entrada, params ReglaCarritoPrestashop[] reglas)
+            => ImportarCon(new ClientePorTelefono
+            {
+                Cliente = "10458", Contacto = "0", ContactoDefecto = "0", ContactoCobro = "0", Vendedor = "NV", Iva = "G21"
+            }, entrada, reglas);
+
+        private async Task<(List<LineaPedidoVentaDTO> Lineas, string Comentarios)> ImportarCon(ClientePorTelefono cliente, PedidoPrestashop entrada,
+            params ReglaCarritoPrestashop[] reglas)
         {
             entrada.ReglasCarrito = reglas.ToList();
             var canal = new CanalExternoPedidosPrestashopNuevaVision(configuracion, clientesLookup);
-            PedidoCanalExterno pedido = canal.TransformarPedido(entrada, new ClientePorTelefono
-            {
-                Cliente = "10458", Contacto = "0", ContactoDefecto = "0", ContactoCobro = "0", Vendedor = "NV", Iva = "G21"
-            });
+            PedidoCanalExterno pedido = canal.TransformarPedido(entrada, cliente);
             pedido.PedidoCanalId = "GANAPRUEBA";
             List<LineaPedidoVentaDTO> lineas = (await canal.AnadirLineasAsync(pedido, entrada)).ToList();
             return (lineas, pedido.Pedido.comentarios);
@@ -315,12 +319,12 @@ namespace CanalesExternosTests
         /// La línea de regalo que hace la plantilla de venta de Nesto (PlantillaVentaState, «Añadir líneas de regalos»), campo a campo, con
         /// lo que el importador pone igual a todas sus líneas (almacén, delegación, forma de venta, fecha, usuario, visto bueno).
         /// </summary>
-        private static void ComprobarComoLaPlantilla(LineaPedidoVentaDTO regalo, LineaPedidoVentaDTO dePago, short cantidad, decimal tarifa, string nombre)
+        private static void ComprobarComoLaPlantilla(LineaPedidoVentaDTO regalo, LineaPedidoVentaDTO dePago, short cantidad, decimal precio, string nombre)
         {
             Assert.AreEqual((byte)1, regalo.tipoLinea, "tipoLinea 1 (producto)");
             Assert.AreEqual("42932", regalo.Producto);
             Assert.AreEqual(cantidad, regalo.Cantidad);
-            Assert.AreEqual(tarifa, regalo.PrecioUnitario, "A tarifa (PVP de la ficha)");
+            Assert.AreEqual(precio, regalo.PrecioUnitario, "Al precio que el cliente vio en la tienda (novedad 1330)");
             Assert.AreEqual(1M, regalo.DescuentoLinea, "100 % de descuento de línea");
             Assert.AreEqual(0M, regalo.DescuentoProducto);
             Assert.IsFalse(regalo.AplicarDescuento);
@@ -391,10 +395,11 @@ namespace CanalesExternosTests
             ComprobarComoLaPlantilla(lineas[1], lineas[0], 2, 10M, NOMBRE_FICHA);
         }
 
+        // Novedad 1330 (Carlos 17/12/26): «si hay factura al cliente, el precio que tiene que salir es el que el cliente vio en la tienda»
         [TestMethod]
-        public async Task Importar_LaTiendaVendeAOtroPrecio_ElRegaloVaATarifa()
+        public async Task Importar_LaTiendaVendeAOtroPrecio_ElRegaloAlPrecioDeLaTienda()
         {
-            // La tienda vende a 8 € (la tarifa es 10 €): la línea de pago, como siempre; el regalo, a tarifa
+            // La tienda vende a 8 € (la tarifa es 10 €): la línea de pago, como siempre; el regalo, a 8 € también
             PedidoPrestashop entrada = Pedido(0, 8M, 9.68M, Fila("42932", 3, 8M));
 
             var (lineas, _) = await Importar(entrada, Regla(CODIGO, 8M));
@@ -402,8 +407,75 @@ namespace CanalesExternosTests
             Assert.AreEqual(2, lineas.Count);
             Assert.AreEqual(8M, lineas[0].PrecioUnitario);
             Assert.AreEqual((short)2, lineas[0].Cantidad);
-            ComprobarComoLaPlantilla(lineas[1], lineas[0], 1, 10M, NOMBRE_FICHA);
-            Assert.AreEqual(16M, BaseTotal(lineas));
+            ComprobarComoLaPlantilla(lineas[1], lineas[0], 1, 8M, NOMBRE_FICHA);
+            Assert.AreEqual(16M, BaseTotal(lineas), "El total no cambia");
+        }
+
+        [TestMethod]
+        public async Task Importar_Particular_ElRegaloAlPrecioPublicoQueVio()
+        {
+            // Particular (público final): 3,50 € con IVA en la tienda = 2,8926 sin IVA, como la línea de pago (la tarifa es 10 €)
+            PedidoPrestashop entrada = Pedido(0, 2.892562M, 3.50M, FilaConIva("42932", 3, 2.892562M, 3.50M));
+
+            var (lineas, comentarios) = await Importar(entrada, Regla(CODIGO, 2.892562M));
+
+            Assert.AreEqual(2, lineas.Count);
+            Assert.AreEqual(2.8926M, lineas[0].PrecioUnitario);
+            ComprobarComoLaPlantilla(lineas[1], lineas[0], 1, lineas[0].PrecioUnitario, NOMBRE_FICHA);
+            Assert.AreEqual(5.79M, BaseTotal(lineas), "Solo las de pago, como antes");
+            Assert.IsFalse((comentarios ?? "").Contains("REVISAR"));
+        }
+
+        [TestMethod]
+        public async Task Importar_Profesional_ElRegaloAlPrecioProfesionalQueVio()
+        {
+            // Profesional: 6,40 € sin IVA en la tienda, el mismo producto que el particular ve a otro precio
+            PedidoPrestashop entrada = Pedido(0, 6.40M, 7.74M, Fila("42932", 2, 6.40M));
+            var profesional = new ClientePorTelefono
+            {
+                Cliente = "20000", Contacto = "0", ContactoDefecto = "0", ContactoCobro = "0", Vendedor = "NV", Iva = "G21"
+            };
+
+            var (lineas, _) = await ImportarCon(profesional, entrada, Regla(CODIGO, 6.40M));
+
+            Assert.AreEqual(2, lineas.Count);
+            Assert.AreEqual(6.40M, lineas[0].PrecioUnitario);
+            ComprobarComoLaPlantilla(lineas[1], lineas[0], 1, 6.40M, NOMBRE_FICHA);
+            Assert.AreEqual(6.40M, BaseTotal(lineas));
+        }
+
+        [TestMethod]
+        public async Task Importar_PedidoConLasLineasConIva_ElRegaloEnLaMismaBase()
+        {
+            // Sin IVA en el cliente las líneas van con IVA: el regalo también, no la tarifa sin IVA de la ficha
+            PedidoPrestashop entrada = Pedido(0, 8M, 9.68M, Fila("42932", 3, 8M));
+            var sinIva = new ClientePorTelefono
+            {
+                Cliente = "10458", Contacto = "0", ContactoDefecto = "0", ContactoCobro = "0", Vendedor = "NV", Iva = null
+            };
+
+            var (lineas, _) = await ImportarCon(sinIva, entrada, Regla(CODIGO, 8M));
+
+            LineaPedidoVentaDTO pago = lineas.Single(l => l.Producto == "42932" && l.DescuentoLinea == 0);
+            LineaPedidoVentaDTO regalo = lineas.Single(l => l.Producto == "42932" && l.DescuentoLinea == 1);
+            Assert.AreEqual(9.68M, pago.PrecioUnitario);
+            Assert.AreEqual(pago.PrecioUnitario, regalo.PrecioUnitario);
+            Assert.AreEqual(0M, regalo.BaseImponible);
+        }
+
+        [TestMethod]
+        public void RegaloDeUnaLineaSinPrecio_ElPvpDeLaFicha()
+        {
+            var linea = new LineaPedidoVentaDTO { Producto = "42932", Cantidad = 2, PrecioUnitario = 0, tipoLinea = 1, texto = "PRODUCTO 42932" };
+            var lineas = new List<LineaPedidoVentaDTO> { linea };
+
+            LineaPedidoVentaDTO regalo = CanalExternoPedidosPrestashop.PasarUnidadesARegaloGanavision(lineas, linea, 1,
+                new FichaProductoCanal { Producto = "42932", Nombre = NOMBRE_FICHA, Precio = 10M });
+
+            Assert.AreEqual(10M, regalo.PrecioUnitario);
+            Assert.AreEqual(1M, regalo.DescuentoLinea);
+            Assert.AreEqual(0M, regalo.BaseImponible);
+            Assert.AreEqual(2, lineas.Count);
         }
 
         [TestMethod]
@@ -428,7 +500,7 @@ namespace CanalesExternosTests
             Assert.AreEqual(2, lineas.Count, "Pago y regalo; nada de un TiCKET de 1 céntimo");
             Assert.AreEqual((short)2, lineas[0].Cantidad);
             Assert.AreEqual(0M, lineas[0].DescuentoLinea);
-            ComprobarComoLaPlantilla(lineas[1], lineas[0], 1, 10M, NOMBRE_FICHA);
+            ComprobarComoLaPlantilla(lineas[1], lineas[0], 1, 2.58M, NOMBRE_FICHA);
             Assert.IsFalse((comentarios ?? "").Contains("REVISAR"));
         }
 

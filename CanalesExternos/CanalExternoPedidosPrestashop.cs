@@ -627,7 +627,8 @@ namespace Nesto.Modulos.CanalesExternos
                 decimal totalProductosSinIva = Math.Round(Convert.ToDecimal(pedidoEntrada.Pedido.Element("total_products")?.Value) / 1000000, 4);
 
                 // NestoAPI#877 y #918: ofertas N+M (OF-{Id}-…) y portes del club (CLUBP_…/CLUBO_…). Sin esos códigos no hace nada.
-                // Ganavisiones de la tienda (GANA-{producto}-…, 16/12/26): el regalo, a tarifa como en la plantilla; la tarifa, de la ficha.
+                // Ganavisiones de la tienda (GANA-{producto}-…, 16/12/26): el regalo como en la plantilla, al precio que vio el cliente
+                // en la tienda (novedad 1330); la ficha, para el nombre y para el precio si la línea llega a 0.
                 DecisionOfertasYClubTienda ofertasClub = DecidirOfertasYClub(pedidoEntrada, productosTienda.Select(p => p.Tienda));
                 Dictionary<string, Interfaces.FichaProductoCanal> fichasRegalos = await LeerFichasRegalosAsync(pedidoSalida.empresa, ofertasClub);
                 List<LineaPedidoVentaDTO> regalosGanavisiones = AplicarOfertasYClub(pedidoSalida, productosTienda.Select(p => p.Linea).ToList(), lineaPortes, ofertasClub, fichasRegalos);
@@ -705,7 +706,7 @@ namespace Nesto.Modulos.CanalesExternos
                 conComision ? COMISION_CONTRAREEMBOLSO_SIN_IVA : 0, conComision ? COMISION_CONTRAREEMBOLSO_CON_IVA : 0);
         }
 
-        /// <summary>La ficha de cada producto regalado por Ganavisiones (para la tarifa y el nombre); los que no se leen no están.</summary>
+        /// <summary>La ficha de cada producto regalado por Ganavisiones (para el nombre, y el precio si la línea de la tienda llega a 0); los que no se leen no están.</summary>
         private async Task<Dictionary<string, Interfaces.FichaProductoCanal>> LeerFichasRegalosAsync(string empresa, DecisionOfertasYClubTienda decision)
         {
             var fichas = new Dictionary<string, Interfaces.FichaProductoCanal>(StringComparer.OrdinalIgnoreCase);
@@ -764,9 +765,11 @@ namespace Nesto.Modulos.CanalesExternos
 
         /// <summary>
         /// El regalo de Ganavisiones IGUAL que lo guarda la plantilla de venta de Nesto (PlantillaVentaState, «Añadir líneas de regalos») y
-        /// el carrito de TNV (ConstructorPedidoCliente.ConstruirRegalo de la API): línea de producto APARTE con esas unidades, a tarifa
-        /// (PVP de la ficha; sin ficha, el precio de la línea), 100 % de descuento de línea, DescuentoProducto 0, sin Aplicar Dto, sin
-        /// oferta y «NOMBRE (BONIFICADO)» recortado a 50. Es lo que ValidadorGanavisiones reconoce (BaseImponible 0, sin oferta). Almacén,
+        /// el carrito de TNV (ConstructorPedidoCliente.ConstruirRegalo de la API): línea de producto APARTE con esas unidades, 100 % de
+        /// descuento de línea, DescuentoProducto 0, sin Aplicar Dto, sin oferta y «NOMBRE (BONIFICADO)» recortado a 50. El precio, el
+        /// que el cliente vio en la tienda (novedad 1330, Carlos 17/12/26: «si hay factura al cliente, el precio que tiene que salir es el
+        /// que vio en la tienda»): el de la línea de la tienda, público o profesional según el cliente y en la misma base, con o sin IVA,
+        /// que las demás líneas del pedido; solo si la línea llega a 0, el PVP de la ficha. Es lo que ValidadorGanavisiones reconoce (BaseImponible 0, sin oferta). Almacén,
         /// delegación, forma de venta, fecha, IVA, usuario y visto bueno, los de la línea de la tienda. Si son todas las unidades, la línea
         /// entera pasa a regalo.
         /// </summary>
@@ -793,7 +796,7 @@ namespace Nesto.Modulos.CanalesExternos
                     lineas.Add(regalo);
                 }
             }
-            if (ficha != null && ficha.Precio > 0)
+            if (regalo.PrecioUnitario <= 0 && ficha != null && ficha.Precio > 0)
             {
                 regalo.PrecioUnitario = ficha.Precio;
             }
@@ -1042,7 +1045,7 @@ namespace Nesto.Modulos.CanalesExternos
             ICollection<LineaPedidoVentaDTO> regalosGanavisiones = null,
             decimal importeRegalosGanavisionesSinIva = 0)
         {
-            // Ganavisiones (16/12/26): las líneas de regalo ya están al 100 % y a tarifa; el reparto del resto no las toca ni las cuenta
+            // Ganavisiones (16/12/26): las líneas de regalo ya están al 100 % y al precio de la tienda; el reparto del resto no las toca ni las cuenta
             bool EsRegaloGanavision(LineaPedidoVentaDTO l) => regalosGanavisiones != null && regalosGanavisiones.Contains(l);
             List<LineaPedidoVentaDTO> lineasDescontables = lineas.Where(l => l.tipoLinea == 1 && !EsRegaloGanavision(l)).ToList();
 
