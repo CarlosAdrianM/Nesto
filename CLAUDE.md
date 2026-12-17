@@ -721,6 +721,17 @@ WPF control for customer selection with:
   de la API (cadena JSON, la lee `HttpErrorHelper`).
 - Tests: PedidoCompraTests `CrearAlbaranPedidoCompraTests` y `PermisoCrearAlbaranPedidoCompraTests`.
 
+### Pedido de compra: «Crear factura» (Nesto#665, gemela de NestoAPI#929 `POST api/PedidosCompra/{empresa}/{pedido}/Factura`, 17/12/26)
+- Botón «Crear factura» junto a «Crear albarán», con las mismas condiciones (guardado, sin cambios, no ocupado) y su permiso aparte:
+  `GET api/PedidosCompra/Factura/PuedeCrear` (`IPedidoCompraService.PuedeCrearFactura`, guardado en un estático; null = se ve).
+- Flujo (`DetallePedidoCompraViewModel.CrearFacturaAsync`): pide el número (propone el `FacturaProveedor` del pedido) y la fecha (hoy) →
+  ensayo → si el aviso `FECHA_COMPRAS_CERRADA` trae `FechaPropuesta`, pregunta si usarla y repite el ensayo con ella → si no
+  `PuedeCrearse`, el resumen como error → confirmación con «No» por defecto y el resumen (`TextosFacturaCompra.Resumen`: base e IVA por
+  tipo, total, vencimientos, líneas sin albarán y avisos, los que bloquean con «NO SE PUEDE») → el mismo cuerpo con `Ensayo = false` →
+  aviso con la factura y el asiento (el `Mensaje` de la API) y el pedido recargado.
+- Errores: `FacturaCompraApiException.DesdeRespuesta` (`error.message`, `code` y `details.fechaPropuesta`); 404 «No HTTP resource» = API
+  anterior. Tests: PedidoCompraTests `CrearFacturaPedidoCompraTests`.
+
 ### Pedido de compra: total con el IVA redondeado por tipo e «Insertar línea» sin selección (NestoAPI#933 y Nesto#664, 17/12/26)
 - `PedidoCompraDTO.Total` (C#) sobrescribe el de `PedidoBase` (ahora `Overridable`): bases agrupadas por tipo de IVA y de recargo, IVA y
   recargo redondeados POR TIPO (`ReglaIvaPorTipoCompra`, la misma regla que la API). Con un solo tipo, igual que antes.
