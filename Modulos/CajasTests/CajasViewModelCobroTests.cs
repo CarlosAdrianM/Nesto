@@ -14,13 +14,15 @@ namespace CajasTests
     {
         private const string CUENTA_BANCO = "57200001";
 
-        private static (CajasViewModel sut, Func<List<PreContabilidadDTO>?> enviadas) Preparar()
+        private static (CajasViewModel sut, Func<List<PreContabilidadDTO>?> enviadas) Preparar() => Preparar(A.Fake<IServicioDialogos>());
+
+        private static (CajasViewModel sut, Func<List<PreContabilidadDTO>?> enviadas) Preparar(IServicioDialogos dialogos, int asiento = 0)
         {
             var servicio = A.Fake<IContabilidadService>();
             List<PreContabilidadDTO>? enviadas = null;
             A.CallTo(() => servicio.Contabilizar(A<List<PreContabilidadDTO>>._))
-                .Invokes((List<PreContabilidadDTO> l) => enviadas = l).Returns(Task.FromResult(0));
-            var sut = new CajasViewModel(servicio, A.Fake<IConfiguracion>(), A.Fake<IServicioDialogos>(),
+                .Invokes((List<PreContabilidadDTO> l) => enviadas = l).Returns(Task.FromResult(asiento));
+            var sut = new CajasViewModel(servicio, A.Fake<IConfiguracion>(), dialogos,
                 A.Fake<IClientesService>(), A.Fake<IServicioAutenticacion>())
             {
                 ClienteCompletoSeleccionado = new ClienteDTO { cliente = "11276", contacto = "0" },
@@ -156,6 +158,142 @@ namespace CajasTests
             Assert.IsTrue(lineas.All(l => l.Empresa == "3"), string.Join(",", lineas.Select(l => $"[{l.Empresa}]")));
             AssertCuadraPorEmpresa(lineas);
             Assert.AreEqual(20.00M, lineas.Single(l => l.Cuenta == CUENTA_BANCO).Debe);
+        }
+        // Incidencia 1710 (Aida, 17/12/26): factura de la empresa 3 de 14,15 € cobrada con 15,00 €. Los 0,85 € que sobraban
+        // iban a cuenta a la empresa 1 (EmpresaTraspaso) y salían dos asientos; ahora todo va a la 3, en un solo asiento.
+        [TestMethod]
+        public void ContabilizarCobro_FacturaDeLa3ConSobrante_LoACuentaVaALa3YUnSoloAsiento()
+        {
+            var dialogos = A.Fake<IServicioDialogos>();
+            var (sut, enviadas) = Preparar(dialogos, asiento: 4321);
+            sut.SeleccionarDeudasCommand.Execute(new List<object> { Factura(3074000, "3  ", "GB2601700", 14.15M) });
+            sut.TotalCobrado = 15.00M;
+
+            sut.ContabilizarCobroCommand.Execute(null);
+
+            var lineas = enviadas()!;
+            Assert.IsTrue(lineas.All(l => l.Empresa == "3"), string.Join(",", lineas.Select(l => $"[{l.Empresa}]")));
+            AssertCuadraPorEmpresa(lineas);
+            Assert.AreEqual(0.85M, lineas.Single(l => l.Documento == "A CUENTA").Haber);
+            Assert.AreEqual(14.15M, lineas.Single(l => l.Liquidado == 3074000).Haber);
+            var banco = lineas.Single(l => l.Cuenta == CUENTA_BANCO);
+            Assert.AreEqual(15.00M, banco.Debe);
+            Assert.AreEqual("GB2601700", banco.Documento);
+            StringAssert.Contains(banco.Concepto, "y otros", "Se cobra más que lo pendiente de la factura");
+            A.CallTo(() => dialogos.ShowNotification("Creado asiento 4321 de la empresa 3 correctamente")).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public void ContabilizarCobro_FacturaDeLa1ConSobrante_LoACuentaVaALa1()
+        {
+            var dialogos = A.Fake<IServicioDialogos>();
+            var (sut, enviadas) = Preparar(dialogos, asiento: 1234);
+            sut.SeleccionarDeudasCommand.Execute(new List<object> { Factura(1, "1  ", "NV2600001", 14.15M) });
+            sut.TotalCobrado = 15.00M;
+
+            sut.ContabilizarCobroCommand.Execute(null);
+
+            var lineas = enviadas()!;
+            Assert.IsTrue(lineas.All(l => l.Empresa == "1"), string.Join(",", lineas.Select(l => $"[{l.Empresa}]")));
+            AssertCuadraPorEmpresa(lineas);
+            Assert.AreEqual(0.85M, lineas.Single(l => l.Documento == "A CUENTA").Haber);
+            Assert.AreEqual(15.00M, lineas.Single(l => l.Cuenta == CUENTA_BANCO).Debe);
+            A.CallTo(() => dialogos.ShowNotification("Creado asiento 1234 correctamente")).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public void ContabilizarCobro_SinDeudasConImporte_LoACuentaVaALaEmpresaPorDefecto()
+        {
+            var (sut, enviadas) = Preparar();
+            sut.SeleccionarDeudasCommand.Execute(new List<object>());
+            sut.TotalCobrado = 50.00M;
+
+            sut.ContabilizarCobroCommand.Execute(null);
+
+            var lineas = enviadas()!;
+            Assert.IsTrue(lineas.All(l => l.Empresa == "1"), string.Join(",", lineas.Select(l => $"[{l.Empresa}]")));
+            AssertCuadraPorEmpresa(lineas);
+            Assert.AreEqual(50.00M, lineas.Single(l => l.Documento == "A CUENTA" && l.Cuenta != CUENTA_BANCO).Haber);
+        }
+
+        [TestMethod]
+        public void ContabilizarCobro_AtajoALa3ConFacturaDeLa1_LoACuentaSigueYendoALa3()
+        {
+            // El atajo Ctrl+Alt+Mayús+E es una decisión explícita: manda sobre la empresa de las deudas
+            var (sut, enviadas) = Preparar();
+            sut.ListaCuentasCaja = new System.Collections.ObjectModel.ObservableCollection<CuentaContableDTO> { new() { Cuenta = null } };
+            sut.ListaFormaPago = new List<FormaPago> { new() { formaPago = "EFC" } };
+            sut.CambiarEmpresaTraspasoCommand.Execute(null);
+            sut.CuentaCobro = new CuentaContableDTO { Cuenta = CUENTA_BANCO };
+            sut.SeleccionarDeudasCommand.Execute(new List<object> { Factura(1, "1", "NV2600001", 14.15M) });
+            sut.TotalCobrado = 15.00M;
+
+            sut.ContabilizarCobroCommand.Execute(null);
+
+            var lineas = enviadas()!;
+            AssertCuadraPorEmpresa(lineas);
+            Assert.AreEqual("3", lineas.Single(l => l.Documento == "A CUENTA" && l.Cuenta != CUENTA_BANCO).Empresa);
+            Assert.AreEqual("1", lineas.Single(l => l.Liquidado == 1).Empresa);
+            Assert.AreEqual(14.15M, lineas.Single(l => l.Cuenta == CUENTA_BANCO && l.Empresa == "1").Debe);
+            Assert.AreEqual(0.85M, lineas.Single(l => l.Cuenta == CUENTA_BANCO && l.Empresa == "3").Debe);
+        }
+
+        [TestMethod]
+        public void ContabilizarCobro_PagoParcialDeFacturaDeLa3_SinLineaACuentaYTodoEnLa3()
+        {
+            var (sut, enviadas) = Preparar();
+            sut.SeleccionarDeudasCommand.Execute(new List<object> { Factura(2, "3", "GB2601700", 14.15M) });
+            sut.TotalCobrado = 10.00M;
+
+            sut.ContabilizarCobroCommand.Execute(null);
+
+            var lineas = enviadas()!;
+            Assert.IsFalse(lineas.Any(l => l.Documento == "A CUENTA"));
+            Assert.IsTrue(lineas.All(l => l.Empresa == "3"));
+            AssertCuadraPorEmpresa(lineas);
+            StringAssert.Contains(lineas.Single(l => l.Liquidado == 2).Concepto, "a cta.");
+        }
+    }
+
+    // Incidencia 1710: la regla pura de a qué empresa va lo que sobra de un cobro
+    [TestClass]
+    public class ReglaEmpresaACuentaCobroTests
+    {
+        [TestMethod]
+        public void Empresa_TodasLasDeudasDeLa3_DevuelveLa3SinRelleno()
+        {
+            Assert.AreEqual("3", ReglaEmpresaACuentaCobro.Empresa("1", new[] { "3  ", "3" }));
+        }
+
+        [TestMethod]
+        public void Empresa_TodasLasDeudasDeLa1_DevuelveLa1()
+        {
+            Assert.AreEqual("1", ReglaEmpresaACuentaCobro.Empresa("1", new[] { "1" }));
+        }
+
+        [TestMethod]
+        public void Empresa_DeudasDeVariasEmpresas_DevuelveEmpresaTraspaso()
+        {
+            Assert.AreEqual("1", ReglaEmpresaACuentaCobro.Empresa("1", new[] { "1", "3  " }));
+        }
+
+        [TestMethod]
+        public void Empresa_SinDeudas_DevuelveEmpresaTraspaso()
+        {
+            Assert.AreEqual("1", ReglaEmpresaACuentaCobro.Empresa("1", new string[0]));
+            Assert.AreEqual("1", ReglaEmpresaACuentaCobro.Empresa("1", null!));
+        }
+
+        [TestMethod]
+        public void Empresa_AtajoALa3ConDeudasDeLa1_MandaElAtajo()
+        {
+            Assert.AreEqual("3", ReglaEmpresaACuentaCobro.Empresa("3  ", new[] { "1" }));
+        }
+
+        [TestMethod]
+        public void Empresa_DeudaSinEmpresa_DevuelveEmpresaTraspaso()
+        {
+            Assert.AreEqual("1", ReglaEmpresaACuentaCobro.Empresa("1", new[] { (string)null! }));
         }
     }
 }

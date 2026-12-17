@@ -904,8 +904,9 @@ namespace Nesto.Modulos.Cajas.ViewModels
             {
                 PreContabilidadDTO linea = new()
                 {
-                    // Nesto#561: EMPRESA_ESPEJO es "3  "; sin relleno va en la misma contrapartida que las deudas de la 3
-                    Empresa = EmpresaTraspaso?.Trim(),
+                    // Incidencia 1710: si todas las deudas son de una empresa, lo que sobra va a esa (salvo el atajo a mano).
+                    // Sin relleno (Nesto#561), para que vaya en la misma contrapartida que las deudas de su empresa.
+                    Empresa = ReglaEmpresaACuentaCobro.Empresa(EmpresaTraspaso, DeudasSeleccionadas?.Select(d => d.Empresa)),
                     TipoApunte = Constantes.TiposApunte.PAGO,
                     TipoCuenta = Constantes.TiposCuenta.CLIENTE,
                     Cuenta = ClienteCompletoSeleccionado.cliente,
@@ -935,7 +936,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
             // Creamos la contrapartida al banco: una por empresa y cada una por lo cobrado EN ESA EMPRESA
             // (Nesto#514: llevaban todas el total cobrado y, con facturas de dos empresas, descuadraban las dos).
-            // Lo «a cuenta» va en la línea de EmpresaTraspaso, así que entra en el importe de esa empresa.
+            // Lo «a cuenta» va en la empresa que dice ReglaEmpresaACuentaCobro, así que entra en el importe de esa empresa.
             var empresas = lineas.Select(e => e.Empresa).Distinct().ToList();
             foreach (var empresa in empresas)
             {
@@ -1030,7 +1031,9 @@ namespace Nesto.Modulos.Cajas.ViewModels
                     // Nesto#561: la API contabiliza cada empresa por separado (un asiento por empresa) y devuelve el de la 1
                     _dialogService.ShowNotification(empresas.Count > 1
                         ? $"Creados los asientos del cobro, uno por empresa ({string.Join(" y ", empresas)}); el de la empresa {Constantes.Empresas.EMPRESA_DEFECTO.Trim()} es el {asiento}"
-                        : $"Creado asiento {asiento} correctamente");
+                        : empresas.Single() == Constantes.Empresas.EMPRESA_DEFECTO.Trim()
+                            ? $"Creado asiento {asiento} correctamente"
+                            : $"Creado asiento {asiento} de la empresa {empresas.Single()} correctamente");
                     ConceptoAdicionalCobros = string.Empty;
                     _preseleccion = null; // Nesto#645: lo marcado ya está cobrado
                     EntregaCliente = null;
