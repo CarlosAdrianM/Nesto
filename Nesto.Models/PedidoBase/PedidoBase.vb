@@ -35,7 +35,8 @@
     End Property
 
     ' Usamos AwayFromZeroRound para ser coherentes con SQL Server ROUND()
-    Public ReadOnly Property Total As Decimal
+    ' NestoAPI#933: Overridable para que el pedido de compra redondee el IVA por tipo, como la factura
+    Public Overridable ReadOnly Property Total As Decimal
         Get
             Return RoundingHelper.AwayFromZeroRound(Lineas.Sum(Function(l) l.Total), 2)
         End Get

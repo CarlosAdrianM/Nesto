@@ -1,6 +1,7 @@
 ﻿using Nesto.Models;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Nesto.Modulos.PedidoCompra.Models
 {
@@ -33,6 +34,12 @@ namespace Nesto.Modulos.PedidoCompra.Models
         
         public string Usuario { get; set; }
         */
+
+        /// <summary>
+        /// NestoAPI#933: el total como la factura (y como la API): bases agrupadas por tipo de IVA y de recargo, IVA y recargo redondeados
+        /// POR TIPO. Con un solo tipo, lo mismo que antes; con varios, puede cambiar un céntimo.
+        /// </summary>
+        public override decimal Total => ReglaIvaPorTipoCompra.Total(Lineas);
 
         public override ICollection<LineaPedidoCompraDTO> Lineas { get; set; }
         public new IEnumerable<ParametrosIvaBase> ParametrosIva { get; set; }

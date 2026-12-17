@@ -52,10 +52,47 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             InsertarLineaCommand = new RelayCommand(OnInsertarLinea);
             PedidoAmpliarCommand = new RelayCommand<string>(OnPedidoAmpliar, CanPedidoAmpliar);
             CrearAlbaranCommand = new RelayCommand(OnCrearAlbaran, CanCrearAlbaran);
+            CrearFacturaCommand = new RelayCommand(OnCrearFactura, CanCrearFactura);
             // Carlos 10/12/26: sección «Adjuntos» (documentos de proveedor); sin el servicio (tests viejos), oculta
             Documentos = new DocumentosPedidoCompraViewModel(servicioDocumentos, dialogService);
             // Carlos 11/12/26: el permiso de «Crear albarán» se pregunta una vez (el servicio guarda la respuesta para la sesión)
             _ = CargarPermisoCrearAlbaran();
+            _ = CargarPermisoCrearFactura();
+        }
+
+        private bool _puedeCrearFactura = true;
+        /// <summary>
+        /// Nesto#665: el botón «Crear factura» solo se ve si la API dice que quien usa Nesto puede crearla (los mismos que el albarán).
+        /// Mientras no se sabe, o si no se puede saber, se ve: la API dirá 403 si no tiene permiso.
+        /// </summary>
+        public bool PuedeCrearFactura
+        {
+            get => _puedeCrearFactura;
+            private set
+            {
+                if (SetProperty(ref _puedeCrearFactura, value))
+                {
+                    CrearFacturaCommand?.NotifyCanExecuteChanged();
+                }
+            }
+        }
+
+        /// <summary>Lee el permiso de crear la factura (nunca lanza; si no se sabe, el botón se ve).</summary>
+        internal async Task CargarPermisoCrearFactura()
+        {
+            if (Servicio == null)
+            {
+                return;
+            }
+            try
+            {
+                bool? puede = await Servicio.PuedeCrearFactura();
+                PuedeCrearFactura = puede != false;
+            }
+            catch (Exception)
+            {
+                PuedeCrearFactura = true;
+            }
         }
 
         private bool _puedeCrearAlbaran = true;
@@ -71,6 +108,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 if (SetProperty(ref _puedeCrearAlbaran, value))
                 {
                     CrearAlbaranCommand?.NotifyCanExecuteChanged();
+                    CrearFacturaCommand?.NotifyCanExecuteChanged();
                 }
             }
         }
@@ -142,6 +180,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
                 ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
                 CrearAlbaranCommand?.NotifyCanExecuteChanged();
+                CrearFacturaCommand?.NotifyCanExecuteChanged();
                 _ = CargarDocumentos();
             }
         }
@@ -205,9 +244,14 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 }
             }
             CrearAlbaranCommand?.NotifyCanExecuteChanged();
+            CrearFacturaCommand?.NotifyCanExecuteChanged();
         }
 
-        private void LineaPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) => CrearAlbaranCommand?.NotifyCanExecuteChanged();
+        private void LineaPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            CrearAlbaranCommand?.NotifyCanExecuteChanged();
+            CrearFacturaCommand?.NotifyCanExecuteChanged();
+        }
 
         /// <summary>
         /// Carlos 11/12/26 (pedido 221022 de Santiago): «Crear albarán», SOLO el albarán de un pedido de compra ya guardado, sin factura
@@ -271,6 +315,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 EstaOcupado = false;
                 CrearAlbaranCommand.NotifyCanExecuteChanged();
+                CrearFacturaCommand.NotifyCanExecuteChanged();
             }
         }
 
@@ -281,6 +326,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 EstaOcupado = true;
                 CrearAlbaranCommand.NotifyCanExecuteChanged();
+                CrearFacturaCommand.NotifyCanExecuteChanged();
                 return await Servicio.CrearAlbaran(empresa, numeroPedido, new PeticionAlbaranCompra { Ensayo = ensayo });
             }
             catch (AlbaranCompraApiException ex)
@@ -297,6 +343,134 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 EstaOcupado = false;
                 CrearAlbaranCommand.NotifyCanExecuteChanged();
+                CrearFacturaCommand.NotifyCanExecuteChanged();
+            }
+        }
+
+        /// <summary>
+        /// Nesto#665: «Crear factura» de un pedido de compra que ya tiene albarán (POST api/PedidosCompra/{empresa}/{pedido}/Factura). Pide el
+        /// número y la fecha de la factura del proveedor, enseña el ensayo (bases, IVA, total, vencimientos y avisos); si las compras de esa
+        /// fecha están cerradas, ofrece la que propone la API; solo contabiliza al confirmar y al acabar dice la factura y el asiento.
+        /// </summary>
+        public RelayCommand CrearFacturaCommand { get; private set; }
+        private bool CanCrearFactura() => PuedeCrearFactura && !EstaOcupado && Pedido?.Model != null && Pedido.Id != 0 && !HayCambiosPendientes;
+        private async void OnCrearFactura() => await CrearFacturaAsync();
+
+        internal async Task CrearFacturaAsync()
+        {
+            if (Pedido?.Model == null || Pedido.Id == 0)
+            {
+                return;
+            }
+            if (HayCambiosPendientes)
+            {
+                DialogService.ShowError(TextosFacturaCompra.CAMBIOS_PENDIENTES);
+                return;
+            }
+            string empresa = Pedido.Model.Empresa;
+            int numeroPedido = Pedido.Id;
+
+            string numero = DialogService.GetText(TextosFacturaCompra.TITULO, TextosFacturaCompra.PIDE_NUMERO, Pedido.Model.FacturaProveedor?.Trim() ?? string.Empty)?.Trim();
+            if (string.IsNullOrWhiteSpace(numero))
+            {
+                return;
+            }
+            DateTime? fecha = DialogService.GetDate(TextosFacturaCompra.TITULO, TextosFacturaCompra.PIDE_FECHA, DateTime.Today);
+            if (fecha == null)
+            {
+                return;
+            }
+            var peticion = new PeticionFacturaCompra { Ensayo = true, NumeroFactura = numero, Fecha = fecha.Value.Date };
+
+            ResultadoFacturaCompra ensayo = await LlamarCrearFactura(empresa, numeroPedido, peticion);
+            if (ensayo == null)
+            {
+                return;
+            }
+            DateTime? propuesta = ensayo.FechaPropuestaPorCierre;
+            if (propuesta.HasValue && propuesta.Value.Date != peticion.Fecha)
+            {
+                if (!DialogService.ShowConfirmationAnswer(TextosFacturaCompra.TITULO, TextosFacturaCompra.PreguntaFechaPropuesta(peticion.Fecha.Value, propuesta.Value)))
+                {
+                    return;
+                }
+                peticion.Fecha = propuesta.Value.Date;
+                ensayo = await LlamarCrearFactura(empresa, numeroPedido, peticion);
+                if (ensayo == null)
+                {
+                    return;
+                }
+            }
+            if (!ensayo.PuedeCrearse)
+            {
+                DialogService.ShowError($"No se puede crear la factura del pedido {numeroPedido}.\n\n{TextosFacturaCompra.Resumen(ensayo)}");
+                return;
+            }
+            if (!DialogService.ShowConfirmationAnswer(TextosFacturaCompra.TITULO, TextosFacturaCompra.Confirmacion(numeroPedido, ensayo), porDefectoNo: true))
+            {
+                return;
+            }
+
+            peticion.Ensayo = false;
+            ResultadoFacturaCompra creada = await LlamarCrearFactura(empresa, numeroPedido, peticion);
+            if (creada == null)
+            {
+                return;
+            }
+            DialogService.ShowNotification(TextosFacturaCompra.TITULO, TextosFacturaCompra.Creada(numeroPedido, creada));
+            try
+            {
+                EstaOcupado = true;
+                PedidoCompraDTO recargado = await Servicio.CargarPedido(empresa, numeroPedido);
+                Pedido = new PedidoCompraWrapper(recargado, Servicio);
+            }
+            catch (Exception ex)
+            {
+                DialogService.ShowError($"La factura se ha creado, pero no se ha podido recargar el pedido: {ex.Message}");
+            }
+            finally
+            {
+                EstaOcupado = false;
+                CrearFacturaCommand.NotifyCanExecuteChanged();
+                CrearAlbaranCommand.NotifyCanExecuteChanged();
+            }
+        }
+
+        /// <summary>Una llamada a la API (ensayo o real) con el aviso de error; null si ha fallado.</summary>
+        private async Task<ResultadoFacturaCompra> LlamarCrearFactura(string empresa, int numeroPedido, PeticionFacturaCompra peticion)
+        {
+            try
+            {
+                EstaOcupado = true;
+                CrearFacturaCommand.NotifyCanExecuteChanged();
+                // Copia: el ensayo y el real se mandan con el mismo cuerpo salvo Ensayo
+                return await Servicio.CrearFactura(empresa, numeroPedido, new PeticionFacturaCompra
+                {
+                    Ensayo = peticion.Ensayo,
+                    NumeroFactura = peticion.NumeroFactura,
+                    Fecha = peticion.Fecha,
+                    TotalEsperado = peticion.TotalEsperado
+                });
+            }
+            catch (FacturaCompraApiException ex)
+            {
+                string texto = ex.Message;
+                if (ex.Codigo == FacturaCompraApiException.CODIGO_FECHA && ex.FechaPropuesta.HasValue)
+                {
+                    texto += $"\n\nPruebe con el {ex.FechaPropuesta.Value:dd/MM/yy}.";
+                }
+                DialogService.ShowError(texto);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                DialogService.ShowError($"No se ha podido crear la factura del pedido {numeroPedido}: {ex.Message}");
+                return null;
+            }
+            finally
+            {
+                EstaOcupado = false;
+                CrearFacturaCommand.NotifyCanExecuteChanged();
             }
         }
 
@@ -467,6 +641,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 // El PUT guarda el pedido entero: lo que se veía ya es lo guardado
                 _huellaGuardada = TextosAlbaranCompra.HuellaLineas(pedido.Model.Lineas);
                 CrearAlbaranCommand.NotifyCanExecuteChanged();
+                CrearFacturaCommand.NotifyCanExecuteChanged();
             }
             catch
             {
@@ -505,6 +680,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
                 ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
                 CrearAlbaranCommand.NotifyCanExecuteChanged();
+                CrearFacturaCommand.NotifyCanExecuteChanged();
                 _ = CargarDocumentos();
                 DialogService.ShowNotification($"Pedido {Pedido.Id} guardado correctamente");
                 Messenger.Send(new PedidoCompraModificadoMensaje(Pedido.Model));
@@ -534,9 +710,19 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         }
 
         public ICommand InsertarLineaCommand { get; private set; }
-        private void OnInsertarLinea()
+        private void OnInsertarLinea() => InsertarLinea();
+
+        /// <summary>
+        /// Inserta una línea encima de la seleccionada. Nesto#664: sin ninguna seleccionada (pedido vacío, por ejemplo) la posición era −1 y
+        /// la inserción fallaba; ahora va al final.
+        /// </summary>
+        internal void InsertarLinea()
         {
-            int posicion = Pedido.Lineas.IndexOf(LineaSeleccionada);
+            if (Pedido?.Model == null || Pedido.Lineas == null)
+            {
+                return;
+            }
+            int posicion = LineaSeleccionada != null ? Pedido.Lineas.IndexOf(LineaSeleccionada) : -1;
             LineaPedidoCompraDTO nuevaLineaDTO = new()
             {
                 Id = -1,
@@ -549,8 +735,25 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 Pedido = Pedido
             };
-            ((List<LineaPedidoCompraDTO>)Pedido.Model.Lineas).Insert(posicion, nuevaLineaDTO);
-            Pedido.Lineas.Insert(posicion, nuevaLinea);
+            var lineasModelo = Pedido.Model.Lineas as List<LineaPedidoCompraDTO>;
+            int posicionModelo = lineasModelo != null && LineaSeleccionada?.Model != null ? lineasModelo.IndexOf(LineaSeleccionada.Model) : -1;
+            if (posicionModelo >= 0)
+            {
+                lineasModelo.Insert(posicionModelo, nuevaLineaDTO);
+            }
+            else
+            {
+                Pedido.Model.Lineas.Add(nuevaLineaDTO);
+            }
+            if (posicion >= 0)
+            {
+                Pedido.Lineas.Insert(posicion, nuevaLinea);
+            }
+            else
+            {
+                Pedido.Lineas.Add(nuevaLinea);
+            }
+            LineaSeleccionada = nuevaLinea;
         }
 
         public RelayCommand<string> PedidoAmpliarCommand { get; private set; }

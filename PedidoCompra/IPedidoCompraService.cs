@@ -29,5 +29,16 @@ namespace Nesto.Modulos.PedidoCompra
         /// sabe (fallo, 404 de una API anterior o respuesta rara), y entonces no se guarda y el botón se ve como antes. Nunca lanza.
         /// </summary>
         Task<bool?> PuedeCrearAlbaran();
+        /// <summary>
+        /// Nesto#665: la factura de un pedido de compra que ya tiene albarán (POST api/PedidosCompra/{empresa}/{pedido}/Factura).
+        /// Con <see cref="PeticionFacturaCompra.Ensayo"/> no escribe nada.
+        /// </summary>
+        /// <exception cref="FacturaCompraApiException">404, 409, 403 o 400 con el mensaje de la API.</exception>
+        Task<ResultadoFacturaCompra> CrearFactura(string empresa, int pedido, PeticionFacturaCompra peticion);
+        /// <summary>
+        /// Nesto#665: ¿quien usa Nesto puede crear la factura de un pedido de compra? (GET api/PedidosCompra/Factura/PuedeCrear). Una vez
+        /// por sesión; null si no se sabe (fallo o API anterior). Nunca lanza.
+        /// </summary>
+        Task<bool?> PuedeCrearFactura();
     }
 }

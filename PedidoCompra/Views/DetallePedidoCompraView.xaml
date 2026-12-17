@@ -176,7 +176,7 @@
             <Button Grid.Column="3" Command="{Binding PedidoAmpliarCommand}" CommandParameter="reducir" >Reducir (-)</Button>
             <Button Grid.Column="4" Command="{Binding GuardarPedidoCommand}">Guardar pedido</Button>
         </Grid>
-        <!-- UniformGrid: si «Crear albarán» no se ve, los otros dos ocupan todo el ancho -->
+        <!-- UniformGrid: si «Crear albarán» o «Crear factura» no se ven, los demás ocupan todo el ancho -->
         <UniformGrid Grid.Row="2" Grid.Column="0" Rows="1">
             <UniformGrid.Resources>
                 <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
@@ -187,6 +187,9 @@
                  Solo se ve si la API dice que puede crearlo (Compras, Administración, Dirección e Informática). -->
             <Button Command="{Binding CrearAlbaranCommand}" Visibility="{Binding PuedeCrearAlbaran, Converter={StaticResource BooleanToVisibilityConverter}}"
                     ToolTip="Crea el albarán de las líneas pendientes del pedido (sin factura). Antes enseña lo que entra, lo que no y el stock de las devoluciones.">Crear albarán</Button>
+            <!-- Nesto#665: la factura de las líneas con albarán, con ensayo (bases, IVA, total, vencimientos) y confirmación. Mismos permisos. -->
+            <Button Command="{Binding CrearFacturaCommand}" Visibility="{Binding PuedeCrearFactura, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    ToolTip="Crea y contabiliza la factura del proveedor de las líneas con albarán. Antes enseña las bases, el IVA, el total y los vencimientos.">Crear factura</Button>
         </UniformGrid>        
         <Grid Grid.Row="3" Grid.Column="0">
             <Grid.ColumnDefinitions>

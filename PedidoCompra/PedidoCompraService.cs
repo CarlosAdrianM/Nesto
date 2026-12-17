@@ -360,6 +360,70 @@ namespace Nesto.Modulos.PedidoCompra
             return leido;
         }
 
+        internal static string UrlFactura(string empresa, int pedido) =>
+            $"PedidosCompra/{Uri.EscapeDataString((empresa ?? string.Empty).Trim())}/{pedido}/Factura";
+
+        public async Task<ResultadoFacturaCompra> CrearFactura(string empresa, int pedido, PeticionFacturaCompra peticion)
+        {
+            using (HttpClient client = CrearHttpClient())
+            {
+                client.BaseAddress = new Uri(configuracion.servidorAPI);
+                if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+                {
+                    throw new UnauthorizedAccessException("No se pudo configurar la autorización");
+                }
+                HttpContent content = new StringContent(JsonConvert.SerializeObject(peticion ?? new PeticionFacturaCompra()), Encoding.UTF8, "application/json");
+                HttpResponseMessage response = await client.PostAsync(UrlFactura(empresa, pedido), content);
+                string json = response.Content == null ? null : await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw FacturaCompraApiException.DesdeRespuesta(response.StatusCode, json);
+                }
+                return JsonConvert.DeserializeObject<ResultadoFacturaCompra>(json);
+            }
+        }
+
+        internal const string URL_PUEDE_CREAR_FACTURA = "PedidosCompra/Factura/PuedeCrear";
+
+        /// <summary>Como <see cref="_puedeCrearAlbaranLeido"/>, para la factura.</summary>
+        private static bool? _puedeCrearFacturaLeido;
+
+        /// <summary>Para los tests: olvida la respuesta guardada.</summary>
+        internal static void OlvidarPuedeCrearFactura() => _puedeCrearFacturaLeido = null;
+
+        public async Task<bool?> PuedeCrearFactura()
+        {
+            bool? guardado = _puedeCrearFacturaLeido;
+            if (guardado.HasValue)
+            {
+                return guardado;
+            }
+            bool? leido;
+            try
+            {
+                using (HttpClient client = CrearHttpClient())
+                {
+                    client.BaseAddress = new Uri(configuracion.servidorAPI);
+                    if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+                    {
+                        return null;
+                    }
+                    HttpResponseMessage response = await client.GetAsync(URL_PUEDE_CREAR_FACTURA);
+                    string json = response.Content == null ? null : await response.Content.ReadAsStringAsync();
+                    leido = InterpretarPuedeCrearAlbaran(response.IsSuccessStatusCode, json);
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            if (leido.HasValue)
+            {
+                _puedeCrearFacturaLeido = leido;
+            }
+            return leido;
+        }
+
         public async Task<int> CrearPedido(PedidoCompraDTO pedido)
         {
             int respuesta;
