@@ -835,6 +835,7 @@ namespace Nesto.Tests
             "FacturarLoServidoDialog | FacturarLoServidoDialog | FacturarLoServidoDialogViewModel", // Carlos 01/12/26 (facturar lo servido)
             "CopiarSeguimientosView | CopiarSeguimientosView | CopiarSeguimientosViewModel",
             "ElegirEventoDialog | ElegirEventoDialog | ElegirEventoDialogViewModel",
+            "DesliquidarDialog | DesliquidarDialog | DesliquidarDialogViewModel", // Sugerencia 1714 (Desliquidar en el Extracto de Cliente)
             "InscribirEventoDialog | InscribirEventoDialog | InscribirEventoDialogViewModel",
             "AnunciarEventoDialog | AnunciarEventoDialog | AnunciarEventoDialogViewModel",
             "CursoACuponDialog | CursoACuponDialog | CursoACuponDialogViewModel", // Carlos 02/12/26 (pasar el curso a cupón con IVA)
