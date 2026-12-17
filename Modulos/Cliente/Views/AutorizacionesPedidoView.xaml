@@ -57,6 +57,8 @@
                 <DataGridTextColumn Header="Fecha" Binding="{Binding TextoFecha}" />
                 <DataGridTextColumn Header="Vendedor" Binding="{Binding Vendedor}" />
                 <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="1.5*" />
+                <!-- 17/12/26: pedido nuevo o cambios en un pedido que ya existe -->
+                <DataGridTextColumn Header="Qué" Binding="{Binding TextoQue}" />
                 <DataGridTextColumn Header="Importe" Binding="{Binding TextoImporte}" />
                 <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" />
                 <DataGridTextColumn Header="Aviso" Binding="{Binding TextoColumnaDuplicada}">
@@ -107,6 +109,36 @@
                     </DockPanel>
                 </Border>
 
+                <!-- 17/12/26: cambios en un pedido que ya existe: si ya no se pueden aplicar, por qué; otra petición en el mismo pedido; qué cambia -->
+                <Border Margin="0,8,0,0" Padding="10,6" Background="#FFFDE2E2" BorderBrush="#FFD08080" BorderThickness="1" CornerRadius="3"
+                        Visibility="{Binding HayTextoNoAplicable, Converter={StaticResource BoolAVisibilidad}}">
+                    <TextBlock Text="{Binding TextoNoAplicable}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="DarkRed" />
+                </Border>
+                <Border Margin="0,8,0,0" Padding="10,6" Background="#FFFFF4E5" BorderBrush="#FFE0A030" BorderThickness="1" CornerRadius="3"
+                        Visibility="{Binding Seleccionada.HayOtraPendiente, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
+                    <TextBlock Text="{Binding Seleccionada.TextoOtraPendiente}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#FF7A4800" />
+                </Border>
+                <StackPanel Visibility="{Binding Seleccionada.EsModificacion, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
+                    <TextBlock Margin="0,8,0,0" Text="{Binding ResumenCambios}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                    <DataGrid ItemsSource="{Binding Cambios}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                              IsReadOnly="True" Margin="0,4,0,0" MaxHeight="180">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Cambio" Binding="{Binding Tipo}" />
+                            <DataGridTextColumn Header="Nº orden" Binding="{Binding NumeroOrden}" />
+                            <DataGridTextColumn Header="Producto" Binding="{Binding Producto}" />
+                            <DataGridTextColumn Header="Descripción" Binding="{Binding Descripcion}" Width="2*" />
+                            <DataGridTextColumn Header="Qué cambia" Binding="{Binding Texto}" Width="3*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Margin="0,8,0,0" Text="El pedido tal como quedaría:" FontWeight="SemiBold" />
+                </StackPanel>
+
                 <DataGrid ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                           IsReadOnly="True" Margin="0,8,0,0" MaxHeight="260">
                     <DataGrid.RowStyle>
@@ -138,9 +170,9 @@
                 </DataGrid>
 
                 <WrapPanel Margin="0,8,0,0">
-                    <Button Content="Autorizar y crear el pedido" Padding="12,2" Margin="0,0,8,4" Command="{Binding AutorizarCommand}"
+                    <Button Content="{Binding TextoBotonAutorizar}" Padding="12,2" Margin="0,0,8,4" Command="{Binding AutorizarCommand}"
                             Visibility="{Binding PuedeAutorizar, Converter={StaticResource BoolAVisibilidad}}"
-                            ToolTip="Crea el pedido tal cual lo mandó el vendedor, sin pasar la validación" />
+                            ToolTip="Crea el pedido (o aplica los cambios en el pedido) tal cual lo mandó el vendedor, sin pasar la validación" />
                     <Button Content="Denegar" Padding="12,2" Margin="0,0,8,4" Command="{Binding DenegarCommand}"
                             Visibility="{Binding PuedeAutorizar, Converter={StaticResource BoolAVisibilidad}}"
                             ToolTip="Pide el motivo, que le llega a quien la pidió" />

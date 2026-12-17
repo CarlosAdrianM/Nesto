@@ -5633,7 +5633,17 @@ Public Class PlantillaVentaViewModel
                     ' Sugerencia 1342 (Sancho, 18/11/26): al MODIFICAR con la plantilla el rechazo de la validación se enseñaba sin
                     ' más y nadie podía forzarlo (tampoco quien tiene permiso). Mismo criterio que al crear y que el detalle del pedido.
                     If Not Await PuedeOmitirValidacion(pedido) Then
-                        Throw modificarEx
+                        ' 17/12/26: como al crear (Novedades 1258), quien no puede modificarlo «de todos modos» puede pedir autorización de
+                        ' los cambios; el pedido sigue como estaba y la plantilla se queda con lo tecleado.
+                        Select Case Await OfrecerPedirAutorizacionAsync(pedido, modificarEx.Message)
+                            Case Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion.NoOfrecida
+                                Throw modificarEx
+                            Case Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion.Pedida, Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion.YaPedida
+                                Exit Try
+                            Case Else
+                                GuardarBorradorAutomatico(modificarEx.Message)
+                                Exit Try
+                        End Select
                     End If
                     Dim mensajeModificar As String = modificarEx.Message & vbCrLf & "¿Desea modificarlo de todos modos?"
                     If Not Await dialogService.ShowConfirmationAsync("Pedido no válido", mensajeModificar) Then
@@ -5773,7 +5783,17 @@ Public Class PlantillaVentaViewModel
                 If unirEx IsNot Nothing Then
                     ' NestoAPI#501: igual que al crear, el permiso puede venir del parámetro.
                     If Not Await PuedeOmitirValidacion(pedido) Then
-                        Throw unirEx
+                        ' 17/12/26: quien no puede ampliarlo «de todos modos» puede pedir autorización: la API junta lo añadido con el
+                        ' pedido como lo haría la unión y, si lo autorizan, lo guarda. El pedido sigue como estaba mientras tanto.
+                        Select Case Await OfrecerPedirAutorizacionAsync(pedido, unirEx.Message, pedidoAAmpliar)
+                            Case Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion.NoOfrecida
+                                Throw unirEx
+                            Case Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion.Pedida, Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion.YaPedida
+                                Exit Try
+                            Case Else
+                                GuardarBorradorAutomatico(unirEx.Message)
+                                Exit Try
+                        End Select
                     End If
 
                     Dim mensaje As String = unirEx.Message & vbCrLf & $"¿Desea ampliar el {tipoAmpliado} de todos modos?"
@@ -5988,7 +6008,7 @@ Public Class PlantillaVentaViewModel
     ''' Novedades 1258: el aviso de validación con «Pedir autorización» (solo para quien no puede crearlo de todos modos). Sin servicio
     ''' devuelve NoOfrecida y no enseña nada.
     ''' </summary>
-    Friend Function OfrecerPedirAutorizacionAsync(pedido As PedidoVentaDTO, mensajeValidacion As String) As Task(Of Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion)
+    Friend Function OfrecerPedirAutorizacionAsync(pedido As PedidoVentaDTO, mensajeValidacion As String, Optional ampliarPedido As Integer? = Nothing) As Task(Of Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion)
         Dim servicioAutorizaciones As Nesto.Modulos.Cliente.IServicioAutorizacionesPedido = ServicioAutorizacionesPedido
         If servicioAutorizaciones Is Nothing Then
             Try
@@ -5997,7 +6017,8 @@ Public Class PlantillaVentaViewModel
                 servicioAutorizaciones = Nothing
             End Try
         End If
-        Return New Nesto.Modulos.Cliente.SolicitudAutorizacionPedido(servicioAutorizaciones, dialogService).OfrecerAsync(pedido, mensajeValidacion)
+        ' 17/12/26: con el número del pedido (modificar) o la ampliación, la solicitud es de cambios en ese pedido
+        Return New Nesto.Modulos.Cliente.SolicitudAutorizacionPedido(servicioAutorizaciones, dialogService).OfrecerAsync(pedido, mensajeValidacion, ampliarPedido)
     End Function
 
     ''' <summary>
