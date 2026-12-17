@@ -25,7 +25,7 @@ Imports PdfiumViewer
 Imports CommunityToolkit.Mvvm.Input
 Imports CommunityToolkit.Mvvm.ComponentModel
 
-Public Class AgenciasViewModel
+Partial Public Class AgenciasViewModel
     Inherits ObservableObject
     '    Implements IActiveAware
 
@@ -1301,6 +1301,7 @@ Public Class AgenciasViewModel
                 OnPropertyChanged(NameOf(MostrarDarPorEntregadoReparto)) ' Sugerencia 1560
                 DarPorEntregadoRepartoCommand?.NotifyCanExecuteChanged()
                 NotificarIncidentadoSeleccionado() ' Sugerencia 1552
+                NotificarEnvioPerdido() ' Envío perdido por la agencia (17/12/26)
 
                 ' Nesto#418/#422: el menú contextual de copiar depende del envío seleccionado.
                 If Not IsNothing(CopiarNumeroPedidoCommand) Then
@@ -1748,6 +1749,11 @@ Public Class AgenciasViewModel
             If PestannaNombre = Pestannas.RETRASADOS Then
                 CargarRetrasados()
             End If
+            ' Envío perdido por la agencia (17/12/26): la reclamación de los perdidos
+            If PestannaNombre = Pestannas.PERDIDOS Then
+                AlEntrarEnPerdidos()
+            End If
+            NotificarEnvioPerdido()
         End Set
     End Property
 
@@ -7100,6 +7106,7 @@ Public Class Pestannas
     Public Const INCIDENTADOS As String = "tabIncidentados"
     Public Const DEVUELTOS As String = "tabDevueltos" ' NestoAPI#699
     Public Const RETRASADOS As String = "tabRetrasados"
+    Public Const PERDIDOS As String = "tabPerdidos" ' Envío perdido por la agencia (17/12/26)
     Public Const REEMBOLSOS As String = "tabReembolsos"
     Public Const RETORNOS As String = "tabRetornos"
     Public Const ETIQUETAS As String = "tabEtiquetas"

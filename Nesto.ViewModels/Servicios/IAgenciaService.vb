@@ -108,6 +108,10 @@ Public Interface IAgenciaService
     ' Sugerencia 1552: cada incidentado con su marca «vuelve» y lo apuntado para cuando llegue (GET api/EnviosAgencias/
     ' Incidentados/Decisiones). Nothing si la API todavía no lo tiene (404) o le falta el script (400).
     Function CargarIncidentadosConDecision(empresa As String) As Task(Of List(Of EnvioDevueltoModel))
+    ' Envío «Perdido» por la agencia (encargo de Carlos, 17/12/26): las llamadas de api/EnviosAgencias/{id}/Perdido y
+    ' api/EnviosAgencias/Perdidos (ControlesUsuario.Services.ServicioEnviosPerdidos). Lanzan ApiRepartoException con el Message y
+    ' el Codigo de la API (403/404/409/503 SIN_SCRIPT).
+    ReadOnly Property EnviosPerdidos As IServicioEnviosPerdidos
     ' Sugerencia 1552: «Vuelve al almacén» (POST api/EnviosAgencias/{id}/Vuelve) y «Quitar “vuelve”» (DELETE). Lanzan
     ' ApiRepartoException con el Message de la API tal cual (403/404/409/503).
     Function MarcarVuelveEnvio(numeroEnvio As Integer) As Task(Of EnvioVuelveModel)

@@ -351,6 +351,9 @@ Public NotInheritable Class ComposicionNesto
         registro.RegistrarDialogo(Of AbonarEnvioDevueltoDialog, AbonarEnvioDevueltoDialogViewModel)(AbonarEnvioDevueltoDialogViewModel.NOMBRE)
         ' Circuito de devoluciones: cambiar lo decidido (Abonar / Volver a enviar / Sin decidir) mientras la caja no ha llegado
         registro.RegistrarDialogo(Of CambiarDecisionEnvioDialog, CambiarDecisionEnvioDialogViewModel)(CambiarDecisionEnvioDialogViewModel.NOMBRE)
+        ' Envío perdido por la agencia (17/12/26): «Perdido por la agencia…» (Incidentados y Retrasados) y «Ha aparecido…» (Perdidos)
+        registro.RegistrarDialogo(Of PerdidoAgenciaDialog, PerdidoAgenciaDialogViewModel)(PerdidoAgenciaDialogViewModel.NOMBRE)
+        registro.RegistrarDialogo(Of AparecidoEnvioPerdidoDialog, AparecidoEnvioPerdidoDialogViewModel)(AparecidoEnvioPerdidoDialogViewModel.NOMBRE)
 
         ' Nesto#490 (4C.5): lo que Unity construía sin registrar y se pide por su tipo concreto
         ' La campana de la ventana principal (la recibe MainWindow por constructor)

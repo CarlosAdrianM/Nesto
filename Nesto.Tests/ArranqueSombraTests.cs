@@ -816,6 +816,8 @@ namespace Nesto.Tests
             "ApuntarGestionImpagoDialog | ApuntarGestionImpagoDialog | ApuntarGestionImpagoDialogViewModel", // NestoAPI#896 (gestión de un recibo)
             "AbonarEnvioDevueltoDialog | AbonarEnvioDevueltoDialog | AbonarEnvioDevueltoDialogViewModel", // Circuito de devoluciones (abonar escaneando)
             "CambiarDecisionEnvioDialog | CambiarDecisionEnvioDialog | CambiarDecisionEnvioDialogViewModel", // Circuito de devoluciones (cambiar decisión)
+            "PerdidoAgenciaDialog | PerdidoAgenciaDialog | PerdidoAgenciaDialogViewModel", // Envío perdido por la agencia (17/12/26)
+            "AparecidoEnvioPerdidoDialog | AparecidoEnvioPerdidoDialog | AparecidoEnvioPerdidoDialogViewModel", // Envío perdido: ha aparecido
             "ElegirEventoCursoDialog | ElegirEventoCursoDialog | ElegirEventoCursoDialogViewModel",
             "ElegirPedidoPendienteDialog | ElegirPedidoPendienteDialog | ElegirPedidoPendienteDialogViewModel",
             "ComprobacionesInventarioDialog | ComprobacionesInventarioDialog | ComprobacionesInventarioDialogViewModel", // Nesto#597

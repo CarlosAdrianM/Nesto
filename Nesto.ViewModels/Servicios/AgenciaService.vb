@@ -1159,6 +1159,13 @@ Public Class AgenciaService
         Return ServicioDevueltos().CargarQueVuelven(empresa)
     End Function
 
+    ' Envío «Perdido» por la agencia (encargo de Carlos, 17/12/26): las llamadas viven en ControlesUsuario.Services.ServicioEnviosPerdidos.
+    Public ReadOnly Property EnviosPerdidos As IServicioEnviosPerdidos Implements IAgenciaService.EnviosPerdidos
+        Get
+            Return New ServicioEnviosPerdidos(_clienteApiFactory)
+        End Get
+    End Property
+
     Public Function CargarIncidentadosConDecision(empresa As String) As Task(Of List(Of EnvioDevueltoModel)) Implements IAgenciaService.CargarIncidentadosConDecision
         Return ServicioDevueltos().CargarIncidentadosConDecision(empresa)
     End Function

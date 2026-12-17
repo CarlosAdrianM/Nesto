@@ -718,6 +718,9 @@
                         <!-- NestoAPI#676: para los incidentados que la agencia nunca cerró. Pide el motivo. -->
                         <!-- Sugerencia 1701: en el reparto propio se ofrece; la API solo lo cierra con todos sus bultos en el almacén (el aviso, a la vista) -->
                         <TextBlock Text="{Binding MotivoNoDarPorCerrado}" Foreground="Gray" FontSize="11" VerticalAlignment="Center" Margin="6,0" TextWrapping="Wrap" MaxWidth="320"/>
+                        <!-- Envío perdido por la agencia (17/12/26): reponer sin facturar (o abonar) y reclamar a la agencia -->
+                        <Button Content="Perdido por la agencia…" MinWidth="120" Margin="3" Command="{Binding RegistrarPerdidoCommand}"
+                                ToolTip="La agencia ha perdido el envío seleccionado: se le vuelve a mandar al cliente sin facturar (su factura no se toca) o se le abona si ya no lo quiere, y queda en la pestaña «Perdidos» para reclamárselo a la agencia. Antes de hacer nada se le enseña lo que va a pasar."/>
                         <Button Content="Dar por cerrado" MinWidth="120" Margin="3" Command="{Binding DarPorCerradoCommand}" ToolTipService.ShowOnDisabled="True"
                                 ToolTip="Da por cerrado el envío seleccionado aunque la agencia no lo haya cerrado. Se le pedirá el motivo, que queda en la historia del envío. Un envío del reparto propio solo se cierra con todos sus bultos de vuelta en el almacén: si falta alguno, se le dirá cuál y qué hacer."/>
                     </StackPanel>
@@ -1007,6 +1010,9 @@
                                 ToolTip="Copia al portapapeles el nº de envío del envío seleccionado (también puede pinchar en una celda y pulsar Ctrl+C)"/>
                         <Button Content="Actualizar estado" MinWidth="120" Margin="3" Command="{Binding cmdActualizarSeguimiento}"
                                 ToolTip="Consulta a la agencia y actualiza el estado del envío seleccionado; si ya está entregado, desaparece de la lista"/>
+                        <!-- Envío perdido por la agencia (17/12/26): reponer sin facturar (o abonar) y reclamar a la agencia -->
+                        <Button Content="Perdido por la agencia…" MinWidth="120" Margin="3" Command="{Binding RegistrarPerdidoCommand}"
+                                ToolTip="La agencia ha perdido el envío seleccionado: se le vuelve a mandar al cliente sin facturar (su factura no se toca) o se le abona si ya no lo quiere, y queda en la pestaña «Perdidos» para reclamárselo a la agencia. Antes de hacer nada se le enseña lo que va a pasar."/>
                         <!-- Sugerencia 1560: solo los envíos del reparto propio en reparto; quién puede lo decide la API -->
                         <Button Content="Dar por entregado…" MinWidth="120" Margin="3" Command="{Binding DarPorEntregadoRepartoCommand}"
                                 Visibility="{Binding MostrarDarPorEntregadoReparto, Converter={StaticResource BoolToVisAvisos}}"
@@ -1078,6 +1084,74 @@
                             <DataGridTextColumn Header="Correo" Binding="{Binding Email}" Width="Auto"/>
                             <DataGridTextColumn Header="Vendedor" Binding="{Binding Vendedor}" Width="Auto"/>
                             <DataGridTextColumn Header="Nº Envío" Binding="{Binding CodigoBarras}" Width="Auto"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <!-- Envío perdido por la agencia (encargo de Carlos, 17/12/26): los envíos registrados como perdidos y su reclamación a la
+                 agencia (GET api/EnviosAgencias/Perdidos). Cada botón según PuedeReclamar/PuedeResolver/PuedeAparecer de la API. -->
+            <TabItem Name="tabPerdidos" Header="Perdidos">
+                <DockPanel Background="White">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="3">
+                        <CheckBox Content="Ver también los cerrados" IsChecked="{Binding VerPerdidosCerrados}" VerticalAlignment="Center" Margin="3,0,12,0"
+                                  ToolTip="Sin marcar, solo los que tienen la reclamación o la reposición por resolver"/>
+                        <Button Content="Actualizar lista" MinWidth="110" Margin="3" Command="{Binding CargarPerdidosCommand}"/>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="3">
+                        <Button Content="Excel" MinWidth="80" Margin="3" Command="{Binding ExportarPerdidosExcelCommand}"
+                                ToolTip="Guarda en Excel los envíos de esta lista, con las mismas columnas y en el mismo orden en que se ven"/>
+                        <Button Content="Copiar texto para la agencia" MinWidth="120" Margin="3" Command="{Binding CopiarTextoReclamacionCommand}"
+                                ToolTip="Copia al portapapeles el texto de la reclamación, listo para pegarlo en un correo a la agencia"/>
+                        <Button Content="Ya está reclamado" MinWidth="120" Margin="3" Command="{Binding ReclamadaPerdidoCommand}"
+                                ToolTip="Apunta que ya se le ha reclamado a la agencia"/>
+                        <Button Content="La agencia acepta…" MinWidth="120" Margin="3" Command="{Binding AceptadaPerdidoCommand}"
+                                ToolTip="La agencia paga: se le pide el importe y se le carga como indemnización (sin IVA), rebajando el coste"/>
+                        <Button Content="La agencia no paga…" MinWidth="120" Margin="3" Command="{Binding RechazadaPerdidoCommand}"
+                                ToolTip="La agencia no paga: se le pide el motivo"/>
+                        <Button Content="Ha aparecido…" MinWidth="120" Margin="3" Command="{Binding AparecidoPerdidoCommand}"
+                                ToolTip="El envío perdido ha aparecido: diga qué ha pasado (aún no se había mandado la reposición, la caja ha vuelto al almacén o el cliente tiene las dos)"/>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding MensajePerdidos}" Foreground="Gray" TextWrapping="Wrap" Margin="6,3"
+                               Visibility="{Binding HayMensajePerdidos, Converter={StaticResource BoolToVisAvisos}}"/>
+                    <DataGrid cub:CopiarCeldaDataGrid.Activo="True" ItemsSource="{Binding listaPerdidos}" SelectedItem="{Binding PerdidoSeleccionado}" AutoGenerateColumns="False"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ColumnWidth="*" CanUserAddRows="False" IsReadOnly="True" Background="White">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Fecha" Binding="{Binding TextoFecha}" SortMemberPath="FechaPerdido" Width="Auto"/>
+                            <DataGridTextColumn Header="Agencia" Binding="{Binding NombreAgencia}" Width="Auto"/>
+                            <DataGridTextColumn Header="Pedido" Binding="{Binding Pedido}" Width="Auto"/>
+                            <DataGridTextColumn Header="Nº Cliente" Binding="{Binding Cliente}" Width="Auto"/>
+                            <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*"/>
+                            <DataGridTextColumn Header="Coste" Binding="{Binding TextoCoste}" SortMemberPath="Coste" Width="Auto">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextAlignment" Value="Right"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Reposición" Binding="{Binding EstadoReposicion}" Width="Auto"/>
+                            <DataGridTextColumn Header="Reclamación" Binding="{Binding TextoEstadoReclamacion}" Width="Auto">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="ToolTip" Value="{Binding Motivo}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Máximo" Binding="{Binding TextoMaximo}" SortMemberPath="Maximo" Width="Auto">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextAlignment" Value="Right"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Aceptado" Binding="{Binding TextoAceptado}" SortMemberPath="ImporteAceptado" Width="Auto">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextAlignment" Value="Right"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Envío" Binding="{Binding Envio}" Width="Auto"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
