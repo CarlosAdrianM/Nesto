@@ -122,5 +122,88 @@ namespace CajasTests
             Assert.AreEqual(1, respuesta.Lineas.Count);
             Assert.IsTrue(respuesta.CrearFacturas);
         }
+
+        /// <summary>Carlos 16/12/26, movimiento 16378 (DECORA OFICINA): el botón se encendía y no salía ninguna línea.</summary>
+        [TestMethod]
+        public void PagoProveedor_SinApuntesDeContabilidad_GeneraLaLineaDelPago()
+        {
+            IBancosService servicio = A.Fake<IBancosService>();
+            var pago = new ApunteBancarioDTO
+            {
+                Id = 16378,
+                ConceptoComun = "99",
+                ConceptoPropio = "067",
+                ImporteMovimiento = -3589.34M,
+                FechaOperacion = new DateTime(2026, 12, 15),
+                RegistrosConcepto =
+                [
+                    new RegistroComplementarioConcepto { Concepto = "Referencia" },
+                    new RegistroComplementarioConcepto { Concepto = "Orden de pago" },
+                    new RegistroComplementarioConcepto { Concepto = "DECORA OFICINA" }
+                ]
+            };
+            A.CallTo(() => servicio.LeerProveedorPorNombre("DECORA OFICINA")).Returns(Task.FromResult("1258"));
+            A.CallTo(() => servicio.PagoPendienteUnico("1258", -3589.34M)).Returns(Task.FromResult(new ExtractoProveedorDTO
+            {
+                Id = 77, Proveedor = "1258", Contacto = "0", Documento = "89200", DocumentoProveedor = "F-1"
+            }));
+            var regla = new ReglaPagoProveedor(servicio);
+
+            Assert.IsTrue(regla.EsContabilizable([pago], []));
+            ReglaContabilizacionResponse respuesta = regla.ApuntesContabilizar([pago], [], _banco);
+
+            Assert.AreEqual(1, respuesta.Lineas.Count);
+            Assert.AreEqual("1258", respuesta.Lineas[0].Cuenta);
+            Assert.AreEqual(3589.34M, respuesta.Lineas[0].Debe);
+            Assert.AreEqual(77, respuesta.Lineas[0].Liquidado);
+            Assert.AreEqual("57200013", respuesta.Lineas[0].Contrapartida);
+            Assert.AreEqual(1, regla.ApuntesContabilizar([pago], null!, _banco).Lineas.Count, "Tampoco con null");
+        }
+
+        private static IEnumerable<object[]> ReglasSoloDelBanco()
+        {
+            yield return [new ReglaAyuntamientoAlcobendas(), "17", "016", "COREAYTO DE ALCOBENDAS", "63100003"];
+            yield return [new ReglaAyuntamientoAlgete(), "17", "016", "COREAYUNTAMIENTO DE ALGETE", "63100003"];
+            yield return [new ReglaComunidadPropietariosAlcobendas(), "03", "029", "CORECOM. PROP. LA GRANJA, 1", "62100006"];
+            yield return [new ReglaComunidadPropietariosAlgete(), "03", "029", "COREC.P. POLIGONO INDUSTRIAL RIO TIETAR", "62100005"];
+            yield return [new ReglaComunidadPropietariosReina(), "03", "029", "CORECOMUNIDAD PROP. REINA, 5", "62100002"];
+            yield return [new ReglaSegurosSaludPrivados(), "03", "035", "COREDKV SEGUROS Y REASEGUROS, S.A.", "64900005"];
+            IContabilidadService contabilidad = A.Fake<IContabilidadService>();
+            A.CallTo(() => contabilidad.LeerCuentasPorConcepto(A<string>._, A<string>._, A<DateTime>._, A<DateTime>._))
+                .Returns(Task.FromResult(new List<ContabilidadDTO> { new() { Cuenta = "62800000", Delegacion = "ALG", Departamento = "ADM", CentroCoste = "CA" } }));
+            yield return [new ReglaGastoPeriodico(contabilidad), "03", "035", "CORECOMPANIA DE LA LUZ", "62800000"];
+        }
+
+        /// <summary>Si el botón se enciende sin apuntes de contabilidad, la regla tiene que dar su línea sin ellos.</summary>
+        [TestMethod]
+        public void ReglasQueSalenSoloDelBanco_SinApuntesDeContabilidad_GeneranSuLinea()
+        {
+            foreach (object[] caso in ReglasSoloDelBanco())
+            {
+                var regla = (IReglaContabilizacion)caso[0];
+                var apunte = new ApunteBancarioDTO
+                {
+                    ConceptoComun = (string)caso[1],
+                    ConceptoPropio = (string)caso[2],
+                    ImporteMovimiento = -100M,
+                    FechaOperacion = new DateTime(2026, 12, 15),
+                    Referencia2 = "0000000000123456789",
+                    RegistrosConcepto =
+                    [
+                        new RegistroComplementarioConcepto { Concepto = (string)caso[3], Concepto2 = "" },
+                        new RegistroComplementarioConcepto { Concepto = "0123456789012", Concepto2 = "" },
+                        new RegistroComplementarioConcepto { Concepto = "CUOTA DICIEMBRE", Concepto2 = "" },
+                        new RegistroComplementarioConcepto { Concepto = "2026", Concepto2 = "" }
+                    ]
+                };
+
+                Assert.IsTrue(regla.EsContabilizable([apunte], []), regla.Nombre);
+                ReglaContabilizacionResponse respuesta = regla.ApuntesContabilizar([apunte], [], _banco);
+
+                Assert.AreEqual(1, respuesta.Lineas.Count, regla.Nombre);
+                Assert.AreEqual(caso[4], respuesta.Lineas[0].Cuenta, regla.Nombre);
+                Assert.AreEqual(100M, respuesta.Lineas[0].Debe, regla.Nombre);
+            }
+        }
     }
 }

@@ -11,13 +11,12 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
 
         public ReglaContabilizacionResponse ApuntesContabilizar(IEnumerable<ApunteBancarioDTO> apuntesBancarios, IEnumerable<ContabilidadDTO> apuntesContabilidad, BancoDTO banco)
         {
-            if (apuntesBancarios is null || apuntesContabilidad is null || !apuntesBancarios.Any() || !apuntesContabilidad.Any())
+            // Nesto#502: sale solo del movimiento del banco; no hace falta ningún apunte de contabilidad seleccionado
+            if (apuntesBancarios is null || !apuntesBancarios.Any())
             {
                 return new ReglaContabilizacionResponse();
             }
             ApunteBancarioDTO apunteBancario = apuntesBancarios.First();
-            ContabilidadDTO apunteContabilidad = apuntesContabilidad.First();
-            decimal importeDescuadre = apuntesBancarios.Sum(b => b.ImporteMovimiento) - apuntesContabilidad.Sum(c => c.Importe);
 
             List<PreContabilidadDTO> lineas = [];
             PreContabilidadDTO linea1 = BancosViewModel.CrearPrecontabilidadDefecto();
