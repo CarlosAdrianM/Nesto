@@ -4185,15 +4185,22 @@ Partial Public Class AgenciasViewModel
         ' Nesto#411: aunque esté en la pestaña de Pendientes, si tiene albarán ya está registrado en
         ' la agencia (p.ej. tramitado pero aún sin "cerrar el día"): se anula PRIMERO en la agencia
         ' y solo si esta confirma se borra de la BD (API primero, BD después). Antes se bloqueaba.
-        Dim anulacionRemota As Boolean = Not String.IsNullOrWhiteSpace(EnvioPendienteSeleccionado?.CodigoBarras)
         Dim agenciaRemota As IAgenciaConGestionRemota = Nothing
-        If anulacionRemota Then
+        If Not String.IsNullOrWhiteSpace(EnvioPendienteSeleccionado?.CodigoBarras) Then
             agenciaRemota = TryCast(AgenciaEfectiva(EnvioPendienteSeleccionado.Agencia).Agencia, IAgenciaConGestionRemota)
-            If agenciaRemota Is Nothing Then
-                _dialogService.ShowError($"No se puede borrar un envío ya registrado en la agencia (albarán {EnvioPendienteSeleccionado.CodigoBarras.Trim}) porque la agencia no permite anularlo desde Nesto.")
-                Return
-            End If
         End If
+        ' Envío 251983 (17/12/26): en GLS el código lo calcula Nesto en local; que GLS lo tenga lo decide la API preguntando a GLS
+        Dim respuestaApi As PuedeBorrarPendienteModel = Nothing
+        If agenciaRemota Is Nothing AndAlso Not String.IsNullOrWhiteSpace(EnvioPendienteSeleccionado?.CodigoBarras) Then
+            respuestaApi = Await _servicio.PuedeBorrarPendiente(EnvioPendienteSeleccionado.Numero)
+        End If
+        Dim motivoNoSePuede As String = Nothing
+        Dim accion = ReglaBorrarPendiente.Decidir(EnvioPendienteSeleccionado?.CodigoBarras, agenciaRemota IsNot Nothing, respuestaApi, motivoNoSePuede)
+        If accion = AccionBorrarPendiente.NoSePuede Then
+            _dialogService.ShowError(motivoNoSePuede)
+            Return
+        End If
+        Dim anulacionRemota As Boolean = accion = AccionBorrarPendiente.AnularEnAgenciaYBorrar
         Dim mensajeMostrar = String.Format("¿Confirma que desea borrar el envío pendiente del cliente {1}?{0}{0}{2}", Environment.NewLine, EnvioPendienteSeleccionado.Cliente?.Trim, EnvioPendienteSeleccionado.Direccion)
         If anulacionRemota Then
             mensajeMostrar &= String.Format("{0}{0}El envío se anulará también en la agencia (albarán {1}).", Environment.NewLine, EnvioPendienteSeleccionado.CodigoBarras?.Trim)
