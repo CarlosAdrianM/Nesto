@@ -98,8 +98,9 @@ namespace Nesto.Infrastructure.Navegacion
         }
 
         /// <summary>
-        /// Saca la vista de la región: si estaba activa la desactiva (y avisa a su <see cref="IConActivacion"/>), y luego
-        /// limpia su DataContext. Como Prism, lanza si la vista no está.
+        /// Saca la vista de la región: si estaba activa la desactiva (y avisa a su <see cref="IConActivacion"/>), el
+        /// adaptador deja de mostrarla (<see cref="AlQuitar"/>) y luego se limpia su DataContext. Como Prism, lanza si la
+        /// vista no está.
         /// </summary>
         public void Quitar(object vista)
         {
@@ -115,6 +116,8 @@ namespace Nesto.Infrastructure.Navegacion
             {
                 elemento.ClearValue(GestorRegiones.GestorProperty);
             }
+            // Incidencia 1717: antes de vaciarle el DataContext, que no se vea la vista con los enlaces a null
+            AlQuitar(vista);
             LimpiezaVistas.Liberar(vista);
         }
 
@@ -146,6 +149,14 @@ namespace Nesto.Infrastructure.Navegacion
 
         /// <summary>Lo que hace el adaptador al entrar una vista (después de meterla en <see cref="Vistas"/>).</summary>
         protected virtual void AlAnadir(object vista)
+        {
+        }
+
+        /// <summary>
+        /// Después de sacar la vista de <see cref="Vistas"/> y de las activas, y antes de limpiar su DataContext: el
+        /// adaptador deja de mostrarla. Las pestañas no hacen nada (el Selector ya la quita con sus elementos).
+        /// </summary>
+        protected virtual void AlQuitar(object vista)
         {
         }
 
@@ -281,5 +292,15 @@ namespace Nesto.Infrastructure.Navegacion
         protected override void AlActivar(object vista) => _control.Content = vista;
 
         protected override void AlDesactivar(object vista) => _control.Content = VistasActivas.FirstOrDefault();
+
+        // Incidencia 1717: Quitar no pasa por AlDesactivar; sin esto el ContentControl seguía enseñando la vista quitada,
+        // ya sin DataContext (la ficha vacía con todos los avisos y botones a la vez). Como Prism: la activa que quede, o nada.
+        protected override void AlQuitar(object vista)
+        {
+            if (ReferenceEquals(_control.Content, vista))
+            {
+                _control.Content = VistasActivas.FirstOrDefault();
+            }
+        }
     }
 }
