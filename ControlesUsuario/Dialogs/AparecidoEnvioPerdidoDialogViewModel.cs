@@ -85,7 +85,7 @@ namespace ControlesUsuario.Dialogs
                 case QueHaAparecido.ANTES_DE_REPONER:
                     return "Se anula la nota de reposición, se libera el recibo del cliente y se deshace el coste.";
                 case QueHaAparecido.HA_VUELTO:
-                    return "Entra en el stock lo que ha vuelto y se deshace su coste. Al cliente no se le toca nada.";
+                    return "Entra en el stock la caja entera (pendiente de ubicar) y se deshace su coste. La reposición sigue su curso y al cliente no se le toca nada.";
                 case QueHaAparecido.ENTREGADO:
                     return "Solo se apunta y se avisa al vendedor y a Administración de que el cliente tiene las dos.";
                 default:
@@ -133,9 +133,12 @@ namespace ControlesUsuario.Dialogs
             }
         }
 
-        /// <summary>Una opción, el motivo y, si la caja ha vuelto, al menos una línea con cantidad (si hay líneas).</summary>
+        /// <summary>
+        /// Una opción y el motivo. «La caja ha vuelto», solo ENTERA (la API, 17/12/26: una caja a medias cambia el coste y el KPI de la agencia,
+        /// 400 si no): las cantidades no se pueden cambiar en la rejilla y, si cambiaran, no se acepta.
+        /// </summary>
         public bool PuedeAceptar => !string.IsNullOrEmpty(Que) && MotivoObligatorioDialogViewModel.MotivoValido(Motivo, LONGITUD_MAXIMA_MOTIVO)
-            && (!EsHaVuelto || (PuedeHaVuelto && (Lineas.Count == 0 || Lineas.Any(l => l.Cantidad > 0))));
+            && (!EsHaVuelto || (PuedeHaVuelto && !CambiadasLasCantidades));
 
         public RelayCommand AceptarCommand { get; }
         public RelayCommand CancelarCommand { get; }

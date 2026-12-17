@@ -29,20 +29,19 @@
 
         <TextBlock Grid.Row="2" Text="{Binding TextoQueSeHara}" TextWrapping="Wrap" Foreground="#1565C0" Margin="0,0,0,10"/>
 
-        <!-- Con «La caja ha vuelto al almacén»: lo que ha vuelto de cada línea (por defecto, todo) -->
+        <!-- Con «La caja ha vuelto al almacén»: lo que entra en el almacén (la caja entera: la API no admite una caja a medias) -->
         <StackPanel Grid.Row="3" Margin="0,0,0,10" Visibility="{Binding VerLineas, Converter={StaticResource BoolAVisibilidad}}">
-            <TextBlock Text="¿Qué ha vuelto? Corrija la cantidad de lo que no esté en la caja:" Margin="0,0,0,3"/>
+            <TextBlock Text="Entra en el almacén la caja entera. Si ha vuelto a medias, no lo apunte aquí: hable con Administración." TextWrapping="Wrap" Margin="0,0,0,3"/>
             <DataGrid ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                       HeadersVisibility="Column" MaxHeight="200" Background="White">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Producto" Binding="{Binding Producto}" IsReadOnly="True" Width="Auto"/>
                     <DataGridTextColumn Header="Descripción" Binding="{Binding Texto}" IsReadOnly="True" Width="*"/>
                     <DataGridTextColumn Header="Se perdieron" Binding="{Binding CantidadOriginal}" IsReadOnly="True" Width="Auto"/>
-                    <DataGridTextColumn Header="Han vuelto" Binding="{Binding Cantidad, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="80">
+                    <DataGridTextColumn Header="Entran" Binding="{Binding Cantidad}" IsReadOnly="True" Width="80">
                         <DataGridTextColumn.CellStyle>
                             <Style TargetType="DataGridCell">
                                 <Setter Property="FontWeight" Value="SemiBold"/>
-                                <Setter Property="ToolTip" Value="Lo que ha vuelto de esta línea (de 0 a lo que se perdió). Por defecto, todo."/>
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>

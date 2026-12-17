@@ -1275,6 +1275,24 @@ Public Class AgenciaService
         Return If(respuesta Is Nothing OrElse String.IsNullOrWhiteSpace(respuesta.Url), Nothing, respuesta.Url.Trim())
     End Function
 
+    Public Async Function PuedeBorrarPendiente(numeroEnvio As Integer) As Task(Of PuedeBorrarPendienteModel) Implements IAgenciaService.PuedeBorrarPendiente
+        Try
+            Using client As HttpClient = _clienteApiFactory.Crear()
+                If Not Await _servicioAutenticacion.ConfigurarAutorizacion(client) Then
+                    Return Nothing
+                End If
+                Dim response As HttpResponseMessage = Await client.GetAsync($"EnviosAgencias/{numeroEnvio}/PuedeBorrarPendiente")
+                If Not response.IsSuccessStatusCode OrElse response.Content Is Nothing Then
+                    Return Nothing
+                End If
+                Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
+                Return If(String.IsNullOrWhiteSpace(cuerpo), Nothing, JsonConvert.DeserializeObject(Of PuedeBorrarPendienteModel)(cuerpo))
+            End Using
+        Catch ex As Exception
+            Return Nothing
+        End Try
+    End Function
+
     Public Async Function LeerEnlaceSeguimiento(numeroEnvio As Integer) As Task(Of String) Implements IAgenciaService.LeerEnlaceSeguimiento
         Using client As HttpClient = _clienteApiFactory.Crear()
             If Not Await _servicioAutenticacion.ConfigurarAutorizacion(client) Then

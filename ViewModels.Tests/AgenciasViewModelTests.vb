@@ -64,6 +64,40 @@ Public Class AgenciaViewModelTests
     ' primero en la agencia (RequiereAnulacionRemota); solo si la agencia confirma se borra la BD.
     ' En TramitarAlCerrar (ASM) el código se genera en local y borrar es directo.
 
+    ' Envío 251983 (17/12/26): un pendiente de GLS con código (calculado en local) se borra si la API, preguntando a GLS, lo permite;
+    ' con API vieja (Nothing) se comporta como siempre: no se borra.
+    <TestMethod()>
+    Public Sub ReglaBorrarPendiente_GlsConCodigoYLaApiLoPermite_SeBorraSinAnularEnLaAgencia()
+        Dim motivo As String = Nothing
+        Dim accion = ReglaBorrarPendiente.Decidir("61771000123456", False, New PuedeBorrarPendienteModel With {.PuedeBorrar = True}, motivo)
+        Assert.AreEqual(AccionBorrarPendiente.Borrar, accion)
+        Assert.IsNull(motivo)
+    End Sub
+
+    <TestMethod()>
+    Public Sub ReglaBorrarPendiente_GlsLoTiene_NoSeBorraYSeEnsenaElMotivoDeLaApi()
+        Dim motivo As String = Nothing
+        Dim accion = ReglaBorrarPendiente.Decidir("61771000123456", False,
+            New PuedeBorrarPendienteModel With {.PuedeBorrar = False, .Motivo = "No se puede borrar: GLS tiene el envío."}, motivo)
+        Assert.AreEqual(AccionBorrarPendiente.NoSePuede, accion)
+        Assert.AreEqual("No se puede borrar: GLS tiene el envío.", motivo)
+    End Sub
+
+    <TestMethod()>
+    Public Sub ReglaBorrarPendiente_ApiVieja_ComoSiempre()
+        Dim motivo As String = Nothing
+        Dim accion = ReglaBorrarPendiente.Decidir("61771000123456", False, Nothing, motivo)
+        Assert.AreEqual(AccionBorrarPendiente.NoSePuede, accion)
+        StringAssert.Contains(motivo, "la agencia no permite anularlo desde Nesto")
+    End Sub
+
+    <TestMethod()>
+    Public Sub ReglaBorrarPendiente_SinCodigoOConAnulacionRemota_ComoAntes()
+        Dim motivo As String = Nothing
+        Assert.AreEqual(AccionBorrarPendiente.Borrar, ReglaBorrarPendiente.Decidir(" ", False, Nothing, motivo))
+        Assert.AreEqual(AccionBorrarPendiente.AnularEnAgenciaYBorrar, ReglaBorrarPendiente.Decidir("2470188878", True, Nothing, motivo))
+    End Sub
+
     <TestMethod()>
     Public Sub PuedeBorrarEnvio_EnCursoConCodigoEnASM_SePermite()
         Assert.IsTrue(AgenciasViewModel.PuedeBorrarEnvio(0, "61197140246221", TipoFlujoTramitacion.TramitarAlCerrar))
