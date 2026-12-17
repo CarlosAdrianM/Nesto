@@ -363,6 +363,25 @@ namespace Nesto.Modulos.PedidoCompra
         internal static string UrlFactura(string empresa, int pedido) =>
             $"PedidosCompra/{Uri.EscapeDataString((empresa ?? string.Empty).Trim())}/{pedido}/Factura";
 
+        public async Task<PedidoCompraDTO> CargarPedidoNuevo(string empresa, string proveedor)
+        {
+            using (HttpClient client = CrearHttpClient())
+            {
+                client.BaseAddress = new Uri(configuracion.servidorAPI);
+                if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+                {
+                    throw new UnauthorizedAccessException("No se pudo configurar la autorización");
+                }
+                HttpResponseMessage response = await client.GetAsync(TextosPedidoCompraNuevo.Url(empresa, proveedor));
+                string json = response.Content == null ? null : await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new PedidoCompraNuevoException(TextosPedidoCompraNuevo.MensajeError(response.StatusCode, json), response.StatusCode);
+                }
+                return JsonConvert.DeserializeObject<PedidoCompraDTO>(json);
+            }
+        }
+
         public async Task<ResultadoFacturaCompra> CrearFactura(string empresa, int pedido, PeticionFacturaCompra peticion)
         {
             using (HttpClient client = CrearHttpClient())

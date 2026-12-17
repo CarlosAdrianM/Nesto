@@ -28,6 +28,7 @@
             <RowDefinition/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0">
             <controlesusuario:BarraFiltro Name="txtFiltro" ListaItems="{Binding ListaPedidos}" ItemSeleccionado="{Binding ListaPedidos.ElementoSeleccionado}" Etiqueta="{Binding ListaPedidos.Filtro}"></controlesusuario:BarraFiltro>
@@ -95,5 +96,8 @@
         </xctk:BusyIndicator>
         <CheckBox Name="chkMostrarCreados" Grid.Row="3" IsChecked="{Binding MostrarPedidosCreados}">Pedidos creados</CheckBox>
         <CheckBox Name="chkMostrarSinCrear" Grid.Row="4" IsChecked="{Binding MostrarPedidosSinCrear}">Pedidos sin crear</CheckBox>
+        <!-- Nesto#661: pedido en blanco de un proveedor, con su forma y plazos de pago e IVA; se graba con «Guardar pedido» al tener líneas -->
+        <Button Grid.Row="5" Margin="0,3,0,0" Command="{Binding NuevoPedidoCommand}"
+                ToolTip="Empieza un pedido vacío del proveedor que diga, con su forma y plazos de pago y su IVA. No se guarda hasta «Guardar pedido».">Nuevo pedido</Button>
     </Grid>
 </UserControl>

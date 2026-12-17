@@ -665,6 +665,13 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         }
         private async void OnGuardarPedido()
         {
+            // Nesto#661: un pedido nuevo en blanco no se graba vacío
+            string motivo = TextosPedidoCompraNuevo.MotivoNoGuardar(Pedido?.Model);
+            if (motivo != null)
+            {
+                DialogService.ShowError(motivo);
+                return;
+            }
             bool continuar = DialogService.ShowConfirmationAnswer("Guardar pedido", "Se va a guardar el pedido. ¿Desea continuar?");
             if (!continuar)
             {

@@ -29,6 +29,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             DialogService = dialogService;
             Messenger = messenger;
             CargarPedidosCommand = new RelayCommand(OnCargarPedidos);
+            NuevoPedidoCommand = new AsyncRelayCommand(NuevoPedidoAsync);
 
             ListaPedidos = new ColeccionFiltrable(new ObservableCollection<PedidoCompraLookup>());
             ListaPedidos.TieneDatosIniciales = true;
@@ -159,6 +160,46 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         //}
 
         
+        /// <summary>
+        /// Nesto#661: «Nuevo pedido». Pide el proveedor, la API prepara el pedido en blanco con sus condiciones y se abre en el detalle sin grabar:
+        /// se guarda con «Guardar pedido» cuando tenga alguna línea.
+        /// </summary>
+        public IAsyncRelayCommand NuevoPedidoCommand { get; }
+
+        internal async Task NuevoPedidoAsync()
+        {
+            string proveedor = DialogService.GetText(TextosPedidoCompraNuevo.TITULO, TextosPedidoCompraNuevo.PIDE_PROVEEDOR);
+            if (string.IsNullOrWhiteSpace(proveedor))
+            {
+                return;
+            }
+            PedidoCompraDTO pedido;
+            try
+            {
+                EstaCargandoListaPedidos = true;
+                pedido = await Servicio.CargarPedidoNuevo(Constantes.Empresas.EMPRESA_DEFECTO, proveedor.Trim());
+            }
+            catch (Exception ex)
+            {
+                DialogService.ShowError(ex.Message);
+                return;
+            }
+            finally
+            {
+                EstaCargandoListaPedidos = false;
+            }
+            if (pedido == null)
+            {
+                return;
+            }
+            var parametros = new ParametrosNavegacion
+            {
+                { "PedidoParameter", pedido }
+            };
+            NavegacionAmbito?.QuitarVistas("DetallePedidoCompraRegion");
+            NavegacionAmbito?.RequestNavigate("DetallePedidoCompraRegion", "DetallePedidoCompraView", parametros);
+        }
+
         public ICommand CargarPedidosCommand { get; private set; }
         private async void OnCargarPedidos()
         {

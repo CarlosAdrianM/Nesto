@@ -15,6 +15,12 @@ namespace Nesto.Modulos.PedidoCompra
         Task<List<ControlesUsuario.Models.ProductoCodigoBarrasDuplicado>> BuscarProductosPorCodigoBarras(string empresa, string codigo);
         Task<PedidoCompraDTO> AmpliarHastaStockMaximo(PedidoCompraDTO model);
         Task<int> CrearPedido(PedidoCompraDTO pedido);
+        /// <summary>
+        /// Nesto#661: un pedido nuevo en blanco (Id 0, sin líneas) con la forma y los plazos de pago, el IVA y el primer vencimiento del
+        /// proveedor (GET api/PedidosCompra/{empresa}/Nuevo). No graba nada.
+        /// </summary>
+        /// <exception cref="PedidoCompraNuevoException">404 (no existe), 409 (sin condiciones de pago) o 400, con el mensaje de la API.</exception>
+        Task<PedidoCompraDTO> CargarPedidoNuevo(string empresa, string proveedor);
         Task ModificarPedido(PedidoCompraDTO pedido);
         Task<CrearFacturaCmpResponse> CrearAlbaranYFactura(CrearFacturaCmpRequest request);
         /// <summary>

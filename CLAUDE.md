@@ -732,6 +732,17 @@ WPF control for customer selection with:
 - Errores: `FacturaCompraApiException.DesdeRespuesta` (`error.message`, `code` y `details.fechaPropuesta`); 404 «No HTTP resource» = API
   anterior. Tests: PedidoCompraTests `CrearFacturaPedidoCompraTests`.
 
+### Pedido de compra: «Nuevo pedido» en blanco (Nesto#661, 17/12/26)
+- Botón «Nuevo pedido» bajo la lista de pedidos de compra (`ListaPedidosCompraViewModel.NuevoPedidoCommand`): pide el número del proveedor,
+  `IPedidoCompraService.CargarPedidoNuevo` llama a `GET api/PedidosCompra/{empresa}/Nuevo?proveedor=` (forma y plazos de pago de
+  CondPagoProveedores con importe mínimo 0, IVA, periodo, días en servir y primer vencimiento, como `prdCrearPedidoCmpAuto`) y abre el
+  detalle con `PedidoParameter`, como un pedido sin crear. Nada se graba hasta «Guardar pedido» (el POST de siempre); sin ninguna línea, no
+  se guarda («Añada al menos una línea…», `TextosPedidoCompraNuevo.MotivoNoGuardar`). Líneas de producto, cuenta o texto con el grid de
+  siempre (columna «Tipo de Línea» e «Insertar línea» de #664).
+- Sin condiciones de pago, el 409 de la API se enseña tal cual («Póngale en su ficha la forma y los plazos…») y no se abre nada: el detalle
+  no deja elegir plazos a mano. API anterior (404 sin ruta): «El servidor todavía no sabe preparar un pedido de compra nuevo.»
+- El pedido nuevo no aparece en la lista hasta recargarla. Tests: `PedidoCompraNuevoTests`.
+
 ### Pedido de compra: total con el IVA redondeado por tipo e «Insertar línea» sin selección (NestoAPI#933 y Nesto#664, 17/12/26)
 - `PedidoCompraDTO.Total` (C#) sobrescribe el de `PedidoBase` (ahora `Overridable`): bases agrupadas por tipo de IVA y de recargo, IVA y
   recargo redondeados POR TIPO (`ReglaIvaPorTipoCompra`, la misma regla que la API). Con un solo tipo, igual que antes.

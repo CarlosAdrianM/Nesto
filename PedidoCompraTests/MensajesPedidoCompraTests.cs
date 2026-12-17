@@ -79,7 +79,8 @@ namespace PedidoCompraTests
             otraPestana.NavegacionAmbito = A.Fake<IServicioNavegacion>();
             var detalle = new DetallePedidoCompraViewModel(servicio, dialogos, A.Fake<IServicioNavegacion>(), null,
                 A.Fake<IConfiguracion>(), messenger, A.Fake<IServicioAutenticacion>());
-            detalle.Pedido = new PedidoCompraWrapper(new PedidoCompraDTO { Empresa = "1", Proveedor = "1119" }, servicio);
+            // Nesto#661: un pedido sin líneas ya no se guarda
+            detalle.Pedido = new PedidoCompraWrapper(new PedidoCompraDTO { Empresa = "1", Proveedor = "1119", Lineas = new System.Collections.Generic.List<LineaPedidoCompraDTO> { new LineaPedidoCompraDTO { Id = 1, TipoLinea = "0", Texto = "Nota" } } }, servicio);
             var enviarCambio = false;
             detalle.EnviarPedidoCommand.CanExecuteChanged += (s, e) => enviarCambio = true;
 
