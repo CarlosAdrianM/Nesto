@@ -14,8 +14,9 @@ namespace ControlesUsuario.Dialogs
     {
         private int _cantidad;
 
-        public LineaPerdidoEditable(LineaEnvioPerdidoModel linea)
+        public LineaPerdidoEditable(LineaEnvioPerdidoModel linea, bool veCoste = false)
         {
+            VeCoste = veCoste;
             NumeroOrden = linea.NumeroOrden;
             Producto = linea.Producto?.Trim();
             Texto = linea.Texto?.Trim();
@@ -32,7 +33,10 @@ namespace ControlesUsuario.Dialogs
         public decimal? Coste { get; }
         public decimal? Disponible { get; }
 
-        public string TextoCoste => FormatoPerdidos.Importe(Coste);
+        public bool VeCoste { get; }
+
+        /// <summary>Vacío si no se puede ver el coste (ni «0,00 €»).</summary>
+        public string TextoCoste => VeCoste ? FormatoPerdidos.Importe(Coste) : string.Empty;
 
         /// <summary>Entre 0 y lo que salió en el envío.</summary>
         public int Cantidad
@@ -57,8 +61,8 @@ namespace ControlesUsuario.Dialogs
     }
 
     /// <summary>
-    /// «Perdido por la agencia…» (encargo de Carlos, 17/12/26): dice en claro qué va a pasar con el envío perdido (qué productos, el coste
-    /// y su cuenta, qué recibo se retiene, lo máximo que se puede reclamar y los avisos) y deja elegir «Volver a mandárselo» (por defecto)
+    /// «Perdido por la agencia…» (encargo de Carlos, 17/12/26): dice en claro qué va a pasar con el envío perdido (qué productos, la cuenta
+    /// de gasto de la agencia, qué recibo se retiene y los avisos; el coste solo a quien la API diga <c>VeCoste</c>) y deja elegir «Volver a mandárselo» (por defecto)
     /// o «El cliente ya no lo quiere: abonárselo», las cantidades y el motivo. Devuelve OK con <see cref="PARAMETRO_PETICION"/>
     /// (<see cref="RegistrarPerdidoPeticion"/>, con Ensayo = true: quien llama ensaya y luego lo hace de verdad).
     /// </summary>
@@ -144,7 +148,13 @@ namespace ControlesUsuario.Dialogs
             ? "Se le vuelve a mandar al cliente lo que se ha perdido en una nota de entrega sin facturar (sin importes en el albarán, la etiqueta ni el reembolso)."
             : "Se le hace al cliente una rectificativa al precio de su factura. No entra stock en el almacén: no ha vuelto nada.";
 
-        /// <summary>«Coste: 123,45 € a la cuenta 62400016 (Pérdidas GLS), como gasto de la agencia.»</summary>
+        /// <summary>La API deja ver el coste (Dirección e Informática) y lo trae.</summary>
+        public bool VeCoste => _propuesta.VeCoste;
+
+        /// <summary>
+        /// «Coste: 123,45 €, a la cuenta 62400016 (Pérdidas GLS), como gasto de la agencia.» Sin <see cref="VeCoste"/>, solo la cuenta, sin
+        /// importe: «El coste irá a la cuenta 62400016 (Pérdidas GLS), como gasto de la agencia.»; sin cuenta ni coste visible, vacío.
+        /// </summary>
         public string TextoCoste
         {
             get
@@ -152,15 +162,17 @@ namespace ControlesUsuario.Dialogs
                 string cuenta = string.IsNullOrWhiteSpace(_propuesta.CuentaCoste) ? null
                     : string.IsNullOrWhiteSpace(_propuesta.NombreCuentaCoste) ? _propuesta.CuentaCoste.Trim()
                     : $"{_propuesta.CuentaCoste.Trim()} ({_propuesta.NombreCuentaCoste.Trim()})";
-                if (!_propuesta.Coste.HasValue)
+                if (!VeCoste || !_propuesta.Coste.HasValue)
                 {
-                    return cuenta == null ? "Coste: la API no lo ha calculado." : $"El coste irá a la cuenta {cuenta}, como gasto de la agencia.";
+                    return cuenta == null ? string.Empty : $"El coste irá a la cuenta {cuenta}, como gasto de la agencia.";
                 }
                 string coste = FormatoPerdidos.Importe(_propuesta.Coste);
                 string todo = CambiadasLasCantidades ? " (de todo el envío; con las cantidades que ha cambiado será menos)" : string.Empty;
                 return cuenta == null ? $"Coste: {coste}{todo}." : $"Coste: {coste}{todo}, a la cuenta {cuenta}, como gasto de la agencia.";
             }
         }
+
+        public bool HayTextoCoste => !string.IsNullOrEmpty(TextoCoste);
 
         public bool HayRecibos => EsReponer && (_propuesta.EfectosARetener?.Count ?? 0) > 0;
 
@@ -179,29 +191,6 @@ namespace ControlesUsuario.Dialogs
         }
 
         public bool RetenerRecibo { get => _retenerRecibo; set => SetProperty(ref _retenerRecibo, value); }
-
-        /// <summary>«A la agencia se le puede reclamar como mucho 45,20 € (12,5 kg; portes 7,90 €).»</summary>
-        public string TextoMaximo
-        {
-            get
-            {
-                if (!_propuesta.MaximoReclamable.HasValue)
-                {
-                    return _propuesta.Kilos.HasValue ? string.Empty : "El envío no tiene peso: no se sabe cuánto se le puede reclamar a la agencia.";
-                }
-                var detalle = new List<string>();
-                if (_propuesta.Kilos.HasValue)
-                {
-                    detalle.Add(_propuesta.Kilos.Value.ToString("0.##", FormatoPerdidos.ES) + " kg");
-                }
-                if (_propuesta.PortesEnvio.HasValue)
-                {
-                    detalle.Add("portes " + FormatoPerdidos.Importe(_propuesta.PortesEnvio));
-                }
-                string entre = detalle.Count == 0 ? string.Empty : $" ({string.Join("; ", detalle)})";
-                return $"A la agencia se le puede reclamar como mucho {FormatoPerdidos.Importe(_propuesta.MaximoReclamable)}{entre}.";
-            }
-        }
 
         public string TextoFacturas
         {
@@ -253,6 +242,7 @@ namespace ControlesUsuario.Dialogs
             {
                 OnPropertyChanged(nameof(CambiadasLasCantidades));
                 OnPropertyChanged(nameof(TextoCoste));
+                OnPropertyChanged(nameof(HayTextoCoste));
                 Refrescar();
             }
         }
@@ -295,7 +285,7 @@ namespace ControlesUsuario.Dialogs
             Lineas.Clear();
             foreach (LineaEnvioPerdidoModel linea in (_propuesta.Lineas ?? new List<LineaEnvioPerdidoModel>()).Where(l => l != null))
             {
-                var editable = new LineaPerdidoEditable(linea);
+                var editable = new LineaPerdidoEditable(linea, _propuesta.VeCoste);
                 editable.PropertyChanged += AlCambiarLinea;
                 Lineas.Add(editable);
             }

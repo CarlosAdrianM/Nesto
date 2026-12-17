@@ -74,9 +74,7 @@ namespace ControlesUsuario.Tests
                 new LineaEnvioPerdidoModel { NumeroOrden = 2, Producto = "67890", Texto = "MASCARILLA", Cantidad = 1, Coste = 4M, Disponible = 0 }
             },
             Coste = 11.5M,
-            Kilos = 2.5M,
-            PortesEnvio = 6.9M,
-            MaximoReclamable = 23.57M,
+            VeCoste = true,
             CuentaCoste = "62400016",
             NombreCuentaCoste = "Pérdidas GLS",
             EfectosARetener = new List<EfectoARetenerModel>
@@ -86,18 +84,14 @@ namespace ControlesUsuario.Tests
             Avisos = new List<string> { "El envío no lleva reembolso." }
         };
 
-        private static EnvioPerdidoModel Perdido(bool reclamar = true, bool resolver = true, bool aparecer = true) => new EnvioPerdidoModel
+        private static EnvioPerdidoModel Perdido(bool aparecer = true, string lineas = null) => new EnvioPerdidoModel
         {
             Envio = 251300,
             Pedido = 925137,
             NombreAgencia = "GLS",
-            Estado = EnvioPerdidoModel.POR_RECLAMAR,
-            Coste = 11.5M,
-            MaximoLegal = 23.57M,
             NotaReposicion = 933500,
-            PuedeReclamar = reclamar,
-            PuedeResolver = resolver,
-            PuedeAparecer = aparecer
+            PuedeAparecer = aparecer,
+            Lineas = lineas == null ? null : JToken.Parse(lineas)
         };
 
         private void DialogoPerdidoDevuelve(RegistrarPerdidoPeticion peticion)
@@ -150,7 +144,7 @@ namespace ControlesUsuario.Tests
         [TestMethod]
         public async Task Servicio_Cargar_SoloAbiertosEnLaRuta()
         {
-            var handler = new HandlerFalso { Respuesta = "[{\"Envio\":251300,\"Estado\":\"Reclamada\",\"DiasDesdeReclamada\":5,\"PuedeResolver\":true}]" };
+            var handler = new HandlerFalso { Respuesta = "[{\"Envio\":251300,\"EstadoReposicion\":\"Entregada el 20/12/26\",\"PuedeAparecer\":true,\"Coste\":12.5}]" };
             var servicio = new ServicioEnviosPerdidos(new FactoriaFalsa(handler));
 
             List<EnvioPerdidoModel> abiertos = await servicio.Cargar(true);
@@ -158,33 +152,28 @@ namespace ControlesUsuario.Tests
 
             Assert.AreEqual("GET /api/EnviosAgencias/Perdidos?soloAbiertos=true", handler.Urls[0]);
             Assert.AreEqual("GET /api/EnviosAgencias/Perdidos?soloAbiertos=false", handler.Urls[1]);
-            Assert.AreEqual("Reclamada hace 5 días", abiertos.Single().TextoEstadoReclamacion);
-            Assert.IsTrue(abiertos.Single().PuedeResolver);
+            Assert.AreEqual("Entregada el 20/12/26", abiertos.Single().EstadoReposicion);
+            Assert.IsTrue(abiertos.Single().PuedeAparecer);
+            Assert.AreEqual(string.Empty, abiertos.Single().TextoCoste); // sin VeCoste no se pinta aunque venga
         }
 
         [TestMethod]
-        public async Task Servicio_Pasos_RutasYCuerpos()
+        public async Task Servicio_Aparecido_RutaYCuerpo_ConLineasSoloSiSeDan()
         {
             var handler = new HandlerFalso();
             var servicio = new ServicioEnviosPerdidos(new FactoriaFalsa(handler));
 
-            await servicio.Reclamada(1, null);
-            await servicio.Aceptada(2, 20.5M, true);
-            await servicio.Rechazada(3, " No hay seguro ");
-            await servicio.Aparecido(4, QueHaAparecido.HA_VUELTO, "Llegó la caja", false);
+            await servicio.Aparecido(4, QueHaAparecido.HA_VUELTO, new List<LineaPerdidoPeticion> { new LineaPerdidoPeticion { NumeroOrden = 2, Cantidad = 1 } }, " Llegó la caja ", false);
+            await servicio.Aparecido(4, QueHaAparecido.ENTREGADO, null, "La tiene", true);
 
-            CollectionAssert.AreEqual(new[]
-            {
-                "POST /api/EnviosAgencias/1/Perdido/Reclamada",
-                "POST /api/EnviosAgencias/2/Perdido/Aceptada",
-                "POST /api/EnviosAgencias/3/Perdido/Rechazada",
-                "POST /api/EnviosAgencias/4/Perdido/Aparecido"
-            }, handler.Urls);
-            Assert.AreEqual(20.5M, (decimal)JObject.Parse(handler.Cuerpos[1])["Importe"]);
-            Assert.IsTrue((bool)JObject.Parse(handler.Cuerpos[1])["Ensayo"]);
-            Assert.AreEqual("No hay seguro", (string)JObject.Parse(handler.Cuerpos[2])["Motivo"]);
-            Assert.AreEqual("HaVuelto", (string)JObject.Parse(handler.Cuerpos[3])["Que"]);
-            Assert.IsFalse((bool)JObject.Parse(handler.Cuerpos[3])["Ensayo"]);
+            Assert.AreEqual("POST /api/EnviosAgencias/4/Perdido/Aparecido", handler.Urls[0]);
+            JObject cuerpo = JObject.Parse(handler.Cuerpos[0]);
+            Assert.AreEqual("HaVuelto", (string)cuerpo["Que"]);
+            Assert.AreEqual("Llegó la caja", (string)cuerpo["Motivo"]);
+            Assert.IsFalse((bool)cuerpo["Ensayo"]);
+            Assert.AreEqual(2, (int)cuerpo["Lineas"][0]["NumeroOrden"]);
+            Assert.AreEqual(1, (int)cuerpo["Lineas"][0]["Cantidad"]);
+            Assert.IsNull(JObject.Parse(handler.Cuerpos[1])["Lineas"]);
         }
 
         [TestMethod]
@@ -227,15 +216,27 @@ namespace ControlesUsuario.Tests
         // ------------------------------------------------------------------ el modelo
 
         [TestMethod]
-        public void Modelo_TextosEnEspannol()
+        public void Modelo_CosteSoloConVeCoste()
         {
-            var perdido = new EnvioPerdidoModel { Envio = 1, Coste = 1234.5M, MaximoReclamable = 20M, ImporteAceptado = null, FechaRegistro = new DateTime(2026, 12, 17), EstadoReclamacion = "PorReclamar" };
+            var perdido = new EnvioPerdidoModel { Envio = 1, Coste = 1234.5M, VeCoste = true, FechaRegistro = new DateTime(2026, 12, 17), AsientoCoste = 45678 };
 
             Assert.AreEqual("1.234,50 €", perdido.TextoCoste);
-            Assert.AreEqual("20,00 €", perdido.TextoMaximo);
-            Assert.AreEqual(string.Empty, perdido.TextoAceptado);
             Assert.AreEqual("17/12/26", perdido.TextoFecha);
-            Assert.AreEqual("Por reclamar", perdido.TextoEstadoReclamacion);
+            Assert.AreEqual("45678", perdido.TextoAsiento);
+            perdido.VeCoste = false;
+            Assert.AreEqual(string.Empty, perdido.TextoCoste);
+            Assert.IsNull(perdido.CosteVisible);
+            Assert.AreEqual(string.Empty, new EnvioPerdidoModel { VeCoste = true }.TextoCoste); // nunca «0,00 €»
+        }
+
+        [TestMethod]
+        public void Modelo_LineasComoListaOComoCadena_YSiNoSeEntiendenVacia()
+        {
+            Assert.AreEqual(2, Perdido(lineas: "[{\"NumeroOrden\":1,\"Cantidad\":3},{\"NumeroOrden\":2,\"Cantidad\":1}]").LineasPerdidas.Count);
+            var enCadena = new EnvioPerdidoModel { Lineas = new JValue("[{\"NumeroOrden\":5,\"Producto\":\"12345\",\"Cantidad\":2}]") };
+            Assert.AreEqual(5, enCadena.LineasPerdidas.Single().NumeroOrden);
+            Assert.AreEqual(0, new EnvioPerdidoModel { Lineas = new JValue("esto no es json") }.LineasPerdidas.Count);
+            Assert.AreEqual(0, new EnvioPerdidoModel().LineasPerdidas.Count);
         }
 
         [TestMethod]
@@ -346,58 +347,7 @@ namespace ControlesUsuario.Tests
             Assert.AreEqual("Registrado el envío 251300 como perdido por la agencia. Se le ha abonado al cliente con la rectificativa RV26/000045.\r\r• Ojo", texto);
         }
 
-        // ------------------------------------------------------------------ la pestaña Perdidos
-
-        [TestMethod]
-        public async Task Reclamada_ConfirmaYLlama()
-        {
-            A.CallTo(() => _dialogos.ShowConfirmationAnswer(GestorEnviosPerdidos.TITULO_RECLAMADA, A<string>._)).Returns(true);
-
-            Assert.IsTrue(await _gestor.Reclamada(Perdido()));
-
-            A.CallTo(() => _servicio.Reclamada(251300, null)).MustHaveHappenedOnceExactly();
-        }
-
-        [TestMethod]
-        public async Task Reclamada_SinPermisoDeLaApi_NoHaceNada()
-        {
-            Assert.IsFalse(await _gestor.Reclamada(Perdido(reclamar: false)));
-            A.CallTo(() => _servicio.Reclamada(A<int>._, A<string>._)).MustNotHaveHappened();
-        }
-
-        [TestMethod]
-        public async Task Aceptada_EnsayoConfirmadoYDeVerdad()
-        {
-            A.CallTo(() => _dialogos.GetAmount(GestorEnviosPerdidos.TITULO_ACEPTADA, A<string>.That.Contains("23,57 €"))).Returns(20M);
-            A.CallTo(() => _servicio.Aceptada(251300, 20M, true)).Returns(new PasoPerdidoResultadoModel { Ensayo = true, Mensaje = "Se cargarán 20,00 € a GLS." });
-            A.CallTo(() => _dialogos.ShowConfirmationAnswer(GestorEnviosPerdidos.TITULO_ACEPTADA, A<string>.That.StartsWith("Se cargarán 20,00 € a GLS."), true)).Returns(true);
-
-            Assert.IsTrue(await _gestor.Aceptada(Perdido()));
-
-            A.CallTo(() => _servicio.Aceptada(251300, 20M, false)).MustHaveHappenedOnceExactly();
-        }
-
-        [TestMethod]
-        public async Task Aceptada_ImporteCero_NoLlama()
-        {
-            A.CallTo(() => _dialogos.GetAmount(A<string>._, A<string>._)).Returns(0M);
-
-            Assert.IsFalse(await _gestor.Aceptada(Perdido()));
-
-            A.CallTo(() => _servicio.Aceptada(A<int>._, A<decimal>._, A<bool>._)).MustNotHaveHappened();
-            A.CallTo(() => _dialogos.ShowError(A<string>._)).MustHaveHappenedOnceExactly();
-        }
-
-        [TestMethod]
-        public async Task Rechazada_PideMotivoYLlama()
-        {
-            A.CallTo(() => _dialogos.ShowDialogAsync(MotivoObligatorioDialogViewModel.NOMBRE, A<ParametrosDialogo>._))
-                .Returns(Task.FromResult(new ResultadoDialogo(ResultadoBoton.OK, new ParametrosDialogo { { MotivoObligatorioDialogViewModel.PARAMETRO_MOTIVO, "Sin seguro" } })));
-
-            Assert.IsTrue(await _gestor.Rechazada(Perdido()));
-
-            A.CallTo(() => _servicio.Rechazada(251300, "Sin seguro")).MustHaveHappenedOnceExactly();
-        }
+        // ------------------------------------------------------------------ «Ha aparecido…»
 
         [TestMethod]
         public async Task Aparecido_EnsayoConfirmadoYDeVerdad()
@@ -412,8 +362,8 @@ namespace ControlesUsuario.Tests
 
             Assert.IsTrue(await _gestor.Aparecido(Perdido()));
 
-            A.CallTo(() => _servicio.Aparecido(251300, QueHaAparecido.ENTREGADO, "Lo dice la clienta", true)).MustHaveHappenedOnceExactly();
-            A.CallTo(() => _servicio.Aparecido(251300, QueHaAparecido.ENTREGADO, "Lo dice la clienta", false)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _servicio.Aparecido(251300, QueHaAparecido.ENTREGADO, null, "Lo dice la clienta", true)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _servicio.Aparecido(251300, QueHaAparecido.ENTREGADO, null, "Lo dice la clienta", false)).MustHaveHappenedOnceExactly();
         }
 
         [TestMethod]
@@ -429,7 +379,49 @@ namespace ControlesUsuario.Tests
 
             Assert.IsFalse(await _gestor.Aparecido(Perdido()));
 
-            A.CallTo(() => _servicio.Aparecido(A<int>._, A<string>._, A<string>._, false)).MustNotHaveHappened();
+            A.CallTo(() => _servicio.Aparecido(A<int>._, A<string>._, A<List<LineaPerdidoPeticion>>._, A<string>._, false)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task Aparecido_HaVuelto_MandaLasLineasElegidasYLeeLasDeLaFila()
+        {
+            var elegidas = new List<LineaPerdidoPeticion> { new LineaPerdidoPeticion { NumeroOrden = 1, Cantidad = 2 } };
+            List<LineaEnvioPerdidoModel> recibidas = null;
+            A.CallTo(() => _dialogos.ShowDialogAsync(AparecidoEnvioPerdidoDialogViewModel.NOMBRE, A<ParametrosDialogo>._))
+                .ReturnsLazily((string _, ParametrosDialogo p) =>
+                {
+                    recibidas = p.GetValue<List<LineaEnvioPerdidoModel>>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS);
+                    return Task.FromResult(new ResultadoDialogo(ResultadoBoton.OK, new ParametrosDialogo
+                    {
+                        { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_QUE, QueHaAparecido.HA_VUELTO },
+                        { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_MOTIVO, "Ha vuelto una caja" },
+                        { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS_ELEGIDAS, elegidas }
+                    }));
+                });
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, true)).Returns(true);
+
+            Assert.IsTrue(await _gestor.Aparecido(Perdido(lineas: "[{\"NumeroOrden\":1,\"Producto\":\"12345\",\"Cantidad\":3}]")));
+
+            Assert.AreEqual(3, recibidas.Single().Cantidad);
+            A.CallTo(() => _servicio.LeerPropuesta(A<int>._)).MustNotHaveHappened();
+            A.CallTo(() => _servicio.Aparecido(251300, QueHaAparecido.HA_VUELTO, elegidas, "Ha vuelto una caja", false)).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task Aparecido_FilaSinLineas_LasLeeDeLaPropuesta()
+        {
+            A.CallTo(() => _servicio.LeerPropuesta(251300)).Returns(Propuesta());
+            List<LineaEnvioPerdidoModel> recibidas = null;
+            A.CallTo(() => _dialogos.ShowDialogAsync(AparecidoEnvioPerdidoDialogViewModel.NOMBRE, A<ParametrosDialogo>._))
+                .ReturnsLazily((string _, ParametrosDialogo p) =>
+                {
+                    recibidas = p.GetValue<List<LineaEnvioPerdidoModel>>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS);
+                    return Task.FromResult(new ResultadoDialogo(ResultadoBoton.Cancel));
+                });
+
+            Assert.IsFalse(await _gestor.Aparecido(Perdido()));
+
+            Assert.AreEqual(2, recibidas.Count);
         }
 
         // ------------------------------------------------------------------ los diálogos
@@ -453,10 +445,35 @@ namespace ControlesUsuario.Tests
             Assert.IsTrue(vm.HayRecibos);
             Assert.AreEqual("Se retiene hasta que el cliente reciba la reposición: Recibo 1 de la factura NV26/000123 (30,25 €, vence el 15/01/27).", vm.TextoRecibos);
             Assert.AreEqual("Coste: 11,50 €, a la cuenta 62400016 (Pérdidas GLS), como gasto de la agencia.", vm.TextoCoste);
-            Assert.AreEqual("A la agencia se le puede reclamar como mucho 23,57 € (2,5 kg; portes 6,90 €).", vm.TextoMaximo);
+            Assert.AreEqual("2,50 €", vm.Lineas[0].TextoCoste);
             Assert.IsTrue(vm.HayAvisos);
             Assert.IsTrue(vm.Lineas[1].SinStockSuficiente);
             Assert.IsFalse(vm.PuedeAceptar); // falta el motivo
+        }
+
+        [TestMethod]
+        public void Dialogo_SinVeCoste_NingunImporte()
+        {
+            EnvioPerdidoPropuestaModel propuesta = Propuesta();
+            propuesta.VeCoste = false;
+            var vm = new PerdidoAgenciaDialogViewModel();
+            vm.OnDialogOpened(new ParametrosDialogo { { PerdidoAgenciaDialogViewModel.PARAMETRO_PROPUESTA, propuesta } });
+
+            Assert.IsFalse(vm.VeCoste);
+            Assert.AreEqual("El coste irá a la cuenta 62400016 (Pérdidas GLS), como gasto de la agencia.", vm.TextoCoste);
+            Assert.IsTrue(vm.Lineas.All(l => l.TextoCoste == string.Empty));
+            vm.Lineas[0].Cantidad = 1;
+            Assert.IsFalse(vm.TextoCoste.Contains("€"));
+        }
+
+        [TestMethod]
+        public void Dialogo_SinVeCosteNiCuenta_SinTexto()
+        {
+            var vm = new PerdidoAgenciaDialogViewModel();
+            vm.OnDialogOpened(new ParametrosDialogo { { PerdidoAgenciaDialogViewModel.PARAMETRO_PROPUESTA, new EnvioPerdidoPropuestaModel { Envio = 1, Coste = 5M } } });
+
+            Assert.AreEqual(string.Empty, vm.TextoCoste);
+            Assert.IsFalse(vm.HayTextoCoste);
         }
 
         [TestMethod]
@@ -541,8 +558,7 @@ namespace ControlesUsuario.Tests
             vm.OnDialogOpened(new ParametrosDialogo { { PerdidoAgenciaDialogViewModel.PARAMETRO_PROPUESTA, JsonConvert.DeserializeObject<EnvioPerdidoPropuestaModel>("{\"Envio\":1}") } });
 
             Assert.AreEqual(0, vm.Lineas.Count);
-            Assert.AreEqual("Coste: la API no lo ha calculado.", vm.TextoCoste);
-            Assert.AreEqual("El envío no tiene peso: no se sabe cuánto se le puede reclamar a la agencia.", vm.TextoMaximo);
+            Assert.AreEqual(string.Empty, vm.TextoCoste);
             Assert.IsFalse(vm.HayRecibos);
             Assert.IsFalse(vm.HayAvisos);
         }
@@ -570,6 +586,68 @@ namespace ControlesUsuario.Tests
             Assert.AreEqual(QueHaAparecido.HA_VUELTO, resultado.Parameters.GetValue<string>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_QUE));
             Assert.AreEqual("Ha llegado la caja", resultado.Parameters.GetValue<string>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_MOTIVO));
             Assert.AreEqual("La caja ha vuelto al almacén", vm.TextoHaVuelto);
+            Assert.IsNull(resultado.Parameters.GetValue<List<LineaPerdidoPeticion>>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS_ELEGIDAS));
+        }
+
+        private static AparecidoEnvioPerdidoDialogViewModel AparecidoConLineas()
+        {
+            var vm = new AparecidoEnvioPerdidoDialogViewModel();
+            vm.OnDialogOpened(new ParametrosDialogo
+            {
+                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_DESCRIPCION, "envío 251300" },
+                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS, Propuesta().Lineas }
+            });
+            return vm;
+        }
+
+        [TestMethod]
+        public void DialogoAparecido_LineasSoloConHaVuelto_PorDefectoTodas()
+        {
+            AparecidoEnvioPerdidoDialogViewModel vm = AparecidoConLineas();
+
+            Assert.AreEqual(2, vm.Lineas.Count);
+            Assert.IsFalse(vm.VerLineas);
+            vm.EsEntregado = true;
+            Assert.IsFalse(vm.VerLineas);
+            vm.EsHaVuelto = true;
+            Assert.IsTrue(vm.VerLineas);
+            Assert.IsNull(vm.LineasElegidas());
+            Assert.AreEqual(3, vm.Lineas[0].Cantidad);
+        }
+
+        [TestMethod]
+        public void DialogoAparecido_HaVueltoEnParte_SoloLasQueHanVuelto()
+        {
+            AparecidoEnvioPerdidoDialogViewModel vm = AparecidoConLineas();
+            ResultadoDialogo resultado = null;
+            vm.RequestClose += r => resultado = r;
+            vm.EsHaVuelto = true;
+            vm.Motivo = "Vuelve una caja";
+            vm.Lineas[0].Cantidad = 2;
+            vm.Lineas[1].Cantidad = 0;
+
+            vm.AceptarCommand.Execute(null);
+
+            List<LineaPerdidoPeticion> elegidas = resultado.Parameters.GetValue<List<LineaPerdidoPeticion>>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS_ELEGIDAS);
+            Assert.AreEqual(1, elegidas.Count);
+            Assert.AreEqual(1, elegidas[0].NumeroOrden);
+            Assert.AreEqual(2, elegidas[0].Cantidad);
+        }
+
+        [TestMethod]
+        public void DialogoAparecido_HaVueltoNada_NoSePuedeAceptar_PeroOtraOpcionSi()
+        {
+            AparecidoEnvioPerdidoDialogViewModel vm = AparecidoConLineas();
+            vm.Motivo = "x";
+            vm.EsHaVuelto = true;
+            foreach (LineaPerdidoEditable linea in vm.Lineas)
+            {
+                linea.Cantidad = 0;
+            }
+            Assert.IsFalse(vm.PuedeAceptar);
+            vm.EsEntregado = true;
+            Assert.IsTrue(vm.PuedeAceptar);
+            Assert.IsNull(vm.LineasElegidas());
         }
     }
 }

@@ -1,13 +1,18 @@
 using CommunityToolkit.Mvvm.Input;
 using ControlesUsuario.Services;
 using Nesto.Infrastructure.Contracts;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Linq;
 
 namespace ControlesUsuario.Dialogs
 {
     /// <summary>
     /// Envío «Perdido» por la agencia (encargo de Carlos, 17/12/26): «Ha aparecido…». Tres opciones en lenguaje claro y el motivo
-    /// (obligatorio). Devuelve OK con <see cref="PARAMETRO_QUE"/> (el valor del contrato: <see cref="QueHaAparecido"/>) y
-    /// <see cref="PARAMETRO_MOTIVO"/>; cualquier otra cosa, Cancel.
+    /// (obligatorio). Con «La caja ha vuelto al almacén», las líneas y cantidades que han vuelto (por defecto, todas). Devuelve OK con
+    /// <see cref="PARAMETRO_QUE"/> (el valor del contrato: <see cref="QueHaAparecido"/>), <see cref="PARAMETRO_MOTIVO"/> y
+    /// <see cref="PARAMETRO_LINEAS_ELEGIDAS"/> (null = todas); cualquier otra cosa, Cancel.
     /// </summary>
     public class AparecidoEnvioPerdidoDialogViewModel : DialogoNestoBase
     {
@@ -16,6 +21,10 @@ namespace ControlesUsuario.Dialogs
         public const string PARAMETRO_NOTA_REPOSICION = "notaReposicion";
         public const string PARAMETRO_QUE = "que";
         public const string PARAMETRO_MOTIVO = "motivo";
+        /// <summary>Entrada: las líneas perdidas (List de <see cref="LineaEnvioPerdidoModel"/>).</summary>
+        public const string PARAMETRO_LINEAS = "lineas";
+        /// <summary>Salida: List de <see cref="LineaPerdidoPeticion"/> con lo que ha vuelto, o null si es todo (o no es «ha vuelto»).</summary>
+        public const string PARAMETRO_LINEAS_ELEGIDAS = "lineasElegidas";
         public const int LONGITUD_MAXIMA_MOTIVO = 255;
 
         public const string TEXTO_ANTES_DE_REPONER = "Aún no se había mandado la reposición";
@@ -31,6 +40,28 @@ namespace ControlesUsuario.Dialogs
             Title = GestorEnviosPerdidos.TITULO_APARECIDO;
             AceptarCommand = new RelayCommand(Aceptar, () => PuedeAceptar);
             CancelarCommand = new RelayCommand(() => RaiseRequestClose(ResultadoBoton.Cancel));
+            Lineas = new ObservableCollection<LineaPerdidoEditable>();
+        }
+
+        /// <summary>Lo que se perdió; con «La caja ha vuelto», la cantidad de cada línea que ha vuelto (por defecto, toda).</summary>
+        public ObservableCollection<LineaPerdidoEditable> Lineas { get; }
+
+        /// <summary>Se ve la rejilla de líneas: «La caja ha vuelto» y hay líneas.</summary>
+        public bool VerLineas => EsHaVuelto && Lineas.Count > 0;
+
+        public bool CambiadasLasCantidades => Lineas.Any(l => l.Cantidad != l.CantidadOriginal);
+
+        /// <summary>PURA. Null si no es «ha vuelto» o vuelve todo; si no, solo las líneas con cantidad.</summary>
+        public List<LineaPerdidoPeticion> LineasElegidas()
+            => !EsHaVuelto || !CambiadasLasCantidades ? null
+                : Lineas.Where(l => l.Cantidad > 0).Select(l => new LineaPerdidoPeticion { NumeroOrden = l.NumeroOrden, Cantidad = l.Cantidad }).ToList();
+
+        private void AlCambiarLinea(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(LineaPerdidoEditable.Cantidad))
+            {
+                Refrescar();
+            }
         }
 
         public string Cabecera { get => _cabecera; set => SetProperty(ref _cabecera, value); }
@@ -70,6 +101,7 @@ namespace ControlesUsuario.Dialogs
                     OnPropertyChanged(nameof(EsHaVuelto));
                     OnPropertyChanged(nameof(EsEntregado));
                     OnPropertyChanged(nameof(TextoQueSeHara));
+                    OnPropertyChanged(nameof(VerLineas));
                     Refrescar();
                 }
             }
@@ -93,7 +125,9 @@ namespace ControlesUsuario.Dialogs
             }
         }
 
-        public bool PuedeAceptar => !string.IsNullOrEmpty(Que) && MotivoObligatorioDialogViewModel.MotivoValido(Motivo, LONGITUD_MAXIMA_MOTIVO);
+        /// <summary>Una opción, el motivo y, si la caja ha vuelto, al menos una línea con cantidad (si hay líneas).</summary>
+        public bool PuedeAceptar => !string.IsNullOrEmpty(Que) && MotivoObligatorioDialogViewModel.MotivoValido(Motivo, LONGITUD_MAXIMA_MOTIVO)
+            && (!EsHaVuelto || Lineas.Count == 0 || Lineas.Any(l => l.Cantidad > 0));
 
         public RelayCommand AceptarCommand { get; }
         public RelayCommand CancelarCommand { get; }
@@ -113,7 +147,8 @@ namespace ControlesUsuario.Dialogs
             RaiseRequestClose(new ResultadoDialogo(ResultadoBoton.OK, new ParametrosDialogo
             {
                 { PARAMETRO_QUE, Que },
-                { PARAMETRO_MOTIVO, Motivo.Trim() }
+                { PARAMETRO_MOTIVO, Motivo.Trim() },
+                { PARAMETRO_LINEAS_ELEGIDAS, LineasElegidas() }
             }));
         }
 
@@ -125,8 +160,21 @@ namespace ControlesUsuario.Dialogs
             Cabecera = nota.HasValue && nota.Value > 0
                 ? $"{elEnvio} ha aparecido. Se le estaba reponiendo al cliente en la nota {nota}. ¿Qué ha pasado?"
                 : $"{elEnvio} ha aparecido. ¿Qué ha pasado?";
+            foreach (LineaPerdidoEditable vieja in Lineas)
+            {
+                vieja.PropertyChanged -= AlCambiarLinea;
+            }
+            Lineas.Clear();
+            List<LineaEnvioPerdidoModel> lineas = parameters.ContainsKey(PARAMETRO_LINEAS) ? parameters.GetValue<List<LineaEnvioPerdidoModel>>(PARAMETRO_LINEAS) : null;
+            foreach (LineaEnvioPerdidoModel linea in (lineas ?? new List<LineaEnvioPerdidoModel>()).Where(l => l != null && l.Cantidad > 0))
+            {
+                var editable = new LineaPerdidoEditable(linea);
+                editable.PropertyChanged += AlCambiarLinea;
+                Lineas.Add(editable);
+            }
             Que = null;
             Motivo = null;
+            OnPropertyChanged(nameof(VerLineas));
             Refrescar();
         }
     }

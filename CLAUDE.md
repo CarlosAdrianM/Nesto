@@ -928,22 +928,25 @@ WPF control for customer selection with:
 - Tests: ControlesUsuario.Tests `LibroExcelSencilloTests` y ViewModels.Tests `AgenciasViewModelExcelIncidentadosTests`.
 
 ### Agencias: envío «Perdido por la agencia» y pestaña «Perdidos» (gemela de NestoAPI, encargo de Carlos 17/12/26)
-- Regla: la factura del cliente no se toca; se repone sin facturar (nota de entrega) y el coste va a la cuenta de gasto de la agencia; se
-  le reclama y solo si acepta se le carga lo aceptado. La lógica es de la API; Nesto solo enseña y pregunta.
+- Regla: la factura del cliente no se toca; se repone sin facturar (nota de entrega) y el coste va a GASTO, a la cuenta de cada agencia.
+  A la agencia NO se le reclama (Carlos, 17/12/26 14:00: no pagan nunca): nada de reclamada/aceptada/rechazada, máximo ni texto para la
+  agencia. El coste solo lo ve quien la API diga con `VeCoste` (Dirección e Informática): sin él, ni importe, ni título, ni hueco, ni
+  «0,00 €» (líneas, total, rejilla y Excel); la cuenta sí se nombra, sin importe. La lógica es de la API; Nesto solo enseña y pregunta.
 - Botón «Perdido por la agencia…» en Incidentados y Retrasados (`RegistrarPerdidoCommand`, envío de `envioActual`): `GET
   api/EnviosAgencias/{id}/Perdido`; con `PuedeRegistrar = false`, su `MotivoNoPuede`. Diálogo `PerdidoAgenciaDialog`: «Volver a
   mandárselo» (por defecto, con la frase fija «La factura del cliente no se toca…») o «El cliente ya no lo quiere: abonárselo», líneas
-  con cantidad editable (sin cambiarlas, sin `Lineas` en el POST = todas), coste y cuenta, recibo que se retiene (casilla), máximo
-  reclamable, avisos y motivo obligatorio. Ensayo; si trae avisos, confirmación (por defecto «No»); luego el de verdad, el mensaje con la
-  nota de reposición y `RefrescarEnvioTrasGestion`.
-- Pestaña «Perdidos» (`tabPerdidos`, se carga al entrar y con «Actualizar lista»; sin temporizadores): `GET
-  api/EnviosAgencias/Perdidos?soloAbiertos=` con la casilla «Ver también los cerrados»; «Copiar texto para la agencia»
-  (`TextoReclamacion`), «Ya está reclamado», «La agencia acepta…» (importe, ensayo y confirmación), «La agencia no paga…» (motivo),
-  «Ha aparecido…» (`AparecidoEnvioPerdidoDialog`: tres opciones en claro, ensayo y confirmación) y «Excel» (mismo núcleo
-  `ExportarEnviosExcel`). Cada botón según `PuedeReclamar`/`PuedeResolver`/`PuedeAparecer`. Devueltos no se ha tocado.
+  con cantidad editable (sin cambiarlas, sin `Lineas` en el POST = todas; «Disponible» solo al reponer), la cuenta de gasto, el recibo que
+  se retiene (casilla), avisos y motivo obligatorio. Ensayo; si trae avisos, confirmación (por defecto «No»); luego el de verdad, el
+  mensaje con la nota de reposición y `RefrescarEnvioTrasGestion`.
+- Pestaña «Perdidos» (`tabPerdidos`), un registro: fecha, agencia, pedido, cliente, nombre, reposición (`EstadoReposicion`), asiento,
+  usuario, motivo, envío y «Coste» al final solo con `VeCoste` (`HayCostePerdidos`). Se carga al entrar y con «Actualizar lista» (sin
+  temporizadores); «Ver también los ya entregados» (sin marcar, `soloAbiertos=true` = reposición sin entregar). Botones «Ha aparecido…»
+  (según `PuedeAparecer`; `AparecidoEnvioPerdidoDialog` con las tres opciones en claro y, con «La caja ha vuelto al almacén», las líneas y
+  cantidades que han vuelto, por defecto todas: sin cambiarlas no se manda `Lineas`; las líneas salen de la fila o, si no las trae, de
+  `GET …/Perdido`; ensayo y confirmación) y «Excel» (mismo núcleo `ExportarEnviosExcel`). Devueltos no se ha tocado.
 - Servidor sin el endpoint (404 de ruta) o sin el script (503 `SIN_SCRIPT`): mensaje de usted (en la pestaña, sin diálogo de error) y el
-  resto de la ventana igual. Todos los campos del JSON son opcionales (nombres tolerantes: `Estado`/`EstadoReclamacion`,
-  `Fecha`/`FechaRegistro`, `MaximoLegal`/`MaximoReclamable`; `Facturas` como textos u objetos).
+  resto de la ventana igual. Todos los campos del JSON son opcionales (`Fecha`/`FechaRegistro`; `Lineas` de la fila como lista o como
+  JSON en una cadena; `Facturas` como textos u objetos).
 - Código: `ControlesUsuario/Services/EnviosPerdidos.cs` (modelos, `ServicioEnviosPerdidos`, `GestorEnviosPerdidos` con los pasos y
   diálogos), los dos diálogos en `ControlesUsuario/Dialogs`, `Nesto.ViewModels/AgenciasViewModel.Perdidos.vb` (partial) e
   `IAgenciaService.EnviosPerdidos`. Tests: ControlesUsuario.Tests `EnviosPerdidosTests` y ViewModels.Tests `AgenciasViewModelPerdidosTests`.

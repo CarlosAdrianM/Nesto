@@ -1,10 +1,14 @@
 <UserControl x:Class="ControlesUsuario.Dialogs.AparecidoEnvioPerdidoDialog"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             MinWidth="460" MaxWidth="620" Background="White">
+             MinWidth="460" MaxWidth="680" Background="White">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisibilidad"/>
+    </UserControl.Resources>
     <!-- Envío «Perdido» por la agencia (encargo de Carlos, 17/12/26): el envío perdido aparece. Qué ha pasado y el motivo. -->
     <Grid Margin="15">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -23,11 +27,32 @@
 
         <TextBlock Grid.Row="2" Text="{Binding TextoQueSeHara}" TextWrapping="Wrap" Foreground="#1565C0" Margin="0,0,0,10"/>
 
-        <TextBlock Grid.Row="3" Text="Motivo (obligatorio, queda en la historia del envío):" Foreground="#555555" Margin="0,0,0,3"/>
-        <TextBox Grid.Row="4" Text="{Binding Motivo, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="255" TextWrapping="Wrap"
+        <!-- Con «La caja ha vuelto al almacén»: lo que ha vuelto de cada línea (por defecto, todo) -->
+        <StackPanel Grid.Row="3" Margin="0,0,0,10" Visibility="{Binding VerLineas, Converter={StaticResource BoolAVisibilidad}}">
+            <TextBlock Text="¿Qué ha vuelto? Corrija la cantidad de lo que no esté en la caja:" Margin="0,0,0,3"/>
+            <DataGrid ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column" MaxHeight="200" Background="White">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Producto" Binding="{Binding Producto}" IsReadOnly="True" Width="Auto"/>
+                    <DataGridTextColumn Header="Descripción" Binding="{Binding Texto}" IsReadOnly="True" Width="*"/>
+                    <DataGridTextColumn Header="Se perdieron" Binding="{Binding CantidadOriginal}" IsReadOnly="True" Width="Auto"/>
+                    <DataGridTextColumn Header="Han vuelto" Binding="{Binding Cantidad, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="80">
+                        <DataGridTextColumn.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="ToolTip" Value="Lo que ha vuelto de esta línea (de 0 a lo que se perdió). Por defecto, todo."/>
+                            </Style>
+                        </DataGridTextColumn.CellStyle>
+                    </DataGridTextColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </StackPanel>
+
+        <TextBlock Grid.Row="4" Text="Motivo (obligatorio, queda en la historia del envío):" Foreground="#555555" Margin="0,0,0,3"/>
+        <TextBox Grid.Row="5" Text="{Binding Motivo, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="255" TextWrapping="Wrap"
                  AcceptsReturn="False" MinHeight="44" Padding="2"/>
 
-        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
             <Button Content="Seguir" Command="{Binding AceptarCommand}" MinWidth="110" Padding="8,3" Margin="0,0,10,0"/>
             <Button Content="Cancelar" Command="{Binding CancelarCommand}" MinWidth="90" Padding="8,3" IsCancel="True" IsDefault="True"/>
         </StackPanel>

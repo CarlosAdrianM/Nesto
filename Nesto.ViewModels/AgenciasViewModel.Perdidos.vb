@@ -4,9 +4,9 @@ Imports ControlesUsuario.Services
 Imports Nesto.Models.Nesto.Models
 
 ' Envío «Perdido» por la agencia (encargo de Carlos, 17/12/26). La agencia pierde un envío: al cliente se le vuelve a mandar en una nota
-' de entrega sin facturar (su factura no se toca: no verá abonos ni cargos) o, si ya no lo quiere, se le abona; el coste va a la cuenta de
-' gasto de la agencia y se le reclama. Aquí: el botón «Perdido por la agencia…» de Incidentados y Retrasados y la pestaña «Perdidos» con
-' la reclamación. El paso con los diálogos es ControlesUsuario.Services.GestorEnviosPerdidos; las llamadas, IAgenciaService.EnviosPerdidos.
+' de entrega sin facturar (su factura no se toca: no verá abonos ni cargos) o, si ya no lo quiere, se le abona; el coste va a GASTO, a la
+' cuenta de la agencia, y no se le reclama (no pagan nunca). El coste solo se pinta si la API dice VeCoste (Dirección e Informática).
+' Aquí: el botón «Perdido por la agencia…» de Incidentados y Retrasados y la pestaña «Perdidos», que es un registro. El paso con los diálogos es ControlesUsuario.Services.GestorEnviosPerdidos; las llamadas, IAgenciaService.EnviosPerdidos.
 Partial Public Class AgenciasViewModel
 
     Public Const TITULO_PERDIDOS As String = "Perdidos"
@@ -71,6 +71,7 @@ Partial Public Class AgenciasViewModel
         Set(value As ObservableCollection(Of EnvioPerdidoModel))
             If SetProperty(_listaPerdidos, value) Then
                 _exportarPerdidosExcelCommand?.NotifyCanExecuteChanged()
+                OnPropertyChanged(NameOf(HayCostePerdidos))
             End If
         End Set
     End Property
@@ -87,8 +88,19 @@ Partial Public Class AgenciasViewModel
         End Set
     End Property
 
+    ''' <summary>La columna «Coste» (rejilla y Excel) solo si la API deja verlo y algún envío lo trae.</summary>
+    Public ReadOnly Property HayCostePerdidos As Boolean
+        Get
+            Return HayCoste(listaPerdidos)
+        End Get
+    End Property
+
+    Public Shared Function HayCoste(lista As IEnumerable(Of EnvioPerdidoModel)) As Boolean
+        Return lista IsNot Nothing AndAlso lista.Any(Function(p) p IsNot Nothing AndAlso p.CosteVisible.HasValue)
+    End Function
+
     Private _verPerdidosCerrados As Boolean
-    ''' <summary>«Ver también los cerrados»: sin marcar, solo los abiertos (?soloAbiertos=true).</summary>
+    ''' <summary>«Ver también los ya entregados»: sin marcar, solo los que tienen la reposición sin entregar (?soloAbiertos=true).</summary>
     Public Property VerPerdidosCerrados As Boolean
         Get
             Return _verPerdidosCerrados
@@ -129,50 +141,6 @@ Partial Public Class AgenciasViewModel
         End Get
     End Property
 
-    Private _copiarTextoReclamacionCommand As RelayCommand
-    Public ReadOnly Property CopiarTextoReclamacionCommand As RelayCommand
-        Get
-            If _copiarTextoReclamacionCommand Is Nothing Then
-                _copiarTextoReclamacionCommand = New RelayCommand(AddressOf CopiarTextoReclamacion,
-                    Function() PerdidoSeleccionado IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(PerdidoSeleccionado.TextoReclamacion))
-            End If
-            Return _copiarTextoReclamacionCommand
-        End Get
-    End Property
-
-    Private _reclamadaPerdidoCommand As RelayCommand
-    Public ReadOnly Property ReclamadaPerdidoCommand As RelayCommand
-        Get
-            If _reclamadaPerdidoCommand Is Nothing Then
-                _reclamadaPerdidoCommand = New RelayCommand(Async Sub() Await PasoPerdido(Function(g, p) g.Reclamada(p)),
-                    Function() PerdidoSeleccionado IsNot Nothing AndAlso PerdidoSeleccionado.PuedeReclamar)
-            End If
-            Return _reclamadaPerdidoCommand
-        End Get
-    End Property
-
-    Private _aceptadaPerdidoCommand As RelayCommand
-    Public ReadOnly Property AceptadaPerdidoCommand As RelayCommand
-        Get
-            If _aceptadaPerdidoCommand Is Nothing Then
-                _aceptadaPerdidoCommand = New RelayCommand(Async Sub() Await PasoPerdido(Function(g, p) g.Aceptada(p)),
-                    Function() PerdidoSeleccionado IsNot Nothing AndAlso PerdidoSeleccionado.PuedeResolver)
-            End If
-            Return _aceptadaPerdidoCommand
-        End Get
-    End Property
-
-    Private _rechazadaPerdidoCommand As RelayCommand
-    Public ReadOnly Property RechazadaPerdidoCommand As RelayCommand
-        Get
-            If _rechazadaPerdidoCommand Is Nothing Then
-                _rechazadaPerdidoCommand = New RelayCommand(Async Sub() Await PasoPerdido(Function(g, p) g.Rechazada(p)),
-                    Function() PerdidoSeleccionado IsNot Nothing AndAlso PerdidoSeleccionado.PuedeResolver)
-            End If
-            Return _rechazadaPerdidoCommand
-        End Get
-    End Property
-
     Private _aparecidoPerdidoCommand As RelayCommand
     Public ReadOnly Property AparecidoPerdidoCommand As RelayCommand
         Get
@@ -196,10 +164,6 @@ Partial Public Class AgenciasViewModel
     End Property
 
     Private Sub NotificarComandosPerdidos()
-        _copiarTextoReclamacionCommand?.NotifyCanExecuteChanged()
-        _reclamadaPerdidoCommand?.NotifyCanExecuteChanged()
-        _aceptadaPerdidoCommand?.NotifyCanExecuteChanged()
-        _rechazadaPerdidoCommand?.NotifyCanExecuteChanged()
         _aparecidoPerdidoCommand?.NotifyCanExecuteChanged()
     End Sub
 
@@ -231,7 +195,7 @@ Partial Public Class AgenciasViewModel
         lista = If(lista, New List(Of EnvioPerdidoModel)).Where(Function(p) p IsNot Nothing).ToList()
         listaPerdidos = New ObservableCollection(Of EnvioPerdidoModel)(lista)
         MensajePerdidos = If(lista.Count = 0,
-            If(VerPerdidosCerrados, "No hay envíos perdidos por las agencias.", "No hay envíos perdidos por las agencias pendientes de resolver."),
+            If(VerPerdidosCerrados, "No hay envíos perdidos por las agencias.", "No hay envíos perdidos por las agencias con la reposición sin entregar."),
             Nothing)
         PerdidoSeleccionado = If(numero.HasValue, listaPerdidos.FirstOrDefault(Function(p) p.Envio = numero.Value), Nothing)
     End Function
@@ -251,69 +215,55 @@ Partial Public Class AgenciasViewModel
         End If
     End Function
 
-    ' Para los tests: los pasos de la pestaña sin pasar por el comando
-    Friend Function ReclamadaPerdidoSeleccionado() As Task
-        Return PasoPerdido(Function(g, p) g.Reclamada(p))
-    End Function
-
-    Friend Function AceptadaPerdidoSeleccionado() As Task
-        Return PasoPerdido(Function(g, p) g.Aceptada(p))
-    End Function
-
-    Friend Function RechazadaPerdidoSeleccionado() As Task
-        Return PasoPerdido(Function(g, p) g.Rechazada(p))
-    End Function
-
+    ''' <summary>«Ha aparecido…» del seleccionado. Friend para los tests.</summary>
     Friend Function AparecidoPerdidoSeleccionado() As Task
         Return PasoPerdido(Function(g, p) g.Aparecido(p))
     End Function
 
-    ''' <summary>«Copiar texto para la agencia»: el TextoReclamacion de la API al portapapeles, listo para pegar en un correo.</summary>
-    Friend Sub CopiarTextoReclamacion()
-        Dim perdido As EnvioPerdidoModel = PerdidoSeleccionado
-        If perdido Is Nothing OrElse String.IsNullOrWhiteSpace(perdido.TextoReclamacion) Then
-            Return
-        End If
-        CopiarAlPortapapeles(perdido.TextoReclamacion.Trim(), $"Copiado el texto de la reclamación del {perdido.Descripcion}: péguelo en el correo a {perdido.NombreAgenciaOGenerico}.")
-    End Sub
-
-    ''' <summary>Las columnas del Excel, las mismas y en el mismo orden que la rejilla.</summary>
-    Public Shared Function ColumnasExcelPerdidos() As List(Of ColumnaExcel)
-        Return New List(Of ColumnaExcel) From {
+    ''' <summary>Las columnas del Excel, las mismas y en el mismo orden que la rejilla («Coste», al final y solo si se ve).</summary>
+    Public Shared Function ColumnasExcelPerdidos(conCoste As Boolean) As List(Of ColumnaExcel)
+        Dim columnas As New List(Of ColumnaExcel) From {
             New ColumnaExcel("Fecha", TipoColumnaExcel.Fecha),
             New ColumnaExcel("Agencia"),
             New ColumnaExcel("Pedido", TipoColumnaExcel.Numero),
             New ColumnaExcel("Nº Cliente"),
             New ColumnaExcel("Nombre"),
-            New ColumnaExcel("Coste", TipoColumnaExcel.Numero),
             New ColumnaExcel("Reposición"),
-            New ColumnaExcel("Reclamación"),
-            New ColumnaExcel("Máximo", TipoColumnaExcel.Numero),
-            New ColumnaExcel("Aceptado", TipoColumnaExcel.Numero),
+            New ColumnaExcel("Asiento", TipoColumnaExcel.Numero),
+            New ColumnaExcel("Usuario"),
+            New ColumnaExcel("Motivo"),
             New ColumnaExcel("Envío", TipoColumnaExcel.Numero)
         }
+        If conCoste Then
+            columnas.Add(New ColumnaExcel("Coste", TipoColumnaExcel.Numero))
+        End If
+        Return columnas
     End Function
 
-    Public Shared Function FilaExcelPerdido(perdido As EnvioPerdidoModel) As Object()
-        Return New Object() {
+    Public Shared Function FilaExcelPerdido(perdido As EnvioPerdidoModel, conCoste As Boolean) As Object()
+        Dim fila As New List(Of Object) From {
             If(perdido.FechaPerdido.HasValue, CObj(perdido.FechaPerdido.Value.Date), Nothing),
             perdido.NombreAgencia?.Trim(),
             If(perdido.Pedido.HasValue, CObj(perdido.Pedido.Value), Nothing),
             perdido.Cliente?.Trim(),
             perdido.Nombre?.Trim(),
-            If(perdido.Coste.HasValue, CObj(perdido.Coste.Value), Nothing),
             perdido.EstadoReposicion?.Trim(),
-            perdido.TextoEstadoReclamacion,
-            If(perdido.Maximo.HasValue, CObj(perdido.Maximo.Value), Nothing),
-            If(perdido.ImporteAceptado.HasValue, CObj(perdido.ImporteAceptado.Value), Nothing),
+            If(perdido.AsientoCoste.HasValue AndAlso perdido.AsientoCoste.Value > 0, CObj(perdido.AsientoCoste.Value), Nothing),
+            perdido.Usuario?.Trim(),
+            perdido.Motivo?.Trim(),
             perdido.Envio
         }
+        If conCoste Then
+            fila.Add(If(perdido.CosteVisible.HasValue, CObj(perdido.CosteVisible.Value), Nothing))
+        End If
+        Return fila.ToArray()
     End Function
 
     ''' <summary>Excel de lo que se ve (orden de la rejilla), con el mismo núcleo que Incidentados y Retrasados. Friend para los tests.</summary>
     Friend Function ExportarPerdidosExcel(dia As Date) As String
+        Dim conCoste As Boolean = HayCostePerdidos
         Return ExportarEnviosExcel(FilasComoSeVen(listaPerdidos), TITULO_PERDIDOS, "los envíos perdidos", dia,
-                                   ColumnasExcelPerdidos(), AddressOf FilaExcelPerdido)
+                                   ColumnasExcelPerdidos(conCoste), Function(p) FilaExcelPerdido(p, conCoste))
     End Function
 #End Region
 

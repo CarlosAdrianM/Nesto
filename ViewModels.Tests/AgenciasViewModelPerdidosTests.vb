@@ -11,7 +11,8 @@ Imports System.Threading.Tasks
 
 ''' <summary>
 ''' Envío «Perdido» por la agencia (encargo de Carlos, 17/12/26): el botón «Perdido por la agencia…» de Incidentados y Retrasados y la
-''' pestaña «Perdidos» (lista, casilla de los cerrados, botones según la API, copiar el texto, Excel y el servidor sin actualizar).
+''' pestaña «Perdidos», que es un registro (lista, casilla de los ya entregados, «Ha aparecido…» según la API, el coste solo con VeCoste,
+''' Excel y el servidor sin actualizar). Sin reclamación a la agencia (Carlos, 17/12/26: no pagan nunca).
 ''' </summary>
 <TestClass()>
 Public Class AgenciasViewModelPerdidosTests
@@ -30,12 +31,12 @@ Public Class AgenciasViewModelPerdidosTests
         viewModel.empresaSeleccionada = New Empresas With {.Número = "1  "}
     End Sub
 
-    Private Shared Function Perdido(envio As Integer, Optional reclamar As Boolean = True, Optional resolver As Boolean = False, Optional aparecer As Boolean = True) As EnvioPerdidoModel
+    Private Shared Function Perdido(envio As Integer, Optional aparecer As Boolean = True, Optional veCoste As Boolean = False) As EnvioPerdidoModel
         Return New EnvioPerdidoModel With {
             .Envio = envio, .Pedido = 925137, .NombreAgencia = "GLS", .Cliente = "10001", .Nombre = "Peluquería Ejemplo",
-            .Estado = EnvioPerdidoModel.POR_RECLAMAR, .Coste = 11.5D, .MaximoLegal = 23.57D, .FechaRegistro = New Date(2026, 12, 17),
-            .EstadoReposicion = "Pendiente de salir", .TextoReclamacion = "Estimados señores: el envío " & envio & " no ha llegado.",
-            .PuedeReclamar = reclamar, .PuedeResolver = resolver, .PuedeAparecer = aparecer}
+            .Coste = If(veCoste, CType(11.5D, Decimal?), Nothing), .VeCoste = veCoste, .FechaRegistro = New Date(2026, 12, 17),
+            .EstadoReposicion = "Pendiente de salir", .AsientoCoste = 45678, .Usuario = "Almacén", .Motivo = "GLS no lo encuentra",
+            .PuedeAparecer = aparecer}
     End Function
 
     Private Sub ListaDePerdidos(ParamArray lista As EnvioPerdidoModel())
@@ -133,64 +134,68 @@ Public Class AgenciasViewModelPerdidosTests
     End Function
 
     <TestMethod()>
-    Public Async Function Botones_SegunLoQueDiceLaApi() As Task
-        ListaDePerdidos(Perdido(251300, reclamar:=True, resolver:=False, aparecer:=False))
+    Public Async Function HaAparecido_SegunLoQueDiceLaApi() As Task
+        ListaDePerdidos(Perdido(251300, aparecer:=False), Perdido(251301))
         Await viewModel.CargarPerdidos()
 
-        Assert.IsFalse(viewModel.ReclamadaPerdidoCommand.CanExecute(Nothing))
-        viewModel.PerdidoSeleccionado = viewModel.listaPerdidos.First()
-
-        Assert.IsTrue(viewModel.ReclamadaPerdidoCommand.CanExecute(Nothing))
-        Assert.IsFalse(viewModel.AceptadaPerdidoCommand.CanExecute(Nothing))
-        Assert.IsFalse(viewModel.RechazadaPerdidoCommand.CanExecute(Nothing))
         Assert.IsFalse(viewModel.AparecidoPerdidoCommand.CanExecute(Nothing))
-        Assert.IsTrue(viewModel.CopiarTextoReclamacionCommand.CanExecute(Nothing))
+        viewModel.PerdidoSeleccionado = viewModel.listaPerdidos.First()
+        Assert.IsFalse(viewModel.AparecidoPerdidoCommand.CanExecute(Nothing))
+        viewModel.PerdidoSeleccionado = viewModel.listaPerdidos.Last()
+        Assert.IsTrue(viewModel.AparecidoPerdidoCommand.CanExecute(Nothing))
         Assert.IsTrue(viewModel.ExportarPerdidosExcelCommand.CanExecute(Nothing))
     End Function
 
     <TestMethod()>
-    Public Async Function Reclamada_RecargaYDejaSeleccionadoElMismo() As Task
+    Public Async Function HaAparecido_RecargaYDejaSeleccionadoElMismo() As Task
         ListaDePerdidos(Perdido(251300), Perdido(251301))
         Await viewModel.CargarPerdidos()
         viewModel.PerdidoSeleccionado = viewModel.listaPerdidos.Last()
-        A.CallTo(Function() dialogService.ShowConfirmationAnswer(GestorEnviosPerdidos.TITULO_RECLAMADA, A(Of String).Ignored)).Returns(True)
+        A.CallTo(Function() dialogService.ShowDialogAsync(AparecidoEnvioPerdidoDialogViewModel.NOMBRE, A(Of ParametrosDialogo).Ignored)).
+            Returns(Task.FromResult(New ResultadoDialogo(ResultadoBoton.OK, New ParametrosDialogo From {
+                {AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_QUE, QueHaAparecido.ENTREGADO},
+                {AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_MOTIVO, "Lo dice la clienta"}})))
+        A.CallTo(Function() dialogService.ShowConfirmationAnswer(GestorEnviosPerdidos.TITULO_APARECIDO, A(Of String).Ignored, True)).Returns(True)
 
-        Await viewModel.ReclamadaPerdidoSeleccionado()
+        Await viewModel.AparecidoPerdidoSeleccionado()
 
-        A.CallTo(Function() perdidos.Reclamada(251301, Nothing)).MustHaveHappenedOnceExactly()
+        A.CallTo(Function() perdidos.Aparecido(251301, QueHaAparecido.ENTREGADO, Nothing, "Lo dice la clienta", False)).MustHaveHappenedOnceExactly()
         A.CallTo(Function() perdidos.Cargar(True)).MustHaveHappenedTwiceExactly()
         Assert.AreEqual(251301, viewModel.PerdidoSeleccionado.Envio)
     End Function
 
     <TestMethod()>
-    Public Async Function CopiarTexto_AlPortapapeles() As Task
-        ListaDePerdidos(Perdido(251300))
+    Public Async Function Coste_SoloSiLaApiDejaVerlo() As Task
+        ListaDePerdidos(Perdido(251300), Perdido(251301))
         Await viewModel.CargarPerdidos()
-        viewModel.PerdidoSeleccionado = viewModel.listaPerdidos.First()
-        Dim portapapeles = A.Fake(Of IServicioPortapapeles)
-        A.CallTo(Function() portapapeles.Copiar(A(Of String).Ignored)).Returns(True)
-        viewModel.Portapapeles = portapapeles
+        Assert.IsFalse(viewModel.HayCostePerdidos)
 
-        viewModel.CopiarTextoReclamacion()
-
-        A.CallTo(Function() portapapeles.Copiar("Estimados señores: el envío 251300 no ha llegado.")).MustHaveHappenedOnceExactly()
+        ListaDePerdidos(Perdido(251300, veCoste:=True))
+        Await viewModel.CargarPerdidos()
+        Assert.IsTrue(viewModel.HayCostePerdidos)
     End Function
 
     <TestMethod()>
-    Public Sub Excel_ColumnasYFila()
-        CollectionAssert.AreEqual({"Fecha", "Agencia", "Pedido", "Nº Cliente", "Nombre", "Coste", "Reposición", "Reclamación", "Máximo", "Aceptado", "Envío"},
-                                  AgenciasViewModel.ColumnasExcelPerdidos().Select(Function(c) c.Cabecera).ToList())
-        Dim fila As Object() = AgenciasViewModel.FilaExcelPerdido(Perdido(251300))
+    Public Sub Excel_ColumnasYFila_SinCoste()
+        CollectionAssert.AreEqual({"Fecha", "Agencia", "Pedido", "Nº Cliente", "Nombre", "Reposición", "Asiento", "Usuario", "Motivo", "Envío"},
+                                  AgenciasViewModel.ColumnasExcelPerdidos(False).Select(Function(c) c.Cabecera).ToList())
+        Dim fila As Object() = AgenciasViewModel.FilaExcelPerdido(Perdido(251300), False)
 
+        Assert.AreEqual(10, fila.Length)
         Assert.AreEqual(New Date(2026, 12, 17), fila(0))
         Assert.AreEqual("GLS", fila(1))
         Assert.AreEqual(925137, fila(2))
-        Assert.AreEqual(11.5D, fila(5))
-        Assert.AreEqual("Pendiente de salir", fila(6))
-        Assert.AreEqual("Por reclamar", fila(7))
-        Assert.AreEqual(23.57D, fila(8))
-        Assert.IsNull(fila(9))
-        Assert.AreEqual(251300, fila(10))
+        Assert.AreEqual("Pendiente de salir", fila(5))
+        Assert.AreEqual(45678, fila(6))
+        Assert.AreEqual("Almacén", fila(7))
+        Assert.AreEqual("GLS no lo encuentra", fila(8))
+        Assert.AreEqual(251300, fila(9))
+    End Sub
+
+    <TestMethod()>
+    Public Sub Excel_ConCoste_AlFinal()
+        Assert.AreEqual("Coste", AgenciasViewModel.ColumnasExcelPerdidos(True).Last().Cabecera)
+        Assert.AreEqual(11.5D, AgenciasViewModel.FilaExcelPerdido(Perdido(251300, veCoste:=True), True).Last())
     End Sub
 
     <TestMethod()>

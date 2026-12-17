@@ -12,9 +12,10 @@ using System.Threading.Tasks;
 namespace ControlesUsuario.Services
 {
     // Envío «Perdido» por la agencia (encargo de Carlos, 17/12/26). La agencia pierde un envío: al cliente se le repone SIN facturar
-    // (su factura no se toca) y el coste va a una cuenta de gasto de la agencia; luego se le reclama a la agencia y, si acepta, se le
-    // carga lo que acepte. Aquí, lo que llega de la API (api/EnviosAgencias/{id}/Perdido y api/EnviosAgencias/Perdidos), las
-    // llamadas y el paso común con los diálogos. Todos los campos son opcionales: lo que falte en el JSON no rompe nada.
+    // (su factura no se toca) y el coste va a GASTO, a la cuenta de la agencia. A la agencia no se le reclama (Carlos, 17/12/26 14:00:
+    // no pagan nunca). El coste solo lo ve quien la API diga (VeCoste: Dirección e Informática); a los demás ni se les pinta.
+    // Aquí, lo que llega de la API (api/EnviosAgencias/{id}/Perdido y api/EnviosAgencias/Perdidos), las llamadas y el paso común con
+    // los diálogos. Todos los campos son opcionales: lo que falte en el JSON no rompe nada.
 
     /// <summary>Una línea del envío perdido (GET …/{id}/Perdido).</summary>
     public class LineaEnvioPerdidoModel
@@ -62,10 +63,10 @@ namespace ControlesUsuario.Services
         public bool PuedeRegistrar { get; set; }
         public string MotivoNoPuede { get; set; }
         public List<LineaEnvioPerdidoModel> Lineas { get; set; } = new List<LineaEnvioPerdidoModel>();
+        /// <summary>Solo con <see cref="VeCoste"/>: a los demás la API no lo manda.</summary>
         public decimal? Coste { get; set; }
-        public decimal? Kilos { get; set; }
-        public decimal? PortesEnvio { get; set; }
-        public decimal? MaximoReclamable { get; set; }
+        /// <summary>La API dice si quien pregunta puede ver el coste (Dirección e Informática). Sin el campo, no.</summary>
+        public bool VeCoste { get; set; }
         /// <summary>Textos o un objeto por factura: se lee lo que venga (<see cref="TextosFacturas"/>).</summary>
         public JToken Facturas { get; set; }
         public List<EfectoARetenerModel> EfectosARetener { get; set; } = new List<EfectoARetenerModel>();
@@ -108,12 +109,6 @@ namespace ControlesUsuario.Services
     /// <summary>Un envío perdido registrado: una fila de GET api/EnviosAgencias/Perdidos.</summary>
     public class EnvioPerdidoModel
     {
-        public const string POR_RECLAMAR = "PorReclamar";
-        public const string RECLAMADA = "Reclamada";
-        public const string ACEPTADA = "Aceptada";
-        public const string RECHAZADA = "Rechazada";
-        public const string ANULADA = "Anulada";
-
         public int Envio { get; set; }
         public string Empresa { get; set; }
         public int? Pedido { get; set; }
@@ -124,77 +119,62 @@ namespace ControlesUsuario.Services
         public string NombreAgencia { get; set; }
         /// <summary>«Reponer» o «Abonar».</summary>
         public string Solucion { get; set; }
-        /// <summary>El estado de la reclamación (PorReclamar, Reclamada, Aceptada, Rechazada, Anulada).</summary>
-        public string Estado { get; set; }
-        /// <summary>Lo mismo que <see cref="Estado"/>, por si la API lo llama así.</summary>
-        public string EstadoReclamacion { get; set; }
+        /// <summary>Solo con <see cref="VeCoste"/>: a los demás la API no lo manda.</summary>
         public decimal? Coste { get; set; }
-        public decimal? Kilos { get; set; }
-        public decimal? MaximoLegal { get; set; }
-        public decimal? MaximoReclamable { get; set; }
-        public decimal? Portes { get; set; }
-        public decimal? ImporteAceptado { get; set; }
+        public bool VeCoste { get; set; }
         public int? NotaReposicion { get; set; }
         public int? AsientoCoste { get; set; }
-        public int? AsientoCargo { get; set; }
         public string Rectificativa { get; set; }
         public string Aparecido { get; set; }
         public string Motivo { get; set; }
         public string Usuario { get; set; }
         public DateTime? Fecha { get; set; }
         public DateTime? FechaRegistro { get; set; }
+        /// <summary>La reposición y cómo va, en claro (lo escribe la API).</summary>
         public string EstadoReposicion { get; set; }
         public int? EnvioReposicion { get; set; }
-        public int? DiasDesdeReclamada { get; set; }
-        public decimal? DeduccionPendiente { get; set; }
-        public string TextoReclamacion { get; set; }
-        public bool PuedeReclamar { get; set; }
-        public bool PuedeResolver { get; set; }
         public bool PuedeAparecer { get; set; }
+        /// <summary>Las líneas perdidas: una lista de objetos o el JSON en una cadena (<see cref="LineasPerdidas"/>).</summary>
+        public JToken Lineas { get; set; }
 
         /// <summary>La fecha del registro, la llame la API «Fecha» o «FechaRegistro».</summary>
         public DateTime? FechaPerdido => Fecha ?? FechaRegistro;
         public string TextoFecha => FormatoPerdidos.Fecha(FechaPerdido);
 
-        /// <summary>El máximo que se puede reclamar (art. 57 y 58 de la Ley 15/2009).</summary>
-        public decimal? Maximo => MaximoLegal ?? MaximoReclamable;
+        /// <summary>El coste solo si la API dice que se puede ver y lo trae; si no, vacío (ni «0,00 €»).</summary>
+        public decimal? CosteVisible => VeCoste ? Coste : null;
+        public string TextoCoste => FormatoPerdidos.Importe(CosteVisible);
 
-        public string TextoCoste => FormatoPerdidos.Importe(Coste);
-        public string TextoMaximo => FormatoPerdidos.Importe(Maximo);
-        public string TextoAceptado => FormatoPerdidos.Importe(ImporteAceptado);
+        public string TextoAsiento => AsientoCoste.HasValue && AsientoCoste.Value > 0 ? AsientoCoste.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
-        public string EstadoDeLaReclamacion => string.IsNullOrWhiteSpace(EstadoReclamacion) ? Estado?.Trim() : EstadoReclamacion.Trim();
-
-        /// <summary>La columna «Reclamación», en claro: «Por reclamar», «Reclamada hace 5 días», «Aceptada», «Rechazada», «Anulada».</summary>
-        public string TextoEstadoReclamacion
-        {
-            get
-            {
-                switch (EstadoDeLaReclamacion)
-                {
-                    case POR_RECLAMAR:
-                        return "Por reclamar";
-                    case RECLAMADA:
-                        return !DiasDesdeReclamada.HasValue ? "Reclamada"
-                            : DiasDesdeReclamada.Value <= 0 ? "Reclamada hoy"
-                            : DiasDesdeReclamada.Value == 1 ? "Reclamada hace 1 día"
-                            : $"Reclamada hace {DiasDesdeReclamada.Value} días";
-                    case ACEPTADA:
-                        return "Aceptada";
-                    case RECHAZADA:
-                        return "Rechazada";
-                    case ANULADA:
-                        return "Anulada";
-                    default:
-                        return EstadoDeLaReclamacion ?? string.Empty;
-                }
-            }
-        }
-
-        /// <summary>«Envío 251300 (pedido 925137)».</summary>
+        /// <summary>«envío 251300 (pedido 925137)».</summary>
         public string Descripcion => Pedido.HasValue ? $"envío {Envio} (pedido {Pedido})" : $"envío {Envio}";
 
         public string NombreAgenciaOGenerico => string.IsNullOrWhiteSpace(NombreAgencia) ? "la agencia" : NombreAgencia.Trim();
+
+        /// <summary>Las líneas que se perdieron, vengan como lista o como JSON en una cadena; vacía si no vienen o no se entienden.</summary>
+        public List<LineaEnvioPerdidoModel> LineasPerdidas
+        {
+            get
+            {
+                try
+                {
+                    JToken token = Lineas;
+                    if (token != null && token.Type == JTokenType.String)
+                    {
+                        string texto = (string)token;
+                        token = string.IsNullOrWhiteSpace(texto) ? null : JToken.Parse(texto);
+                    }
+                    return token is JArray lista
+                        ? lista.OfType<JObject>().Select(o => o.ToObject<LineaEnvioPerdidoModel>()).Where(l => l != null).ToList()
+                        : new List<LineaEnvioPerdidoModel>();
+                }
+                catch (Exception ex) when (ex is JsonException || ex is ArgumentException || ex is FormatException || ex is InvalidCastException)
+                {
+                    return new List<LineaEnvioPerdidoModel>();
+                }
+            }
+        }
     }
 
     /// <summary>Una línea con la cantidad que se repone (o se abona): sin la lista, todas.</summary>
@@ -228,6 +208,7 @@ namespace ControlesUsuario.Services
         public int? NotaReposicion { get; set; }
         public int? AsientoCoste { get; set; }
         public decimal? Coste { get; set; }
+        public bool VeCoste { get; set; }
         public string Rectificativa { get; set; }
         public JToken EfectosRetenidos { get; set; }
         public List<string> Avisos { get; set; } = new List<string>();
@@ -235,7 +216,7 @@ namespace ControlesUsuario.Services
         public EnvioPerdidoModel Registro { get; set; }
     }
 
-    /// <summary>La respuesta de los pasos de la reclamación (Reclamada, Aceptada, Rechazada, Aparecido): lo que venga.</summary>
+    /// <summary>La respuesta de «Ha aparecido» (POST …/Perdido/Aparecido): lo que venga.</summary>
     public class PasoPerdidoResultadoModel
     {
         public bool Ensayo { get; set; }
@@ -273,15 +254,13 @@ namespace ControlesUsuario.Services
         Task<EnvioPerdidoResultadoModel> Registrar(int envio, RegistrarPerdidoPeticion peticion);
         /// <summary>GET api/EnviosAgencias/Perdidos?soloAbiertos=: sin la tabla, la API devuelve una lista vacía.</summary>
         Task<List<EnvioPerdidoModel>> Cargar(bool soloAbiertos);
-        Task<PasoPerdidoResultadoModel> Reclamada(int envio, string motivo);
-        Task<PasoPerdidoResultadoModel> Aceptada(int envio, decimal importe, bool ensayo);
-        Task<PasoPerdidoResultadoModel> Rechazada(int envio, string motivo);
-        Task<PasoPerdidoResultadoModel> Aparecido(int envio, string que, string motivo, bool ensayo);
+        /// <summary>POST api/EnviosAgencias/{id}/Perdido/Aparecido { Que, Lineas (null = todas), Motivo, Ensayo }.</summary>
+        Task<PasoPerdidoResultadoModel> Aparecido(int envio, string que, List<LineaPerdidoPeticion> lineas, string motivo, bool ensayo);
     }
 
     public class ServicioEnviosPerdidos : IServicioEnviosPerdidos
     {
-        public const string MENSAJE_SIN_PERMISO = "Solo Administración, Almacén y Dirección pueden registrar un envío perdido por la agencia y llevar su reclamación.";
+        public const string MENSAJE_SIN_PERMISO = "Solo Administración, Almacén y Dirección pueden registrar un envío perdido por la agencia.";
         public const string CODIGO_SIN_SCRIPT = "SIN_SCRIPT";
 
         private readonly IClienteApiFactory _clienteApiFactory;
@@ -303,17 +282,21 @@ namespace ControlesUsuario.Services
         public async Task<List<EnvioPerdidoModel>> Cargar(bool soloAbiertos)
             => await Get<List<EnvioPerdidoModel>>(RutaPerdidos(soloAbiertos)).ConfigureAwait(false) ?? new List<EnvioPerdidoModel>();
 
-        public Task<PasoPerdidoResultadoModel> Reclamada(int envio, string motivo)
-            => Post<PasoPerdidoResultadoModel>(RutaPaso(envio, "Reclamada"), JsonConvert.SerializeObject(new { Motivo = Limpio(motivo) }));
+        public Task<PasoPerdidoResultadoModel> Aparecido(int envio, string que, List<LineaPerdidoPeticion> lineas, string motivo, bool ensayo)
+            => Post<PasoPerdidoResultadoModel>(RutaPaso(envio, "Aparecido"), CuerpoAparecido(que, lineas, motivo, ensayo));
 
-        public Task<PasoPerdidoResultadoModel> Aceptada(int envio, decimal importe, bool ensayo)
-            => Post<PasoPerdidoResultadoModel>(RutaPaso(envio, "Aceptada"), JsonConvert.SerializeObject(new { Importe = importe, Ensayo = ensayo }));
-
-        public Task<PasoPerdidoResultadoModel> Rechazada(int envio, string motivo)
-            => Post<PasoPerdidoResultadoModel>(RutaPaso(envio, "Rechazada"), JsonConvert.SerializeObject(new { Motivo = Limpio(motivo) }));
-
-        public Task<PasoPerdidoResultadoModel> Aparecido(int envio, string que, string motivo, bool ensayo)
-            => Post<PasoPerdidoResultadoModel>(RutaPaso(envio, "Aparecido"), JsonConvert.SerializeObject(new { Que = que, Motivo = Limpio(motivo), Ensayo = ensayo }));
+        /// <summary>PURA. Sin líneas (null), no se mandan: todas.</summary>
+        public static string CuerpoAparecido(string que, List<LineaPerdidoPeticion> lineas, string motivo, bool ensayo)
+        {
+            var cuerpo = new JObject { ["Que"] = que };
+            if (lineas != null)
+            {
+                cuerpo["Lineas"] = JArray.FromObject(lineas);
+            }
+            cuerpo["Motivo"] = Limpio(motivo);
+            cuerpo["Ensayo"] = ensayo;
+            return cuerpo.ToString(Formatting.None);
+        }
 
         private static string Limpio(string texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 
@@ -352,18 +335,13 @@ namespace ControlesUsuario.Services
     }
 
     /// <summary>
-    /// El paso común de «Perdido por la agencia…» y de la pestaña «Perdidos»: los diálogos, el ensayo y, si trae avisos, la confirmación
-    /// antes de hacerlo de verdad. Enseña el resultado o el error (de usted); devuelve True si algo ha cambiado (hay que recargar).
+    /// El paso común de «Perdido por la agencia…» y de «Ha aparecido…» de la pestaña «Perdidos»: los diálogos, el ensayo y, si trae avisos
+    /// (o siempre, en «Ha aparecido»), la confirmación antes de hacerlo de verdad. Enseña el resultado o el error (de usted); devuelve True si algo ha cambiado (hay que recargar).
     /// </summary>
     public class GestorEnviosPerdidos
     {
         public const string TITULO_PERDIDO = "Perdido por la agencia";
-        public const string TITULO_RECLAMADA = "Ya está reclamado";
-        public const string TITULO_ACEPTADA = "La agencia acepta";
-        public const string TITULO_RECHAZADA = "La agencia no paga";
         public const string TITULO_APARECIDO = "Ha aparecido";
-        public const int LONGITUD_MAXIMA_MOTIVO = 255;
-
         public const string MENSAJE_SERVIDOR_SIN_ACTUALIZAR = "Los envíos perdidos por la agencia estarán disponibles cuando se actualice el servidor.";
         public const string MENSAJE_SIN_SCRIPT = "Los envíos perdidos por la agencia todavía no están preparados en la base de datos. Avise a Informática.";
 
@@ -523,107 +501,35 @@ namespace ControlesUsuario.Services
             }
         }
 
-        /// <summary>«Ya está reclamado»: confirma y lo apunta.</summary>
-        public async Task<bool> Reclamada(EnvioPerdidoModel perdido)
-        {
-            if (perdido == null || !perdido.PuedeReclamar)
-            {
-                return false;
-            }
-            if (!_dialogos.ShowConfirmationAnswer(TITULO_RECLAMADA, $"¿Confirma que ya le ha reclamado a {perdido.NombreAgenciaOGenerico} el {perdido.Descripcion}?"))
-            {
-                return false;
-            }
-            return await Paso(TITULO_RECLAMADA, $"No se ha podido apuntar la reclamación del {perdido.Descripcion}:",
-                () => _servicio.Reclamada(perdido.Envio, null), $"Queda apuntado que el {perdido.Descripcion} está reclamado a {perdido.NombreAgenciaOGenerico}.");
-        }
-
-        /// <summary>«La agencia acepta…»: pide el importe, ensaya, confirma y lo apunta.</summary>
-        public async Task<bool> Aceptada(EnvioPerdidoModel perdido)
-        {
-            if (perdido == null || !perdido.PuedeResolver)
-            {
-                return false;
-            }
-            string maximo = perdido.Maximo.HasValue ? $" Como mucho se le puede reclamar {FormatoPerdidos.Importe(perdido.Maximo)}." : string.Empty;
-            decimal? importe = _dialogos.GetAmount(TITULO_ACEPTADA,
-                $"¿Cuánto paga {perdido.NombreAgenciaOGenerico} por el {perdido.Descripcion}?{maximo} Se le cargará a la agencia como indemnización, sin IVA.");
-            if (!importe.HasValue)
-            {
-                return false;
-            }
-            if (importe.Value <= 0)
-            {
-                _dialogos.ShowError("El importe que paga la agencia tiene que ser mayor que cero.");
-                return false;
-            }
-            try
-            {
-                _ocupado?.Invoke(true);
-                PasoPerdidoResultadoModel ensayo = await _servicio.Aceptada(perdido.Envio, importe.Value, true);
-                _ocupado?.Invoke(false);
-                string queHara = string.IsNullOrWhiteSpace(ensayo?.Mensaje)
-                    ? $"Se apuntará que {perdido.NombreAgenciaOGenerico} paga {FormatoPerdidos.Importe(importe)} por el {perdido.Descripcion}."
-                    : ensayo.Mensaje;
-                if (!_dialogos.ShowConfirmationAnswer(TITULO_ACEPTADA, ConAvisos(queHara, ensayo?.Avisos) + "\r\r¿Lo apunta?", true))
-                {
-                    return false;
-                }
-                _ocupado?.Invoke(true);
-                PasoPerdidoResultadoModel resultado = await _servicio.Aceptada(perdido.Envio, importe.Value, false);
-                _ocupado?.Invoke(false);
-                _dialogos.ShowNotification(TITULO_ACEPTADA, ConAvisos(string.IsNullOrWhiteSpace(resultado?.Mensaje)
-                    ? $"Apuntado: {perdido.NombreAgenciaOGenerico} paga {FormatoPerdidos.Importe(importe)} por el {perdido.Descripcion}." : resultado.Mensaje, resultado?.Avisos));
-                return true;
-            }
-            catch (Exception ex)
-            {
-                return Fallo(ex, $"No se ha podido apuntar lo que paga la agencia por el {perdido.Descripcion}:");
-            }
-            finally
-            {
-                _ocupado?.Invoke(false);
-            }
-        }
-
-        /// <summary>«La agencia no paga…»: pide el motivo y lo apunta.</summary>
-        public async Task<bool> Rechazada(EnvioPerdidoModel perdido)
-        {
-            if (perdido == null || !perdido.PuedeResolver)
-            {
-                return false;
-            }
-            ResultadoDialogo pedido = await _dialogos.ShowDialogAsync(Dialogs.MotivoObligatorioDialogViewModel.NOMBRE, new ParametrosDialogo
-            {
-                { Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_TITULO, TITULO_RECHAZADA },
-                { Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_MENSAJE, $"{perdido.NombreAgenciaOGenerico} no paga el {perdido.Descripcion}. Diga por qué (queda en la reclamación):" },
-                { Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_TEXTO_ACEPTAR, "No paga" },
-                { Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_LONGITUD_MAXIMA, LONGITUD_MAXIMA_MOTIVO }
-            });
-            if (pedido == null || pedido.Result != ResultadoBoton.OK)
-            {
-                return false;
-            }
-            string motivo = pedido.Parameters?.GetValue<string>(Dialogs.MotivoObligatorioDialogViewModel.PARAMETRO_MOTIVO)?.Trim();
-            if (!Dialogs.MotivoObligatorioDialogViewModel.MotivoValido(motivo, LONGITUD_MAXIMA_MOTIVO))
-            {
-                return false;
-            }
-            return await Paso(TITULO_RECHAZADA, $"No se ha podido apuntar que la agencia no paga el {perdido.Descripcion}:",
-                () => _servicio.Rechazada(perdido.Envio, motivo), $"Queda apuntado que {perdido.NombreAgenciaOGenerico} no paga el {perdido.Descripcion}.");
-        }
-
-        /// <summary>«Ha aparecido…»: qué ha pasado (tres opciones en claro) y el motivo; ensaya, confirma y lo apunta.</summary>
+        /// <summary>
+        /// «Ha aparecido…»: qué ha pasado (tres opciones en claro), con «La caja ha vuelto al almacén» las líneas y cantidades que han vuelto
+        /// (por defecto, todas) y el motivo; ensaya, confirma y lo apunta. Las líneas salen de la fila o, si no las trae, de GET …/Perdido.
+        /// </summary>
         public async Task<bool> Aparecido(EnvioPerdidoModel perdido)
         {
             if (perdido == null || !perdido.PuedeAparecer)
             {
                 return false;
             }
+            List<LineaEnvioPerdidoModel> lineas = perdido.LineasPerdidas;
+            if (lineas.Count == 0)
+            {
+                try
+                {
+                    lineas = (await _servicio.LeerPropuesta(perdido.Envio))?.Lineas?.Where(l => l != null).ToList() ?? new List<LineaEnvioPerdidoModel>();
+                }
+                catch (Exception ex)
+                {
+                    // Sin líneas se puede seguir: «ha vuelto» irá con todas
+                    Registrar(ex);
+                    lineas = new List<LineaEnvioPerdidoModel>();
+                }
+            }
             ResultadoDialogo eleccion = await _dialogos.ShowDialogAsync(Dialogs.AparecidoEnvioPerdidoDialogViewModel.NOMBRE, new ParametrosDialogo
             {
                 { Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_DESCRIPCION, perdido.Descripcion },
-                { Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_NOTA_REPOSICION, perdido.NotaReposicion }
+                { Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_NOTA_REPOSICION, perdido.NotaReposicion },
+                { Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS, lineas }
             });
             if (eleccion == null || eleccion.Result != ResultadoBoton.OK)
             {
@@ -631,14 +537,19 @@ namespace ControlesUsuario.Services
             }
             string que = eleccion.Parameters?.GetValue<string>(Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_QUE);
             string motivo = eleccion.Parameters?.GetValue<string>(Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_MOTIVO)?.Trim();
+            List<LineaPerdidoPeticion> elegidas = eleccion.Parameters?.GetValue<List<LineaPerdidoPeticion>>(Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS_ELEGIDAS);
             if (string.IsNullOrWhiteSpace(que) || string.IsNullOrWhiteSpace(motivo))
             {
                 return false;
             }
+            if (que != QueHaAparecido.HA_VUELTO)
+            {
+                elegidas = null;
+            }
             try
             {
                 _ocupado?.Invoke(true);
-                PasoPerdidoResultadoModel ensayo = await _servicio.Aparecido(perdido.Envio, que, motivo, true);
+                PasoPerdidoResultadoModel ensayo = await _servicio.Aparecido(perdido.Envio, que, elegidas, motivo, true);
                 _ocupado?.Invoke(false);
                 string queHara = string.IsNullOrWhiteSpace(ensayo?.Mensaje) ? Dialogs.AparecidoEnvioPerdidoDialogViewModel.QueSeHara(que) : ensayo.Mensaje;
                 if (!_dialogos.ShowConfirmationAnswer(TITULO_APARECIDO, ConAvisos(queHara, ensayo?.Avisos) + "\r\r¿Lo apunta?", true))
@@ -646,7 +557,7 @@ namespace ControlesUsuario.Services
                     return false;
                 }
                 _ocupado?.Invoke(true);
-                PasoPerdidoResultadoModel resultado = await _servicio.Aparecido(perdido.Envio, que, motivo, false);
+                PasoPerdidoResultadoModel resultado = await _servicio.Aparecido(perdido.Envio, que, elegidas, motivo, false);
                 _ocupado?.Invoke(false);
                 _dialogos.ShowNotification(TITULO_APARECIDO, ConAvisos(string.IsNullOrWhiteSpace(resultado?.Mensaje)
                     ? $"Queda apuntado que el {perdido.Descripcion} ha aparecido." : resultado.Mensaje, resultado?.Avisos));
@@ -655,26 +566,6 @@ namespace ControlesUsuario.Services
             catch (Exception ex)
             {
                 return Fallo(ex, $"No se ha podido apuntar que el {perdido.Descripcion} ha aparecido:");
-            }
-            finally
-            {
-                _ocupado?.Invoke(false);
-            }
-        }
-
-        private async Task<bool> Paso(string titulo, string textoError, Func<Task<PasoPerdidoResultadoModel>> llamada, string mensajePorDefecto)
-        {
-            try
-            {
-                _ocupado?.Invoke(true);
-                PasoPerdidoResultadoModel resultado = await llamada();
-                _ocupado?.Invoke(false);
-                _dialogos.ShowNotification(titulo, ConAvisos(string.IsNullOrWhiteSpace(resultado?.Mensaje) ? mensajePorDefecto : resultado.Mensaje, resultado?.Avisos));
-                return true;
-            }
-            catch (Exception ex)
-            {
-                return Fallo(ex, textoError);
             }
             finally
             {
