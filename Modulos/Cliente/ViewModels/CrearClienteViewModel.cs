@@ -322,6 +322,7 @@ namespace Nesto.Modulos.Cliente
             { nameof(BloqueDireccionAlta.CalleNumero), nameof(ClienteDireccionCalleNumero) },
             { nameof(BloqueDireccionAlta.NumeroCalle), nameof(ClienteNumeroCalle) },
             { nameof(BloqueDireccionAlta.TipoLugar), nameof(ClienteTipoLugar) },
+            { nameof(BloqueDireccionAlta.Portal), nameof(ClientePortal) },
             { nameof(BloqueDireccionAlta.Piso), nameof(ClientePiso) },
             { nameof(BloqueDireccionAlta.Puerta), nameof(ClientePuerta) },
             { nameof(BloqueDireccionAlta.NumeroLocal), nameof(ClienteNumeroLocal) },
@@ -374,6 +375,7 @@ namespace Nesto.Modulos.Cliente
         public bool EsLocal => DireccionFiscal.EsLocal;
         public bool EsNave => DireccionFiscal.EsNave;
         public bool EsOtro => DireccionFiscal.EsOtro;
+        public string ClientePortal { get => DireccionFiscal.Portal; set => DireccionFiscal.Portal = value; }
         public string ClientePiso { get => DireccionFiscal.Piso; set => DireccionFiscal.Piso = value; }
         public string ClientePuerta { get => DireccionFiscal.Puerta; set => DireccionFiscal.Puerta = value; }
         public string ClienteNumeroLocal { get => DireccionFiscal.NumeroLocal; set => DireccionFiscal.NumeroLocal = value; }
