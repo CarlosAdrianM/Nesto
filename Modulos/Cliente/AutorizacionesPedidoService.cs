@@ -58,7 +58,50 @@ namespace Nesto.Modulos.Cliente
         /// <summary>Incidencia 1556: el aviso tal cual lo da la API («Parece la misma petición que la de las 12:51…»).</summary>
         public string TextoPosibleDuplicada { get; set; }
 
+        /// <summary>
+        /// 17/12/26: cambios en un pedido que YA existe (su número); null = un pedido nuevo (todo lo de antes). Con una API anterior no
+        /// llega: null.
+        /// </summary>
+        public int? PedidoExistente { get; set; }
+        /// <summary>17/12/26: «Cambios en el pedido 931542» tal cual lo da la API.</summary>
+        public string TextoPedidoExistente { get; set; }
+        /// <summary>17/12/26: en la lista, otra petición de cambios pendiente en el mismo pedido (de otra persona).</summary>
+        public string TextoOtraPendienteMismoPedido { get; set; }
+        /// <summary>17/12/26: solo en el GET de una pendiente de cambios: qué cambia respecto al pedido de ahora.</summary>
+        public CambiosPedidoModel Cambios { get; set; }
+        /// <summary>17/12/26: solo en el GET de una pendiente de cambios que ya no se puede aplicar (el pedido ha cambiado, está en preparación…).</summary>
+        public string TextoNoAplicable { get; set; }
+
         public bool EstaPendiente => string.Equals(Estado?.Trim(), ESTADO_PENDIENTE, StringComparison.OrdinalIgnoreCase);
+        public bool EsModificacion => PedidoExistente.HasValue && PedidoExistente.Value > 0;
+    }
+
+    /// <summary>17/12/26: qué cambia en el pedido (CambiosPedidoDTO de la API).</summary>
+    public class CambiosPedidoModel
+    {
+        public List<LineaCambioPedidoModel> Anadidas { get; set; } = new List<LineaCambioPedidoModel>();
+        public List<LineaCambioPedidoModel> Quitadas { get; set; } = new List<LineaCambioPedidoModel>();
+        public List<LineaCambioPedidoModel> Cambiadas { get; set; } = new List<LineaCambioPedidoModel>();
+        /// <summary>«1 línea añadida, 1 quitada y 1 cambiada.»</summary>
+        public string Resumen { get; set; }
+    }
+
+    /// <summary>17/12/26: una línea añadida, quitada o cambiada (LineaCambioPedidoDTO de la API).</summary>
+    public class LineaCambioPedidoModel
+    {
+        /// <summary>«Añadida», «Quitada» o «Cambiada».</summary>
+        public string Tipo { get; set; }
+        public int? NumeroOrden { get; set; }
+        public string Producto { get; set; }
+        public string Descripcion { get; set; }
+        public int? CantidadAntes { get; set; }
+        public int? CantidadDespues { get; set; }
+        public decimal? PrecioAntes { get; set; }
+        public decimal? PrecioDespues { get; set; }
+        public decimal? DescuentoAntes { get; set; }
+        public decimal? DescuentoDespues { get; set; }
+        /// <summary>«Cantidad 1 → 3 · Descuento 10 % → 30 %».</summary>
+        public string Texto { get; set; }
     }
 
     /// <summary>Incidencia 1556: la solicitud ya autorizada de la que otra parece la misma petición (PosibleDuplicadaDTO).</summary>
@@ -77,6 +120,8 @@ namespace Nesto.Modulos.Cliente
         public int Id { get; set; }
         public string Estado { get; set; }
         public int? Pedido { get; set; }
+        /// <summary>17/12/26: true si eran cambios en un pedido que ya existía (Pedido = ese número); null con una API anterior.</summary>
+        public bool? EraModificacion { get; set; }
     }
 
     /// <summary>
@@ -88,6 +133,11 @@ namespace Nesto.Modulos.Cliente
     {
         /// <summary>POST: 201 con la solicitud; 400 si en realidad pasa la validación; 409 YA_SOLICITADA si ya la había pedido.</summary>
         Task<AutorizacionPedidoModel> Pedir(PedidoVentaDTO pedido, string comentario);
+        /// <summary>
+        /// 17/12/26: como <see cref="Pedir(PedidoVentaDTO, string)"/>; con <paramref name="ampliarPedido"/>, <paramref name="pedido"/> son las
+        /// líneas que se añaden a ese pedido desde la plantilla. Un pedido con número son cambios en ese pedido.
+        /// </summary>
+        Task<AutorizacionPedidoModel> Pedir(PedidoVentaDTO pedido, string comentario, int? ampliarPedido);
         Task<List<AutorizacionPedidoModel>> Leer(bool pendientes, bool mias);
         /// <summary>GET {id}: la solicitud con el borrador (<see cref="AutorizacionPedidoModel.Pedido"/>).</summary>
         Task<AutorizacionPedidoModel> LeerUna(int id);
@@ -97,6 +147,11 @@ namespace Nesto.Modulos.Cliente
         /// la misma petición que otra ya autorizada (sin él, la API contesta 409 AUTORIZACION_POSIBLE_DUPLICADA).
         /// </summary>
         Task<ResultadoAutorizarPedido> Autorizar(int id, string comentario, bool confirmarDuplicada);
+        /// <summary>
+        /// 17/12/26: con <paramref name="confirmarModificacion"/> autoriza unos cambios en un pedido que ya existe (sin él, la API contesta
+        /// 409 AUTORIZACION_ES_MODIFICACION). Si el pedido ha cambiado desde que se pidió, 409 AUTORIZACION_PEDIDO_CAMBIADO.
+        /// </summary>
+        Task<ResultadoAutorizarPedido> Autorizar(int id, string comentario, bool confirmarDuplicada, bool confirmarModificacion);
         Task<AutorizacionPedidoModel> Denegar(int id, string motivo);
         Task<AutorizacionPedidoModel> Anular(int id);
     }
@@ -108,6 +163,8 @@ namespace Nesto.Modulos.Cliente
         /// <summary>Incidencia 1556: 409 de Autorizar cuando parece la misma petición que otra ya autorizada.</summary>
         public const string CODIGO_POSIBLE_DUPLICADA = "AUTORIZACION_POSIBLE_DUPLICADA";
         public const string MENSAJE_SIN_PERMISO = "No tiene permiso para ver o contestar esta autorización.";
+        /// <summary>17/12/26: 409 al pedir o autorizar cambios en un pedido que ha cambiado (o está en preparación, servido o borrado).</summary>
+        public const string CODIGO_PEDIDO_CAMBIADO = "AUTORIZACION_PEDIDO_CAMBIADO";
 
         private readonly IClienteApiFactory _clienteApiFactory;
 
@@ -118,13 +175,25 @@ namespace Nesto.Modulos.Cliente
 
         /// <summary>PURA. El cuerpo del POST: el mismo PedidoVentaDTO que iba al POST de PedidosVenta y el comentario (null si no hay).</summary>
         public static string CuerpoPedir(PedidoVentaDTO pedido, string comentario)
-            => JsonConvert.SerializeObject(new { Pedido = pedido, Comentario = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim() });
+            => CuerpoPedir(pedido, comentario, null);
+
+        /// <summary>PURA. 17/12/26: con una ampliación, también AmpliarPedido (sin ella, el cuerpo de siempre).</summary>
+        public static string CuerpoPedir(PedidoVentaDTO pedido, string comentario, int? ampliarPedido)
+        {
+            string limpio = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim();
+            return ampliarPedido.HasValue && ampliarPedido.Value > 0
+                ? JsonConvert.SerializeObject(new { Pedido = pedido, Comentario = limpio, AmpliarPedido = ampliarPedido.Value })
+                : JsonConvert.SerializeObject(new { Pedido = pedido, Comentario = limpio });
+        }
 
         public static string RutaLista(bool pendientes, bool mias)
             => $"{RUTA}?pendientes={(pendientes ? "true" : "false")}&mias={(mias ? "true" : "false")}";
 
         public Task<AutorizacionPedidoModel> Pedir(PedidoVentaDTO pedido, string comentario)
-            => Enviar<AutorizacionPedidoModel>(HttpMethod.Post, RUTA, CuerpoPedir(pedido, comentario));
+            => Pedir(pedido, comentario, null);
+
+        public Task<AutorizacionPedidoModel> Pedir(PedidoVentaDTO pedido, string comentario, int? ampliarPedido)
+            => Enviar<AutorizacionPedidoModel>(HttpMethod.Post, RUTA, CuerpoPedir(pedido, comentario, ampliarPedido));
 
         public async Task<List<AutorizacionPedidoModel>> Leer(bool pendientes, bool mias)
             => await Enviar<List<AutorizacionPedidoModel>>(HttpMethod.Get, RutaLista(pendientes, mias), null).ConfigureAwait(false)
@@ -137,18 +206,32 @@ namespace Nesto.Modulos.Cliente
             => Autorizar(id, comentario, false);
 
         public Task<ResultadoAutorizarPedido> Autorizar(int id, string comentario, bool confirmarDuplicada)
-            => Enviar<ResultadoAutorizarPedido>(HttpMethod.Post, $"{RUTA}/{id}/Autorizar", CuerpoAutorizar(comentario, confirmarDuplicada));
+            => Autorizar(id, comentario, confirmarDuplicada, false);
+
+        public Task<ResultadoAutorizarPedido> Autorizar(int id, string comentario, bool confirmarDuplicada, bool confirmarModificacion)
+            => Enviar<ResultadoAutorizarPedido>(HttpMethod.Post, $"{RUTA}/{id}/Autorizar", CuerpoAutorizar(comentario, confirmarDuplicada, confirmarModificacion));
 
         /// <summary>
         /// PURA. El cuerpo de Autorizar: { Comentario } como siempre y, solo al confirmar una posible duplicada (incidencia 1556),
         /// también ConfirmarDuplicada = true.
         /// </summary>
         public static string CuerpoAutorizar(string comentario, bool confirmarDuplicada)
+            => CuerpoAutorizar(comentario, confirmarDuplicada, false);
+
+        /// <summary>PURA. 17/12/26: y ConfirmarModificacion = true solo al autorizar cambios en un pedido que ya existe.</summary>
+        public static string CuerpoAutorizar(string comentario, bool confirmarDuplicada, bool confirmarModificacion)
         {
             string limpio = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim();
-            return confirmarDuplicada
-                ? JsonConvert.SerializeObject(new { Comentario = limpio, ConfirmarDuplicada = true })
-                : JsonConvert.SerializeObject(new { Comentario = limpio });
+            var cuerpo = new Dictionary<string, object> { ["Comentario"] = limpio };
+            if (confirmarDuplicada)
+            {
+                cuerpo["ConfirmarDuplicada"] = true;
+            }
+            if (confirmarModificacion)
+            {
+                cuerpo["ConfirmarModificacion"] = true;
+            }
+            return JsonConvert.SerializeObject(cuerpo);
         }
 
         /// <summary>Incidencia 1556: el 409 de Autorizar que pide confirmar una posible duplicada.</summary>
@@ -215,6 +298,22 @@ namespace Nesto.Modulos.Cliente
             "le llegará el pedido tal cual y, si lo autoriza, se creará.";
         public const string PREGUNTA_COMENTARIO = "Si quiere, escriba un comentario para quien autoriza (por qué lo necesita, lo hablado con el cliente…). Puede dejarlo en blanco.";
         public const string MENSAJE_YA_SOLICITADA = "Ya había pedido esta autorización; sigue pendiente.";
+
+        /// <summary>
+        /// PURA. 17/12/26: la explicación del aviso. Al crear, la de siempre; con cambios en un pedido que ya existe (o una ampliación),
+        /// lo que pasará con ese pedido.
+        /// </summary>
+        public static string Explicacion(int? pedidoExistente)
+            => pedidoExistente.HasValue && pedidoExistente.Value > 0
+                ? $"Usted no puede guardar estos cambios sin pasar la validación. Puede pedir autorización a quien puede darla: le llegarán " +
+                  $"los cambios tal cual y, si los autoriza, se aplicarán al pedido {pedidoExistente.Value}. Mientras tanto, el pedido sigue " +
+                  "como estaba; si alguien lo modifica antes, habrá que volver a pedirla."
+                : EXPLICACION;
+
+        /// <summary>PURA. 17/12/26: el pedido que cambiaría: el de la ampliación o el número del pedido; null si es un pedido nuevo.</summary>
+        public static int? PedidoQueCambia(PedidoVentaDTO pedido, int? ampliarPedido)
+            => ampliarPedido.HasValue && ampliarPedido.Value > 0 ? ampliarPedido
+               : pedido != null && pedido.numero > 0 ? pedido.numero : (int?)null;
         public static readonly string MENSAJE_COMENTARIO_LARGO = $"El comentario no puede pasar de {LONGITUD_MAXIMA_COMENTARIO} caracteres.";
 
         private readonly IServicioAutorizacionesPedido _servicio;
@@ -253,13 +352,21 @@ namespace Nesto.Modulos.Cliente
             return $"Se ha pedido autorización{aQuien}. Le avisaremos por la campana cuando contesten.";
         }
 
-        public async Task<ResultadoOfrecerAutorizacion> OfrecerAsync(PedidoVentaDTO pedido, string mensajeValidacion)
+        public Task<ResultadoOfrecerAutorizacion> OfrecerAsync(PedidoVentaDTO pedido, string mensajeValidacion)
+            => OfrecerAsync(pedido, mensajeValidacion, null);
+
+        /// <summary>
+        /// 17/12/26: también al MODIFICAR (el pedido con su número) o al AMPLIAR desde la plantilla (<paramref name="ampliarPedido"/>, con
+        /// las líneas que se añaden). No toca el pedido ni la pantalla.
+        /// </summary>
+        public async Task<ResultadoOfrecerAutorizacion> OfrecerAsync(PedidoVentaDTO pedido, string mensajeValidacion, int? ampliarPedido)
         {
             if (_servicio == null || _dialogos == null || pedido == null)
             {
                 return ResultadoOfrecerAutorizacion.NoOfrecida;
             }
-            string mensaje = (string.IsNullOrWhiteSpace(mensajeValidacion) ? string.Empty : mensajeValidacion.Trim() + "\r\n\r\n") + EXPLICACION;
+            int? pedidoQueCambia = PedidoQueCambia(pedido, ampliarPedido);
+            string mensaje = (string.IsNullOrWhiteSpace(mensajeValidacion) ? string.Empty : mensajeValidacion.Trim() + "\r\n\r\n") + Explicacion(pedidoQueCambia);
             if (!ControlesUsuario.Dialogs.ConfirmacionConBotones.Preguntar(_dialogos, TITULO, mensaje, TEXTO_PEDIR, TEXTO_CERRAR))
             {
                 return ResultadoOfrecerAutorizacion.NoQuiso;
@@ -280,7 +387,9 @@ namespace Nesto.Modulos.Cliente
             }
             try
             {
-                AutorizacionPedidoModel solicitud = await _servicio.Pedir(pedido, comentario);
+                AutorizacionPedidoModel solicitud = ampliarPedido.HasValue && ampliarPedido.Value > 0
+                    ? await _servicio.Pedir(pedido, comentario, ampliarPedido)
+                    : await _servicio.Pedir(pedido, comentario);
                 _dialogos.ShowNotification(TITULO_PEDIR, TextoPedida(solicitud?.Destinatarios));
                 return ResultadoOfrecerAutorizacion.Pedida;
             }

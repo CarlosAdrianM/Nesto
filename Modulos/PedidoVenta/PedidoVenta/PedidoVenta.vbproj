@@ -77,6 +77,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\ControlesUsuario\ControlesUsuario.csproj" />
+    <!-- 17/12/26: «Pedir autorización» de los cambios en el pedido (SolicitudAutorizacionPedido, módulo Cliente) -->
+    <ProjectReference Include="..\..\Cliente\Cliente.csproj" />
     <ProjectReference Include="..\..\..\Informes\Informes.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\Nesto.Models\Models.vbproj" />

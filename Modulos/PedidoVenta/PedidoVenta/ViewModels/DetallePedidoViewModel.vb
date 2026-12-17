@@ -219,6 +219,25 @@ Public Class DetallePedidoViewModel
     ''' miraban los grupos, y a quien solo tenía el parámetro no se le llegaba a ofrecer el
     ''' "¿Desea crearlo de todos modos?".
     ''' </summary>
+    ''' <summary>17/12/26: para las pruebas; sin él, el del contenedor (módulo Cliente).</summary>
+    Friend Property ServicioAutorizacionesPedido As Nesto.Modulos.Cliente.IServicioAutorizacionesPedido
+
+    ''' <summary>
+    ''' 17/12/26: el aviso de validación con «Pedir autorización» de los cambios en este pedido (el mismo núcleo que la plantilla,
+    ''' SolicitudAutorizacionPedido). Sin servicio devuelve NoOfrecida y no enseña nada.
+    ''' </summary>
+    Friend Function OfrecerPedirAutorizacionAsync(pedidoAGuardar As PedidoVentaDTO, mensajeValidacion As String) As Task(Of Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion)
+        Dim servicioAutorizaciones As Nesto.Modulos.Cliente.IServicioAutorizacionesPedido = ServicioAutorizacionesPedido
+        If servicioAutorizaciones Is Nothing Then
+            Try
+                servicioAutorizaciones = Contenedor.Actual?.Resolver(Of Nesto.Modulos.Cliente.IServicioAutorizacionesPedido)()
+            Catch
+                servicioAutorizaciones = Nothing
+            End Try
+        End If
+        Return New Nesto.Modulos.Cliente.SolicitudAutorizacionPedido(servicioAutorizaciones, dialogService).OfrecerAsync(pedidoAGuardar, mensajeValidacion)
+    End Function
+
     Private Function PuedeOmitirValidacion() As Task(Of Boolean)
         Return PermisosValidacionPedido.PuedeOmitirValidacion(
             configuracion,
@@ -3461,7 +3480,14 @@ Public Class DetallePedidoViewModel
                 If crearModificarEx IsNot Nothing Then
                     ' NestoAPI#501: mismo criterio que al crear, parámetro de usuario incluido.
                     If Not Await PuedeOmitirValidacion() Then
-                        Throw crearModificarEx
+                        ' 17/12/26 (Novedades 1258): quien no puede modificarlo «de todos modos» puede pedir autorización de los cambios.
+                        ' No se guarda nada: el pedido sigue como estaba y la pantalla se queda con lo tecleado.
+                        Select Case Await OfrecerPedirAutorizacionAsync(pedido.Model, crearModificarEx.Message)
+                            Case Nesto.Modulos.Cliente.ResultadoOfrecerAutorizacion.NoOfrecida
+                                Throw crearModificarEx
+                            Case Else
+                                Exit Try
+                        End Select
                     End If
 
                     ' Preguntar al usuario si desea forzar la modificación

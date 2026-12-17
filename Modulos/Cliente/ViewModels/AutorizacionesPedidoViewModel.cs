@@ -51,6 +51,16 @@ namespace Nesto.Modulos.Cliente
         public string TextoMotivos => string.Join(" · ", (Solicitud.Motivos ?? new List<string>()).Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim()));
         public bool HayResolucion => !EstaPendiente;
 
+        /// <summary>17/12/26: cambios en un pedido que ya existe (no un pedido nuevo).</summary>
+        public bool EsModificacion => Solicitud.EsModificacion;
+        /// <summary>La columna «Qué»: «Pedido nuevo» o «Cambios en el pedido 931542».</summary>
+        public string TextoQue => !EsModificacion ? "Pedido nuevo"
+            : string.IsNullOrWhiteSpace(Solicitud.TextoPedidoExistente) ? $"Cambios en el pedido {Solicitud.PedidoExistente.Value}" : Solicitud.TextoPedidoExistente.Trim();
+        /// <summary>17/12/26: otra petición de cambios pendiente en el mismo pedido (el aviso de la API).</summary>
+        public string TextoOtraPendiente => EstaPendiente && !string.IsNullOrWhiteSpace(Solicitud.TextoOtraPendienteMismoPedido)
+            ? Solicitud.TextoOtraPendienteMismoPedido.Trim() : null;
+        public bool HayOtraPendiente => TextoOtraPendiente != null;
+
         /// <summary>
         /// Incidencia 1556: pendiente que parece la misma petición que otra ya autorizada (la API lo dice con PosibleDuplicadaDe).
         /// Con una API anterior no llega y es false: todo como antes.
@@ -106,7 +116,7 @@ namespace Nesto.Modulos.Cliente
                 {
                     texto += ": " + Solicitud.MotivoResolucion.Trim();
                 }
-                if (Solicitud.PedidoCreado.HasValue && Solicitud.PedidoCreado.Value > 0)
+                if (Solicitud.PedidoCreado.HasValue && Solicitud.PedidoCreado.Value > 0 && !EsModificacion)
                 {
                     texto += $" (pedido {Solicitud.PedidoCreado.Value})";
                 }
@@ -185,6 +195,8 @@ namespace Nesto.Modulos.Cliente
     public class AutorizacionesPedidoViewModel : ObservableObject, IReceptorNavegacion
     {
         public const string TITULO_AUTORIZAR = "Autorizar y crear el pedido";
+        /// <summary>17/12/26: con cambios en un pedido que ya existe.</summary>
+        public const string TITULO_AUTORIZAR_CAMBIOS = "Autorizar y aplicar los cambios";
         public const string TITULO_DENEGAR = "Denegar la autorización";
         public const string TITULO_ANULAR = "Anular mi solicitud";
         public const string MENSAJE_MOTIVO_VACIO = "Escriba el motivo por el que deniega la autorización.";
@@ -221,12 +233,36 @@ namespace Nesto.Modulos.Cliente
         public string Titulo => "Autorizaciones de pedidos";
         public string Ayuda => PuedeAutorizar
             ? "Pedidos que no pasan la validación de ofertas y descuentos y cuyo autor pide autorización. Elija una para ver las líneas: " +
-              "las marcadas son las que no pasan. «Autorizar y crear el pedido» lo crea tal cual; «Denegar» pide el motivo, que le llega a quien lo pidió."
+              "las marcadas son las que no pasan. «Autorizar y crear el pedido» lo crea tal cual; «Denegar» pide el motivo, que le llega a quien lo pidió. " +
+              "Si son cambios en un pedido que ya existe, se ve también qué cambia, y «Autorizar y aplicar los cambios» los guarda solo si el pedido no ha cambiado desde que se pidieron."
             : "Sus solicitudes de autorización de pedidos que no pasan la validación de ofertas y descuentos. Cuando contesten le avisaremos por la campana. " +
               "Mientras siga pendiente, puede anularla.";
 
         public ObservableCollection<FilaAutorizacionPedido> Solicitudes { get; } = new ObservableCollection<FilaAutorizacionPedido>();
         public ObservableCollection<LineaAutorizacionPedido> Lineas { get; } = new ObservableCollection<LineaAutorizacionPedido>();
+        /// <summary>17/12/26: con cambios en un pedido que ya existe, qué cambia respecto al pedido de ahora (añadidas, quitadas y cambiadas).</summary>
+        public ObservableCollection<LineaCambioPedidoModel> Cambios { get; } = new ObservableCollection<LineaCambioPedidoModel>();
+
+        private string _resumenCambios;
+        /// <summary>«Cambios en el pedido 931542: 1 línea añadida, 1 quitada y 1 cambiada.» (null si es un pedido nuevo).</summary>
+        public string ResumenCambios { get => _resumenCambios; private set => SetProperty(ref _resumenCambios, value); }
+
+        private string _textoNoAplicable;
+        /// <summary>17/12/26: por qué estos cambios ya no se pueden aplicar (el pedido ha cambiado…); null si se pueden.</summary>
+        public string TextoNoAplicable
+        {
+            get => _textoNoAplicable;
+            private set
+            {
+                if (SetProperty(ref _textoNoAplicable, value))
+                {
+                    OnPropertyChanged(nameof(HayTextoNoAplicable));
+                }
+            }
+        }
+        public bool HayTextoNoAplicable => !string.IsNullOrWhiteSpace(TextoNoAplicable);
+        /// <summary>El texto del botón de autorizar según lo elegido.</summary>
+        public string TextoBotonAutorizar => Seleccionada?.EsModificacion == true ? TITULO_AUTORIZAR_CAMBIOS : TITULO_AUTORIZAR;
 
         private bool _puedeAutorizar;
         /// <summary>Dirección, Almacén o el parámetro PermitirCrearPedidoConErroresValidacion (el criterio de «de todos modos»).</summary>
@@ -268,7 +304,11 @@ namespace Nesto.Modulos.Cliente
                     OnPropertyChanged(nameof(HaySeleccionada));
                     OnPropertyChanged(nameof(PuedeAutorizarSeleccionada));
                     OnPropertyChanged(nameof(PuedeAnularSeleccionada));
+                    OnPropertyChanged(nameof(TextoBotonAutorizar));
                     Lineas.Clear();
+                    Cambios.Clear();
+                    ResumenCambios = value?.EsModificacion == true ? value.TextoQue + "." : null;
+                    TextoNoAplicable = null;
                     Comentario = value?.Solicitud.Comentario?.Trim();
                     AvisarComandos();
                     if (value != null)
@@ -429,6 +469,7 @@ namespace Nesto.Modulos.Cliente
                 {
                     Lineas.Add(linea);
                 }
+                PonerCambios(fila, detalle);
             }
             catch (Exception ex)
             {
@@ -439,11 +480,38 @@ namespace Nesto.Modulos.Cliente
             }
         }
 
+        /// <summary>17/12/26: qué cambia (de la API, en el detalle de una pendiente de cambios) y si aún se puede aplicar.</summary>
+        internal void PonerCambios(FilaAutorizacionPedido fila, AutorizacionPedidoModel detalle)
+        {
+            Cambios.Clear();
+            if (fila == null || !fila.EsModificacion)
+            {
+                ResumenCambios = null;
+                TextoNoAplicable = null;
+                return;
+            }
+            CambiosPedidoModel cambios = detalle?.Cambios;
+            foreach (LineaCambioPedidoModel linea in (cambios?.Anadidas ?? new List<LineaCambioPedidoModel>())
+                .Concat(cambios?.Quitadas ?? new List<LineaCambioPedidoModel>())
+                .Concat(cambios?.Cambiadas ?? new List<LineaCambioPedidoModel>())
+                .Where(l => l != null))
+            {
+                Cambios.Add(linea);
+            }
+            ResumenCambios = string.IsNullOrWhiteSpace(cambios?.Resumen) ? fila.TextoQue + "." : $"{fila.TextoQue}: {cambios.Resumen.Trim()}";
+            TextoNoAplicable = string.IsNullOrWhiteSpace(detalle?.TextoNoAplicable) ? null : detalle.TextoNoAplicable.Trim();
+        }
+
         private async Task AutorizarAsync()
         {
             FilaAutorizacionPedido fila = Seleccionada;
             if (fila == null || _dialogos == null)
             {
+                return;
+            }
+            if (fila.EsModificacion)
+            {
+                await AutorizarCambiosAsync(fila).ConfigureAwait(true);
                 return;
             }
             // Incidencia 1556: si la lista ya dice que parece la misma petición que otra autorizada, se pregunta antes de nada
@@ -515,6 +583,46 @@ namespace Nesto.Modulos.Cliente
             else
             {
                 _dialogos.ShowNotification(TITULO_AUTORIZAR, "Autorizada: se ha creado el pedido.");
+            }
+        }
+
+        /// <summary>
+        /// 17/12/26: cambios en un pedido que ya existe. La API los aplica con el PUT de siempre solo si el pedido no ha cambiado desde
+        /// que se pidieron; si ha cambiado, lo dice (409) y la solicitud sigue pendiente (se puede denegar).
+        /// </summary>
+        private async Task AutorizarCambiosAsync(FilaAutorizacionPedido fila)
+        {
+            int numero = fila.Solicitud.PedidoExistente.Value;
+            string comentario = PedirTexto(TITULO_AUTORIZAR_CAMBIOS,
+                $"Se aplicarán al pedido {numero} de {fila.Cliente} los cambios que pidió {fila.Vendedor}, tal cual los ve abajo. Si el pedido ha " +
+                "cambiado desde entonces, no se aplicará nada. Si quiere, escriba un comentario (puede dejarlo en blanco).", false);
+            if (comentario == null)
+            {
+                return;
+            }
+            EstaOcupado = true;
+            ResultadoAutorizarPedido resultado = null;
+            try
+            {
+                resultado = await _servicio.Autorizar(fila.Id, comentario, false, true).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                _dialogos.ShowError(TextoError(ex, "No se han podido aplicar los cambios"));
+            }
+            finally
+            {
+                EstaOcupado = false;
+            }
+            await CargarAsync().ConfigureAwait(true);
+            if (resultado == null)
+            {
+                return;
+            }
+            int pedido = resultado.Pedido.HasValue && resultado.Pedido.Value > 0 ? resultado.Pedido.Value : numero;
+            if (_dialogos.ShowConfirmationAnswer(TITULO_AUTORIZAR_CAMBIOS, $"Autorizada: los cambios ya están en el pedido {pedido}. ¿Desea abrirlo?"))
+            {
+                _abridorPedidos?.Abrir(fila.Empresa, pedido);
             }
         }
 
