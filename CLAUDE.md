@@ -948,6 +948,10 @@ WPF control for customer selection with:
 - Primer corte de la API: «abonárselo» y «La caja ha vuelto al almacén» solo con `PuedeAbonar` (preparación) y `PuedeHaVuelto` (fila)
   a true. A false, la opción deshabilitada con `MotivoNoPuedeAbonar`/`MotivoNoPuedeHaVuelto` debajo en gris; sin el campo, también
   deshabilitada con «Todavía no se puede hacer desde aquí: hágalo como hasta ahora.» (`FormatoPerdidos.MotivoNoPuede`).
+- Segundo corte de la API (17/12/26): «La caja ha vuelto al almacén» ya se hace (entra el stock pendiente de ubicar y se deshace el
+  coste) cuando la fila trae `PuedeHaVuelto = true`, pero solo la caja ENTERA: la rejilla enseña lo que entra y no se puede cambiar, y
+  `PuedeAceptar` es false si cambiaran las cantidades (la API daría 400). Ensayo y confirmación como antes; el mensaje de la API no lleva
+  importes. «Abonárselo» sigue deshabilitado (la API da `PuedeAbonar = false` con su motivo).
 - Servidor sin el endpoint (404 de ruta) o sin el script (503 `SIN_SCRIPT`): mensaje de usted (en la pestaña, sin diálogo de error) y el
   resto de la ventana igual. Todos los campos del JSON son opcionales (`Fecha`/`FechaRegistro`; `Lineas` de la fila como lista o como
   JSON en una cadena; `Facturas` como textos u objetos).

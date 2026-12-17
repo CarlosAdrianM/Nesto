@@ -619,22 +619,36 @@ namespace ControlesUsuario.Tests
         }
 
         [TestMethod]
-        public void DialogoAparecido_HaVueltoEnParte_SoloLasQueHanVuelto()
+        public void DialogoAparecido_HaVueltoEnParte_NoSeAcepta_LaApiSoloAdmiteLaCajaEntera()
+        {
+            AparecidoEnvioPerdidoDialogViewModel vm = AparecidoConLineas();
+            vm.EsHaVuelto = true;
+            vm.Motivo = "Vuelve una caja";
+            Assert.IsTrue(vm.PuedeAceptar, "La caja entera sí");
+
+            vm.Lineas[0].Cantidad = 2;
+
+            Assert.IsFalse(vm.PuedeAceptar);
+            Assert.IsFalse(vm.AceptarCommand.CanExecute(null));
+            vm.Lineas[0].Cantidad = 3;
+            Assert.IsTrue(vm.PuedeAceptar);
+        }
+
+        [TestMethod]
+        public void DialogoAparecido_HaVueltoEntera_SinLineasEnLaPeticion()
         {
             AparecidoEnvioPerdidoDialogViewModel vm = AparecidoConLineas();
             ResultadoDialogo resultado = null;
             vm.RequestClose += r => resultado = r;
             vm.EsHaVuelto = true;
-            vm.Motivo = "Vuelve una caja";
-            vm.Lineas[0].Cantidad = 2;
-            vm.Lineas[1].Cantidad = 0;
+            vm.Motivo = "Ha vuelto la caja";
 
             vm.AceptarCommand.Execute(null);
 
-            List<LineaPerdidoPeticion> elegidas = resultado.Parameters.GetValue<List<LineaPerdidoPeticion>>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS_ELEGIDAS);
-            Assert.AreEqual(1, elegidas.Count);
-            Assert.AreEqual(1, elegidas[0].NumeroOrden);
-            Assert.AreEqual(2, elegidas[0].Cantidad);
+            Assert.AreEqual(ResultadoBoton.OK, resultado.Result);
+            Assert.AreEqual(QueHaAparecido.HA_VUELTO, resultado.Parameters.GetValue<string>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_QUE));
+            Assert.IsNull(resultado.Parameters.GetValue<List<LineaPerdidoPeticion>>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS_ELEGIDAS));
+            StringAssert.Contains(AparecidoEnvioPerdidoDialogViewModel.QueSeHara(QueHaAparecido.HA_VUELTO), "caja entera");
         }
 
         [TestMethod]
