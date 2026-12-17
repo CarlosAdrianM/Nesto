@@ -36,8 +36,10 @@ namespace CanalesExternosTests
     {
         private const string DOMINIO_TIENDA_PRUEBAS = "https://test.productosdeesteticaypeluqueriaprofesional.com/api";
         private const string CLAVE_FALSA = "CLAVEDEPRUEBA0123456789ABCDEFGHI";
-        // Simulada: la tarifa de la ficha del 42932 en Nesto, distinta del precio de la tienda (2,57999) para ver que manda la ficha
+        // Simulada: la tarifa de la ficha del 42932 en Nesto, distinta del precio de la tienda (2,57999): el regalo ya NO va a la tarifa (novedad 1330)
         private const decimal TARIFA_FICHA_42932 = 2.75M;
+        // Novedad 1330: el regalo, al precio que el cliente vio en la tienda (3,121788 con IVA = 2,58 sin IVA), no a la tarifa
+        private const decimal PRECIO_TIENDA_42932 = 2.58M;
         private const string NOMBRE_FICHA_42932 = "CARTUCHO NATURDEPIL MENTA 110GR";
 
         private IConfiguracion configuracion;
@@ -395,15 +397,15 @@ namespace CanalesExternosTests
         }
 
         /// <summary>
-        /// Condición de Carlos: IDÉNTICA a la de la plantilla de venta («Añadir líneas de regalos»): línea aparte de producto, a tarifa
-        /// de la ficha, 100 % de descuento de línea, DescuentoProducto 0, sin Aplicar Dto, sin oferta, «NOMBRE (BONIFICADO)».
+        /// Condición de Carlos: IDÉNTICA a la de la plantilla de venta («Añadir líneas de regalos»): línea aparte de producto, al precio
+        /// de la tienda (novedad 1330), 100 % de descuento de línea, DescuentoProducto 0, sin Aplicar Dto, sin oferta, «NOMBRE (BONIFICADO)».
         /// </summary>
         private static void ComprobarGanavisionComoPlantilla(List<LineaPedidoVentaDTO> lineas, string producto, int unidades)
         {
             LineaPedidoVentaDTO regalo = lineas.Single(l => l.Producto == producto && EsGanavision(l));
             Assert.AreEqual(unidades, regalo.Cantidad);
             Assert.AreEqual((byte)1, regalo.tipoLinea);
-            Assert.AreEqual(TARIFA_FICHA_42932, regalo.PrecioUnitario, "A tarifa (PVP de la ficha), no al precio de la tienda");
+            Assert.AreEqual(PRECIO_TIENDA_42932, regalo.PrecioUnitario, "Al precio de la tienda, no a la tarifa (novedad 1330)");
             Assert.AreEqual(1M, regalo.DescuentoLinea);
             Assert.AreEqual(0M, regalo.DescuentoProducto);
             Assert.IsFalse(regalo.AplicarDescuento);

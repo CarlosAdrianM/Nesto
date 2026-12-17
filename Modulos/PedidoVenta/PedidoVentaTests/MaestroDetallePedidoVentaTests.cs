@@ -110,6 +110,28 @@ namespace PedidoVentaTests
             });
         }
 
+        // Incidencia 1717: la lista se queda sin pedido elegido y a la derecha seguía la ficha, sin DataContext, con todos los
+        // avisos y botones a la vez. Ahora la región del detalle se queda vacía.
+        [TestMethod]
+        public void Lista_AlQuedarseSinPedidoElegido_ElDetalleNoSeVe()
+        {
+            EnSta(() =>
+            {
+                var ambito = new GestorRegiones();
+                var control = new ContentControl();
+                RegionNesto detalle = ambito.Registrar("DetallePedidoRegion", control);
+                var vm = CrearLista(A.Fake<IServicioNavegacion>());
+                vm.NavegacionAmbito = new ServicioNavegacionNesto(ambito, CrearVista);
+                vm.ListaPedidos.ElementoSeleccionado = new ResumenPedido { empresa = "1", numero = 12345, cliente = "15191" };
+                Assert.IsInstanceOfType(control.Content, typeof(DetallePedidoView));
+
+                vm.ListaPedidos.ElementoSeleccionado = null;
+
+                Assert.AreEqual(0, detalle.Vistas.Count);
+                Assert.IsNull(control.Content, "Sin pedido elegido no se enseña la ficha vacía");
+            });
+        }
+
         [TestMethod]
         public void Lista_ModificarConPlantilla_AbreLaPlantillaEnMainRegionConElPedido()
         {

@@ -1,4 +1,4 @@
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Nesto.Infrastructure.Contracts;
 using Nesto.Infrastructure.Navegacion;
 using System;
@@ -123,6 +123,93 @@ namespace Nesto.Infrastructure.Tests
 
                 region.Desactivar(segunda);
                 Assert.IsNull(control.Content);
+            });
+        }
+
+        // Incidencia 1717: la lista de pedidos se quedaba sin pedido elegido y a la derecha seguía la ficha, ya sin DataContext
+        [TestMethod]
+        public void RegionContenido_QuitarLaActiva_DejaDeMostrarlaAntesDeLimpiarSuDataContext()
+        {
+            EnSta(() =>
+            {
+                var control = new ContentControl();
+                RegionNesto region = new GestorRegiones().Registrar("DetallePedidoRegion", control);
+                var vista = new Border { DataContext = new object() };
+                region.Anadir(vista);
+                Assert.AreSame(vista, control.Content);
+                object contenidoAlLimpiar = "sin limpiar";
+                vista.DataContextChanged += (s, e) => contenidoAlLimpiar = control.Content;
+
+                region.Quitar(vista);
+
+                Assert.IsNull(control.Content);
+                Assert.IsNull(contenidoAlLimpiar, "Al anular el DataContext la vista ya no debía estar en pantalla");
+                Assert.AreEqual(0, region.VistasActivas.Count);
+            });
+        }
+
+        [TestMethod]
+        public void RegionContenido_QuitarUnaQueNoEsLaActiva_DejaLaActiva()
+        {
+            EnSta(() =>
+            {
+                var control = new ContentControl();
+                RegionNesto region = new GestorRegiones().Registrar("DetalleRegion", control);
+                var primera = new Border();
+                var segunda = new Border();
+                region.Anadir(primera);
+                region.Anadir(segunda);
+
+                region.Quitar(segunda);
+
+                Assert.AreSame(primera, control.Content);
+                CollectionAssert.AreEqual(new object[] { primera }, region.VistasActivas.ToList());
+            });
+        }
+
+        [TestMethod]
+        public void RegionContenido_QuitarVistasPorLaNavegacion_DejaElControlVacio()
+        {
+            EnSta(() =>
+            {
+                var gestor = new GestorRegiones();
+                var control = new ContentControl();
+                RegionNesto region = gestor.Registrar("DetallePedidoRegion", control);
+                var navegacion = new ServicioNavegacionNesto(gestor, nombre => throw new InvalidOperationException("sin registrar"),
+                    (r, d, e) => { });
+                region.Anadir(new Border { DataContext = new object() });
+                region.Anadir(new Border());
+
+                navegacion.QuitarVistas("DetallePedidoRegion");
+
+                Assert.IsNull(control.Content);
+                Assert.AreEqual(0, region.Vistas.Count);
+            });
+        }
+
+        // Las pestañas no cambian: la región no toca la selección al quitar (la que elige otra es el propio TabControl)
+        [TestMethod]
+        public void RegionPestanas_QuitarLaSeleccionada_LaRegionNoTocaLaSeleccion()
+        {
+            EnSta(() =>
+            {
+                var pestanas = new TabControl();
+                RegionNesto region = new GestorRegiones().Registrar("MainRegion", pestanas);
+                var primera = new Border();
+                var segunda = new Border();
+                region.Anadir(primera);
+                region.Anadir(segunda);
+                region.Activar(segunda);
+
+                int cambiosSeleccion = 0;
+                pestanas.SelectionChanged += (s, e) => cambiosSeleccion++;
+
+                region.Quitar(segunda);
+
+                Assert.AreNotSame(segunda, pestanas.SelectedItem);
+                CollectionAssert.AreEqual(new object[] { primera }, pestanas.Items.Cast<object>().ToList());
+                Assert.AreEqual(0, region.VistasActivas.Count);
+                Assert.IsTrue(cambiosSeleccion <= 1, "Solo el cambio que hace el propio Selector al perder el elemento");
             });
         }
 

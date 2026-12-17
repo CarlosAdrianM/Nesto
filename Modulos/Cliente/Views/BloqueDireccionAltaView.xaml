@@ -123,12 +123,21 @@
             <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Foreground="DimGray"
                        Text="Se quitará «¿Qué es?» al guardar."
                        Visibility="{Binding QuitarDireccion2Pedido, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-            <StackPanel Orientation="Horizontal" Margin="0,3,0,0" Visibility="{Binding EsPiso, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <TextBlock VerticalAlignment="Center" Margin="0,0,3,0">Piso</TextBlock>
-                <TextBox Width="60" Text="{Binding Piso, UpdateSourceTrigger=PropertyChanged}" ToolTip="Por ejemplo, 1 o BAJO"/>
-                <TextBlock VerticalAlignment="Center" Margin="10,0,3,0">Puerta</TextBlock>
-                <TextBox Width="60" Text="{Binding Puerta, UpdateSourceTrigger=PropertyChanged}" ToolTip="Por ejemplo, D"/>
-            </StackPanel>
+            <!-- Sugerencia 1716: «Portal, bloque o escalera» opcional, delante del piso («PORTAL 2, 1º D», «ESC. B, 1º D»). En un hueco
+                 estrecho, «Piso» y «Puerta» bajan a la línea siguiente en vez de cortarse. -->
+            <WrapPanel Orientation="Horizontal" Margin="0,3,0,0" Visibility="{Binding EsPiso, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal" Margin="0,0,10,3">
+                    <TextBlock VerticalAlignment="Center" Margin="0,0,3,0">Portal, bloque o escalera</TextBlock>
+                    <TextBox Width="70" Text="{Binding Portal, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Opcional. Por ejemplo, 2, B o ESC. B"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                    <TextBlock VerticalAlignment="Center" Margin="0,0,3,0">Piso</TextBlock>
+                    <TextBox Width="60" Text="{Binding Piso, UpdateSourceTrigger=PropertyChanged}" ToolTip="Por ejemplo, 1 o BAJO"/>
+                    <TextBlock VerticalAlignment="Center" Margin="10,0,3,0">Puerta</TextBlock>
+                    <TextBox Width="60" Text="{Binding Puerta, UpdateSourceTrigger=PropertyChanged}" ToolTip="Por ejemplo, D"/>
+                </StackPanel>
+            </WrapPanel>
             <Grid Margin="0,3,0,0" Visibility="{Binding EsLocal, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>

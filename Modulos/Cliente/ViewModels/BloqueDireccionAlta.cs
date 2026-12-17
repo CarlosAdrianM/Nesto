@@ -294,7 +294,9 @@ namespace Nesto.Modulos.Cliente
         public bool EsNave => TipoLugar == Direccion2Cliente.NAVE;
         public bool EsOtro => TipoLugar == Direccion2Cliente.OTRO;
 
-        private string piso, puerta, numeroLocal, rotulo, numeroNave, otroTexto;
+        private string portal, piso, puerta, numeroLocal, rotulo, numeroNave, otroTexto;
+        /// <summary>Sugerencia 1716: «Portal, bloque o escalera» de un piso, opcional («2», «B», «ESC. B»…).</summary>
+        public string Portal { get => portal; set { if (SetProperty(ref portal, value)) NotificarDireccion2(); } }
         public string Piso { get => piso; set { if (SetProperty(ref piso, value)) NotificarDireccion2(); } }
         public string Puerta { get => puerta; set { if (SetProperty(ref puerta, value)) NotificarDireccion2(); } }
         public string NumeroLocal { get => numeroLocal; set { if (SetProperty(ref numeroLocal, value)) NotificarDireccion2(); } }
@@ -304,14 +306,14 @@ namespace Nesto.Modulos.Cliente
         public string OtroTexto { get => otroTexto; set { if (SetProperty(ref otroTexto, value)) NotificarDireccion2(); } }
 
         /// <summary>Cómo quedará la Dirección 2 («1º D», «LOCAL 6 · RÓTULO: EL EDÉN»…); null mientras falte algo.</summary>
-        public string Direccion2Compuesta => Direccion2Cliente.Componer(TipoLugar, Piso, Puerta, NumeroLocal, Rotulo, NumeroNave, OtroTexto, out _);
+        public string Direccion2Compuesta => Direccion2Cliente.Componer(TipoLugar, Portal, Piso, Puerta, NumeroLocal, Rotulo, NumeroNave, OtroTexto, out _);
 
         /// <summary>Qué le falta a «¿Qué es?» (de usted), o null si está completo.</summary>
         public string MotivoDireccion2
         {
             get
             {
-                Direccion2Cliente.Componer(TipoLugar, Piso, Puerta, NumeroLocal, Rotulo, NumeroNave, OtroTexto, out string motivo);
+                Direccion2Cliente.Componer(TipoLugar, Portal, Piso, Puerta, NumeroLocal, Rotulo, NumeroNave, OtroTexto, out string motivo);
                 return motivo;
             }
         }
@@ -361,6 +363,7 @@ namespace Nesto.Modulos.Cliente
                 TeniaDireccion2 = !string.IsNullOrWhiteSpace(direccion2Guardada);
                 Direccion2Guardada = direccion2Guardada?.Trim();
                 direccionAlCargar = direccionGuardada ?? Direccion ?? string.Empty;
+                Portal = origen?.Portal;
                 Piso = origen?.Piso;
                 Puerta = origen?.Puerta;
                 NumeroLocal = origen?.NumeroLocal;
@@ -444,7 +447,7 @@ namespace Nesto.Modulos.Cliente
             try
             {
                 TipoLugar = null;
-                Piso = Puerta = NumeroLocal = Rotulo = NumeroNave = OtroTexto = null;
+                Portal = Piso = Puerta = NumeroLocal = Rotulo = NumeroNave = OtroTexto = null;
             }
             finally
             {
@@ -495,7 +498,9 @@ namespace Nesto.Modulos.Cliente
             destino.Numero = NumeroSinDarPorGoogle ? NumeroCalle?.Trim() : null;
             destino.NumeroConfirmadoSinGoogle = NumeroSinDarPorGoogle && NumeroConfirmadoSinGoogle;
             destino.TipoLugar = TipoLugar;
-            destino.Piso = EsPiso ? Piso : null;
+            // Sugerencia 1716: el portal viaja dentro del piso (PisoParaLaApi), así ninguna API lo pierde; Portal no viaja
+            destino.Portal = null;
+            destino.Piso = EsPiso ? Direccion2Cliente.PisoParaLaApi(Portal, Piso) : null;
             destino.Puerta = EsPiso ? Puerta : null;
             destino.NumeroLocal = EsLocal ? NumeroLocal : null;
             destino.Rotulo = EsLocal ? Rotulo : null;

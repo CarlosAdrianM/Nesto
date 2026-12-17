@@ -337,8 +337,9 @@ WPF control for customer selection with:
   `NucleoReglasCarritoTienda`), que `ReglaOfertasYClubTienda.Decidir` llama ANTES de las ofertas: las N+M deciden sobre las unidades que
   quedan, así que en la misma línea pago + oferta + Ganavisión suman la cantidad de la tienda. La línea de regalo queda IGUAL que la de la
   plantilla de venta (`PlantillaVentaState`, «Añadir líneas de regalos») y TNV (`ConstructorPedidoCliente.ConstruirRegalo`): línea aparte de
-  producto, a tarifa (PVP de la ficha por `LeerFichaProductoAsync`, la misma llamada que el IVA; sin ficha, el precio de la línea),
-  DescuentoLinea 1, DescuentoProducto 0, sin Aplicar Dto, oferta null, «NOMBRE (BONIFICADO)» recortado a 50; si son todas las unidades, la
+  producto, al precio que el cliente vio en la tienda (novedad 1330, Carlos 17/12/26: «si hay factura al cliente, el precio que tiene que
+  salir es el que vio en la tienda»): el de su línea, público o profesional según el cliente y en la base de las demás líneas; solo si llega
+  a 0, el PVP de la ficha (`LeerFichaProductoAsync`, la misma llamada que el IVA, que también da el nombre). Total y prepago, igual; DescuentoLinea 1, DescuentoProducto 0, sin Aplicar Dto, oferta null, «NOMBRE (BONIFICADO)» recortado a 50; si son todas las unidades, la
   línea entera (`PasarUnidadesARegaloGanavision`). El valor de las filas se resta de total_discounts como el de las ofertas (y cuenta en
   `SoloQuedaRedondeo`); el reparto del resto (`AplicarDescuentoCupon`) no toca ni cuenta las líneas de regalo (si el porcentaje solo cuadra
   contando las unidades regaladas a su precio de la tienda, se reconoce igual y se aplica solo a las de pago). Lo que no casa (producto que

@@ -11,6 +11,8 @@ namespace Nesto.Modulos.Cliente
         string Numero { get; set; }
         bool NumeroConfirmadoSinGoogle { get; set; }
         string TipoLugar { get; set; }
+        /// <summary>Sugerencia 1716: «Portal, bloque o escalera» de un piso, opcional (null = no hay).</summary>
+        string Portal { get; set; }
         string Piso { get; set; }
         string Puerta { get; set; }
         string NumeroLocal { get; set; }
@@ -30,6 +32,12 @@ namespace Nesto.Modulos.Cliente
         public string Numero { get; set; }
         public bool NumeroConfirmadoSinGoogle { get; set; }
         public string TipoLugar { get; set; }
+        /// <summary>
+        /// Sugerencia 1716: se lee de la API (lo guardado, descompuesto); al guardar no viaja: el portal va dentro de Piso
+        /// (<see cref="Models.Direccion2Cliente.PisoParaLaApi"/>), para que una API que aún no lo conozca no lo pierda.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Portal { get; set; }
         public string Piso { get; set; }
         public string Puerta { get; set; }
         public string NumeroLocal { get; set; }
@@ -69,6 +77,12 @@ namespace Nesto.Modulos.Cliente
         public bool NumeroConfirmadoSinGoogle { get; set; }
         // Nesto#643 (NestoAPI#874): «¿Qué es?» (Piso, Local, Casa, Nave u Otro) y sus datos; la API compone la Dirección 2.
         public string TipoLugar { get; set; }
+        /// <summary>
+        /// Sugerencia 1716: se lee de la API (GetClienteCrear, lo guardado descompuesto); al guardar no viaja: el portal va dentro de
+        /// Piso (<see cref="Models.Direccion2Cliente.PisoParaLaApi"/>), para que una API que aún no lo conozca no lo pierda.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Portal { get; set; }
         public string Piso { get; set; }
         public string Puerta { get; set; }
         public string NumeroLocal { get; set; }
