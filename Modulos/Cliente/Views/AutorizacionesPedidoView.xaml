@@ -121,7 +121,7 @@
                 <StackPanel Visibility="{Binding Seleccionada.EsModificacion, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
                     <TextBlock Margin="0,8,0,0" Text="{Binding ResumenCambios}" TextWrapping="Wrap" FontWeight="SemiBold" />
                     <DataGrid ItemsSource="{Binding Cambios}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                              IsReadOnly="True" Margin="0,4,0,0" MaxHeight="180">
+                              IsReadOnly="True" Margin="0,4,0,0" MaxHeight="120">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Cambio" Binding="{Binding Tipo}" />
                             <DataGridTextColumn Header="Nº orden" Binding="{Binding NumeroOrden}" />
@@ -140,7 +140,7 @@
                 </StackPanel>
 
                 <DataGrid ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                          IsReadOnly="True" Margin="0,8,0,0" MaxHeight="260">
+                          IsReadOnly="True" Margin="0,8,0,0" MaxHeight="200">
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow">
                             <Style.Triggers>
