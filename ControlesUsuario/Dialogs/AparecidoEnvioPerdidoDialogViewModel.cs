@@ -25,6 +25,8 @@ namespace ControlesUsuario.Dialogs
         public const string PARAMETRO_LINEAS = "lineas";
         /// <summary>Salida: List de <see cref="LineaPerdidoPeticion"/> con lo que ha vuelto, o null si es todo (o no es «ha vuelto»).</summary>
         public const string PARAMETRO_LINEAS_ELEGIDAS = "lineasElegidas";
+        /// <summary>Entrada: null si «La caja ha vuelto» se puede; si no, por qué (<see cref="FormatoPerdidos.MotivoNoPuede"/>). Sin el parámetro, no se puede.</summary>
+        public const string PARAMETRO_MOTIVO_NO_HA_VUELTO = "motivoNoHaVuelto";
         public const int LONGITUD_MAXIMA_MOTIVO = 255;
 
         public const string TEXTO_ANTES_DE_REPONER = "Aún no se había mandado la reposición";
@@ -34,6 +36,7 @@ namespace ControlesUsuario.Dialogs
         private string _cabecera;
         private string _que;
         private string _motivo;
+        private string _motivoNoHaVuelto = FormatoPerdidos.TEXTO_TODAVIA_NO_SE_PUEDE;
 
         public AparecidoEnvioPerdidoDialogViewModel()
         {
@@ -108,7 +111,12 @@ namespace ControlesUsuario.Dialogs
         }
 
         public bool EsAntesDeReponer { get => Que == QueHaAparecido.ANTES_DE_REPONER; set { if (value) Que = QueHaAparecido.ANTES_DE_REPONER; } }
-        public bool EsHaVuelto { get => Que == QueHaAparecido.HA_VUELTO; set { if (value) Que = QueHaAparecido.HA_VUELTO; } }
+        public bool EsHaVuelto { get => Que == QueHaAparecido.HA_VUELTO; set { if (value && PuedeHaVuelto) Que = QueHaAparecido.HA_VUELTO; } }
+
+        /// <summary>Null si «La caja ha vuelto» se puede; si no, por qué, de usted.</summary>
+        public string MotivoNoHaVuelto { get => _motivoNoHaVuelto; private set { if (SetProperty(ref _motivoNoHaVuelto, value)) { OnPropertyChanged(nameof(PuedeHaVuelto)); OnPropertyChanged(nameof(HayMotivoNoHaVuelto)); } } }
+        public bool PuedeHaVuelto => MotivoNoHaVuelto == null;
+        public bool HayMotivoNoHaVuelto => !PuedeHaVuelto;
         public bool EsEntregado { get => Que == QueHaAparecido.ENTREGADO; set { if (value) Que = QueHaAparecido.ENTREGADO; } }
 
         public string TextoQueSeHara => QueSeHara(Que);
@@ -127,7 +135,7 @@ namespace ControlesUsuario.Dialogs
 
         /// <summary>Una opción, el motivo y, si la caja ha vuelto, al menos una línea con cantidad (si hay líneas).</summary>
         public bool PuedeAceptar => !string.IsNullOrEmpty(Que) && MotivoObligatorioDialogViewModel.MotivoValido(Motivo, LONGITUD_MAXIMA_MOTIVO)
-            && (!EsHaVuelto || Lineas.Count == 0 || Lineas.Any(l => l.Cantidad > 0));
+            && (!EsHaVuelto || (PuedeHaVuelto && (Lineas.Count == 0 || Lineas.Any(l => l.Cantidad > 0))));
 
         public RelayCommand AceptarCommand { get; }
         public RelayCommand CancelarCommand { get; }
@@ -172,6 +180,9 @@ namespace ControlesUsuario.Dialogs
                 editable.PropertyChanged += AlCambiarLinea;
                 Lineas.Add(editable);
             }
+            MotivoNoHaVuelto = parameters.ContainsKey(PARAMETRO_MOTIVO_NO_HA_VUELTO)
+                ? parameters.GetValue<string>(PARAMETRO_MOTIVO_NO_HA_VUELTO)
+                : FormatoPerdidos.TEXTO_TODAVIA_NO_SE_PUEDE;
             Que = null;
             Motivo = null;
             OnPropertyChanged(nameof(VerLineas));

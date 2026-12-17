@@ -68,6 +68,7 @@ namespace ControlesUsuario.Tests
             NombreAgencia = "GLS",
             PuedeRegistrar = puede,
             MotivoNoPuede = puede ? null : "El envío ya está entregado: no se puede dar por perdido.",
+            PuedeAbonar = true,
             Lineas = new List<LineaEnvioPerdidoModel>
             {
                 new LineaEnvioPerdidoModel { NumeroOrden = 1, Producto = "12345", Texto = "CHAMPÚ", Cantidad = 3, Coste = 2.5M, Disponible = 10 },
@@ -570,7 +571,8 @@ namespace ControlesUsuario.Tests
             vm.OnDialogOpened(new ParametrosDialogo
             {
                 { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_DESCRIPCION, "envío 251300 (pedido 925137)" },
-                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_NOTA_REPOSICION, (int?)933500 }
+                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_NOTA_REPOSICION, (int?)933500 },
+                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_MOTIVO_NO_HA_VUELTO, (string)null }
             });
             ResultadoDialogo resultado = null;
             vm.RequestClose += r => resultado = r;
@@ -595,7 +597,8 @@ namespace ControlesUsuario.Tests
             vm.OnDialogOpened(new ParametrosDialogo
             {
                 { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_DESCRIPCION, "envío 251300" },
-                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS, Propuesta().Lineas }
+                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS, Propuesta().Lineas },
+                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_MOTIVO_NO_HA_VUELTO, (string)null }
             });
             return vm;
         }
@@ -648,6 +651,128 @@ namespace ControlesUsuario.Tests
             vm.EsEntregado = true;
             Assert.IsTrue(vm.PuedeAceptar);
             Assert.IsNull(vm.LineasElegidas());
+        }
+
+        // Primer corte de la API: «abonárselo» y «la caja ha vuelto» solo si la API dice que sí (sin el campo, no)
+
+        [TestMethod]
+        public void MotivoNoPuede_TrueNull_FalseConMotivo_SinCampoTextoPorDefecto()
+        {
+            Assert.IsNull(FormatoPerdidos.MotivoNoPuede(true, "lo que sea"));
+            Assert.AreEqual("Lo hace Administración", FormatoPerdidos.MotivoNoPuede(false, " Lo hace Administración "));
+            Assert.AreEqual("Todavía no se puede hacer desde aquí: hágalo como hasta ahora.", FormatoPerdidos.MotivoNoPuede(false, null));
+            Assert.AreEqual(FormatoPerdidos.TEXTO_TODAVIA_NO_SE_PUEDE, FormatoPerdidos.MotivoNoPuede(null, null));
+        }
+
+        [TestMethod]
+        public void Modelos_LeenPuedeAbonarYPuedeHaVuelto_SinElCampoNull()
+        {
+            var propuesta = JsonConvert.DeserializeObject<EnvioPerdidoPropuestaModel>("{\"Envio\":1,\"PuedeAbonar\":false,\"MotivoNoPuedeAbonar\":\"Aún no\"}");
+            Assert.AreEqual(false, propuesta.PuedeAbonar);
+            Assert.AreEqual("Aún no", propuesta.MotivoNoPuedeAbonar);
+            Assert.IsNull(JsonConvert.DeserializeObject<EnvioPerdidoPropuestaModel>("{\"Envio\":1}").PuedeAbonar);
+            var perdido = JsonConvert.DeserializeObject<EnvioPerdidoModel>("{\"Envio\":1,\"PuedeHaVuelto\":true}");
+            Assert.AreEqual(true, perdido.PuedeHaVuelto);
+            Assert.IsNull(JsonConvert.DeserializeObject<EnvioPerdidoModel>("{\"Envio\":1}").PuedeHaVuelto);
+        }
+
+        [TestMethod]
+        public void Dialogo_SinPuedeAbonar_OpcionDeshabilitadaConTextoPorDefecto()
+        {
+            EnvioPerdidoPropuestaModel propuesta = Propuesta();
+            propuesta.PuedeAbonar = null;
+            var vm = new PerdidoAgenciaDialogViewModel();
+            vm.OnDialogOpened(new ParametrosDialogo { { PerdidoAgenciaDialogViewModel.PARAMETRO_PROPUESTA, propuesta } });
+            vm.Motivo = "Perdido";
+
+            vm.EsAbonar = true;
+
+            Assert.IsFalse(vm.PuedeAbonar);
+            Assert.IsTrue(vm.HayMotivoNoAbonar);
+            Assert.AreEqual(FormatoPerdidos.TEXTO_TODAVIA_NO_SE_PUEDE, vm.MotivoNoAbonar);
+            Assert.IsTrue(vm.EsReponer);
+            Assert.AreEqual("Reponer", vm.Peticion().Solucion);
+            Assert.IsTrue(vm.PuedeAceptar);
+        }
+
+        [TestMethod]
+        public void Dialogo_PuedeAbonarFalse_ElMotivoDeLaApi()
+        {
+            EnvioPerdidoPropuestaModel propuesta = Propuesta();
+            propuesta.PuedeAbonar = false;
+            propuesta.MotivoNoPuedeAbonar = "El abono, de momento, lo hace Administración.";
+            var vm = new PerdidoAgenciaDialogViewModel();
+            vm.OnDialogOpened(new ParametrosDialogo { { PerdidoAgenciaDialogViewModel.PARAMETRO_PROPUESTA, propuesta } });
+
+            Assert.IsFalse(vm.PuedeAbonar);
+            Assert.AreEqual("El abono, de momento, lo hace Administración.", vm.MotivoNoAbonar);
+        }
+
+        [TestMethod]
+        public void Dialogo_PuedeAbonarTrue_SinMotivo()
+        {
+            PerdidoAgenciaDialogViewModel vm = DialogoAbierto();
+
+            Assert.IsTrue(vm.PuedeAbonar);
+            Assert.IsFalse(vm.HayMotivoNoAbonar);
+            Assert.IsNull(vm.MotivoNoAbonar);
+        }
+
+        [TestMethod]
+        public void DialogoAparecido_SinElParametro_HaVueltoDeshabilitadaConTextoPorDefecto()
+        {
+            var vm = new AparecidoEnvioPerdidoDialogViewModel();
+            vm.OnDialogOpened(new ParametrosDialogo
+            {
+                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_DESCRIPCION, "envío 251300" },
+                { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS, Propuesta().Lineas }
+            });
+            vm.Motivo = "Ha llegado";
+
+            vm.EsHaVuelto = true;
+
+            Assert.IsFalse(vm.PuedeHaVuelto);
+            Assert.IsTrue(vm.HayMotivoNoHaVuelto);
+            Assert.AreEqual(FormatoPerdidos.TEXTO_TODAVIA_NO_SE_PUEDE, vm.MotivoNoHaVuelto);
+            Assert.IsFalse(vm.EsHaVuelto);
+            Assert.IsFalse(vm.VerLineas);
+            Assert.IsFalse(vm.PuedeAceptar);
+            vm.EsEntregado = true;
+            Assert.IsTrue(vm.PuedeAceptar);
+        }
+
+        [TestMethod]
+        public void DialogoAparecido_ConMotivoDeLaApi_LoEnsenna()
+        {
+            var vm = new AparecidoEnvioPerdidoDialogViewModel();
+            vm.OnDialogOpened(new ParametrosDialogo { { AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_MOTIVO_NO_HA_VUELTO, "Recíbala como una devolución." } });
+
+            Assert.IsFalse(vm.PuedeHaVuelto);
+            Assert.AreEqual("Recíbala como una devolución.", vm.MotivoNoHaVuelto);
+        }
+
+        [TestMethod]
+        public async Task Aparecido_PasaAlDialogoSiSePuedeHaVuelto()
+        {
+            var recibidos = new List<string>();
+            A.CallTo(() => _dialogos.ShowDialogAsync(AparecidoEnvioPerdidoDialogViewModel.NOMBRE, A<ParametrosDialogo>._))
+                .ReturnsLazily((string _, ParametrosDialogo p) =>
+                {
+                    recibidos.Add(p.GetValue<string>(AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_MOTIVO_NO_HA_VUELTO));
+                    return Task.FromResult(new ResultadoDialogo(ResultadoBoton.Cancel));
+                });
+
+            EnvioPerdidoModel sinCampo = Perdido(lineas: "[{\"NumeroOrden\":1,\"Cantidad\":1}]");
+            EnvioPerdidoModel no = Perdido(lineas: "[{\"NumeroOrden\":1,\"Cantidad\":1}]");
+            no.PuedeHaVuelto = false;
+            no.MotivoNoPuedeHaVuelto = "Aún no";
+            EnvioPerdidoModel si = Perdido(lineas: "[{\"NumeroOrden\":1,\"Cantidad\":1}]");
+            si.PuedeHaVuelto = true;
+            await _gestor.Aparecido(sinCampo);
+            await _gestor.Aparecido(no);
+            await _gestor.Aparecido(si);
+
+            CollectionAssert.AreEqual(new[] { FormatoPerdidos.TEXTO_TODAVIA_NO_SE_PUEDE, "Aún no", null }, recibidos);
         }
     }
 }

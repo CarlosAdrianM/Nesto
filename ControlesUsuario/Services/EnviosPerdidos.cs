@@ -62,6 +62,9 @@ namespace ControlesUsuario.Services
         public bool Registrado { get; set; }
         public bool PuedeRegistrar { get; set; }
         public string MotivoNoPuede { get; set; }
+        /// <summary>«El cliente ya no lo quiere: abonárselo». Sin el campo (null), no se puede: primer corte de la API.</summary>
+        public bool? PuedeAbonar { get; set; }
+        public string MotivoNoPuedeAbonar { get; set; }
         public List<LineaEnvioPerdidoModel> Lineas { get; set; } = new List<LineaEnvioPerdidoModel>();
         /// <summary>Solo con <see cref="VeCoste"/>: a los demás la API no lo manda.</summary>
         public decimal? Coste { get; set; }
@@ -134,6 +137,9 @@ namespace ControlesUsuario.Services
         public string EstadoReposicion { get; set; }
         public int? EnvioReposicion { get; set; }
         public bool PuedeAparecer { get; set; }
+        /// <summary>«La caja ha vuelto al almacén». Sin el campo (null), no se puede: primer corte de la API.</summary>
+        public bool? PuedeHaVuelto { get; set; }
+        public string MotivoNoPuedeHaVuelto { get; set; }
         /// <summary>Las líneas perdidas: una lista de objetos o el JSON en una cadena (<see cref="LineasPerdidas"/>).</summary>
         public JToken Lineas { get; set; }
 
@@ -244,6 +250,13 @@ namespace ControlesUsuario.Services
         public static string Importe(decimal? importe) => importe.HasValue ? importe.Value.ToString("N2", ES) + " €" : string.Empty;
 
         public static string Fecha(DateTime? fecha) => fecha.HasValue ? fecha.Value.ToString("dd/MM/yy", ES) : string.Empty;
+
+        /// <summary>Lo que se dice bajo una opción que la API aún no admite (o no dice si admite).</summary>
+        public const string TEXTO_TODAVIA_NO_SE_PUEDE = "Todavía no se puede hacer desde aquí: hágalo como hasta ahora.";
+
+        /// <summary>PURA. Null si la opción se puede; si no (false o sin el campo), el motivo de la API o el texto por defecto.</summary>
+        public static string MotivoNoPuede(bool? puede, string motivo)
+            => puede == true ? null : string.IsNullOrWhiteSpace(motivo) ? TEXTO_TODAVIA_NO_SE_PUEDE : motivo.Trim();
     }
 
     public interface IServicioEnviosPerdidos
@@ -529,7 +542,8 @@ namespace ControlesUsuario.Services
             {
                 { Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_DESCRIPCION, perdido.Descripcion },
                 { Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_NOTA_REPOSICION, perdido.NotaReposicion },
-                { Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS, lineas }
+                { Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_LINEAS, lineas },
+                { Dialogs.AparecidoEnvioPerdidoDialogViewModel.PARAMETRO_MOTIVO_NO_HA_VUELTO, FormatoPerdidos.MotivoNoPuede(perdido.PuedeHaVuelto, perdido.MotivoNoPuedeHaVuelto) }
             });
             if (eleccion == null || eleccion.Result != ResultadoBoton.OK)
             {

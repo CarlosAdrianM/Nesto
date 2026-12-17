@@ -139,7 +139,12 @@ namespace ControlesUsuario.Dialogs
         }
 
         public bool EsReponer { get => Solucion == RegistrarPerdidoPeticion.REPONER; set { if (value) Solucion = RegistrarPerdidoPeticion.REPONER; } }
-        public bool EsAbonar { get => Solucion == RegistrarPerdidoPeticion.ABONAR; set { if (value) Solucion = RegistrarPerdidoPeticion.ABONAR; } }
+        public bool EsAbonar { get => Solucion == RegistrarPerdidoPeticion.ABONAR; set { if (value && PuedeAbonar) Solucion = RegistrarPerdidoPeticion.ABONAR; } }
+
+        /// <summary>Null si se puede abonar; si no (false o sin el campo en la API), por qué, de usted.</summary>
+        public string MotivoNoAbonar => FormatoPerdidos.MotivoNoPuede(_propuesta.PuedeAbonar, _propuesta.MotivoNoPuedeAbonar);
+        public bool PuedeAbonar => MotivoNoAbonar == null;
+        public bool HayMotivoNoAbonar => !PuedeAbonar;
 
         public string TextoFacturaNoSeToca => TEXTO_FACTURA_NO_SE_TOCA;
 
@@ -220,7 +225,7 @@ namespace ControlesUsuario.Dialogs
         public bool CambiadasLasCantidades => Lineas.Any(l => l.Cantidad != l.CantidadOriginal);
 
         /// <summary>Alguna línea con cantidad y un motivo de 1 a <see cref="LONGITUD_MAXIMA_MOTIVO"/> caracteres.</summary>
-        public bool PuedeAceptar => Lineas.Any(l => l.Cantidad > 0) && !string.IsNullOrEmpty(Solucion)
+        public bool PuedeAceptar => Lineas.Any(l => l.Cantidad > 0) && !string.IsNullOrEmpty(Solucion) && (!EsAbonar || PuedeAbonar)
             && MotivoObligatorioDialogViewModel.MotivoValido(Motivo, LONGITUD_MAXIMA_MOTIVO);
 
         /// <summary>«Registrar y volver a mandar» o «Registrar y abonar».</summary>

@@ -31,7 +31,9 @@
             <RadioButton Content="Volver a mandárselo" IsChecked="{Binding EsReponer, Mode=TwoWay}" Margin="0,3" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding TextoFacturaNoSeToca}" Margin="20,0,0,4" Foreground="#2E7D32" TextWrapping="Wrap"
                        Visibility="{Binding EsReponer, Converter={StaticResource BoolAVisibilidad}}"/>
-            <RadioButton Content="El cliente ya no lo quiere: abonárselo" IsChecked="{Binding EsAbonar, Mode=TwoWay}" Margin="0,3" FontWeight="SemiBold"/>
+            <RadioButton Content="El cliente ya no lo quiere: abonárselo" IsChecked="{Binding EsAbonar, Mode=TwoWay}" IsEnabled="{Binding PuedeAbonar}" Margin="0,3" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding MotivoNoAbonar}" Margin="20,0,0,4" Foreground="Gray" TextWrapping="Wrap"
+                       Visibility="{Binding HayMotivoNoAbonar, Converter={StaticResource BoolAVisibilidad}}"/>
         </StackPanel>
 
         <TextBlock Grid.Row="3" Text="{Binding QueVaAPasar}" TextWrapping="Wrap" Margin="0,0,0,6"/>

@@ -944,6 +944,9 @@ WPF control for customer selection with:
   (según `PuedeAparecer`; `AparecidoEnvioPerdidoDialog` con las tres opciones en claro y, con «La caja ha vuelto al almacén», las líneas y
   cantidades que han vuelto, por defecto todas: sin cambiarlas no se manda `Lineas`; las líneas salen de la fila o, si no las trae, de
   `GET …/Perdido`; ensayo y confirmación) y «Excel» (mismo núcleo `ExportarEnviosExcel`). Devueltos no se ha tocado.
+- Primer corte de la API: «abonárselo» y «La caja ha vuelto al almacén» solo con `PuedeAbonar` (preparación) y `PuedeHaVuelto` (fila)
+  a true. A false, la opción deshabilitada con `MotivoNoPuedeAbonar`/`MotivoNoPuedeHaVuelto` debajo en gris; sin el campo, también
+  deshabilitada con «Todavía no se puede hacer desde aquí: hágalo como hasta ahora.» (`FormatoPerdidos.MotivoNoPuede`).
 - Servidor sin el endpoint (404 de ruta) o sin el script (503 `SIN_SCRIPT`): mensaje de usted (en la pestaña, sin diálogo de error) y el
   resto de la ventana igual. Todos los campos del JSON son opcionales (`Fecha`/`FechaRegistro`; `Lineas` de la fila como lista o como
   JSON en una cadena; `Facturas` como textos u objetos).

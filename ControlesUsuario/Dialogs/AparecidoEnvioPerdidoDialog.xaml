@@ -21,7 +21,9 @@
 
         <StackPanel Grid.Row="1" Margin="0,0,0,6">
             <RadioButton Content="{Binding TextoAntesDeReponer}" IsChecked="{Binding EsAntesDeReponer, Mode=TwoWay}" ToolTip="{Binding AyudaAntesDeReponer}" Margin="0,3"/>
-            <RadioButton Content="{Binding TextoHaVuelto}" IsChecked="{Binding EsHaVuelto, Mode=TwoWay}" ToolTip="{Binding AyudaHaVuelto}" Margin="0,3"/>
+            <RadioButton Content="{Binding TextoHaVuelto}" IsChecked="{Binding EsHaVuelto, Mode=TwoWay}" ToolTip="{Binding AyudaHaVuelto}" IsEnabled="{Binding PuedeHaVuelto}" Margin="0,3"/>
+            <TextBlock Text="{Binding MotivoNoHaVuelto}" Margin="20,0,0,4" Foreground="Gray" TextWrapping="Wrap"
+                       Visibility="{Binding HayMotivoNoHaVuelto, Converter={StaticResource BoolAVisibilidad}}"/>
             <RadioButton Content="{Binding TextoEntregado}" IsChecked="{Binding EsEntregado, Mode=TwoWay}" ToolTip="{Binding AyudaEntregado}" Margin="0,3"/>
         </StackPanel>
 
