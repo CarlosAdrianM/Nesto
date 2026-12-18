@@ -39,7 +39,9 @@
             </Ribbon.HelpPaneContent>
         </Ribbon>
         <!-- MainRegion -->
-        <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <!-- Buscador asesor (18/12/26): para quien NO puede usar el asesor, esta pantalla sigue tal cual. Para quien puede, se
+             esconde y se enseña PantallaAsesor (más abajo). -->
+        <StackPanel x:Name="PantallaClasica" x:FieldModifier="Private" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
             <!-- Usuario con indicador de conexión con el servidor (línea sutil debajo). Nesto#492:
                  verde = sesión válida y conexión en tiempo real (o tiempo real desactivado);
                  ámbar = hay sesión pero la conexión en tiempo real está caída (reintentando);
@@ -98,6 +100,61 @@
                 </TabControl.ItemContainerStyle>
             </TabControl>
         </Border>
+        <!-- Buscador asesor (18/12/26): la pantalla principal con la barra de búsqueda, solo para quien puede usar el asesor y
+             solo sin pestañas abiertas (va encima de MainRegion; con pestañas se esconde). La barra la pone el código de la
+             ventana (InicioAsesorView, del módulo Buscador). Arriba a la derecha, el usuario en pequeño con la raya de la conexión;
+             abajo, discretos, el equipo y la delegación y, en rojo, la advertencia. -->
+        <Grid x:Name="PantallaAsesor" x:FieldModifier="Private" Grid.Row="1" Grid.Column="1" Background="White" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel HorizontalAlignment="Right" Margin="0,14,24,0">
+                <TextBlock x:Name="textoUsuarioAsesor" Text="{Binding Usuario, RelativeSource={RelativeSource AncestorType=Window}}"
+                           FontSize="15" Foreground="DarkSlateGray" HorizontalAlignment="Center"/>
+                <Border Height="3" CornerRadius="1.5" Margin="0,2,0,0" HorizontalAlignment="Center">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource ColorNoAutenticado}"/>
+                            <Setter Property="ToolTip" Value="{Binding IndicadorConexion.Descripcion, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            <Setter Property="Width" Value="{Binding ActualWidth, ElementName=textoUsuarioAsesor}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IndicadorConexion.Nivel, RelativeSource={RelativeSource AncestorType=Window}}" Value="{x:Static infra:NivelConexionServidor.Correcto}">
+                                    <Setter Property="Background" Value="{StaticResource ColorAutenticado}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IndicadorConexion.Nivel, RelativeSource={RelativeSource AncestorType=Window}}" Value="{x:Static infra:NivelConexionServidor.Aviso}">
+                                    <Setter Property="Background" Value="{StaticResource ColorConexionAviso}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
+            </StackPanel>
+            <ContentControl x:Name="ContenedorBuscador" x:FieldModifier="Private" Grid.Row="1" Focusable="False"/>
+            <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,14">
+                <TextBlock Text="{Binding TextoAdvertencia, RelativeSource={RelativeSource AncestorType=Window}}" HorizontalAlignment="Center"
+                           Foreground="Red" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <Trigger Property="Text" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
+                                <Trigger Property="Text" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock HorizontalAlignment="Center" FontSize="12" Foreground="#8A94A3">
+                    <Run Text="{Binding Maquina, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}"/>
+                    <Run Text="  ·  Delegación"/>
+                    <Run Text="{Binding Delegacion, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}"/>
+                </TextBlock>
+            </StackPanel>
+        </Grid>
         <!-- Aviso vertical de bloqueos (13/11/26): cuando la API dice que la base de datos está bloqueada (cabecera
              X-Nesto-Bloqueo, que mira AvisoBloqueosHandler en todas las llamadas de ClienteApiFactory), se enseña aquí, en un
              único sitio para todas las pantallas. No es modal ni coge el foco: una banda ámbar a todo el ancho, debajo de

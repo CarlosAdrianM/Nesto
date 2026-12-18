@@ -16,7 +16,7 @@ using System.Windows.Threading;
 namespace Nesto.Tests
 {
     /// <summary>
-    /// Nesto#490 (4C.5, tramo 1): la prueba sombra. Monta la composición de Nesto (<see cref="ComposicionNesto"/> y los 13
+    /// Nesto#490 (4C.5, tramo 1): la prueba sombra. Monta la composición de Nesto (<see cref="ComposicionNesto"/> y los 14
     /// módulos de <see cref="ComposicionNesto.Modulos"/>) sobre Microsoft.Extensions.DependencyInjection, con
     /// <c>ValidateOnBuild</c>, sin abrir ventanas ni ir a la red. Es la red del tramo 4 (quitar Prism/Unity): todo lo que
     /// Nesto pide al contenedor tiene que poder construirse igual que con Unity.
@@ -114,7 +114,7 @@ namespace Nesto.Tests
                 {
                     Assert.Fail("Registros que MS.DI no puede construir:\n" + string.Join("\n", ex.InnerExceptions.Select(e => e.Message)));
                 }
-                Assert.AreEqual(13, composicion.Modulos.Count);
+                Assert.AreEqual(14, composicion.Modulos.Count);
             });
         }
 
@@ -443,7 +443,7 @@ namespace Nesto.Tests
                     modulo.Inicializar(composicion.Resolutor);
                 }
 
-                Assert.AreEqual(13, composicion.MenusEnLaCinta.Count, "Cada módulo pone su menú en la cinta");
+                Assert.AreEqual(14, composicion.MenusEnLaCinta.Count, "Cada módulo pone su menú en la cinta");
                 foreach (FrameworkElement menu in composicion.MenusEnLaCinta.Cast<FrameworkElement>())
                 {
                     Type tipoViewModel = menu is MenuBarView
