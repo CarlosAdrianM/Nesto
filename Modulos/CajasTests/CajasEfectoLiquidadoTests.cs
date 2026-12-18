@@ -621,6 +621,81 @@ namespace CajasTests
             CollectionAssert.AreEqual(new[] { "", "Reservado", "Avisado", "Liquidado", "LiquidadoEnParte", "Liberado" }, caja.EstadosCobrosReservados.ToArray());
         }
 
+        // ---------- NestoAPI#937 (18/12/26): reservado o saldo libre, lo dice la API ----------
+
+        private const string TEXTO_LIBRE = "El NV2619000/2 no es un recibo domiciliado que pueda venir devuelto: el cobro queda como saldo a favor del cliente, " +
+            "libre para descontar de otros efectos o pedidos.";
+
+        /// <summary>El caso del 18/12/26: una factura ya pagada en efectivo que se cobra otra vez con tarjeta: quien cobra ve que queda libre, no reservado.</summary>
+        [TestMethod]
+        public async Task Contabilizar_EfectoQueNoSeReserva_LaPreguntaYElAvisoDicenSaldoLibre()
+        {
+            A.CallTo(() => _clientes.CobrarEfectoLiquidado(A<CobroEfectoLiquidadoPeticion>._)).ReturnsLazily((CobroEfectoLiquidadoPeticion p) =>
+            {
+                _enviadas.Add(Copia(p));
+                CobroEfectoLiquidadoRespuesta r = Respuesta(p.Ensayo);
+                r.Estrategia = EfectoLiquidado.ESTRATEGIA_DEFECTO;
+                r.Concepto = "Pago NV2619000/2 ya liquidado";
+                r.ImporteGastos = 0;
+                r.Reservado = false;
+                r.TextoReserva = TEXTO_LIBRE;
+                return Task.FromResult(r);
+            });
+            CajasViewModel caja = await Caja();
+            caja.PagoEfectoLiquidado = true;
+            await caja.CargarEfectosLiquidados();
+            caja.EfectoLiquidadoSeleccionado = caja.ListaEfectosLiquidados[1];
+
+            caja.ContabilizarCobroCommand.Execute(null);
+
+            Assert.AreEqual(2, _enviadas.Count);
+            StringAssert.StartsWith(_preguntas.Single(), TEXTO_LIBRE);
+            Assert.IsFalse(_preguntas.Single().Contains("se reserva"), _preguntas.Single());
+            Assert.AreEqual("Creado el asiento 98765. " + TEXTO_LIBRE, _avisos.Single());
+            Assert.AreEqual(0, _errores.Count);
+        }
+
+        [TestMethod]
+        public void TextoDelCobro_ConLaApiNueva_ElSuyo_ReservadoOLibre()
+        {
+            CobroEfectoLiquidadoRespuesta girado = Respuesta(true);
+            girado.Reservado = true;
+            girado.TextoReserva = "El NV2619417/1 es un recibo domiciliado ya girado al banco que puede venir devuelto: el cobro queda reservado a ese recibo hasta que llegue su devolución, y entonces se liquidan uno con otro.";
+            Assert.AreEqual(girado.TextoReserva, TextosEfectoLiquidado.QueQuedaDelCobro(girado));
+            StringAssert.StartsWith(TextosEfectoLiquidado.ConfirmacionEnsayo(girado), girado.TextoReserva);
+
+            CobroEfectoLiquidadoRespuesta libre = Respuesta(false);
+            libre.Estrategia = EfectoLiquidado.ESTRATEGIA_DEFECTO;
+            libre.Reservado = false;
+            Assert.AreEqual("El cobro queda como saldo a favor del cliente, libre para descontar de otros efectos o pedidos.",
+                TextosEfectoLiquidado.QueQuedaDelCobro(libre), "sin texto de la API, el de Nesto");
+            Assert.IsFalse(TextosEfectoLiquidado.Hecho(libre).Contains("devolución"));
+        }
+
+        [TestMethod]
+        public void TextoDelCobro_ConUnaApiAnterior_ComoAntes()
+        {
+            CobroEfectoLiquidadoRespuesta girado = Respuesta(false);
+            Assert.IsNull(girado.Reservado);
+            Assert.IsTrue(girado.QuedaReservado);
+            Assert.AreEqual("Recibo girado: el cobro se reserva hasta que llegue la devolución del banco.", TextosEfectoLiquidado.QueQuedaDelCobro(girado));
+            Assert.AreEqual("Creado el asiento 98765. Se espera la devolución del recibo hasta el 05/02/2027; si no llega, se avisará.", TextosEfectoLiquidado.Hecho(girado));
+
+            CobroEfectoLiquidadoRespuesta otro = Respuesta(true);
+            otro.Estrategia = EfectoLiquidado.ESTRATEGIA_DEFECTO;
+            Assert.AreEqual("Otro efecto ya liquidado: el cobro se apunta contra él.", TextosEfectoLiquidado.QueQuedaDelCobro(otro));
+        }
+
+        [TestMethod]
+        public void ContratoReal_ReservadoYTextoReservaLleganDelJson()
+        {
+            var respuesta = Newtonsoft.Json.JsonConvert.DeserializeObject<CobroEfectoLiquidadoRespuesta>(
+                "{\"Ensayo\":false,\"Estrategia\":\"Defecto\",\"Reservado\":false,\"TextoReserva\":\"libre\",\"Asiento\":5}")!;
+            Assert.AreEqual(false, respuesta.Reservado);
+            Assert.IsFalse(respuesta.QuedaReservado);
+            Assert.AreEqual("libre", respuesta.TextoReserva);
+        }
+
         [TestMethod]
         public void ContratoReal_LaListaYLaReservaSeLeenDelJsonDeLaApi()
         {
