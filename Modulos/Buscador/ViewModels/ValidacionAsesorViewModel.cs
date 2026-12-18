@@ -27,7 +27,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private string _puntosAnimados;
         private bool _decidida;
 
-        public ValidacionAsesorViewModel(ValidacionAsesorModel modelo, IServicioAsesor servicio, EstadoAsesor estado)
+        public ValidacionAsesorViewModel(ValidacionAsesorModel modelo, IServicioAsesor servicio, EstadoAsesor estado, Action<string> verFicha = null)
         {
             Modelo = modelo ?? throw new ArgumentNullException(nameof(modelo));
             _servicio = servicio ?? throw new ArgumentNullException(nameof(servicio));
@@ -40,6 +40,17 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 .Select(ReglasGestionAsesor.TextoProducto).Where(t => t.Length > 0).ToList();
             RespuestaAsesor = (modelo.Respuesta?.Opciones ?? new List<ProductoAsesorModel>()).Where(o => o != null)
                 .Select(o => string.IsNullOrWhiteSpace(o.Nombre) ? "Ref. " + o.Producto?.Trim() : $"{o.Nombre.Trim()} (Ref. {o.Producto?.Trim()})")
+                .ToList();
+
+            // Carlos 18/12/26: por el nombre solo muchas veces no se sabe qué producto es. Cada producto de la carta abre su ficha
+            // (foto, familia, tamaño, precio) en otra pestaña; al cerrarla se vuelve a la carta tal como estaba.
+            RecomendarEnlaces = productos.Where(p => p != null && !ReglasGestionAsesor.EsEvitar(p.Sentido))
+                .Select(p => new ProductoEnlaceViewModel(ReglasGestionAsesor.TextoProducto(p), p.Producto, verFicha)).Where(e => e.Texto.Length > 0).ToList();
+            EvitarEnlaces = productos.Where(p => p != null && ReglasGestionAsesor.EsEvitar(p.Sentido))
+                .Select(p => new ProductoEnlaceViewModel(ReglasGestionAsesor.TextoProducto(p), p.Producto, verFicha)).Where(e => e.Texto.Length > 0).ToList();
+            RespuestaEnlaces = (modelo.Respuesta?.Opciones ?? new List<ProductoAsesorModel>()).Where(o => o != null)
+                .Select(o => new ProductoEnlaceViewModel(
+                    string.IsNullOrWhiteSpace(o.Nombre) ? "Ref. " + o.Producto?.Trim() : $"{o.Nombre.Trim()} (Ref. {o.Producto?.Trim()})", o.Producto, verFicha))
                 .ToList();
 
             VotarSiCommand = new AsyncRelayCommand(() => VotarAsync(VotosValidacion.SI), () => PuedeVotar);
@@ -77,6 +88,10 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public IReadOnlyList<string> Recomendar { get; }
         public IReadOnlyList<string> Evitar { get; }
+        /// <summary>Los mismos productos, con el enlace a su ficha (lo que pinta la vista).</summary>
+        public IReadOnlyList<ProductoEnlaceViewModel> RecomendarEnlaces { get; }
+        public IReadOnlyList<ProductoEnlaceViewModel> EvitarEnlaces { get; }
+        public IReadOnlyList<ProductoEnlaceViewModel> RespuestaEnlaces { get; }
         public bool HayRecomendar => Recomendar.Count > 0;
         public bool HayEvitar => Evitar.Count > 0;
 
@@ -207,5 +222,21 @@ namespace Nesto.Modulos.Buscador.ViewModels
             VotarNoCommand.NotifyCanExecuteChanged();
             VotarNoSeCommand.NotifyCanExecuteChanged();
         }
+    }
+
+    /// <summary>Carlos 18/12/26: un producto nombrado en una carta, que abre su ficha al pulsarlo.</summary>
+    public class ProductoEnlaceViewModel
+    {
+        public ProductoEnlaceViewModel(string texto, string producto, Action<string> verFicha)
+        {
+            Texto = texto?.Trim() ?? string.Empty;
+            Producto = producto?.Trim() ?? string.Empty;
+            VerFichaCommand = new RelayCommand(() => verFicha?.Invoke(Producto), () => verFicha != null && Producto.Length > 0);
+        }
+
+        public string Texto { get; }
+        public string Producto { get; }
+        public System.Windows.Input.ICommand VerFichaCommand { get; }
+        public override string ToString() => Texto;
     }
 }

@@ -929,5 +929,35 @@ namespace Nesto.Modulos.Buscador.Tests
         }
 
         #endregion
+    
+        [TestMethod]
+        public void Validar_CadaProductoDeLaCartaAbreSuFicha()
+        {
+            // Carlos 18/12/26: por el nombre solo no se sabe qué producto es; la ficha se abre en otra pestaña.
+            var servicio = A.Fake<IServicioAsesor>();
+            var abiertos = new List<string>();
+            var vm = new ValidacionAsesorViewModel(Validacion(), servicio, new EstadoAsesor(servicio), abiertos.Add);
+
+            var enlaces = vm.RecomendarEnlaces.Concat(vm.EvitarEnlaces).Concat(vm.RespuestaEnlaces).ToList();
+            Assert.IsTrue(enlaces.Count > 0);
+            Assert.AreEqual(vm.Recomendar.Count, vm.RecomendarEnlaces.Count);
+            Assert.AreEqual(vm.Evitar.Count, vm.EvitarEnlaces.Count);
+            Assert.AreEqual(vm.RespuestaAsesor.Count, vm.RespuestaEnlaces.Count);
+            foreach (var e in enlaces)
+            {
+                Assert.IsTrue(e.VerFichaCommand.CanExecute(null));
+                e.VerFichaCommand.Execute(null);
+            }
+            CollectionAssert.AreEqual(enlaces.Select(e => e.Producto).ToList(), abiertos);
+        }
+
+        [TestMethod]
+        public void Validar_SinQuienAbraLaFicha_ElEnlaceNoHaceNada()
+        {
+            var servicio = A.Fake<IServicioAsesor>();
+            var vm = new ValidacionAsesorViewModel(Validacion(), servicio, new EstadoAsesor(servicio));
+            Assert.IsTrue(vm.RecomendarEnlaces.Concat(vm.EvitarEnlaces).Concat(vm.RespuestaEnlaces).All(e => !e.VerFichaCommand.CanExecute(null)));
+        }
     }
+
 }

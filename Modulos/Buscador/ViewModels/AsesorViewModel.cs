@@ -620,7 +620,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 else
                 {
                     TextoSinValidacion = null;
-                    Validacion = new ValidacionAsesorViewModel(validacion, _servicio, Estado);
+                    Validacion = new ValidacionAsesorViewModel(validacion, _servicio, Estado, VerFicha);
                 }
             }
             catch (AsesorApiException ex)
