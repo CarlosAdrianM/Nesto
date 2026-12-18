@@ -4,6 +4,9 @@ Imports System.ComponentModel
 Imports System.Windows.Threading
 Imports Microsoft.Win32
 Imports Nesto.Infrastructure.Menu
+Imports System.Collections.Specialized
+Imports Nesto.Modulos.Buscador.ViewModels
+Imports Nesto.Modulos.Buscador.Views
 
 Partial Class MainWindow
     Implements IMainWindow
@@ -34,10 +37,18 @@ Partial Class MainWindow
 
     Public Event PropertyChanged As PropertyChangedEventHandler Implements INotifyPropertyChanged.PropertyChanged
 
+    ''' <summary>
+    ''' Buscador asesor (Carlos 18/12/26): la barra de búsqueda de la pantalla principal (pantallas, productos y el asesor). Solo
+    ''' para quien puede usar el asesor; para los demás, la pantalla de siempre sin ningún cambio.
+    ''' </summary>
+    Private ReadOnly _inicioAsesor As InicioAsesorViewModel
+    Private _vistaInicioAsesor As InicioAsesorView
+
     Public Sub New(configuracion As IConfiguracion, servicioAutenticacion As IServicioAutenticacion,
                    novedadesService As INovedadesService, dialogService As IServicioDialogos,
                    campanaNotificaciones As ControlesUsuario.Notificaciones.CampanaNotificacionesViewModel,
-                   avisosEnTiempoReal As IAvisosEnTiempoReal)
+                   avisosEnTiempoReal As IAvisosEnTiempoReal,
+                   inicioAsesor As InicioAsesorViewModel)
 
         ' Llamada necesaria para el diseñador.
         InitializeComponent()
@@ -83,6 +94,72 @@ Partial Class MainWindow
 
         ' Nesto#372: mostrar las novedades la primera vez que se arranca tras actualizar
         AddHandler Me.Loaded, AddressOf OnMainWindowLoadedComprobarNovedades
+
+        ' Buscador asesor (18/12/26): si puede usar el asesor, la pantalla principal pasa a ser la barra de búsqueda
+        _inicioAsesor = inicioAsesor
+        AddHandler Me.Loaded, AddressOf OnMainWindowLoadedComprobarAsesor
+    End Sub
+
+    ' Buscador asesor: GET api/Buscador/Asesor/Puede una vez. «No», error o sin conexión: la pantalla de siempre, tal cual.
+    Private Async Sub OnMainWindowLoadedComprobarAsesor(sender As Object, e As RoutedEventArgs)
+        RemoveHandler Me.Loaded, AddressOf OnMainWindowLoadedComprobarAsesor
+        Try
+            If _inicioAsesor Is Nothing Then
+                Return
+            End If
+            Dim puede = Await _inicioAsesor.Estado.ComprobarAsync()
+            If puede Then
+                MontarPantallaAsesor()
+            End If
+        Catch ex As Exception
+            ' Nunca rompe el arranque: se queda la pantalla de siempre
+        End Try
+    End Sub
+
+    ''' <summary>
+    ''' Buscador asesor: cambia la pantalla principal por la barra de búsqueda (la de siempre se esconde) y la enseña solo cuando
+    ''' no hay pestañas abiertas; al quedarse sin pestañas, el foco vuelve a la barra y se refrescan el reto y los puntos.
+    ''' </summary>
+    Public Sub MontarPantallaAsesor()
+        If _vistaInicioAsesor IsNot Nothing OrElse _inicioAsesor Is Nothing Then
+            Return
+        End If
+        _vistaInicioAsesor = New InicioAsesorView(_inicioAsesor)
+        ContenedorBuscador.Content = _vistaInicioAsesor
+        PantallaClasica.Visibility = Visibility.Collapsed
+        Dim cambios = TryCast(MainRegion.Items, INotifyCollectionChanged)
+        If cambios IsNot Nothing Then
+            AddHandler cambios.CollectionChanged, Sub(s, a) ActualizarPantallaAsesor()
+        End If
+        ActualizarPantallaAsesor()
+    End Sub
+
+    ''' <summary>Buscador asesor: si la barra de búsqueda está a la vista (para las pruebas).</summary>
+    Public ReadOnly Property PantallaAsesorVisible As Boolean
+        Get
+            Return PantallaAsesor.Visibility = Visibility.Visible
+        End Get
+    End Property
+
+    ''' <summary>Buscador asesor: si la pantalla de siempre está a la vista (para las pruebas).</summary>
+    Public ReadOnly Property PantallaClasicaVisible As Boolean
+        Get
+            Return PantallaClasica.Visibility = Visibility.Visible
+        End Get
+    End Property
+
+    Private Sub ActualizarPantallaAsesor()
+        Try
+            Dim visible = _vistaInicioAsesor IsNot Nothing AndAlso MainRegion.Items.Count = 0
+            Dim antes = PantallaAsesor.Visibility = Visibility.Visible
+            PantallaAsesor.Visibility = If(visible, Visibility.Visible, Visibility.Collapsed)
+            If visible AndAlso Not antes Then
+                _vistaInicioAsesor.EnfocarBarra()
+                Dim unused = _inicioAsesor.CargarJuegoAsync()
+            End If
+        Catch ex As Exception
+            ' Enseñar u ocultar la barra nunca rompe nada
+        End Try
     End Sub
 
     ' Nesto#372 + NestoAPI#495: al arrancar se enseñan las novedades de la versión nueva (si se ha actualizado) y las que

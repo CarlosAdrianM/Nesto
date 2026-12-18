@@ -165,6 +165,7 @@
     <ProjectReference Include="..\CanalesExternos\CanalesExternos.csproj" />
     <ProjectReference Include="..\ControlesUsuario\ControlesUsuario.csproj" />
     <ProjectReference Include="..\Informes\Informes.csproj" />
+    <ProjectReference Include="..\Modulos\Buscador\Buscador.csproj" />
     <ProjectReference Include="..\Modulos\Cajas\Cajas.csproj" />
     <ProjectReference Include="..\Modulos\Ganavisiones\Ganavisiones.csproj" />
     <ProjectReference Include="..\Modulos\OfertasCombinadas\OfertasCombinadas.csproj" />

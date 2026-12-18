@@ -595,6 +595,7 @@ namespace Nesto.Tests
             "CajasMenuBar | CajasMenuBarViewModel",
             "GanavisionesMenuBar | GanavisionesMenuBarViewModel",
             "OfertasCombinadasMenuBar | OfertasCombinadasMenuBarViewModel",
+            "BuscadorMenuBar | BuscadorMenuBarViewModel", // Buscador asesor (18/12/26), después de la referencia de Prism
         };
 
         private static readonly string[] CintaConPrism =
@@ -700,6 +701,8 @@ namespace Nesto.Tests
             "    RibbonButton «Propuestas de stock» [ProductoMenuBarViewModel]",
             "    RibbonButton «Cambiar estado» [ProductoMenuBarViewModel]", // Nesto#624, después de la referencia de Prism
             "    RibbonButton «Envíos por asignar» [ProductoMenuBarViewModel]", // Nesto#636, después de la referencia de Prism
+            "  RibbonGroup «Asesor» [BuscadorMenuBarViewModel]", // Buscador asesor (18/12/26), después de la referencia de Prism
+            "    RibbonButton «Asesor» [BuscadorMenuBarViewModel]", // Buscador asesor (18/12/26), después de la referencia de Prism
             "RibbonTab «Proveedores» [CarteraPagosViewModel]",
             "  RibbonGroup «Cartera Pagos» [CarteraPagosViewModel]",
             "    RibbonButton «Remesa» [CarteraPagosViewModel]",
@@ -786,6 +789,7 @@ namespace Nesto.Tests
             "TableroKpiView | TableroKpiView | TableroKpiViewModel", // NestoAPI#914, después de la referencia de Prism
             "GanavisionesView | GanavisionesView | GanavisionesViewModel",
             "OfertasCombinadasView | OfertasCombinadasView | OfertasCombinadasViewModel",
+            "AsesorView | AsesorView | AsesorViewModel", // Buscador asesor (18/12/26), después de la referencia de Prism
         };
 
         private static readonly string[] DialogosConPrism =

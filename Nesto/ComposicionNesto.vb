@@ -59,7 +59,8 @@ Public NotInheritable Class ComposicionNesto
         GetType(IPedidoCompra),                             ' Pedido de Compra - 17/11/21
         GetType(ICajas),                                    ' Cajas - 19/12/23
         GetType(IGanavisiones),                             ' Ganavisiones - 04/02/26 (Issue #281)
-        GetType(IOfertasCombinadas)                         ' Ofertas Combinadas - 27/02/26 (Issue #299)
+        GetType(IOfertasCombinadas),                        ' Ofertas Combinadas - 27/02/26 (Issue #299)
+        GetType(Nesto.Modulos.Buscador.IBuscadorAsesor)     ' Buscador asesor y su juego - 18/12/26 (la pantalla principal y la pestaña «Asesor»)
     }
 
     ' Guarda un parámetro del usuario sin bloquear la interfaz; si falla, a ELMAH (nunca rompe nada)
@@ -271,6 +272,8 @@ Public NotInheritable Class ComposicionNesto
 
         ' Carlos 27/02/26: Issue #299 - Ofertas Combinadas
         registro.Transitorio(GetType(IOfertasCombinadas), GetType(OfertasCombinadas))
+        ' Buscador asesor (18/12/26): el módulo registra lo suyo (servicio, estado, vistas y la cinta)
+        registro.Transitorio(GetType(Nesto.Modulos.Buscador.IBuscadorAsesor), GetType(Nesto.Modulos.Buscador.Buscador))
         registro.Transitorio(GetType(IOfertasCombinadasService), GetType(OfertasCombinadasService))
         registro.Transitorio(GetType(IClientesService), GetType(ClientesService))
         registro.Transitorio(GetType(ISelectorProveedorService), GetType(SelectorProveedorService))
