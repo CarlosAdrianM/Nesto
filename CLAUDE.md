@@ -425,6 +425,14 @@ WPF control for customer selection with:
   no puede llevar ancla); el globo espera a que la línea se vea. Fila en NestoAPI `Scripts/Novedades_1_10_71_0_Globos.sql`.
 - Tests: ViewModels.Tests (`RiesgoImpagosRemesaTests`, región «Qué hacer»), ControlesUsuario.Tests (`GlobosTests`).
 
+### Remesas › Impagados: cómo se avisó al cliente antes de girar (Nesto#666, Carlos 18/12/26)
+- La rejilla de detalle de la pestaña Impagados lleva las columnas «Aviso» (Correo estándar / Correo / WhatsApp / Llamada) y «Nota», con un
+  tooltip que lista todas las gestiones (fecha, canal, quién, resultado y nota). Todo lo decide la API (`Aviso` aditivo en
+  `GET api/Remesas/Impagados/Movimientos`, regla en NestoAPI `docs/claude/facturacion-contabilidad.md`, «Impagados: cómo se avisó…»): sin
+  gestión apuntada = «Correo estándar»; si hay varias manda la llamada, luego el WhatsApp.
+- `MovimientoRemesaModel.Aviso` (`AvisoImpagadoModel`) y los calculados `TextoAviso`, `NotaAviso`, `DetalleAviso` ([JsonIgnore]). Con una API
+  anterior (sin `Aviso`), columnas vacías y sin tooltip. Tests: ViewModels.Tests `RemesasViewModelTests`, región «Aviso de cada impagado».
+
 ### Rapports: pestaña «Cupones» con los cupones de evento sin gastar (sugerencia 1539, Paloma, OK de Carlos 01/12/26)
 - Tercera pestaña del panel de abajo de «Lista de Rapports», calcada de «Cheques regalo»: `GET api/Cupones/Resumen` y `GET api/Cupones/Pendientes`
   (sin `desde` ni `origen`: todos; contrato en NestoAPI `docs/claude/eventos-cupones.md`, «Cupones pendientes por vendedor»). Permisos: los decide la API.

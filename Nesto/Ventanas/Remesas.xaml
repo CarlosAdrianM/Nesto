@@ -458,6 +458,23 @@
                                 <DataGridTextColumn Header="Fecha Vto." Binding="{Binding FechaVto, StringFormat=d}" />
                                 <DataGridTextColumn Header="Ruta" Binding="{Binding Ruta}" />
                                 <DataGridTextColumn Header="Vendedor" Binding="{Binding Vendedor}" />
+                                <!-- Nesto#666: cómo se avisó al cliente antes de girar (Correo estándar / Correo / WhatsApp / Llamada) y su nota.
+                                     Vacías con una API anterior. El tooltip lleva todas las gestiones con quién, cuándo y el resultado. -->
+                                <DataGridTextColumn Header="Aviso" Binding="{Binding TextoAviso}">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="ToolTip" Value="{Binding DetalleAviso}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Nota" Binding="{Binding NotaAviso}" Width="2*">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                            <Setter Property="ToolTip" Value="{Binding DetalleAviso}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                         <DockPanel Grid.Row="1" Grid.ColumnSpan="2" >

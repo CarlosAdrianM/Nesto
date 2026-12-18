@@ -195,6 +195,72 @@ Public Class RemesasViewModelTests
         StringAssert.Contains(vm.mensajeError, "API caída")
     End Function
 
+#Region "Aviso de cada impagado (Nesto#666)"
+
+    <TestMethod()>
+    Public Async Function CargarMovimientosImpagado_EnseñaElAvisoYLaNotaDeCadaRecibo() As Task
+        Dim json = "[{""Id"":7,""Cliente"":""15191"",""Concepto"":""Devolución"",""Aviso"":{""Tipo"":""Llamada"",""Texto"":""Llamada"",""Usuario"":""Carmen""," &
+            """Fecha"":""2026-12-02T10:30:00"",""Resultado"":""HabraSaldo"",""TextoResultado"":""Dice que habrá saldo: se gira"",""Nota"":""Paga el viernes""," &
+            """Gestiones"":[{""Tipo"":""WhatsApp"",""Texto"":""WhatsApp"",""Usuario"":""Carmen"",""Fecha"":""2026-12-01T09:00:00"",""Resultado"":""LeidoSinRespuesta""," &
+            """TextoResultado"":""Leído, sin respuesta""},{""Tipo"":""Llamada"",""Texto"":""Llamada"",""Usuario"":""Carmen"",""Fecha"":""2026-12-02T10:30:00""," &
+            """Resultado"":""HabraSaldo"",""TextoResultado"":""Dice que habrá saldo: se gira"",""Nota"":""Paga el viernes""}]}}," &
+            "{""Id"":8,""Cliente"":""26985"",""Aviso"":{""Tipo"":""CorreoEstandar"",""Texto"":""Correo estándar"",""Gestiones"":[]}}]"
+        Dim movimientos = Newtonsoft.Json.JsonConvert.DeserializeObject(Of List(Of MovimientoRemesaModel))(json)
+        A.CallTo(Function() _servicio.LeerMovimientosImpagado(A(Of String).Ignored, 1195101)).Returns(Task.FromResult(movimientos))
+
+        Dim vm = CrearViewModel()
+        Await vm.CargarMovimientosImpagadoAsync(1195101)
+
+        Dim llamada = vm.listaImpagadosDetalle(0)
+        Assert.AreEqual("Llamada", llamada.TextoAviso)
+        Assert.AreEqual("Paga el viernes", llamada.NotaAviso)
+        StringAssert.Contains(llamada.DetalleAviso, "01/12/26 09:00 · WhatsApp · Carmen · Leído, sin respuesta")
+        StringAssert.Contains(llamada.DetalleAviso, "02/12/26 10:30 · Llamada · Carmen · Dice que habrá saldo: se gira · Paga el viernes")
+        Assert.IsTrue(llamada.DetalleAviso.IndexOf("WhatsApp") < llamada.DetalleAviso.IndexOf("Llamada ·"), "Por orden de fecha")
+
+        Dim correo = vm.listaImpagadosDetalle(1)
+        Assert.AreEqual("Correo estándar", correo.TextoAviso)
+        Assert.AreEqual("", correo.NotaAviso)
+        StringAssert.Contains(correo.DetalleAviso, "correo estándar")
+    End Function
+
+    <TestMethod()>
+    Public Async Function CargarMovimientosImpagado_ConUnaApiAnteriorSinAviso_ColumnasEnBlanco() As Task
+        Dim json = "[{""Id"":7,""Cliente"":""15191"",""Contacto"":""0"",""Importe"":250.5,""Fecha"":""2026-07-20T00:00:00""}]"
+        Dim movimientos = Newtonsoft.Json.JsonConvert.DeserializeObject(Of List(Of MovimientoRemesaModel))(json)
+        A.CallTo(Function() _servicio.LeerMovimientosImpagado(A(Of String).Ignored, 1195101)).Returns(Task.FromResult(movimientos))
+
+        Dim vm = CrearViewModel()
+        Await vm.CargarMovimientosImpagadoAsync(1195101)
+
+        Dim fila = vm.listaImpagadosDetalle.Single()
+        Assert.AreEqual("15191", fila.Número)
+        Assert.IsNull(fila.Aviso)
+        Assert.AreEqual("", fila.TextoAviso)
+        Assert.AreEqual("", fila.NotaAviso)
+        Assert.IsNull(fila.DetalleAviso, "Sin tooltip")
+    End Function
+
+    <TestMethod()>
+    Public Sub MovimientoRemesa_AvisoSinGestionesQueNoEsCorreoEstandar_SinTooltip()
+        Dim fila = New MovimientoRemesaModel With {.Aviso = New AvisoImpagadoModel With {.Tipo = "Llamada", .Texto = "Llamada", .Gestiones = Nothing}}
+
+        Assert.AreEqual("Llamada", fila.TextoAviso)
+        Assert.IsNull(fila.DetalleAviso)
+    End Sub
+
+    <TestMethod()>
+    Public Sub MovimientoRemesa_LosCamposCalculadosNoSeSerializan()
+        Dim fila = New MovimientoRemesaModel With {.Id = 1, .Aviso = New AvisoImpagadoModel With {.Tipo = "WhatsApp", .Texto = "WhatsApp"}}
+
+        Dim json = Newtonsoft.Json.JsonConvert.SerializeObject(fila)
+
+        Assert.IsFalse(json.Contains("TextoAviso"))
+        Assert.IsFalse(json.Contains("DetalleAviso"))
+    End Sub
+
+#End Region
+
     <TestMethod()>
     Public Sub ImpagadoActualNothing_VaciaElDetalle()
         Dim vm = CrearViewModel()
