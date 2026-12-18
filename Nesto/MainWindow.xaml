@@ -122,6 +122,11 @@
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
+            <!-- Llamada encima de las pestañas (tapa también sus títulos): a cuál se vuelve, para que no parezca que se ha cerrado -->
+            <Button x:Name="VolverAPestana" x:FieldModifier="Private" Visibility="Collapsed" Click="VolverAPestana_Click"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,12,0,0" Padding="10,4" Cursor="Hand"
+                    Background="Transparent" BorderThickness="0" FontSize="15" Foreground="#1A5FB4"
+                    Focusable="False" IsTabStop="False"/>
             <StackPanel HorizontalAlignment="Right" Margin="0,14,24,0">
                 <TextBlock x:Name="textoUsuarioAsesor" Text="{Binding Usuario, RelativeSource={RelativeSource AncestorType=Window}}"
                            FontSize="15" Foreground="DarkSlateGray" HorizontalAlignment="Center"/>

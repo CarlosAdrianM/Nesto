@@ -340,12 +340,13 @@ namespace Nesto.Tests
                 ventana.MontarPantallaAsesor();
                 r.Add("lupa a la vista: " + ventana.LupaVisible);
                 Apuntar("montada sin pestañas");
+                r.Add("volver sin pestañas: " + (ventana.TextoVolverAPestana ?? "(no se ve)"));
                 ctrlK.Execute(null);
                 Apuntar("Ctrl+K sin pestañas (sigue)");
                 barra.Escape();
                 Apuntar("Esc sin pestañas (no se esconde)");
 
-                var plantilla = new Border();
+                var plantilla = new Border { DataContext = new { Titulo = "Plantilla Ventas" } };
                 region.Anadir(plantilla);
                 region.Activar(plantilla);
                 Apuntar("abro la plantilla");
@@ -353,6 +354,7 @@ namespace Nesto.Tests
                 ctrlK.Execute(null);
                 Apuntar("Ctrl+K con pestañas");
                 r.Add("barra limpia al llamarla: " + (barra.Texto == string.Empty));
+                r.Add("volver: " + ventana.TextoVolverAPestana);
                 barra.Texto = "algo";
                 barra.Escape();
                 Apuntar("Esc con texto (solo limpia)");
@@ -641,11 +643,13 @@ namespace Nesto.Tests
             {
                 "lupa a la vista: True",
                 "montada sin pestañas: True",
+                "volver sin pestañas: (no se ve)",
                 "Ctrl+K sin pestañas (sigue): True",
                 "Esc sin pestañas (no se esconde): True",
                 "abro la plantilla: False",
                 "Ctrl+K con pestañas: True",
                 "barra limpia al llamarla: True",
+                "volver: ←  Volver a «Plantilla Ventas» (Esc)",
                 "Esc con texto (solo limpia): True",
                 "texto tras Esc: «»",
                 "Esc con la barra vacía: False",

@@ -253,6 +253,34 @@ Partial Class MainWindow
         End Get
     End Property
 
+    ' El título de la pestaña activa (DataContext.Titulo de su vista, como la cabecera de la pestaña); vacío si no se sabe
+    Private Function TituloPestanaActiva() As String
+        Try
+            Dim vista = TryCast(MainRegion.SelectedItem, FrameworkElement)
+            Dim contexto = vista?.DataContext
+            Dim propiedad = contexto?.GetType().GetProperty("Titulo")
+            Return TryCast(propiedad?.GetValue(contexto), String)
+        Catch ex As Exception
+            Return Nothing
+        End Try
+    End Function
+
+    ''' <summary>Buscador asesor: el texto de «Volver a…» cuando la pantalla está encima de las pestañas (para las pruebas).</summary>
+    Public ReadOnly Property TextoVolverAPestana As String
+        Get
+            If VolverAPestana Is Nothing OrElse VolverAPestana.Visibility <> Visibility.Visible Then
+                Return Nothing
+            End If
+            Return TryCast(VolverAPestana.Content, String)
+        End Get
+    End Property
+
+    Private Sub VolverAPestana_Click(sender As Object, e As RoutedEventArgs)
+        If _llamadaAsesor IsNot Nothing Then
+            AplicarAccionAsesor(_llamadaAsesor.Cerrar())
+        End If
+    End Sub
+
     Private Sub ActualizarPantallaAsesor()
         Try
             If PantallaAsesor Is Nothing OrElse MainRegion Is Nothing Then
@@ -261,6 +289,13 @@ Partial Class MainWindow
             Dim visible = _vistaInicioAsesor IsNot Nothing AndAlso _llamadaAsesor IsNot Nothing AndAlso _llamadaAsesor.Visible
             Dim antes = PantallaAsesor.Visibility = Visibility.Visible
             PantallaAsesor.Visibility = If(visible, Visibility.Visible, Visibility.Collapsed)
+            ' Encima de las pestañas tapa también sus títulos: se dice a qué pestaña se vuelve, para que no parezca cerrada
+            Dim llamada = visible AndAlso _llamadaAsesor.LlamadaAMano
+            VolverAPestana.Visibility = If(llamada, Visibility.Visible, Visibility.Collapsed)
+            If llamada Then
+                Dim titulo = TituloPestanaActiva()
+                VolverAPestana.Content = If(String.IsNullOrWhiteSpace(titulo), "←  Volver (Esc)", $"←  Volver a «{titulo}» (Esc)")
+            End If
             If visible AndAlso Not antes Then
                 ' Al enseñarse (sin pestañas o llamada a mano): la barra limpia, el foco en ella y el reto y los puntos al día
                 _inicioAsesor.Preparar()
