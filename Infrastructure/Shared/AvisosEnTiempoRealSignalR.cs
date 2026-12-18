@@ -32,7 +32,7 @@ namespace Nesto.Infrastructure.Shared
     /// Los eventos <see cref="HayNotificacionesNuevas"/>, <see cref="EstadoCambiado"/>, <see cref="GrupoHaCambiado"/> y
     /// <see cref="LecturaRecibida"/> llegan en un hilo que no es el de la UI.
     /// </summary>
-    public sealed class AvisosEnTiempoRealSignalR : IAvisosEnTiempoReal, IGruposAlmacenTiempoReal, IEscanerRemoto, IAvisosUrgentesTiempoReal, IDisposable
+    public sealed class AvisosEnTiempoRealSignalR : IAvisosEnTiempoReal, IGruposAlmacenTiempoReal, IEscanerRemoto, IAvisosUrgentesTiempoReal, IPasosAsesorTiempoReal, IDisposable
     {
         public const string RUTA_HUB = "/signalr";
         public static readonly TimeSpan INTERVALO_REVISION_TOKEN = TimeSpan.FromMinutes(15);
@@ -97,6 +97,25 @@ namespace Nesto.Infrastructure.Shared
 
         /// <summary>Nesto#589: lo leído con Ariadna por el mismo usuario. Llega en un hilo que no es el de la UI.</summary>
         public event EventHandler<LecturaEscanerRemoto> LecturaRecibida;
+
+        /// <summary>Buscador asesor (18/12/26): el paso en el que va la pregunta. Llega en un hilo que no es el de la UI.</summary>
+        public event EventHandler<PasoAsesorTiempoReal> PasoAsesor;
+
+        private void AvisarPasoAsesor(PasoAsesorTiempoReal paso)
+        {
+            if (string.IsNullOrWhiteSpace(paso?.IdPeticion))
+            {
+                return;
+            }
+            try
+            {
+                PasoAsesor?.Invoke(this, paso);
+            }
+            catch (Exception)
+            {
+                // Quien escucha no debe tumbar la conexión.
+            }
+        }
 
         /// <summary>Nesto#589: si alguna ventana de Nesto está delante (se dice al presentarse en cada conexión).</summary>
         private volatile bool _conFoco;
@@ -391,6 +410,7 @@ namespace Nesto.Infrastructure.Shared
                     conexion.GrupoHaCambiado += (s, grupo) => AvisarGrupo(grupo);
                     conexion.PedidoCambiado += (s, aviso) => AvisarPedidoCambiado(aviso);
                     conexion.LecturaEscanerRemoto += (s, lectura) => AvisarLectura(lectura);
+                    conexion.PasoAsesor += (s, paso) => AvisarPasoAsesor(paso);
                     conexion.NotificacionUrgente += (s, e) => AvisarUrgente();
                     conexion.NotificacionResuelta += (s, resuelta) => AvisarResuelta(resuelta);
                     conexion.Reconectando += (s, e) => CambiarEstadoSiEsLaActual(esta, EstadoConexionTiempoReal.Reintentando, ct);
@@ -600,6 +620,8 @@ namespace Nesto.Infrastructure.Shared
         event EventHandler NotificacionUrgente;
         /// <summary>Nesto#593 (NestoAPI#775): el servidor ha llamado a «notificacionResuelta(resuelta)».</summary>
         event EventHandler<NotificacionResuelta> NotificacionResuelta;
+        /// <summary>Buscador asesor (18/12/26): el servidor ha llamado a «asesorPaso(paso)».</summary>
+        event EventHandler<PasoAsesorTiempoReal> PasoAsesor;
     }
 
     /// <summary>NestoAPI#536: <see cref="IConexionAvisos"/> con el cliente de ASP.NET SignalR 2.</summary>
@@ -626,6 +648,9 @@ namespace Nesto.Infrastructure.Shared
         internal const string METODO_URGENTE = "hayNotificacionUrgente";
         internal const string METODO_RESUELTA = "notificacionResuelta";
 
+        // Buscador asesor (18/12/26): los pasos de la pregunta en curso, en el hub de la campana
+        internal const string METODO_PASO_ASESOR = "asesorPaso";
+
         private readonly HubConnection _conexion;
         private readonly IHubProxy _avisos;
         private readonly IHubProxy _almacen;
@@ -636,6 +661,7 @@ namespace Nesto.Infrastructure.Shared
         public event EventHandler<LecturaEscanerRemoto> LecturaEscanerRemoto;
         public event EventHandler NotificacionUrgente;
         public event EventHandler<NotificacionResuelta> NotificacionResuelta;
+        public event EventHandler<PasoAsesorTiempoReal> PasoAsesor;
         public event EventHandler Reconectando;
         public event EventHandler Reconectada;
         public event EventHandler Cerrada;
@@ -656,6 +682,7 @@ namespace Nesto.Infrastructure.Shared
             _ = proxy.On<LecturaEscanerRemoto>(METODO_LECTURA_ESCANER, lectura => LecturaEscanerRemoto?.Invoke(this, lectura));
             _ = proxy.On(METODO_URGENTE, () => NotificacionUrgente?.Invoke(this, EventArgs.Empty));
             _ = proxy.On<NotificacionResuelta>(METODO_RESUELTA, resuelta => NotificacionResuelta?.Invoke(this, resuelta));
+            _ = proxy.On<PasoAsesorTiempoReal>(METODO_PASO_ASESOR, paso => PasoAsesor?.Invoke(this, paso));
             // Ariadna#51: el proxy se crea antes de Start (SignalR 2 se suscribe a los hubs al conectar)
             _almacen = _conexion.CreateHubProxy(HUB_ALMACEN);
             _ = _almacen.On<string, string>(METODO_HA_CAMBIADO, (grupo, dispositivo) => GrupoHaCambiado?.Invoke(this, grupo));

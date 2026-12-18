@@ -89,6 +89,10 @@ namespace Infrastructure.Tests
             public void LlegaUrgente() => NotificacionUrgente?.Invoke(this, EventArgs.Empty);
             public void LlegaResuelta(NotificacionResuelta resuelta) => NotificacionResuelta?.Invoke(this, resuelta);
 
+            // Buscador asesor: los pasos de la pregunta en curso
+            public event EventHandler<PasoAsesorTiempoReal> PasoAsesor;
+            public void LlegaPasoAsesor(PasoAsesorTiempoReal paso) => PasoAsesor?.Invoke(this, paso);
+
             public void LlegaAviso() => HayNotificacionesNuevas?.Invoke(this, EventArgs.Empty);
             public void PierdeLaConexion() => Reconectando?.Invoke(this, EventArgs.Empty);
             public void Reconecta() => Reconectada?.Invoke(this, EventArgs.Empty);
@@ -206,6 +210,27 @@ namespace Infrastructure.Tests
 
             Assert.AreEqual(EstadoConexionTiempoReal.Conectado, avisos.Estado);
             Assert.AreEqual(1, recibidos, "La campana sigue funcionando");
+            avisos.Detener();
+        }
+
+        [TestMethod]
+        public async Task PasoAsesor_LlegaElPasoConSuPeticionYUnoSinPeticionNo()
+        {
+            var conexion = new ConexionFalsa();
+            var avisos = new AvisosEnTiempoRealSignalR("http://api/signalr", AutenticacionCon("t1"),
+                (url, token) => conexion, (espera, ct) => EsperaInfinita(ct), null);
+            var recibidos = new ConcurrentQueue<PasoAsesorTiempoReal>();
+            ((IPasosAsesorTiempoReal)avisos).PasoAsesor += (s, p) => recibidos.Enqueue(p);
+            avisos.Iniciar();
+            await conexion.SeHaPresentado.Task.WaitAsync(TIMEOUT);
+
+            conexion.LlegaPasoAsesor(new PasoAsesorTiempoReal { IdPeticion = "b1f0", Paso = "BUSCAR", Texto = "Buscando entre 2.453 productos…" });
+            conexion.LlegaPasoAsesor(new PasoAsesorTiempoReal { IdPeticion = " ", Paso = "ELEGIR" });
+            conexion.LlegaPasoAsesor(null);
+
+            Assert.AreEqual(1, recibidos.Count);
+            Assert.IsTrue(recibidos.TryPeek(out PasoAsesorTiempoReal primero));
+            Assert.AreEqual("Buscando entre 2.453 productos…", primero.Texto);
             avisos.Detener();
         }
 
