@@ -68,7 +68,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
     /// con el mismo retardo de escritura) y «Vídeos» (los vídeo-protocolos de api/Videos/Buscar, con el mismo retardo y la misma
     /// cancelación). Los dos grupos que llegan de la API se colocan siempre en ese orden, lleguen como lleguen, y sin tocar la fila
     /// elegida.</item>
-    /// <item>Flechas para moverse (saltando los títulos), Intro abre la elegida, Esc limpia.</item>
+    /// <item>Flechas para moverse (saltando los títulos), Intro abre la elegida, Esc limpia (y, con la barra vacía, pide cerrar).</item>
     /// <item>Debajo, el reto de hoy y sus puntos (si la API tiene el juego).</item>
     /// </list>
     /// </summary>
@@ -507,6 +507,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                     parametros.Add(PARAMETRO_BUSQUEDA_VIDEO, busqueda);
                 }
                 _navegacion.RequestNavigate("MainRegion", VISTA_VIDEOS, parametros);
+                AvisarResultadoAbierto();
                 return true;
             }
             catch (Exception ex)
@@ -519,6 +520,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 try
                 {
                     _abridor.Abrir(enlace);
+                    AvisarResultadoAbierto();
                     return true;
                 }
                 catch (Exception ex)
@@ -532,6 +534,46 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         /// <summary>Esc: borra lo escrito.</summary>
         public void Cancelar() => Limpiar();
+
+        /// <summary>
+        /// Esc en la barra (18/12/26): con algo escrito, sugerencias o un error, lo limpia como siempre; con la barra ya vacía, pide
+        /// cerrar la pantalla (<see cref="CerrarPedido"/>: la ventana la esconde si está llamada encima de las pestañas).
+        /// </summary>
+        public void Escape()
+        {
+            if (!string.IsNullOrEmpty(_texto) || HaySugerencias || Error != null)
+            {
+                Limpiar();
+                Error = null;
+                return;
+            }
+            CerrarPedido?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Al enseñar la pantalla: la barra limpia, sin la búsqueda ni el error de la vez anterior.</summary>
+        public void Preparar()
+        {
+            Limpiar();
+            Error = null;
+        }
+
+        /// <summary>Esc con la barra vacía: la ventana decide si hay algo que cerrar.</summary>
+        public event EventHandler CerrarPedido;
+
+        /// <summary>Se ha abierto algo desde la barra o el reto (una pestaña, una pantalla o un vídeo en el navegador).</summary>
+        public event EventHandler ResultadoAbierto;
+
+        private void AvisarResultadoAbierto()
+        {
+            try
+            {
+                ResultadoAbierto?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                Registrar(ex, "esconder la pantalla tras abrir un resultado");
+            }
+        }
 
         private void Limpiar()
         {
@@ -563,6 +605,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             try
             {
                 comando.Execute(parametro);
+                AvisarResultadoAbierto();
                 return true;
             }
             catch (Exception ex)
@@ -580,6 +623,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             try
             {
                 _navegacion.RequestNavigate("MainRegion", vista, parametros);
+                AvisarResultadoAbierto();
                 return true;
             }
             catch (Exception ex)

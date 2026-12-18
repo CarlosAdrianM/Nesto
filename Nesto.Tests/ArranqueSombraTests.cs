@@ -63,6 +63,9 @@ namespace Nesto.Tests
             // Y el menú lateral montado sobre el shell de verdad (como con NavegacionLateral = "1")
             public List<string> PanelMontado { get; } = new List<string>();
             public List<string> BandaBloqueo { get; } = new List<string>();
+            // Buscador asesor (18/12/26): la pantalla de la barra llamada encima de las pestañas
+            public List<string> PantallaAsesor { get; } = new List<string>();
+            public List<string> AtajoConCinta { get; } = new List<string>();
         }
 
         private sealed class Arranque
@@ -176,6 +179,7 @@ namespace Nesto.Tests
             resultado.MainRegionRegistrada = arranque.Regiones.GestorShell.Contiene("MainRegion");
             resultado.MainRegionEsLaDelShell = ReferenceEquals(GestorRegiones.GetGestor(arranque.Shell), arranque.Regiones.GestorShell);
             MirarCatalogo(arranque, resultado);
+            MirarAtajoConCinta(arranque, resultado);
             using (Contenedor.Sustituir(arranque.Resolutor))
             {
                 foreach (string nombre in arranque.Vistas)
@@ -205,6 +209,8 @@ namespace Nesto.Tests
             }
             // Lo último, porque carga WPF-UI: el menú lateral sobre el shell de verdad, como con el piloto encendido
             MirarPanelMontado(arranque, resultado);
+            // Buscador asesor: después del panel (el Ctrl+K de siempre ya está montado)
+            MirarPantallaAsesor(arranque, resultado);
             // La banda del aviso de bloqueos, en la ventana de verdad
             MirarBandaBloqueo(arranque, resultado);
             return resultado;
@@ -276,21 +282,109 @@ namespace Nesto.Tests
                 resultado.PanelMontado.Add("campana en la cinta: " + (cinta.HelpPaneContent != null));
                 resultado.PanelMontado.Add("campana con su ViewModel: " + NombreDelTipo(ventana.CampanaNotificaciones.DataContext));
                 resultado.PanelMontado.Add("campana en la cabecera: " + NombreDelTipo(ventana.CampanaNotificaciones.Parent));
+                resultado.PanelMontado.Add("lupa a la vista sin el asesor: " + ventana.LupaVisible);
                 resultado.PanelMontado.Add("items: " + panel.ItemsDeElementos.Count);
                 resultado.PanelMontado.Add("pie: " + string.Join(", ", panel.ItemsDelPie.Select(i => i.Content)));
                 resultado.PanelMontado.Add("WPF-UI en Application.Resources: " + System.Windows.Application.Current.Resources.MergedDictionaries
                     .Any(d => d.Source != null && d.Source.ToString().Contains("Wpf.Ui")));
-                // Tramo 2: Ctrl+K en la ventana, con el comando de la búsqueda del panel
+                // Tramo 2: Ctrl+K en la ventana; sin el asesor, con el comando de la búsqueda del panel (buscador asesor: el
+                // comando de la ventana decide al pulsarse y, sin el asesor, ejecuta el del panel)
                 System.Windows.Input.KeyBinding atajo = ventana.AtajoBuscar;
                 resultado.PanelMontado.Add("Ctrl+K: " + (atajo != null && ventana.InputBindings.Contains(atajo)
                     && atajo.Key == System.Windows.Input.Key.K && atajo.Modifiers == System.Windows.Input.ModifierKeys.Control
-                    && ReferenceEquals(atajo.Command, panel.Buscador.ActivarCommand)));
+                    && ReferenceEquals(atajo.Command, ventana.LlamadaAsesor.BuscarCommand)
+                    && ReferenceEquals(ventana.LlamadaAsesor.AtajoDeSiempre, panel.Buscador.ActivarCommand)
+                    && atajo.Command.CanExecute(null)));
                 CapturarPanel(panel);
                 CapturarBusqueda(panel);
             }
             catch (Exception ex)
             {
                 resultado.PanelMontado.Add("ERROR " + ex);
+            }
+        }
+
+        // Buscador asesor (18/12/26): con la cinta y sin el asesor, el Ctrl+K de la ventana está pero no se puede ejecutar (la tecla
+        // sigue su camino, como cuando no había atajo)
+        private static void MirarAtajoConCinta(Arranque arranque, Resultado resultado)
+        {
+            try
+            {
+                var ventana = (MainWindow)arranque.Shell;
+                System.Windows.Input.KeyBinding atajo = ventana.AtajoBuscar;
+                resultado.AtajoConCinta.Add("en la ventana: " + (atajo != null && ventana.InputBindings.Contains(atajo)));
+                resultado.AtajoConCinta.Add("se puede ejecutar: " + atajo?.Command.CanExecute(null));
+                resultado.AtajoConCinta.Add("lupa a la vista: " + ventana.LupaVisible);
+                atajo?.Command.Execute(null); // no hace nada ni lanza
+                resultado.AtajoConCinta.Add("asesor montado: " + ventana.LlamadaAsesor.Montada);
+            }
+            catch (Exception ex)
+            {
+                resultado.AtajoConCinta.Add("ERROR " + ex);
+            }
+        }
+
+        // Buscador asesor (18/12/26): la pantalla de la barra en la ventana de verdad, llamada encima de las pestañas. Las pestañas
+        // entran y salen por la región MainRegion, como al navegar (vistas de mentira: un Border)
+        private static void MirarPantallaAsesor(Arranque arranque, Resultado resultado)
+        {
+            List<string> r = resultado.PantallaAsesor;
+            try
+            {
+                var ventana = (MainWindow)arranque.Shell;
+                RegionNesto region = arranque.Regiones.GestorShell.Region("MainRegion");
+                System.Windows.Input.ICommand ctrlK = ventana.AtajoBuscar.Command;
+                Nesto.Modulos.Buscador.ViewModels.InicioAsesorViewModel barra = ventana.InicioAsesor;
+                void Apuntar(string que) => r.Add(que + ": " + ventana.PantallaAsesorVisible);
+
+                ventana.MontarPantallaAsesor();
+                r.Add("lupa a la vista: " + ventana.LupaVisible);
+                Apuntar("montada sin pestañas");
+                ctrlK.Execute(null);
+                Apuntar("Ctrl+K sin pestañas (sigue)");
+                barra.Escape();
+                Apuntar("Esc sin pestañas (no se esconde)");
+
+                var plantilla = new Border();
+                region.Anadir(plantilla);
+                region.Activar(plantilla);
+                Apuntar("abro la plantilla");
+                barra.Texto = "búsqueda de antes";
+                ctrlK.Execute(null);
+                Apuntar("Ctrl+K con pestañas");
+                r.Add("barra limpia al llamarla: " + (barra.Texto == string.Empty));
+                barra.Texto = "algo";
+                barra.Escape();
+                Apuntar("Esc con texto (solo limpia)");
+                r.Add("texto tras Esc: «" + barra.Texto + "»");
+                barra.Escape();
+                Apuntar("Esc con la barra vacía");
+
+                ctrlK.Execute(null);
+                Apuntar("Ctrl+K");
+                ctrlK.Execute(null);
+                Apuntar("Ctrl+K otra vez (conmutador)");
+
+                ctrlK.Execute(null);
+                var ficha = new Border();
+                region.Anadir(ficha);
+                region.Activar(ficha);
+                Apuntar("abro otra pestaña");
+
+                ctrlK.Execute(null);
+                region.Activar(plantilla);
+                Apuntar("elijo otra pestaña");
+
+                ctrlK.Execute(null);
+                region.Quitar(ficha);
+                region.Quitar(plantilla);
+                Apuntar("cierro todas");
+                barra.Escape();
+                Apuntar("Esc sin pestañas");
+            }
+            catch (Exception ex)
+            {
+                r.Add("ERROR " + ex);
             }
         }
 
@@ -518,12 +612,50 @@ namespace Nesto.Tests
                 "campana en la cinta: False",
                 "campana con su ViewModel: CampanaNotificacionesViewModel",
                 "campana en la cabecera: DockPanel",
+                "lupa a la vista sin el asesor: False",
                 // Cada botón tiene su item y, además, «Opciones de los informes» (fechas e «Incluir Global») y los dos del pie
                 "items: " + (botones + 1 + 2),
                 "pie: Parámetros, Novedades",
                 "WPF-UI en Application.Resources: False",
                 "Ctrl+K: True",
             }, r.PanelMontado, string.Join("\n", r.PanelMontado));
+        }
+
+        [TestMethod]
+        public void ConLaCintaYSinElAsesor_CtrlKNoHaceNada_YNoHayLupa()
+        {
+            CollectionAssert.AreEqual(new[]
+            {
+                "en la ventana: True",
+                "se puede ejecutar: False",
+                "lupa a la vista: False",
+                "asesor montado: False",
+            }, ResultadoDelArranque().AtajoConCinta, string.Join("\n", ResultadoDelArranque().AtajoConCinta));
+        }
+
+        [TestMethod]
+        public void ConElAsesor_LaPantallaSeLlamaEncimaDeLasPestanas_YSeEscondeConEscOAlCambiarDePestana()
+        {
+            List<string> r = ResultadoDelArranque().PantallaAsesor;
+            CollectionAssert.AreEqual(new[]
+            {
+                "lupa a la vista: True",
+                "montada sin pestañas: True",
+                "Ctrl+K sin pestañas (sigue): True",
+                "Esc sin pestañas (no se esconde): True",
+                "abro la plantilla: False",
+                "Ctrl+K con pestañas: True",
+                "barra limpia al llamarla: True",
+                "Esc con texto (solo limpia): True",
+                "texto tras Esc: «»",
+                "Esc con la barra vacía: False",
+                "Ctrl+K: True",
+                "Ctrl+K otra vez (conmutador): False",
+                "abro otra pestaña: False",
+                "elijo otra pestaña: False",
+                "cierro todas: True",
+                "Esc sin pestañas: True",
+            }, r, string.Join("\n", r));
         }
 
         [TestMethod]

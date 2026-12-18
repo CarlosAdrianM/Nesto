@@ -34,8 +34,18 @@
         </Grid.ColumnDefinitions>
         <Ribbon Grid.Column="0" Grid.ColumnSpan="2" DockPanel.Dock="Top" x:Name="MainMenu" x:FieldModifier="Public">
             <!-- Nesto#477: campana de notificaciones, arriba a la derecha de la cinta (visible con cualquier pestaña) -->
+            <!-- Buscador asesor (18/12/26): a la izquierda de la campana, la lupa que llama a la pantalla de la barra de búsqueda
+                 encima de las pestañas (como Ctrl+K). Solo la ve quien puede usar el asesor (la enseña MontarPantallaAsesor). -->
             <Ribbon.HelpPaneContent>
-                <cun:CampanaNotificaciones x:Name="Campana" x:FieldModifier="Private"/>
+                <StackPanel x:Name="ZonaCampana" x:FieldModifier="Private" Orientation="Horizontal">
+                    <Button x:Name="Lupa" x:FieldModifier="Private" ToolTip="Buscar (Ctrl+K)" Visibility="Collapsed"
+                            Background="Transparent" BorderThickness="0" Padding="4,0" Margin="0,0,4,0" Cursor="Hand"
+                            Focusable="False" IsTabStop="False" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,2,0,0"
+                                   VerticalAlignment="Center" Foreground="#444444"/>
+                    </Button>
+                    <cun:CampanaNotificaciones x:Name="Campana" x:FieldModifier="Private"/>
+                </StackPanel>
             </Ribbon.HelpPaneContent>
         </Ribbon>
         <!-- MainRegion -->
@@ -104,6 +114,8 @@
              solo sin pestañas abiertas (va encima de MainRegion; con pestañas se esconde). La barra la pone el código de la
              ventana (InicioAsesorView, del módulo Buscador). Arriba a la derecha, el usuario en pequeño con la raya de la conexión;
              abajo, discretos, el equipo y la delegación y, en rojo, la advertencia. -->
+        <!-- Con pestañas abiertas también se puede llamar encima de ellas (Ctrl+K o la lupa) y se esconde con Esc, al abrir algo o al
+             cambiar de pestaña (LlamadaPantallaAsesor). -->
         <Grid x:Name="PantallaAsesor" x:FieldModifier="Private" Grid.Row="1" Grid.Column="1" Background="White" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>

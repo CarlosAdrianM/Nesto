@@ -69,7 +69,8 @@ namespace Nesto.Modulos.Buscador.Views
                     e.Handled = true;
                     break;
                 case Key.Escape:
-                    vm.Cancelar();
+                    // Con algo escrito, limpia; con la barra vacía, pide cerrar la pantalla (si está encima de las pestañas)
+                    vm.Escape();
                     e.Handled = true;
                     break;
             }

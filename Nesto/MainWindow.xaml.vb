@@ -44,6 +44,12 @@ Partial Class MainWindow
     Private ReadOnly _inicioAsesor As InicioAsesorViewModel
     Private _vistaInicioAsesor As InicioAsesorView
 
+    ''' <summary>
+    ''' Buscador asesor (18/12/26): con pestañas abiertas, la pantalla de la barra se puede llamar encima de ellas (Ctrl+K o la lupa
+    ''' junto a la campana) y se esconde con Esc, al abrir algo o al cambiar de pestaña. Las reglas, en LlamadaPantallaAsesor.
+    ''' </summary>
+    Private ReadOnly _llamadaAsesor As LlamadaPantallaAsesor
+
     Public Sub New(configuracion As IConfiguracion, servicioAutenticacion As IServicioAutenticacion,
                    novedadesService As INovedadesService, dialogService As IServicioDialogos,
                    campanaNotificaciones As ControlesUsuario.Notificaciones.CampanaNotificacionesViewModel,
@@ -98,7 +104,23 @@ Partial Class MainWindow
         ' Buscador asesor (18/12/26): si puede usar el asesor, la pantalla principal pasa a ser la barra de búsqueda
         _inicioAsesor = inicioAsesor
         AddHandler Me.Loaded, AddressOf OnMainWindowLoadedComprobarAsesor
+
+        ' Ctrl+K desde cualquier sitio de la ventana (ninguna vista usa Ctrl+K). Decide al pulsarse: con el asesor, llama a su pantalla
+        ' encima de las pestañas; sin él, la búsqueda del menú lateral de siempre o, con la cinta, nada (como antes)
+        _llamadaAsesor = New LlamadaPantallaAsesor(AddressOf ContarPestanas)
+        AddHandler _llamadaAsesor.AccionPedida, AddressOf AplicarAccionAsesor
+        _AtajoBuscar = New KeyBinding(_llamadaAsesor.BuscarCommand, Key.K, ModifierKeys.Control)
+        InputBindings.Add(_AtajoBuscar)
+        AddHandler Lupa.Click, AddressOf Lupa_Click
+        AddHandler PantallaAsesor.KeyDown, AddressOf PantallaAsesor_KeyDown
     End Sub
+
+    Private Function ContarPestanas() As Integer
+        If MainRegion Is Nothing Then
+            Return 0
+        End If
+        Return MainRegion.Items.Count
+    End Function
 
     ' Buscador asesor: GET api/Buscador/Asesor/Puede una vez. «No», error o sin conexión: la pantalla de siempre, tal cual.
     Private Async Sub OnMainWindowLoadedComprobarAsesor(sender As Object, e As RoutedEventArgs)
@@ -127,11 +149,94 @@ Partial Class MainWindow
         _vistaInicioAsesor = New InicioAsesorView(_inicioAsesor)
         ContenedorBuscador.Content = _vistaInicioAsesor
         PantallaClasica.Visibility = Visibility.Collapsed
+        _llamadaAsesor.Montar()
+        Lupa.Visibility = Visibility.Visible
         Dim cambios = TryCast(MainRegion.Items, INotifyCollectionChanged)
         If cambios IsNot Nothing Then
-            AddHandler cambios.CollectionChanged, Sub(s, a) ActualizarPantallaAsesor()
+            AddHandler cambios.CollectionChanged, Sub(s, a) PestanasCambiadas()
         End If
+        AddHandler MainRegion.SelectionChanged, AddressOf MainRegion_SelectionChanged
+        AddHandler _inicioAsesor.CerrarPedido, Sub(s, a) AplicarAccionAsesor(_llamadaAsesor.Cerrar())
+        AddHandler _inicioAsesor.ResultadoAbierto, Sub(s, a) AplicarAccionAsesor(_llamadaAsesor.ResultadoAbierto())
         ActualizarPantallaAsesor()
+    End Sub
+
+    ''' <summary>Buscador asesor: cuándo se ve la pantalla de la barra y el Ctrl+K (para las pruebas).</summary>
+    Public ReadOnly Property LlamadaAsesor As LlamadaPantallaAsesor
+        Get
+            Return _llamadaAsesor
+        End Get
+    End Property
+
+    ''' <summary>Buscador asesor: el ViewModel de la barra (para las pruebas).</summary>
+    Public ReadOnly Property InicioAsesor As InicioAsesorViewModel
+        Get
+            Return _inicioAsesor
+        End Get
+    End Property
+
+    ''' <summary>Buscador asesor: si la lupa junto a la campana está a la vista (para las pruebas).</summary>
+    Public ReadOnly Property LupaVisible As Boolean
+        Get
+            Return Lupa IsNot Nothing AndAlso Lupa.Visibility = Visibility.Visible
+        End Get
+    End Property
+
+    ''' <summary>Buscador asesor: la lupa, lo mismo que Ctrl+K.</summary>
+    Private Sub Lupa_Click(sender As Object, e As RoutedEventArgs)
+        If _llamadaAsesor IsNot Nothing Then
+            AplicarAccionAsesor(_llamadaAsesor.Conmutar())
+        End If
+    End Sub
+
+    ' Esc fuera de la barra (en el reto, los puntos...): esconde la pantalla si está llamada encima de las pestañas. El Esc de la barra
+    ' lo trata ella (limpia o pide cerrar) y llega aquí ya marcado.
+    Private Sub PantallaAsesor_KeyDown(sender As Object, e As KeyEventArgs)
+        Try
+            If e.Key = Key.Escape AndAlso Not e.Handled AndAlso _llamadaAsesor IsNot Nothing AndAlso _llamadaAsesor.LlamadaAMano Then
+                AplicarAccionAsesor(_llamadaAsesor.Cerrar())
+                e.Handled = True
+            End If
+        Catch ex As Exception
+            ' Esconder la pantalla nunca rompe nada
+        End Try
+    End Sub
+
+    ' Cualquier cambio de pestañas (se añade, se quita o se elige otra) esconde la pantalla llamada a mano. Solo la selección del propio
+    ' TabControl: SelectionChanged sube también desde las listas y desplegables de dentro de las pestañas.
+    Private Sub MainRegion_SelectionChanged(sender As Object, e As SelectionChangedEventArgs)
+        If e IsNot Nothing AndAlso ReferenceEquals(e.OriginalSource, MainRegion) Then
+            PestanasCambiadas()
+        End If
+    End Sub
+
+    Private Sub PestanasCambiadas()
+        Try
+            _llamadaAsesor?.PestanasCambiadas()
+        Catch ex As Exception
+            ' Nunca rompe nada
+        End Try
+        ActualizarPantallaAsesor()
+    End Sub
+
+    ''' <summary>Buscador asesor: hace lo que diga LlamadaPantallaAsesor tras Ctrl+K, la lupa, Esc o abrir un resultado.</summary>
+    Private Sub AplicarAccionAsesor(accion As AccionPantallaAsesor)
+        Try
+            If _vistaInicioAsesor Is Nothing Then
+                Return
+            End If
+            Select Case accion
+                Case AccionPantallaAsesor.Ensenar
+                    ActualizarPantallaAsesor()
+                Case AccionPantallaAsesor.Enfocar
+                    _vistaInicioAsesor.EnfocarBarra()
+                Case AccionPantallaAsesor.Esconder
+                    ActualizarPantallaAsesor()
+                    EnfocarPestanaActiva()
+            End Select
+        Catch ex As Exception
+            ' Enseñar u ocultar la barra nunca rompe nada
+        End Try
     End Sub
 
     ''' <summary>Buscador asesor: si la barra de búsqueda está a la vista (para las pruebas).</summary>
@@ -150,10 +255,15 @@ Partial Class MainWindow
 
     Private Sub ActualizarPantallaAsesor()
         Try
-            Dim visible = _vistaInicioAsesor IsNot Nothing AndAlso MainRegion.Items.Count = 0
+            If PantallaAsesor Is Nothing OrElse MainRegion Is Nothing Then
+                Return
+            End If
+            Dim visible = _vistaInicioAsesor IsNot Nothing AndAlso _llamadaAsesor IsNot Nothing AndAlso _llamadaAsesor.Visible
             Dim antes = PantallaAsesor.Visibility = Visibility.Visible
             PantallaAsesor.Visibility = If(visible, Visibility.Visible, Visibility.Collapsed)
             If visible AndAlso Not antes Then
+                ' Al enseñarse (sin pestañas o llamada a mano): la barra limpia, el foco en ella y el reto y los puntos al día
+                _inicioAsesor.Preparar()
                 _vistaInicioAsesor.EnfocarBarra()
                 Dim unused = _inicioAsesor.CargarJuegoAsync()
             End If
@@ -266,14 +376,18 @@ Partial Class MainWindow
         Dim panel As New PanelNavegacionLateral(catalogo, conmutador)
 
         MainMenu.Visibility = Visibility.Collapsed
-        ' La campana sale de la cinta (HelpPaneContent) y va a la cabecera; su DataContext es suyo (CampanaNotificacionesViewModel)
+        ' La campana (y la lupa del buscador asesor, a su izquierda) sale de la cinta (HelpPaneContent) y va a la cabecera; su
+        ' DataContext es suyo (CampanaNotificacionesViewModel)
         MainMenu.HelpPaneContent = Nothing
+        ZonaCampana.Children.Clear()
 
         ' Nesto#560: solo la campana, en una línea mínima. El título con la versión ya está en la barra de la ventana; aquí
         ' (con letra 16 y márgenes) quitaba unos 40 px de alto a las pantallas.
         Dim cabecera As New DockPanel With {.LastChildFill = False, .Margin = New Thickness(0, 1, 8, 0)}
         DockPanel.SetDock(Campana, Dock.Right)
         cabecera.Children.Add(Campana)
+        DockPanel.SetDock(Lupa, Dock.Right)
+        cabecera.Children.Add(Lupa)
         Grid.SetRow(cabecera, 0)
         Grid.SetColumn(cabecera, 1)
         Raiz.Children.Add(cabecera)
@@ -284,14 +398,17 @@ Partial Class MainWindow
         Raiz.Children.Add(panel)
 
         ' Tramo 2: Ctrl+K busca una pantalla desde cualquier sitio de la ventana (ninguna vista usa Ctrl+K) y, al terminar,
-        ' el foco vuelve a la pestaña activa
-        _AtajoBuscar = New KeyBinding(panel.Buscador.ActivarCommand, Key.K, ModifierKeys.Control)
-        InputBindings.Add(_AtajoBuscar)
+        ' el foco vuelve a la pestaña activa. Es el Ctrl+K de la ventana (AtajoBuscar): con el buscador asesor, su pantalla (que
+        ' también busca pantallas); sin él, este
+        _llamadaAsesor.AtajoDeSiempre = panel.Buscador.ActivarCommand
         panel.DevolverFocoAPestanaActiva = AddressOf EnfocarPestanaActiva
         Return panel
     End Function
 
-    ''' <summary>Nesto#490 (panel lateral, tramo 2): el Ctrl+K de la búsqueda (solo con el menú lateral). Para las pruebas.</summary>
+    ''' <summary>
+    ''' Nesto#490 (panel lateral, tramo 2): el Ctrl+K de la ventana. Desde el buscador asesor (18/12/26) decide al pulsarse
+    ''' (LlamadaPantallaAsesor.BuscarCommand): la pantalla del asesor, la búsqueda del menú lateral o, con la cinta, nada. Para las pruebas.
+    ''' </summary>
     Public ReadOnly Property AtajoBuscar As KeyBinding
 
     ' El foco a la pantalla de la pestaña activa (a su primer control, como el tabulador desde la pestaña) o, si no se
