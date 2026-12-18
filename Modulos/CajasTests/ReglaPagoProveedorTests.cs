@@ -246,5 +246,47 @@ namespace CajasTests
         }
 
         #endregion
+
+        [TestMethod]
+        public void EsContabilizable_PagoNacionalSinLaPalabraPago_CargoConProveedorYPagoPendiente_DevuelveTrue()
+        {
+            // Carlos 18/12/26: apunte 16410 (04/002, -1.078,27 €): el concepto dice «Pedido VID74591 libros…», no «pago».
+            var apunteBanco = new ApunteBancarioDTO
+            {
+                ConceptoComun = "04",
+                ConceptoPropio = "002",
+                ImporteMovimiento = -1078.27m,
+                RegistrosConcepto =
+                [
+                    new RegistroComplementarioConcepto { Concepto = "NUEVA VISION, S.A." },
+                    new RegistroComplementarioConcepto { Concepto = "Pedido VID74591 libros Nueva V" },
+                    new RegistroComplementarioConcepto { Concepto = "GRUPO VICTORIA INVESTINYOU, S.L." }
+                ]
+            };
+            A.CallTo(() => _bancosService.LeerProveedorPorNombre("GRUPO VICTORIA INVESTINYOU, S.L.")).Returns(Task.FromResult("1287"));
+            A.CallTo(() => _bancosService.PagoPendienteUnico("1287", -1078.27m)).Returns(Task.FromResult(new ExtractoProveedorDTO { Id = 383605 }));
+
+            Assert.IsTrue(_regla.EsContabilizable(new[] { apunteBanco }, Array.Empty<ContabilidadDTO>()));
+        }
+
+        [TestMethod]
+        public void EsContabilizable_AbonoSinLaPalabraPago_NoEsPagoDeProveedor()
+        {
+            var apunteBanco = new ApunteBancarioDTO
+            {
+                ConceptoComun = "04",
+                ConceptoPropio = "002",
+                ImporteMovimiento = 1078.27m,
+                RegistrosConcepto =
+                [
+                    new RegistroComplementarioConcepto { Concepto = "NUEVA VISION, S.A." },
+                    new RegistroComplementarioConcepto { Concepto = "Devolución" },
+                    new RegistroComplementarioConcepto { Concepto = "GRUPO VICTORIA INVESTINYOU, S.L." }
+                ]
+            };
+
+            Assert.IsFalse(_regla.EsContabilizable(new[] { apunteBanco }, Array.Empty<ContabilidadDTO>()));
+            A.CallTo(() => _bancosService.LeerProveedorPorNombre(A<string>.Ignored)).MustNotHaveHappened();
+        }
     }
 }

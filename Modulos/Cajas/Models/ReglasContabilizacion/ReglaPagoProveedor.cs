@@ -237,11 +237,15 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
                 (apunteBancario.ConceptoComun == "04" && apunteBancario.ConceptoPropio == "002")
             ) &&
             apunteBancario.RegistrosConcepto != null &&
-            apunteBancario.RegistrosConcepto.Any(r =>
+            // Carlos 18/12/26 (apunte 16410, GRUPO VICTORIA, «Pedido VID74591 libros…»): el texto libre de la transferencia no siempre
+            // dice «pago» (26 de los 45 cargos de este tipo desde octubre no lo dicen). Si es un CARGO, basta: después se exige
+            // igualmente reconocer al proveedor por su nombre y que tenga UN efecto pendiente de ese importe exacto.
+            (apunteBancario.ImporteMovimiento < 0 ||
+             apunteBancario.RegistrosConcepto.Any(r =>
                 r != null &&
                 r.Concepto != null &&
                 r.Concepto.ToLower().Contains("pago")
-            );
+            ));
         }
 
         private static bool EsReciboDomiciliado(ApunteBancarioDTO apunteBancario)
