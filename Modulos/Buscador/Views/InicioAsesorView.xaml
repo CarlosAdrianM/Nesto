@@ -1,0 +1,172 @@
+<UserControl x:Class="Nesto.Modulos.Buscador.Views.InicioAsesorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nesto.Modulos.Buscador.ViewModels"
+             Background="White">
+    <!-- Buscador asesor (Carlos 18/12/26): el centro de la pantalla principal para quien puede usar el asesor. La barra (unos 700 px,
+         como mucho el 60 % del ancho), las sugerencias debajo (por encima de lo demás, sin mover la barra) y, bajo la barra, el reto
+         de hoy y los puntos. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Buscador;component/Views/EstilosAsesor.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <DataTemplate x:Key="FilaSugerencia" DataType="{x:Type vm:SugerenciaInicio}">
+                <Border x:Name="Fila" Background="Transparent" Padding="18,7" Cursor="Hand">
+                    <Border.InputBindings>
+                        <MouseBinding MouseAction="LeftClick"
+                                      Command="{Binding DataContext.EjecutarCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                      CommandParameter="{Binding}"/>
+                    </Border.InputBindings>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="Icono" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"
+                                   Foreground="{StaticResource Asesor.TextoApagado}" Text="&#xE721;"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="Texto" Text="{Binding Texto}" FontSize="15" Foreground="{StaticResource Asesor.Texto}"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="460"/>
+                            <TextBlock x:Name="Detalle" Text="{Binding Detalle}" FontSize="12.5" Margin="10,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{StaticResource Asesor.TextoApagado}" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Tipo}" Value="{x:Static vm:TipoSugerenciaInicio.Titulo}">
+                        <Setter TargetName="Fila" Property="Padding" Value="18,10,18,3"/>
+                        <Setter TargetName="Fila" Property="Cursor" Value="Arrow"/>
+                        <Setter TargetName="Icono" Property="Visibility" Value="Collapsed"/>
+                        <Setter TargetName="Texto" Property="FontSize" Value="11.5"/>
+                        <Setter TargetName="Texto" Property="FontWeight" Value="SemiBold"/>
+                        <Setter TargetName="Texto" Property="Foreground" Value="{StaticResource Asesor.TextoSecundario}"/>
+                        <Setter TargetName="Texto" Property="Margin" Value="-30,0,0,0"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Tipo}" Value="{x:Static vm:TipoSugerenciaInicio.Preguntar}">
+                        <Setter TargetName="Icono" Property="Text" Value="&#xE8BD;"/>
+                        <Setter TargetName="Icono" Property="Foreground" Value="{StaticResource Asesor.Acento}"/>
+                        <Setter TargetName="Texto" Property="FontWeight" Value="SemiBold"/>
+                        <Setter TargetName="Texto" Property="Foreground" Value="{StaticResource Asesor.Acento}"/>
+                        <Setter TargetName="Texto" Property="MaxWidth" Value="620"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Tipo}" Value="{x:Static vm:TipoSugerenciaInicio.Pantalla}">
+                        <Setter TargetName="Icono" Property="Text" Value="&#xE737;"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Tipo}" Value="{x:Static vm:TipoSugerenciaInicio.Producto}">
+                        <Setter TargetName="Icono" Property="Text" Value="&#xE7BF;"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Seleccionada}" Value="True">
+                        <Setter TargetName="Fila" Property="Background" Value="#EEF2F5"/>
+                    </DataTrigger>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding IsMouseOver, ElementName=Fila}" Value="True"/>
+                            <Condition Binding="{Binding Seleccionable}" Value="True"/>
+                        </MultiDataTrigger.Conditions>
+                        <Setter TargetName="Fila" Property="Background" Value="#F4F6F8"/>
+                    </MultiDataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="2*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="3*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*"/>
+            <ColumnDefinition Width="6*" MaxWidth="700"/>
+            <ColumnDefinition Width="2*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- La marca -->
+        <StackPanel Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,26">
+            <TextBlock Text="Nesto" FontSize="52" FontWeight="Light" Foreground="{StaticResource Asesor.Acento}" HorizontalAlignment="Center"/>
+            <TextBlock Text="Pantallas, productos y el asesor, en una sola barra" FontSize="13.5" Margin="0,2,0,0"
+                       Foreground="{StaticResource Asesor.TextoSecundario}" HorizontalAlignment="Center"/>
+        </StackPanel>
+
+        <!-- La barra -->
+        <Border x:Name="Barra" Grid.Row="1" Grid.Column="1" Height="50" CornerRadius="25" Background="White" BorderThickness="1"
+                BorderBrush="#D5DADF" Padding="20,0,16,0">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" ShadowDepth="1" Opacity="0.12" Direction="270"/>
+            </Border.Effect>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="16" VerticalAlignment="Center"
+                           Foreground="{StaticResource Asesor.TextoSecundario}" Margin="0,0,14,0"/>
+                <TextBlock Grid.Column="1" Text="{Binding TextoAyuda}" FontSize="16" VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{StaticResource Asesor.TextoApagado}" TextTrimming="CharacterEllipsis"
+                           Visibility="{Binding Texto, Converter={StaticResource TextoAVisible}, ConverterParameter=inverso}"
+                           x:Name="AyudaBarra"/>
+                <TextBox x:Name="CajaBarra" Grid.Column="1" FontSize="16" BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
+                         Foreground="{StaticResource Asesor.Texto}" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged}"
+                         PreviewKeyDown="CajaBarra_PreviewKeyDown" AutomationProperties.Name="Buscar en Nesto o preguntar al asesor"/>
+                <Button Grid.Column="2" Style="{StaticResource Asesor.Enlace}" Padding="8,4" ToolTip="Borrar"
+                        Click="Borrar_Click" Visibility="{Binding Texto, Converter={StaticResource TextoAVisible}}">
+                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE711;" FontSize="12" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Debajo de la barra: el reto y los puntos; las sugerencias por encima (no mueven la barra) -->
+        <Grid Grid.Row="2" Grid.Column="1">
+            <StackPanel Margin="0,26,0,0">
+                <TextBlock Text="{Binding Error}" Foreground="{StaticResource Asesor.Rojo}" TextWrapping="Wrap" Margin="12,0,12,12"
+                           Visibility="{Binding Error, Converter={StaticResource TextoAVisible}}"/>
+                <Border x:Name="Reto" Background="{StaticResource Asesor.FondoSuave}" CornerRadius="12" Padding="18,14" Cursor="Hand"
+                        BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="1"
+                        Visibility="{Binding HayReto, Converter={StaticResource BoolAVisible}}">
+                    <Border.InputBindings>
+                        <MouseBinding MouseAction="LeftClick" Command="{Binding AbrirRetoCommand}"/>
+                    </Border.InputBindings>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="RETO DE HOY · ¿QUÉ RECOMENDARÍA USTED?" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Asesor.Acento}"/>
+                            <TextBlock Text="{Binding PreguntaReto, StringFormat='«{0}»'}" FontSize="15.5" Margin="0,5,0,4" TextWrapping="Wrap"
+                                       Foreground="{StaticResource Asesor.Texto}" MaxHeight="46" TextTrimming="WordEllipsis"/>
+                            <TextBlock Text="{Binding DetalleReto}" FontSize="12" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="Responder  ›" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Margin="18,0,0,0" Foreground="{StaticResource Asesor.ColorEnlace}"/>
+                    </Grid>
+                </Border>
+                <Button Style="{StaticResource Asesor.Enlace}" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="6,3"
+                        Command="{Binding AbrirMarcadorCommand}" Visibility="{Binding HayMarcador, Converter={StaticResource BoolAVisible}}"
+                        ToolTip="Ver la clasificación y qué da puntos">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE734;" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                        <TextBlock Text="{Binding TextoMarcador}" FontSize="13.5"/>
+                        <TextBlock Text="  ·  Ver clasificación" FontSize="13.5" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <Border x:Name="Sugerencias" VerticalAlignment="Top" Margin="0,6,0,0" Background="White" CornerRadius="14" BorderThickness="1"
+                    BorderBrush="#DDE1E5" Padding="0,6" Panel.ZIndex="10"
+                    Visibility="{Binding HaySugerencias, Converter={StaticResource BoolAVisible}}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.16" Direction="270"/>
+                </Border.Effect>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding Sugerencias}" ItemTemplate="{StaticResource FilaSugerencia}" Focusable="False"/>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

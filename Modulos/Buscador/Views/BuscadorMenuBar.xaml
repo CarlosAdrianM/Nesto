@@ -1,0 +1,20 @@
+<UserControl x:Class="Nesto.Modulos.Buscador.Views.BuscadorMenuBar"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisible"/>
+    </UserControl.Resources>
+    <!-- Buscador asesor (Carlos 18/12/26): solo lo ve quien puede usar el asesor (GET api/Buscador/Asesor/Puede) -->
+    <Ribbon x:Name="MainMenu" x:FieldModifier="protected internal">
+        <RibbonTab x:Name="tabProductos" Header="Productos">
+            <RibbonGroup x:Name="grpAsesor" Header="Asesor"
+                         Visibility="{Binding PuedeUsarAsesor, Converter={StaticResource BoolAVisible}}">
+                <RibbonButton Label="Asesor"
+                              LargeImageSource="/Buscador;component/Images/Asesor.png"
+                              Command="{Binding AbrirAsesorCommand}"
+                              Visibility="{Binding PuedeUsarAsesor, Converter={StaticResource BoolAVisible}}"
+                              ToolTip="Pregunte al asesor qué producto recomendar (en pruebas)"/>
+            </RibbonGroup>
+        </RibbonTab>
+    </Ribbon>
+</UserControl>

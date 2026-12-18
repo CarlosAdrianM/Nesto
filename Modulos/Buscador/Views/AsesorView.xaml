@@ -1,0 +1,653 @@
+<UserControl x:Class="Nesto.Modulos.Buscador.Views.AsesorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:behaviors="clr-namespace:ControlesUsuario.Behaviors;assembly=ControlesUsuario"
+             xmlns:vm="clr-namespace:Nesto.Modulos.Buscador.ViewModels"
+             Background="White" FontSize="13">
+    <!-- Buscador asesor (Carlos 18/12/26): la pestaña «Asesor». La conversación en una columna de lectura cómoda (900 px como
+         mucho), la caja para seguir abajo y fija, «Mis conversaciones» a la izquierda y la clasificación a la derecha, plegables. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Buscador;component/Views/EstilosAsesor.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- «La recomendaría» / «No encaja»: se marca el elegido -->
+            <Style x:Key="BotonJuicio" TargetType="Button" BasedOn="{StaticResource Asesor.Boton}">
+                <Setter Property="Padding" Value="6,4"/>
+                <Setter Property="FontSize" Value="12.5"/>
+            </Style>
+
+            <!-- Una opción de la respuesta: foto, nombre, referencia, precio, disponible y, sobre todo, el «por qué» -->
+            <DataTemplate x:Key="TarjetaOpcion" DataType="{x:Type vm:TarjetaOpcionViewModel}">
+                <Border x:Name="Tarjeta" Width="280" Margin="0,0,14,14" Background="White" CornerRadius="10" BorderThickness="1"
+                        BorderBrush="{StaticResource Asesor.Borde}" AllowDrop="True"
+                        PreviewMouseLeftButtonDown="Tarjeta_PreviewMouseLeftButtonDown" PreviewMouseMove="Tarjeta_PreviewMouseMove"
+                        DragOver="Tarjeta_DragOver" Drop="Tarjeta_Drop">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="104"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Border CornerRadius="10,10,0,0" Background="{StaticResource Asesor.FondoSuave}">
+                            <Grid>
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7BF;" FontSize="34" Foreground="#C5CCD3"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding HayFoto, Converter={StaticResource BoolInversoAVisible}}"/>
+                                <Image Source="{Binding UrlFoto, Converter={StaticResource UrlAImagen}}" Stretch="Uniform" Margin="10"
+                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Row="1" Margin="14,12,14,6">
+                            <TextBlock Text="{Binding Nombre}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       Foreground="{StaticResource Asesor.Texto}" MaxHeight="40" TextTrimming="WordEllipsis"
+                                       ToolTip="{Binding Nombre}"/>
+                            <TextBlock Text="{Binding Referencia}" FontSize="12" Margin="0,2,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                            <DockPanel Margin="0,8,0,0" LastChildFill="False">
+                                <TextBlock Text="{Binding Precio}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Texto}"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Disponible}" FontSize="12" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource Asesor.Verde}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SinStock}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DockPanel>
+                            <Border Margin="0,10,0,0" Padding="10,8" Background="{StaticResource Asesor.AcentoClaro}" CornerRadius="0,6,6,0"
+                                    BorderBrush="{StaticResource Asesor.Acento}" BorderThickness="3,0,0,0"
+                                    Visibility="{Binding HayPorQue, Converter={StaticResource BoolAVisible}}">
+                                <StackPanel>
+                                    <TextBlock Text="POR QUÉ" Style="{StaticResource Asesor.Etiqueta}" Foreground="{StaticResource Asesor.Acento}"/>
+                                    <TextBlock Text="{Binding PorQue}" FontSize="13.5" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="19"
+                                               Foreground="{StaticResource Asesor.Texto}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Margin="14,0,14,12">
+                            <Button Style="{StaticResource Asesor.Enlace}" Content="Ver ficha  ›" HorizontalAlignment="Left" Padding="0,2"
+                                    Command="{Binding VerFichaCommand}"/>
+                            <!-- El juego (solo con la API del juego) -->
+                            <StackPanel Margin="0,8,0,0"
+                                        Visibility="{Binding DataContext.JuegoVisible, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolAVisible}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.4*"/>
+                                        <ColumnDefinition Width="6"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BotonRecomendaria" Command="{Binding RecomendariaCommand}" ToolTip="La recomendaría a quien pregunta">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BotonJuicio}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Recomendaria}" Value="True">
+                                                        <Setter Property="Background" Value="#E6F4EA"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource Asesor.Verde}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource Asesor.Verde}"/>
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8E1;" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="12"/>
+                                            <TextBlock Text="La recomendaría"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Grid.Column="2" Command="{Binding NoEncajaCommand}" ToolTip="No encaja con lo que se pregunta">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BotonJuicio}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding NoEncaja}" Value="True">
+                                                        <Setter Property="Background" Value="#FDECEA"/>
+                                                        <Setter Property="BorderBrush" Value="{StaticResource Asesor.Rojo}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8E0;" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="12"/>
+                                            <TextBlock Text="No encaja"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                                <TextBox Style="{StaticResource Asesor.Caja}" Margin="0,6,0,0" Tag="¿Por qué? (opcional)" MaxLength="500"
+                                         Text="{Binding Motivo}" TextWrapping="Wrap"
+                                         Visibility="{Binding NoEncaja, Converter={StaticResource BoolAVisible}}"/>
+                                <Grid Margin="0,8,0,0">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                        <Button Style="{StaticResource Asesor.Boton}" Padding="8,1" Command="{Binding IzquierdaCommand}"
+                                                ToolTip="Moverla a la izquierda (más recomendable)" AutomationProperties.Name="Mover a la izquierda">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE76B;" FontSize="11"/>
+                                        </Button>
+                                        <Button Style="{StaticResource Asesor.Boton}" Padding="8,1" Margin="4,0,0,0" Command="{Binding DerechaCommand}"
+                                                ToolTip="Moverla a la derecha (menos recomendable)" AutomationProperties.Name="Mover a la derecha">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE76C;" FontSize="11"/>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Asesor.PuntosAnimados}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding PuntosAnimados, NotifyOnTargetUpdated=True}"/>
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <DataTemplate.Triggers>
+                    <Trigger SourceName="Tarjeta" Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Tarjeta" Property="BorderBrush" Value="#C4CCD4"/>
+                    </Trigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+
+            <!-- Un producto nombrado en la respuesta a una duda: tarjeta pequeña -->
+            <DataTemplate x:Key="TarjetaPequena" DataType="{x:Type vm:ProductoTarjetaViewModel}">
+                <Border Width="272" Margin="0,0,12,12" Padding="10" Background="White" CornerRadius="8" BorderThickness="1"
+                        BorderBrush="{StaticResource Asesor.Borde}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="56"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="56" Height="56" CornerRadius="6" Background="{StaticResource Asesor.FondoSuave}" VerticalAlignment="Top">
+                            <Grid>
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7BF;" FontSize="20" Foreground="#C5CCD3"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding HayFoto, Converter={StaticResource BoolInversoAVisible}}"/>
+                                <Image Source="{Binding UrlFoto, Converter={StaticResource UrlAImagen}}" Stretch="Uniform" Margin="4"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                            <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="36" TextTrimming="WordEllipsis"
+                                       Foreground="{StaticResource Asesor.Texto}" ToolTip="{Binding Nombre}"/>
+                            <TextBlock Text="{Binding Referencia}" FontSize="12" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                <TextBlock Text="{Binding Precio}" FontSize="12" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding Disponible}" FontSize="12">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource Asesor.Verde}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SinStock}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                            <Button Style="{StaticResource Asesor.Enlace}" Content="Ver ficha  ›" Padding="0,2" HorizontalAlignment="Left"
+                                    Command="{Binding VerFichaCommand}"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+
+            <!-- Un producto que el usuario echa en falta -->
+            <DataTemplate x:Key="EnFalta" DataType="{x:Type vm:ProductoEnFaltaViewModel}">
+                <Border Margin="0,0,0,8" Padding="10,8" Background="White" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Asesor.Borde}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="230"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Nombre}"/>
+                            <TextBlock Text="{Binding Referencia}" FontSize="12" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Style="{StaticResource Asesor.Caja}" Margin="10,0,0,0" MaxLength="500"
+                                 Tag="¿Por qué lo recomendaría? (opcional)" Text="{Binding Motivo}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Style="{StaticResource Asesor.PuntosAnimados}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   Text="{Binding PuntosAnimados, NotifyOnTargetUpdated=True}"/>
+                        <Button Grid.Column="3" Style="{StaticResource Asesor.Enlace}" Padding="10,4" Margin="4,0,0,0" Command="{Binding QuitarCommand}"
+                                ToolTip="Quitar" AutomationProperties.Name="Quitar">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE711;" FontSize="11" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                        </Button>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+
+            <!-- Un turno: la pregunta y la respuesta (y el juego debajo) -->
+            <DataTemplate x:Key="Turno" DataType="{x:Type vm:TurnoAsesorViewModel}">
+                <StackPanel Margin="0,0,0,34">
+                    <!-- La pregunta: burbuja a la derecha (la de un compañero, en el reto, a la izquierda) -->
+                    <StackPanel x:Name="PanelPregunta" HorizontalAlignment="Right" MaxWidth="640">
+                        <TextBlock x:Name="EtiquetaReto" Text="UN COMPAÑERO PREGUNTÓ" Style="{StaticResource Asesor.Etiqueta}" Margin="2,0,0,4"
+                                   Visibility="Collapsed"/>
+                        <Border x:Name="Burbuja" Background="{StaticResource Asesor.Burbuja}" CornerRadius="16,16,4,16" Padding="14,9">
+                            <TextBlock Text="{Binding Pregunta}" FontSize="14" TextWrapping="Wrap" Foreground="{StaticResource Asesor.Texto}"/>
+                        </Border>
+                        <TextBlock x:Name="TextoReto" Text="{Binding TextoReto}" FontSize="12" Margin="2,4,0,0" Visibility="Collapsed"
+                                   Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                    </StackPanel>
+
+                    <!-- Esperando -->
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0" Visibility="{Binding Esperando, Converter={StaticResource BoolAVisible}}">
+                        <ProgressBar IsIndeterminate="True" Width="140" Height="4" VerticalAlignment="Center" Foreground="{StaticResource Asesor.Acento}"
+                                     Background="{StaticResource Asesor.FondoSuave}" BorderThickness="0"/>
+                        <TextBlock Text="{Binding TextoEspera}" Margin="12,0,0,0" Foreground="{StaticResource Asesor.TextoSecundario}" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Error (429, 409, 503…): el mensaje, sin ventanas -->
+                    <Border Margin="0,16,0,0" Padding="12,9" CornerRadius="8" Background="#FDECEA" BorderBrush="#F5C2BE" BorderThickness="1"
+                            Visibility="{Binding HayError, Converter={StaticResource BoolAVisible}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE783;" Foreground="{StaticResource Asesor.Rojo}" VerticalAlignment="Top" Margin="0,2,8,0"/>
+                            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="#8E1B1B" MaxWidth="780"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- La respuesta -->
+                    <StackPanel Margin="0,16,0,0" Visibility="{Binding HayRespuesta, Converter={StaticResource BoolAVisible}}">
+                        <!-- Aviso: banda ámbar encima de todo -->
+                        <Border Margin="0,0,0,14" Padding="12,10" CornerRadius="8" Background="{StaticResource Asesor.AvisoFondo}"
+                                BorderBrush="{StaticResource Asesor.AvisoBorde}" BorderThickness="1"
+                                Visibility="{Binding HayAviso, Converter={StaticResource BoolAVisible}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7BA;" FontSize="16" Foreground="#B26A00" Margin="0,1,10,0"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Aviso}" TextWrapping="Wrap" FontSize="13.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Asesor.AvisoTexto}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Duda: la respuesta directa -->
+                        <StackPanel Visibility="{Binding HayTextoRespuesta, Converter={StaticResource BoolAVisible}}" Margin="0,0,0,12">
+                            <TextBlock Text="{Binding TextoRespuesta}" FontSize="14.5" TextWrapping="Wrap" LineHeight="22"
+                                       Foreground="{StaticResource Asesor.Texto}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding NoLoSabemos, Converter={StaticResource BoolAVisible}}">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE946;" FontSize="12" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                           VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding TextoNoLoSabemos}" FontSize="12.5" FontStyle="Italic" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Nombrados}" ItemTemplate="{StaticResource TarjetaPequena}"
+                                      Visibility="{Binding HayNombrados, Converter={StaticResource BoolAVisible}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+
+                        <!-- La pregunta clave, destacada, con sus respuestas como botones -->
+                        <Border Margin="0,0,0,14" Padding="14,10,14,4" CornerRadius="0,8,8,0" Background="#F1F6F9" BorderBrush="{StaticResource Asesor.ColorEnlace}"
+                                BorderThickness="4,0,0,0" Visibility="{Binding HayPreguntaClave, Converter={StaticResource BoolAVisible}}"
+                                ToolTip="Pulse una respuesta o escríbala abajo con sus palabras">
+                            <StackPanel>
+                                <TextBlock TextWrapping="Wrap" FontSize="15" Foreground="{StaticResource Asesor.Texto}">
+                                    <Run Text="Para afinar:" Foreground="{StaticResource Asesor.ColorEnlace}" FontWeight="SemiBold"/>
+                                    <Run Text="{Binding PreguntaClave, Mode=OneWay}" FontWeight="SemiBold"/>
+                                </TextBlock>
+                                <ItemsControl ItemsSource="{Binding RespuestasPosibles}" Margin="0,8,0,0"
+                                              Visibility="{Binding HayRespuestasPosibles, Converter={StaticResource BoolAVisible}}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:RespuestaPosibleViewModel}">
+                                            <Button Style="{StaticResource Asesor.Boton}" Margin="0,0,8,8" Padding="12,6" Content="{Binding Texto}"
+                                                    Command="{Binding ResponderCommand}" Foreground="{StaticResource Asesor.ColorEnlace}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Recomendar: hasta 3 tarjetas (en fila si caben) -->
+                        <ItemsControl x:Name="Tarjetas" ItemsSource="{Binding Tarjetas}" ItemTemplate="{StaticResource TarjetaOpcion}"
+                                      Visibility="{Binding HayTarjetas, Converter={StaticResource BoolAVisible}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Asesor.PuntosAnimados}" HorizontalAlignment="Left"
+                                   Text="{Binding PuntosAnimados, NotifyOnTargetUpdated=True}"/>
+
+                        <!-- El juego: su opinión, guardada sola a cada gesto -->
+                        <Border Margin="0,4,0,0" Padding="16,14" CornerRadius="10" Background="{StaticResource Asesor.FondoSuave}"
+                                BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="1"
+                                Visibility="{Binding JuegoVisible, Converter={StaticResource BoolAVisible}}">
+                            <StackPanel>
+                                <DockPanel LastChildFill="False">
+                                    <TextBlock Text="Su opinión mejora el asesor" Style="{StaticResource Asesor.Titulo}" FontSize="14"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TextoPuntos}" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Puntos}"
+                                               ToolTip="{Binding DesglosePuntos}" Visibility="{Binding TextoPuntos, Converter={StaticResource TextoAVisible}}"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding TextoOrden}" FontSize="12" Margin="0,3,0,12" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                           TextWrapping="Wrap"/>
+
+                                <TextBlock Text="¿Echa en falta algún producto?" Style="{StaticResource Asesor.Titulo}"/>
+                                <Grid Margin="0,6,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MaxWidth="420"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Style="{StaticResource Asesor.Caja}" Tag="Escriba la referencia o el nombre y elíjalo de la lista"
+                                             Text="{Binding TextoNuevoEnFalta}" Loaded="CajaEnFalta_Loaded" Unloaded="CajaEnFalta_Unloaded">
+                                        <i:Interaction.Behaviors>
+                                            <behaviors:AutocompleteBehavior TipoBusqueda="Producto" SiempreActivo="True" SoloConFoco="True"
+                                                                            MinChars="2" DebounceMs="300" MaxResults="8"/>
+                                        </i:Interaction.Behaviors>
+                                    </TextBox>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding EchadosEnFalta}" ItemTemplate="{StaticResource EnFalta}"/>
+
+                                <TextBlock Text="¿Qué le habría preguntado usted antes?" Style="{StaticResource Asesor.Titulo}" Margin="0,8,0,0"/>
+                                <TextBox Style="{StaticResource Asesor.Caja}" Margin="0,6,0,0" MaxLength="500"
+                                         Tag="Por ejemplo: «¿Qué tipo de piel tiene la clienta?»" Text="{Binding FaltaPreguntar}"/>
+
+                                <CheckBox Margin="0,14,0,0" IsChecked="{Binding Dano}" Foreground="{StaticResource Asesor.Texto}">
+                                    <TextBlock Text="Esta respuesta puede hacer daño" FontSize="13"/>
+                                </CheckBox>
+                                <TextBox Style="{StaticResource Asesor.Caja}" Margin="22,6,0,0" MaxLength="1000" TextWrapping="Wrap" MinHeight="34"
+                                         Tag="Cuéntenos por qué (por ejemplo, una contraindicación)" Text="{Binding MotivoDano}"
+                                         Visibility="{Binding Dano, Converter={StaticResource BoolAVisible}}"/>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="&#xE73E;"/>
+                                                <Setter Property="Foreground" Value="{StaticResource Asesor.TextoApagado}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SinGuardar}" Value="True">
+                                                        <Setter Property="Text" Value="&#xE7BA;"/>
+                                                        <Setter Property="Foreground" Value="#B26A00"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock FontSize="12" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="Cada cambio se guarda solo."/>
+                                                <Setter Property="Foreground" Value="{StaticResource Asesor.TextoApagado}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SinGuardar}" Value="True">
+                                                        <Setter Property="Text" Value="{Binding EstadoGuardado}"/>
+                                                        <Setter Property="Foreground" Value="#8A5300"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Solo Dirección e Informática -->
+                        <Expander Header="Detalle" Margin="0,12,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                  Visibility="{Binding HayDetalle, Converter={StaticResource BoolAVisible}}">
+                            <TextBox Text="{Binding TextoDetalle, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0"
+                                     FontFamily="Consolas" FontSize="11.5" Margin="0,6,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                     Background="Transparent"/>
+                        </Expander>
+                    </StackPanel>
+                </StackPanel>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding EsReto}" Value="True">
+                        <Setter TargetName="PanelPregunta" Property="HorizontalAlignment" Value="Left"/>
+                        <Setter TargetName="EtiquetaReto" Property="Visibility" Value="Visible"/>
+                        <Setter TargetName="TextoReto" Property="Visibility" Value="Visible"/>
+                        <Setter TargetName="Burbuja" Property="CornerRadius" Value="16,16,16,4"/>
+                        <Setter TargetName="Burbuja" Property="Background" Value="#F1F3F5"/>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Cabecera -->
+        <Border BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="0,0,0,1" Padding="18,10">
+            <DockPanel LastChildFill="False">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Asesor" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}" VerticalAlignment="Center"/>
+                    <Border Margin="12,0,0,0" Padding="8,2" CornerRadius="10" Background="{StaticResource Asesor.FondoSuave}" VerticalAlignment="Center"
+                            BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="1">
+                        <TextBlock Text="{Binding TextoEnPruebas}" FontSize="11.5" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                    </Border>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0"
+                                Visibility="{Binding Estado.JuegoDisponible, Converter={StaticResource BoolAVisible}}">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE734;" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"
+                                   Foreground="{StaticResource Asesor.Puntos}"/>
+                        <TextBlock Text="{Binding Estado.TextoMarcador}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource Asesor.Texto}"/>
+                        <Button Style="{StaticResource Asesor.Boton}" Content="Clasificación" Margin="10,0,0,0" Command="{Binding AlternarMarcadorCommand}"/>
+                    </StackPanel>
+                    <Button Style="{StaticResource Asesor.Boton}" Command="{Binding AlternarConversacionesCommand}" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE81C;" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>
+                            <TextBlock Text="Mis conversaciones"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource Asesor.BotonPrincipal}" Command="{Binding NuevaPreguntaCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>
+                            <TextBlock Text="Nueva pregunta"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Mis conversaciones -->
+            <Border Width="270" BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="0,0,1,0" Background="{StaticResource Asesor.FondoSuave}"
+                    Visibility="{Binding MostrarConversaciones, Converter={StaticResource BoolAVisible}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Mis conversaciones" Style="{StaticResource Asesor.Titulo}" Margin="16,14,16,8"/>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorCharlas}" TextWrapping="Wrap" Margin="16,0,16,8" FontSize="12"
+                               Foreground="{StaticResource Asesor.TextoSecundario}" Visibility="{Binding ErrorCharlas, Converter={StaticResource TextoAVisible}}"/>
+                    <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="16,0" BorderThickness="0"
+                                 Visibility="{Binding CargandoCharlas, Converter={StaticResource BoolAVisible}}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Charlas}" Margin="8,0,8,8">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource Asesor.Enlace}" Padding="8,7" HorizontalContentAlignment="Stretch"
+                                            Command="{Binding DataContext.AbrirCharlaCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel Width="236">
+                                            <TextBlock Text="{Binding Titulo}" Foreground="{StaticResource Asesor.Texto}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Titulo}"/>
+                                            <TextBlock FontSize="11.5" Foreground="{StaticResource Asesor.TextoApagado}">
+                                                <Run Text="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy HH:mm}', Mode=OneWay}"/>
+                                                <Run Text="·"/>
+                                                <Run Text="{Binding Mensajes, Mode=OneWay}"/>
+                                                <Run Text="mensajes"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- La conversación -->
+            <ScrollViewer x:Name="Desplazamiento" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel MaxWidth="900" Margin="28,22,28,12">
+                    <!-- Sin nada todavía -->
+                    <StackPanel Margin="0,40,0,0" HorizontalAlignment="Center" Visibility="{Binding SinTurnos, Converter={StaticResource BoolAVisible}}">
+                        <TextBlock Text="¿En qué le ayudo?" FontSize="24" FontWeight="Light" Foreground="{StaticResource Asesor.Acento}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Pregunte qué recomendar a un cliente, cómo se usa un producto o si dos productos se pueden combinar."
+                                   FontSize="13.5" Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520"
+                                   Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                    </StackPanel>
+
+                    <!-- Modo reto -->
+                    <StackPanel Margin="0,0,0,20" Visibility="{Binding EnReto, Converter={StaticResource BoolAVisible}}">
+                        <TextBlock Text="Reto: ¿qué recomendaría usted?" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
+                        <TextBlock Text="Es la pregunta de un compañero y lo que le contestó el asesor, en otro orden. Diga qué recomendaría usted: cada aportación suma puntos."
+                                   TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                        <TextBlock Text="{Binding TextoSinReto}" TextWrapping="Wrap" Margin="0,16,0,0" FontSize="14"
+                                   Visibility="{Binding TextoSinReto, Converter={StaticResource TextoAVisible}}"/>
+                        <ProgressBar IsIndeterminate="True" Height="3" Width="200" HorizontalAlignment="Left" Margin="0,12,0,0" BorderThickness="0"
+                                     Visibility="{Binding CargandoReto, Converter={StaticResource BoolAVisible}}"/>
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Turnos}" ItemTemplate="{StaticResource Turno}"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10" Visibility="{Binding EnReto, Converter={StaticResource BoolAVisible}}">
+                        <Button Style="{StaticResource Asesor.BotonPrincipal}" Content="Otro reto" Command="{Binding OtroRetoCommand}" Padding="16,6"/>
+                        <Button Style="{StaticResource Asesor.Boton}" Content="Hacer mi propia pregunta" Command="{Binding HacerMiPreguntaCommand}"
+                                Margin="10,0,0,0" Padding="16,6"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- La clasificación -->
+            <Border Grid.Column="2" Width="360" BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="1,0,0,0"
+                    Visibility="{Binding MostrarMarcador, Converter={StaticResource BoolAVisible}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="18,14,10,4" LastChildFill="False">
+                        <TextBlock Text="Clasificación" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Asesor.Enlace}" Padding="8,4" Command="{Binding CerrarMarcadorCommand}"
+                                ToolTip="Cerrar" AutomationProperties.Name="Cerrar la clasificación">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE711;" FontSize="11" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                        </Button>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMarcador}" TextWrapping="Wrap" Margin="18,0,18,8" FontSize="12"
+                               Foreground="{StaticResource Asesor.TextoSecundario}" Visibility="{Binding ErrorMarcador, Converter={StaticResource TextoAVisible}}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Marcador}">
+                        <StackPanel Margin="18,0,18,18">
+                            <TextBlock Text="{Binding Resumen}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Puntos}"/>
+                            <TextBlock Text="{Binding ResumenSemana}" Foreground="{StaticResource Asesor.TextoSecundario}" Margin="0,1,0,6"/>
+                            <TextBlock Text="{Binding Puestos}" Foreground="{StaticResource Asesor.Texto}" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding Colaboracion}" Foreground="{StaticResource Asesor.TextoSecundario}" Margin="0,2,0,0"/>
+
+                            <TextBlock Text="ESTA SEMANA" Style="{StaticResource Asesor.Etiqueta}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Todavía nadie ha sumado puntos esta semana." FontSize="12" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                       Visibility="{Binding SemanaVacia, Converter={StaticResource BoolAVisible}}"/>
+                            <ItemsControl ItemsSource="{Binding Semana}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:FilaMarcadorViewModel}">
+                                        <Border x:Name="Fila" Padding="8,5" CornerRadius="6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="38"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Puesto}" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Nombre}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Puntos}" FontWeight="SemiBold"/>
+                                            </Grid>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding EsYo}" Value="True">
+                                                <Setter TargetName="Fila" Property="Background" Value="#E6F4EA"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="TOTAL" Style="{StaticResource Asesor.Etiqueta}" Margin="0,18,0,6"/>
+                            <ItemsControl ItemsSource="{Binding Total}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:FilaMarcadorViewModel}">
+                                        <Border x:Name="Fila" Padding="8,5" CornerRadius="6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="38"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Puesto}" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Nombre}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Puntos}" FontWeight="SemiBold"/>
+                                            </Grid>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding EsYo}" Value="True">
+                                                <Setter TargetName="Fila" Property="Background" Value="#E6F4EA"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="QUÉ DA PUNTOS" Style="{StaticResource Asesor.Etiqueta}" Margin="0,18,0,6"/>
+                            <ItemsControl ItemsSource="{Binding Conceptos}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="8,0,8,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Texto}" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,10,0"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Puntos, StringFormat='+{0}'}" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Asesor.Puntos}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Juzgar una opción puntúa igual diga lo que diga: lo que suma es lo que usted aporta."
+                                       TextWrapping="Wrap" FontSize="12" Margin="8,6,8,0" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- La caja para seguir la charla, fija abajo -->
+        <Border Grid.Row="2" BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="0,1,0,0" Padding="18,12">
+            <Grid MaxWidth="900">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="CajaPregunta" Style="{StaticResource Asesor.Caja}" FontSize="14" Padding="12,9" MaxLength="1000"
+                         Text="{Binding TextoPregunta, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding AyudaCaja}"
+                         IsEnabled="{Binding PuedeEscribir}" AutomationProperties.Name="Pregunta al asesor">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Return" Command="{Binding PreguntarCommand}"/>
+                    </TextBox.InputBindings>
+                </TextBox>
+                <Button Grid.Column="1" Style="{StaticResource Asesor.BotonPrincipal}" Margin="10,0,0,0" Padding="18,8"
+                        Command="{Binding PreguntarCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Preguntar"/>
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE724;" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="12"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
