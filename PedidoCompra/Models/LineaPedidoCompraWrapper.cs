@@ -78,8 +78,15 @@ namespace Nesto.Modulos.PedidoCompra.Models
             {
                 Model.Estado = value;
                 OnPropertyChanged(nameof(Estado));
+                OnPropertyChanged(nameof(EsModificable));
+                OnPropertyChanged(nameof(MotivoNoModificable));
             }
         }
+        /// <summary>Nesto#662: la línea ya tiene albarán o factura; la API no la cambia ni la borra (se ve en gris y no se edita).</summary>
+        public bool EsModificable => MotivoNoModificable == null;
+        /// <summary>Nesto#662: por qué no se puede cambiar ni borrar (null si se puede).</summary>
+        public string MotivoNoModificable => Model == null ? null : TextosGuardarPedidoCompra.MotivoLineaNoModificable(Model.Estado);
+
         public int EstadoProducto
         {
             get => Model.EstadoProducto;

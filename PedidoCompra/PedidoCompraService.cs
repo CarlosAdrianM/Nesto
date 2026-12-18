@@ -402,6 +402,26 @@ namespace Nesto.Modulos.PedidoCompra
             }
         }
 
+        public async Task<ResultadoGuardarPedidoCompra> GuardarCambios(string empresa, int pedido, PeticionGuardarPedidoCompra peticion)
+        {
+            using (HttpClient client = CrearHttpClient())
+            {
+                client.BaseAddress = new Uri(configuracion.servidorAPI);
+                if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+                {
+                    throw new UnauthorizedAccessException("No se pudo configurar la autorización");
+                }
+                HttpContent content = new StringContent(JsonConvert.SerializeObject(peticion ?? new PeticionGuardarPedidoCompra()), Encoding.UTF8, "application/json");
+                HttpResponseMessage response = await client.PutAsync(TextosGuardarPedidoCompra.Url(empresa, pedido), content);
+                string json = response.Content == null ? null : await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw GuardarPedidoCompraApiException.DesdeRespuesta(response.StatusCode, json);
+                }
+                return JsonConvert.DeserializeObject<ResultadoGuardarPedidoCompra>(json);
+            }
+        }
+
         internal const string URL_PUEDE_CREAR_FACTURA = "PedidosCompra/Factura/PuedeCrear";
 
         /// <summary>Como <see cref="_puedeCrearAlbaranLeido"/>, para la factura.</summary>

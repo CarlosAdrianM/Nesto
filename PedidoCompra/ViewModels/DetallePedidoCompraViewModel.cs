@@ -53,6 +53,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             PedidoAmpliarCommand = new RelayCommand<string>(OnPedidoAmpliar, CanPedidoAmpliar);
             CrearAlbaranCommand = new RelayCommand(OnCrearAlbaran, CanCrearAlbaran);
             CrearFacturaCommand = new RelayCommand(OnCrearFactura, CanCrearFactura);
+            OcultarCambiosNoGuardadosCommand = new RelayCommand(() => CambiosNoGuardados = null);
             // Carlos 10/12/26: sección «Adjuntos» (documentos de proveedor); sin el servicio (tests viejos), oculta
             Documentos = new DocumentosPedidoCompraViewModel(servicioDocumentos, dialogService);
             // Carlos 11/12/26: el permiso de «Crear albarán» se pregunta una vez (el servicio guarda la respuesta para la sesión)
@@ -176,6 +177,9 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 DejarDeVigilarCambios(_pedido);
                 SetProperty(ref _pedido, value);
                 _huellaGuardada = TextosAlbaranCompra.HuellaLineas(value?.Model?.Lineas);
+                _huellaCabeceraGuardada = TextosGuardarPedidoCompra.HuellaCabecera(value?.Model);
+                // Nesto#662: cómo estaba al cargarlo, para decir lo que se había cambiado si al guardar resulta que otro lo cambió
+                _pedidoCargado = value?.Model != null && value.Id != 0 ? TextosGuardarPedidoCompra.Copia(value.Model) : null;
                 VigilarCambios(value);
                 ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
                 ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
@@ -193,7 +197,40 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         /// servidor, así que con cambios sin guardar no se ofrece crearlo. Un pedido sin guardar (Id 0) siempre los tiene.
         /// </summary>
         public bool HayCambiosPendientes =>
-            Pedido?.Model == null || Pedido.Id == 0 || TextosAlbaranCompra.HuellaLineas(Pedido.Model.Lineas) != _huellaGuardada;
+            Pedido?.Model == null || Pedido.Id == 0 || TextosAlbaranCompra.HuellaLineas(Pedido.Model.Lineas) != _huellaGuardada
+            || TextosGuardarPedidoCompra.HuellaCabecera(Pedido.Model) != _huellaCabeceraGuardada;
+
+        /// <summary>Nesto#662: la cabecera tal como se cargó o se guardó.</summary>
+        private string _huellaCabeceraGuardada;
+        /// <summary>Nesto#662: copia del pedido tal como se cargó (para el resumen de lo cambiado tras un 409).</summary>
+        private PedidoCompraDTO _pedidoCargado;
+
+        private string _cambiosNoGuardados;
+        /// <summary>
+        /// Nesto#662: al recargar tras el 409 «ha cambiado», lo que el usuario había cambiado (cabecera y líneas), para que pueda repetirlo.
+        /// Se ve encima de la rejilla hasta que lo oculta o carga otro pedido.
+        /// </summary>
+        public string CambiosNoGuardados
+        {
+            get => _cambiosNoGuardados;
+            set
+            {
+                if (SetProperty(ref _cambiosNoGuardados, value))
+                {
+                    OnPropertyChanged(nameof(HayCambiosNoGuardados));
+                }
+            }
+        }
+        public bool HayCambiosNoGuardados => !string.IsNullOrWhiteSpace(CambiosNoGuardados);
+        public ICommand OcultarCambiosNoGuardadosCommand { get; }
+
+        /// <summary>Refresca los botones que dependen de si hay cambios sin guardar.</summary>
+        private void AvisarCambios()
+        {
+            ((IRelayCommand)GuardarPedidoCommand)?.NotifyCanExecuteChanged();
+            CrearAlbaranCommand?.NotifyCanExecuteChanged();
+            CrearFacturaCommand?.NotifyCanExecuteChanged();
+        }
 
         private void VigilarCambios(PedidoCompraWrapper pedido)
         {
@@ -202,6 +239,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 return;
             }
             pedido.Lineas.CollectionChanged += LineasCollectionChanged;
+            pedido.PropertyChanged += PedidoPropertyChanged;
             foreach (LineaPedidoCompraWrapper linea in pedido.Lineas)
             {
                 if (linea != null)
@@ -218,6 +256,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 return;
             }
             pedido.Lineas.CollectionChanged -= LineasCollectionChanged;
+            pedido.PropertyChanged -= PedidoPropertyChanged;
             foreach (LineaPedidoCompraWrapper linea in pedido.Lineas)
             {
                 if (linea != null)
@@ -243,15 +282,12 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                     linea.PropertyChanged += LineaPropertyChanged;
                 }
             }
-            CrearAlbaranCommand?.NotifyCanExecuteChanged();
-            CrearFacturaCommand?.NotifyCanExecuteChanged();
+            AvisarCambios();
         }
 
-        private void LineaPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
-        {
-            CrearAlbaranCommand?.NotifyCanExecuteChanged();
-            CrearFacturaCommand?.NotifyCanExecuteChanged();
-        }
+        private void LineaPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) => AvisarCambios();
+
+        private void PedidoPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) => AvisarCambios();
 
         /// <summary>
         /// Carlos 11/12/26 (pedido 221022 de Santiago): «Crear albarán», SOLO el albarán de un pedido de compra ya guardado, sin factura
@@ -505,6 +541,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             try
             {
                 PedidoCompraDTO pedidoDTO = await Servicio.CargarPedido(pedidoCompraLookup.Empresa, pedidoCompraLookup.Pedido);
+                CambiosNoGuardados = null;
                 Pedido = new PedidoCompraWrapper(pedidoDTO, Servicio);
             }
             catch (Exception ex)
@@ -543,6 +580,12 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
 
         private async void OnEnviarPedido(PedidoCompraWrapper pedido)
         {
+            // Nesto#662: lo que se envía (PDF y Excel) sale de lo guardado en el servidor
+            if (pedido != null && ReferenceEquals(pedido, Pedido) && HayCambiosPendientes)
+            {
+                DialogService.ShowError(TextosGuardarPedidoCompra.ENVIAR_CON_CAMBIOS);
+                return;
+            }
             if (pedido == null || !DialogService.ShowConfirmationAnswer("Enviar pedido", $"Se va a enviar el pedido por correo electrónico a {pedido.Model.CorreoRecepcionPedidos}. ¿Desea continuar?"))
             {
                 return;
@@ -640,6 +683,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 await Servicio.ModificarPedido(pedido.Model);
                 // El PUT guarda el pedido entero: lo que se veía ya es lo guardado
                 _huellaGuardada = TextosAlbaranCompra.HuellaLineas(pedido.Model.Lineas);
+                _huellaCabeceraGuardada = TextosGuardarPedidoCompra.HuellaCabecera(pedido.Model);
                 CrearAlbaranCommand.NotifyCanExecuteChanged();
                 CrearFacturaCommand.NotifyCanExecuteChanged();
             }
@@ -651,6 +695,12 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             }
 
             EstaOcupado = false;
+            // Nesto#662: al enviar cambian la ruta del PDF y la fecha de recepción de las líneas, y con ellas la versión: se recarga para
+            // que el siguiente «Guardar cambios» no dé un 409 falso
+            if (ReferenceEquals(pedido, Pedido) && !string.IsNullOrWhiteSpace(pedido.Model.Version))
+            {
+                _ = await RecargarAsync(pedido.Model.Empresa, pedido.Id, "El pedido se ha enviado, pero no se ha podido recargar");
+            }
             ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
             ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
         }
@@ -659,12 +709,20 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         //private RelayCommand guardarPedidoCommand;
         //public ICommand GuardarPedidoCommand => guardarPedidoCommand ??= new RelayCommand(GuardarPedido, CanGuardarPedido);
         public ICommand GuardarPedidoCommand { get; private set; }
+        /// <summary>
+        /// Un pedido sin crear se graba con el POST de siempre; Nesto#662: uno que ya existe, si tiene cambios, con PUT …/Cambios.
+        /// </summary>
         private bool CanGuardarPedido()
         {
-            return Pedido != null && Pedido.Id == 0;
+            return Pedido?.Model != null && !EstaOcupado && (Pedido.Id == 0 || HayCambiosPendientes);
         }
         private async void OnGuardarPedido()
         {
+            if (Pedido?.Model != null && Pedido.Id != 0)
+            {
+                await GuardarCambiosAsync();
+                return;
+            }
             // Nesto#661: un pedido nuevo en blanco no se graba vacío
             string motivo = TextosPedidoCompraNuevo.MotivoNoGuardar(Pedido?.Model);
             if (motivo != null)
@@ -691,6 +749,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 _ = CargarDocumentos();
                 DialogService.ShowNotification($"Pedido {Pedido.Id} guardado correctamente");
                 Messenger.Send(new PedidoCompraModificadoMensaje(Pedido.Model));
+                await RecargarRecienCreadoAsync();
             }
             catch (Exception ex)
             {
@@ -699,6 +758,132 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             finally
             {
                 EstaOcupado = false;
+            }
+        }
+
+        /// <summary>
+        /// Nesto#662 (NestoAPI#932): guarda la cabecera (nº de documento, fecha, forma y plazos de pago, primer vencimiento y comentarios) y
+        /// las líneas de un pedido que ya existe con la versión que dio el GET. Lo que la API no toca (líneas con albarán) lo dice su mensaje.
+        /// 409 «ha cambiado»: ofrece recargarlo y deja escrito lo que el usuario había cambiado; los demás errores, el mensaje de la API.
+        /// Al guardar, se recarga el pedido con su versión nueva.
+        /// </summary>
+        internal async Task GuardarCambiosAsync()
+        {
+            if (Pedido?.Model == null || Pedido.Id == 0)
+            {
+                return;
+            }
+            if (!HayCambiosPendientes)
+            {
+                DialogService.ShowNotification(TextosGuardarPedidoCompra.SIN_CAMBIOS);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(Pedido.Model.Version))
+            {
+                DialogService.ShowError(TextosGuardarPedidoCompra.SIN_VERSION);
+                return;
+            }
+            if (!DialogService.ShowConfirmationAnswer(TextosGuardarPedidoCompra.TITULO, $"Se van a guardar los cambios del pedido {Pedido.Id}. ¿Desea continuar?"))
+            {
+                return;
+            }
+            string empresa = Pedido.Model.Empresa;
+            int numeroPedido = Pedido.Id;
+            ResultadoGuardarPedidoCompra resultado;
+            try
+            {
+                EstaOcupado = true;
+                AvisarCambios();
+                resultado = await Servicio.GuardarCambios(empresa, numeroPedido, new PeticionGuardarPedidoCompra { Pedido = Pedido.Model, Version = Pedido.Model.Version });
+            }
+            catch (GuardarPedidoCompraApiException ex) when (ex.HaCambiado)
+            {
+                EstaOcupado = false;
+                await OfrecerRecargarAsync(empresa, numeroPedido, ex.Message);
+                return;
+            }
+            catch (Exception ex)
+            {
+                DialogService.ShowError(ex is GuardarPedidoCompraApiException ? ex.Message : $"No se han podido guardar los cambios del pedido {numeroPedido}: {ex.Message}");
+                return;
+            }
+            finally
+            {
+                EstaOcupado = false;
+                AvisarCambios();
+            }
+
+            CambiosNoGuardados = null;
+            DialogService.ShowNotification(TextosGuardarPedidoCompra.TITULO, TextosGuardarPedidoCompra.Guardado(numeroPedido, resultado));
+            if (!await RecargarAsync(empresa, numeroPedido, "Los cambios se han guardado, pero no se ha podido recargar el pedido"))
+            {
+                // Sin recargar, al menos la versión nueva y lo guardado como punto de partida
+                Pedido.Model.Version = resultado?.Version;
+                _huellaGuardada = TextosAlbaranCompra.HuellaLineas(Pedido.Model.Lineas);
+                _huellaCabeceraGuardada = TextosGuardarPedidoCompra.HuellaCabecera(Pedido.Model);
+                AvisarCambios();
+            }
+            Messenger?.Send(new PedidoCompraModificadoMensaje(Pedido.Model));
+        }
+
+        /// <summary>
+        /// Nesto#662: tras crear el pedido se vuelve a leer, para tener los números de línea de verdad y la versión (sin ellos, el siguiente
+        /// «Guardar» mandaría las líneas otra vez como nuevas). Sin mensajes: si falla, se queda como estaba y «Guardar» pedirá recargarlo.
+        /// </summary>
+        private async Task RecargarRecienCreadoAsync()
+        {
+            try
+            {
+                PedidoCompraDTO recargado = await Servicio.CargarPedido(Pedido.Model.Empresa, Pedido.Id);
+                if (recargado != null && recargado.Id == Pedido.Id && recargado.Lineas != null && recargado.Lineas.Any())
+                {
+                    Pedido = new PedidoCompraWrapper(recargado, Servicio);
+                }
+            }
+            catch (Exception)
+            {
+                // Se queda el pedido como se creó
+            }
+        }
+
+        /// <summary>Nesto#662: el 409 «ha cambiado». Si acepta, recarga y deja escrito lo que había cambiado; si no, se queda como está.</summary>
+        private async Task OfrecerRecargarAsync(string empresa, int numeroPedido, string mensajeApi)
+        {
+            if (!DialogService.ShowConfirmationAnswer(TextosGuardarPedidoCompra.TITULO, TextosGuardarPedidoCompra.PreguntaRecargar(mensajeApi)))
+            {
+                return;
+            }
+            string resumen = TextosGuardarPedidoCompra.ResumenCambios(_pedidoCargado, Pedido?.Model);
+            if (await RecargarAsync(empresa, numeroPedido, "No se ha podido recargar el pedido"))
+            {
+                CambiosNoGuardados = string.IsNullOrWhiteSpace(resumen) ? null : resumen;
+            }
+        }
+
+        /// <summary>Vuelve a leer el pedido (con su versión nueva); false si falla (y lo dice).</summary>
+        private async Task<bool> RecargarAsync(string empresa, int numeroPedido, string textoError)
+        {
+            try
+            {
+                EstaOcupado = true;
+                PedidoCompraDTO recargado = await Servicio.CargarPedido(empresa, numeroPedido);
+                if (recargado == null)
+                {
+                    DialogService.ShowError($"{textoError}.");
+                    return false;
+                }
+                Pedido = new PedidoCompraWrapper(recargado, Servicio);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                DialogService.ShowError($"{textoError}: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                EstaOcupado = false;
+                AvisarCambios();
             }
         }
 

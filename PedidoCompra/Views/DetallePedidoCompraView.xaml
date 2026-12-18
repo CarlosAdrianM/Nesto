@@ -7,12 +7,17 @@
              xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit" 
              xmlns:xcad="http://schemas.xceed.com/wpf/xaml/avalondock"
              xmlns:local="clr-namespace:Nesto.Modulos.PedidoCompra.Views"
+             xmlns:cu="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
              d:DataContext="{d:DesignInstance Type=viewmodels:DetallePedidoCompraViewModel}"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
 
-    <Grid>
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisibilidad" />
+    </UserControl.Resources>
+    <Grid Background="White">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -22,11 +27,75 @@
             <ColumnDefinition Width="3*"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <xctk:BusyIndicator Grid.Row="0" Grid.ColumnSpan="2" IsBusy="{Binding EstaOcupado}" BusyContent="Cargando...">
+        <!-- Nesto#662: la cabecera del pedido (nº de documento del proveedor, fecha, forma y plazos de pago y primer vencimiento), editable
+             mientras no tenga líneas facturadas; se guarda con «Guardar pedido» (PUT …/Cambios con la versión del GET). -->
+        <Border x:Name="CabeceraPedido" Grid.Row="0" Grid.ColumnSpan="2" Padding="4,2,4,4" BorderBrush="LightGray" BorderThickness="0,0,0,1">
+            <StackPanel>
+                <WrapPanel IsEnabled="{Binding Pedido.CabeceraEditable, FallbackValue=False}">
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Nº documento del proveedor" Foreground="DarkSlateGray" />
+                        <TextBox x:Name="TextoDocumentoProveedor" Text="{Binding Pedido.FacturaProveedor, UpdateSourceTrigger=PropertyChanged}" MaxLength="20" Width="170"
+                                 ToolTip="El número del albarán o de la factura del proveedor (como mucho 20 caracteres)" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Fecha" Foreground="DarkSlateGray" />
+                        <DatePicker SelectedDate="{Binding Pedido.Fecha, Mode=TwoWay}" Width="120" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Forma de pago" Foreground="DarkSlateGray" />
+                        <cu:SelectorFormaPago Configuracion="{Binding Configuracion}" Empresa="{Binding Pedido.Model.Empresa}" VisibilidadEtiqueta="Collapsed"
+                                              Seleccionada="{Binding Pedido.FormaPago, Mode=TwoWay}" Width="200" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Plazos de pago" Foreground="DarkSlateGray" />
+                        <!-- Sin cliente, la lista de plazos se lee al tener la forma de pago (FormaPago) -->
+                        <cu:SelectorPlazosPago Configuracion="{Binding Configuracion}" Empresa="{Binding Pedido.Model.Empresa}" FormaPago="{Binding Pedido.FormaPago}"
+                                               VisibilidadEtiqueta="Collapsed" Seleccionada="{Binding Pedido.PlazosPago, Mode=TwoWay}" Width="300" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Primer vencimiento" Foreground="DarkSlateGray" />
+                        <DatePicker SelectedDate="{Binding Pedido.PrimerVencimiento, Mode=TwoWay}" Width="120" />
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock Text="{Binding Pedido.MotivoCabeceraNoEditable}" Foreground="DarkRed" TextWrapping="Wrap" Margin="0,3,0,0"
+                           Visibility="{Binding Pedido.EstaFacturado, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}" />
+                <TextBlock Text="Las líneas en gris ya tienen albarán o factura: no se pueden cambiar ni borrar (pase el ratón por encima para ver por qué)."
+                           Foreground="DarkSlateGray" TextWrapping="Wrap" Margin="0,3,0,0"
+                           Visibility="{Binding Pedido.HayLineasNoModificables, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}" />
+                <!-- Tras el 409 «ha cambiado» y recargar: lo que el usuario había cambiado, para que lo repita -->
+                <Border Margin="0,4,0,0" Padding="8,4" Background="#FFFFF4E5" BorderBrush="#FFE0A030" BorderThickness="1" CornerRadius="3"
+                        Visibility="{Binding HayCambiosNoGuardados, Converter={StaticResource BoolAVisibilidad}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Ocultar" Padding="8,0" Margin="8,0,0,0" Command="{Binding OcultarCambiosNoGuardadosCommand}" />
+                        <StackPanel>
+                            <TextBlock Text="Lo que usted había cambiado y NO se ha guardado (el pedido ya está recargado):" FontWeight="SemiBold" Foreground="#FF7A4800" />
+                            <ScrollViewer MaxHeight="90" VerticalScrollBarVisibility="Auto">
+                                <TextBlock Text="{Binding CambiosNoGuardados}" TextWrapping="Wrap" />
+                            </ScrollViewer>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+        <xctk:BusyIndicator Grid.Row="1" Grid.ColumnSpan="2" IsBusy="{Binding EstaOcupado}" BusyContent="Cargando...">
             <DataGrid Name="grdLineas" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" IsSynchronizedWithCurrentItem="True">
                 <DataGrid.Resources>
                     <local:LineaMaximaConverter x:Key="conv" /> 
+                    <!-- Nesto#662: las líneas con albarán o factura no se editan (la API no las toca); en gris y con el porqué -->
+                    <Style x:Key="CeldaLinea" TargetType="DataGridCell">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding EsModificable}" Value="False">
+                                <Setter Property="IsEnabled" Value="False" />
+                                <Setter Property="Foreground" Value="Gray" />
+                                <Setter Property="ToolTip" Value="{Binding MotivoNoModificable}" />
+                                <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
                 </DataGrid.Resources>
+                <DataGrid.CellStyle>
+                    <StaticResource ResourceKey="CeldaLinea" />
+                </DataGrid.CellStyle>
                 <DataGrid.ItemContainerStyle>
                     <Style TargetType="{x:Type DataGridRow}">
                         <Style.Triggers>
@@ -65,7 +134,7 @@
                     <DataGridTextColumn Header="Fecha Recepción" Binding="{Binding FechaRecepcion, StringFormat=d, UpdateSourceTrigger=LostFocus}"/>
                     <DataGridTextColumn Header="Cantidad" Binding="{Binding Cantidad, UpdateSourceTrigger=LostFocus}">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
@@ -75,56 +144,56 @@
                          (Cobradas + Regalo = Cantidad); vaciar Regalo vuelve al automático de la tabla. -->
                     <DataGridTextColumn Header="Cobradas" Binding="{Binding CantidadCobrada, UpdateSourceTrigger=LostFocus}" IsReadOnly="False">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Regalo" Binding="{Binding CantidadRegalo, UpdateSourceTrigger=LostFocus}" IsReadOnly="False">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Precio Unitario" Binding="{Binding PrecioUnitario, StringFormat=c, UpdateSourceTrigger=LostFocus}">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Importe Bruto" Binding="{Binding Bruto, StringFormat=c}" IsReadOnly="True">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Descuento línea" Binding="{Binding DescuentoLinea, StringFormat=p, UpdateSourceTrigger=LostFocus}">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Descuento proveedor" Binding="{Binding DescuentoProveedor, StringFormat=p}" IsReadOnly="True">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Descuento producto" Binding="{Binding DescuentoProducto, StringFormat=p}" IsReadOnly="True">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Suma descuentos" Binding="{Binding SumaDescuentos, StringFormat=p}" IsReadOnly="True">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
@@ -132,14 +201,14 @@
                     <DataGridCheckBoxColumn Header="Aplicar Dtos." Binding="{Binding AplicarDescuento, UpdateSourceTrigger=PropertyChanged}" />
                     <DataGridTextColumn Header="Importe Descuento" Binding="{Binding ImporteDescuento, StringFormat=c}" IsReadOnly="True">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Base Imponible" Binding="{Binding BaseImponible, StringFormat=c}" IsReadOnly="True">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
@@ -147,14 +216,14 @@
                     <DataGridTextColumn Header="Código IVA" Binding="{Binding CodigoIvaProducto, UpdateSourceTrigger=LostFocus}"/>
                     <DataGridTextColumn Header="Porcentaje IVA" Binding="{Binding PorcentajeIva, StringFormat=p}" IsReadOnly="True">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat=c}" IsReadOnly="True">
                         <DataGridTextColumn.CellStyle>
-                            <Style>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
                                 <Setter Property="FrameworkElement.HorizontalAlignment" Value="Right" />
                             </Style>
                         </DataGridTextColumn.CellStyle>
@@ -162,7 +231,7 @@
                 </DataGrid.Columns>
             </DataGrid>
         </xctk:BusyIndicator>
-        <Grid Grid.Row="1" Grid.Column="0">
+        <Grid Grid.Row="2" Grid.Column="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition/>
@@ -174,10 +243,11 @@
             <Button Grid.Column="1" Command="{Binding AmpliarHastaStockMaximoCommand}">Ampliar hasta el stock máximo resto productos</Button>
             <Button Grid.Column="2" Command="{Binding PedidoAmpliarCommand}" CommandParameter="ampliar">Ampliar (+)</Button>
             <Button Grid.Column="3" Command="{Binding PedidoAmpliarCommand}" CommandParameter="reducir" >Reducir (-)</Button>
-            <Button Grid.Column="4" Command="{Binding GuardarPedidoCommand}">Guardar pedido</Button>
+            <Button Grid.Column="4" Command="{Binding GuardarPedidoCommand}"
+                    ToolTip="Guarda el pedido: si es nuevo, lo crea; si ya existe, guarda los cambios de la cabecera y de las líneas que no tienen albarán">Guardar pedido</Button>
         </Grid>
         <!-- UniformGrid: si «Crear albarán» o «Crear factura» no se ven, los demás ocupan todo el ancho -->
-        <UniformGrid Grid.Row="2" Grid.Column="0" Rows="1">
+        <UniformGrid Grid.Row="3" Grid.Column="0" Rows="1">
             <UniformGrid.Resources>
                 <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
             </UniformGrid.Resources>
@@ -191,7 +261,7 @@
             <Button Command="{Binding CrearFacturaCommand}" Visibility="{Binding PuedeCrearFactura, Converter={StaticResource BooleanToVisibilityConverter}}"
                     ToolTip="Crea y contabiliza la factura del proveedor de las líneas con albarán. Antes enseña las bases, el IVA, el total y los vencimientos.">Crear factura</Button>
         </UniformGrid>        
-        <Grid Grid.Row="3" Grid.Column="0">
+        <Grid Grid.Row="4" Grid.Column="0">
             <Grid.Resources>
                 <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
             </Grid.Resources>
@@ -224,8 +294,8 @@
             <TextBlock Grid.Column="3" Margin="3">Total</TextBlock>
             <TextBox Grid.Column="4" Text="{Binding Pedido.Total, StringFormat=c, Mode=OneWay}" IsReadOnly="True" Margin="3"></TextBox>
         </Grid>
-        <StackPanel Grid.Column="1" Grid.Row="1" Grid.RowSpan="3" Margin="3">
-            <TextBox Text="{Binding Pedido.Model.Comentarios, UpdateSourceTrigger=PropertyChanged}" Background="LightYellow" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"></TextBox>
+        <StackPanel Grid.Column="1" Grid.Row="2" Grid.RowSpan="3" Margin="3">
+            <TextBox Text="{Binding Pedido.Comentarios, UpdateSourceTrigger=PropertyChanged}" Background="LightYellow" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"></TextBox>
             <!-- Carlos 10/12/26: documentos de proveedor del pedido. Solo si la API deja ver algún ámbito; todo pasa por la API. -->
             <Border DataContext="{Binding Documentos}" Background="White" BorderBrush="LightGray" BorderThickness="1" Margin="0,3,0,0" Padding="3">
                 <Border.Style>

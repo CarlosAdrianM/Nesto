@@ -742,6 +742,24 @@ WPF control for customer selection with:
 - Sin condiciones de pago, el 409 de la API se enseña tal cual («Póngale en su ficha la forma y los plazos…») y no se abre nada: el detalle
   no deja elegir plazos a mano. API anterior (404 sin ruta): «El servidor todavía no sabe preparar un pedido de compra nuevo.»
 - El pedido nuevo no aparece en la lista hasta recargarla. Tests: `PedidoCompraNuevoTests`.
+- Nesto#662: tras crearlo se vuelve a leer (`RecargarRecienCreadoAsync`) para tener los números de línea y la `Version`; sin eso, el
+  siguiente «Guardar» mandaría las líneas otra vez como nuevas.
+
+### Pedido de compra: cabecera visible y «Guardar pedido» de verdad en uno que ya existe (Nesto#662, gemela de NestoAPI#932, 18/12/26)
+- Encima de las líneas: nº de documento del proveedor (`FacturaProveedor`, ≤ 20), fecha, forma de pago (`SelectorFormaPago`), plazos
+  (`SelectorPlazosPago`, sin cliente: la lista se lee al tener `FormaPago`) y primer vencimiento, en `PedidoCompraWrapper` con aviso de
+  cambio. Editable mientras ninguna línea esté facturada (estado ≥ 4, `TextosGuardarPedidoCompra.EstaFacturado`); si no, deshabilitada con
+  el porqué. Las líneas con albarán o factura (estado ≥ 2) en gris, sin editar y con el motivo en la descripción emergente (estilo de celda
+  `CeldaLinea`, las columnas con su `BasedOn`), y una línea que lo explica.
+- «Guardar pedido» en un pedido que ya existe (`DetallePedidoCompraViewModel.GuardarCambiosAsync`), activo solo con cambios (huella de
+  líneas y de cabecera, comentarios incluidos): `PUT api/PedidosCompra/{empresa}/{pedido}/Cambios` con `{ Pedido, Version }` (la `Version`
+  del GET, aditiva en `PedidoCompraDTO`). Al guardar, el `Mensaje` de la API (dice las líneas que no ha tocado) y se recarga el pedido con
+  su versión nueva. 409 `PEDIDO_COMPRA_CAMBIADO`: pregunta con el texto de la API si recargar; si sí, recarga y deja escrito encima de las
+  líneas lo que el usuario había cambiado (`TextosGuardarPedidoCompra.ResumenCambios` contra la copia del pedido al cargarlo) hasta
+  «Ocultar»; si no, se queda como estaba. Otros errores: el mensaje de la API (`GuardarPedidoCompraApiException`; 404 sin ruta = API
+  anterior). Sin `Version` (API anterior) no se llama. El PUT de siempre (`ModificarPedido`) sigue solo para «Enviar pedido».
+- «Enviar pedido» con cambios sin guardar ya no envía (el PDF sale de lo guardado) y tras enviar se recarga el pedido (cambian la ruta del
+  PDF y las fechas de recepción, y con ellas la versión). Tests: PedidoCompraTests `GuardarCambiosPedidoCompraTests`.
 
 ### Pedido de compra: total con el IVA redondeado por tipo e «Insertar línea» sin selección (NestoAPI#933 y Nesto#664, 17/12/26)
 - `PedidoCompraDTO.Total` (C#) sobrescribe el de `PedidoBase` (ahora `Overridable`): bases agrupadas por tipo de IVA y de recargo, IVA y

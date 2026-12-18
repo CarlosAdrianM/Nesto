@@ -22,6 +22,12 @@ namespace Nesto.Modulos.PedidoCompra
         /// <exception cref="PedidoCompraNuevoException">404 (no existe), 409 (sin condiciones de pago) o 400, con el mensaje de la API.</exception>
         Task<PedidoCompraDTO> CargarPedidoNuevo(string empresa, string proveedor);
         Task ModificarPedido(PedidoCompraDTO pedido);
+        /// <summary>
+        /// Nesto#662: guarda los cambios de cabecera y líneas de un pedido que ya existe (PUT api/PedidosCompra/{empresa}/{pedido}/Cambios,
+        /// NestoAPI#932) con la versión que dio el GET. Las líneas con albarán no se tocan y vienen en LineasNoModificables.
+        /// </summary>
+        /// <exception cref="GuardarPedidoCompraApiException">409 PEDIDO_COMPRA_CAMBIADO, 404, 400 o 403 con el mensaje de la API.</exception>
+        Task<ResultadoGuardarPedidoCompra> GuardarCambios(string empresa, int pedido, PeticionGuardarPedidoCompra peticion);
         Task<CrearFacturaCmpResponse> CrearAlbaranYFactura(CrearFacturaCmpRequest request);
         /// <summary>
         /// Carlos 11/12/26: SOLO el albarán de un pedido de compra que ya existe (POST api/PedidosCompra/{empresa}/{pedido}/Albaran).

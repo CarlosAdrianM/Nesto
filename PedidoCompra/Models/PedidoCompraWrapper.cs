@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Linq;
 using System.ComponentModel;
 
 namespace Nesto.Modulos.PedidoCompra.Models
@@ -94,6 +95,62 @@ namespace Nesto.Modulos.PedidoCompra.Models
                 Model.Id = value;
                 OnPropertyChanged(nameof(Id));
             }
+        }
+
+        // ---------- Nesto#662: la cabecera que se ve y se cambia (mientras no esté facturado) ----------
+
+        /// <summary>El número de documento del proveedor (NºDocumentoProv; en el DTO, FacturaProveedor). Como mucho 20 caracteres.</summary>
+        public string FacturaProveedor
+        {
+            get => Model?.FacturaProveedor;
+            set => CambiarCabecera(Model?.FacturaProveedor, value, v => Model.FacturaProveedor = v);
+        }
+
+        public DateTime? Fecha
+        {
+            get => Model == null || Model.Fecha == DateTime.MinValue ? null : Model.Fecha;
+            set => CambiarCabecera(Fecha, value, v => Model.Fecha = v?.Date ?? DateTime.MinValue);
+        }
+
+        public string FormaPago
+        {
+            get => Model?.FormaPago;
+            set => CambiarCabecera(Model?.FormaPago?.Trim(), value?.Trim(), v => Model.FormaPago = v);
+        }
+
+        public string PlazosPago
+        {
+            get => Model?.PlazosPago;
+            set => CambiarCabecera(Model?.PlazosPago?.Trim(), value?.Trim(), v => Model.PlazosPago = v);
+        }
+
+        public DateTime? PrimerVencimiento
+        {
+            get => Model == null || Model.PrimerVencimiento == DateTime.MinValue ? null : Model.PrimerVencimiento;
+            set => CambiarCabecera(PrimerVencimiento, value, v => Model.PrimerVencimiento = v?.Date ?? DateTime.MinValue);
+        }
+
+        public string Comentarios
+        {
+            get => Model?.Comentarios;
+            set => CambiarCabecera(Model?.Comentarios, value, v => Model.Comentarios = v);
+        }
+
+        /// <summary>Alguna línea ya está facturada: la cabecera ya no se cambia.</summary>
+        public bool EstaFacturado => TextosGuardarPedidoCompra.EstaFacturado(Model);
+        public bool CabeceraEditable => Model != null && !EstaFacturado;
+        public string MotivoCabeceraNoEditable => EstaFacturado ? TextosGuardarPedidoCompra.CABECERA_FACTURADA : null;
+        /// <summary>Hay líneas con albarán o factura (en gris): se explica encima de la rejilla.</summary>
+        public bool HayLineasNoModificables => Model?.Lineas != null && Model.Lineas.Any(l => l != null && TextosGuardarPedidoCompra.MotivoLineaNoModificable(l.Estado) != null);
+
+        private void CambiarCabecera<T>(T actual, T nuevo, Action<T> poner, [System.Runtime.CompilerServices.CallerMemberName] string propiedad = null)
+        {
+            if (Model == null || EqualityComparer<T>.Default.Equals(actual, nuevo))
+            {
+                return;
+            }
+            poner(nuevo);
+            OnPropertyChanged(propiedad);
         }
 
         public decimal BaseImponible => Model != null ? Model.BaseImponible : 0;

@@ -28,6 +28,11 @@ namespace Nesto.Modulos.PedidoCompra.Models
         public string PeriodoFacturacion { get; set; }
         public string PathPedido { get; set; }
         public string CorreoRecepcionPedidos { get; set; }
+        /// <summary>
+        /// Nesto#662 (NestoAPI#932): la versión que da el GET del pedido; se devuelve al guardar los cambios (PUT …/Cambios) y si en el
+        /// servidor ya no está igual, 409 PEDIDO_COMPRA_CAMBIADO. Null con una API anterior o en un pedido sin crear.
+        /// </summary>
+        public string Version { get; set; }
         /*
         public decimal BaseImponible => Math.Round(Lineas.Sum(l => l.BaseImponible), 2, MidpointRounding.AwayFromZero);
         public decimal Total => Math.Round(Lineas.Sum(l => l.Total), 2, MidpointRounding.AwayFromZero);
