@@ -134,6 +134,11 @@ namespace Nesto.Modulos.Buscador.Models
         public int Id { get; set; }
         public string Afirmacion { get; set; }
         public bool Obligatorio { get; set; }
+        /// <summary>
+        /// Los productos que nombra la afirmación, para abrir su ficha (Carlos 18/12/26). Aditivo: una API anterior no lo manda y se
+        /// queda vacío.
+        /// </summary>
+        public List<ProductoCriterioModel> Productos { get; set; } = new List<ProductoCriterioModel>();
     }
 
     public class RespuestaVotoModel

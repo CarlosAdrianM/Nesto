@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using Nesto.Modulos.Buscador.Models;
 using Nesto.Modulos.Buscador.Services;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Nesto.Modulos.Buscador.ViewModels
@@ -29,11 +31,20 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private string _textoHecho;
         private string _puntosAnimados;
 
-        public TrivialAsesorViewModel(TrivialAsesorModel modelo, IServicioAsesor servicio, EstadoAsesor estado)
+        public TrivialAsesorViewModel(TrivialAsesorModel modelo, IServicioAsesor servicio, EstadoAsesor estado, Action<string> verFicha = null)
         {
             Modelo = modelo ?? throw new ArgumentNullException(nameof(modelo));
             _servicio = servicio ?? throw new ArgumentNullException(nameof(servicio));
             _estado = estado;
+
+            // Carlos 18/12/26: como en la carta «Validar», cada producto que nombra la afirmación abre su ficha en otra pestaña. Abrirla
+            // no cuenta como saltar ni cambia nada del trivial: si entretanto llega la respuesta, se comporta como siempre.
+            List<ProductoCriterioModel> productos = (modelo.Productos ?? new List<ProductoCriterioModel>()).Where(p => p != null).ToList();
+            RecomendarEnlaces = productos.Where(p => !ReglasGestionAsesor.EsEvitar(p.Sentido))
+                .Select(p => new ProductoEnlaceViewModel(ReglasGestionAsesor.TextoProducto(p), p.Producto, verFicha)).Where(e => e.Texto.Length > 0).ToList();
+            EvitarEnlaces = productos.Where(p => ReglasGestionAsesor.EsEvitar(p.Sentido))
+                .Select(p => new ProductoEnlaceViewModel(ReglasGestionAsesor.TextoProducto(p), p.Producto, verFicha)).Where(e => e.Texto.Length > 0).ToList();
+
             VotarSiCommand = new AsyncRelayCommand(() => VotarAsync(VotosValidacion.SI), () => PuedeVotar);
             VotarNoCommand = new AsyncRelayCommand(() => VotarAsync(VotosValidacion.NO), () => PuedeVotar);
             VotarNoSeCommand = new AsyncRelayCommand(() => VotarAsync(VotosValidacion.NO_SE), () => PuedeVotar);
@@ -44,6 +55,12 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public string Afirmacion => Modelo.Afirmacion?.Trim() ?? string.Empty;
 
         public bool Obligatorio => Modelo.Obligatorio;
+
+        /// <summary>Los productos que la afirmación recomienda / evita, con el enlace a su ficha (vacío sin productos).</summary>
+        public IReadOnlyList<ProductoEnlaceViewModel> RecomendarEnlaces { get; }
+        public IReadOnlyList<ProductoEnlaceViewModel> EvitarEnlaces { get; }
+        public bool HayRecomendar => RecomendarEnlaces.Count > 0;
+        public bool HayEvitar => EvitarEnlaces.Count > 0;
 
         /// <summary>«Mientras preparo la respuesta…» o, si es obligatorio y la respuesta ya está, «Su respuesta está lista…».</summary>
         public string Titulo => Obligatorio && _respuestaLista ? TEXTO_OBLIGATORIO : TEXTO_TITULO;

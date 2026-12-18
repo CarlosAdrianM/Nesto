@@ -305,7 +305,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 TrivialAsesorModel trivial = await _servicio.Trivial(turno.IdPeticion);
                 if (trivial != null && trivial.Id > 0 && !string.IsNullOrWhiteSpace(trivial.Afirmacion))
                 {
-                    var vm = new TrivialAsesorViewModel(trivial, _servicio, Estado);
+                    var vm = new TrivialAsesorViewModel(trivial, _servicio, Estado, VerFicha);
                     if (turno.PonerTrivial(vm))
                     {
                         turno.RespuestaSoltada += (s, e) =>

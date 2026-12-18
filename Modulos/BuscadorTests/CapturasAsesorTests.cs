@@ -440,7 +440,12 @@ namespace Nesto.Modulos.Buscador.Tests
         {
             Id = 41,
             Afirmacion = "Sobre «champú para cuero cabelludo graso»: para lavar a diario, mejor un champú suave sin siliconas que uno purificante.",
-            Obligatorio = obligatorio
+            Obligatorio = obligatorio,
+            Productos = new List<ProductoCriterioModel>
+            {
+                new ProductoCriterioModel { Producto = "20101", Nombre = "Champú equilibrante de uso frecuente", Sentido = "recomendar" },
+                new ProductoCriterioModel { Producto = "20104", Nombre = "Champú purificante intensivo", Sentido = "evitar" }
+            }
         };
 
         [TestMethod]

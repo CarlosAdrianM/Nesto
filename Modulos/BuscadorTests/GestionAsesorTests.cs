@@ -469,6 +469,81 @@ namespace Nesto.Modulos.Buscador.Tests
             Assert.IsFalse(typeof(TrivialAsesorModel).GetProperties().Any(p => p.Name.Contains("Control", StringComparison.OrdinalIgnoreCase)));
         }
 
+        private static TrivialAsesorModel TrivialConProductos(bool obligatorio = false)
+        {
+            TrivialAsesorModel t = Trivial(obligatorio);
+            t.Productos = new List<ProductoCriterioModel>
+            {
+                new ProductoCriterioModel { Producto = "10001", Nombre = "CHAMPÚ DE PRUEBA", Sentido = SentidosCriterio.RECOMENDAR },
+                new ProductoCriterioModel { Producto = "10002", Nombre = "ACONDICIONADOR DE PRUEBA", Sentido = SentidosCriterio.EVITAR }
+            };
+            return t;
+        }
+
+        [TestMethod]
+        public void Trivial_ConProductos_CadaUnoAbreSuFicha()
+        {
+            IServicioAsesor servicio = A.Fake<IServicioAsesor>();
+            var abiertos = new List<string>();
+            var vm = new TrivialAsesorViewModel(TrivialConProductos(), servicio, new EstadoAsesor(servicio), abiertos.Add);
+
+            Assert.IsTrue(vm.HayRecomendar);
+            Assert.IsTrue(vm.HayEvitar);
+            Assert.AreEqual("10001", vm.RecomendarEnlaces.Single().Producto);
+            StringAssert.Contains(vm.RecomendarEnlaces.Single().Texto, "CHAMPÚ DE PRUEBA");
+            Assert.AreEqual("10002", vm.EvitarEnlaces.Single().Producto);
+            vm.RecomendarEnlaces.Single().VerFichaCommand.Execute(null);
+            vm.EvitarEnlaces.Single().VerFichaCommand.Execute(null);
+            CollectionAssert.AreEqual(new[] { "10001", "10002" }, abiertos);
+            Assert.IsTrue(vm.PuedeVotar, "Abrir una ficha no vota ni salta");
+            A.CallTo(() => servicio.SaltarTrivial(A<int>._)).MustNotHaveHappened();
+            A.CallTo(() => servicio.Votar(A<int>._, A<VotoValidacionModel>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public void Trivial_SinProductos_OConUnaApiAnterior_ComoHoy()
+        {
+            IServicioAsesor servicio = A.Fake<IServicioAsesor>();
+            var sinProductos = new TrivialAsesorViewModel(Trivial(), servicio, new EstadoAsesor(servicio), _ => { });
+            Assert.IsFalse(sinProductos.HayRecomendar);
+            Assert.IsFalse(sinProductos.HayEvitar);
+            TrivialAsesorModel nulos = Trivial();
+            nulos.Productos = null;
+            var conNulos = new TrivialAsesorViewModel(nulos, servicio, new EstadoAsesor(servicio));
+            Assert.AreEqual(0, conNulos.RecomendarEnlaces.Count + conNulos.EvitarEnlaces.Count);
+        }
+
+        [TestMethod]
+        public async Task Trivial_AbrirLaFichaMientrasSeEspera_LaRespuestaSeComportaComoSiempre()
+        {
+            (AsesorViewModel vm, IServicioAsesor servicio, IServicioNavegacion navegacion, EstadoAsesor estado) = Pestana();
+            estado.ActualizarTotal(30);
+            var respuesta = new TaskCompletionSource<RespuestaAsesorModel>();
+            A.CallTo(() => servicio.Preguntar(A<PreguntaAsesorModel>._, A<CancellationToken>._)).Returns(respuesta.Task);
+            A.CallTo(() => servicio.Trivial(A<string>._)).Returns(TrivialConProductos(obligatorio: true));
+            Task pregunta = vm.PreguntarAsync("champú graso");
+            TurnoAsesorViewModel turno = vm.Turnos.Single();
+
+            turno.Trivial.RecomendarEnlaces.Single().VerFichaCommand.Execute(null);
+            respuesta.SetResult(AsesorViewModelsTests.RespuestaConTres());
+            await pregunta;
+
+            A.CallTo(navegacion).Where(c => c.Method.Name == "RequestNavigate").MustHaveHappenedOnceExactly();
+            Assert.IsTrue(turno.RespuestaRetenida, "Obligatorio: sigue retenida hasta votar");
+            Assert.IsTrue(turno.Trivial.PuedeVotar);
+            A.CallTo(() => servicio.SaltarTrivial(A<int>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task Servicio_Trivial_LeeLosProductos()
+        {
+            (ServicioAsesor servicio, _) = Servicio(HttpStatusCode.OK,
+                "{\"Id\":41,\"Afirmacion\":\"Una afirmación\",\"Obligatorio\":false,\"Productos\":[{\"Producto\":\"10001\",\"Nombre\":\"CHAMPÚ\",\"Sentido\":\"evitar\"}]}");
+            TrivialAsesorModel t = await servicio.Trivial("abc");
+            Assert.AreEqual("10001", t.Productos.Single().Producto);
+            Assert.AreEqual("evitar", t.Productos.Single().Sentido);
+        }
+
         #endregion
 
         #region Servicio: rutas
@@ -654,6 +729,23 @@ namespace Nesto.Modulos.Buscador.Tests
             Assert.AreEqual("Mejor un champú sin siliconas.", p.EditorTexto);
             Assert.IsTrue(p.PuedeRedactar);
             Assert.IsFalse(p.PuedeCorregirCriterio, "En votación no se corrige (solo forzando)");
+        }
+
+        [TestMethod]
+        public async Task Supervision_Antes_LoQueMandaLaApi_SeVeEnLaAfirmacion()
+        {
+            (ServicioAsesor api, _) = Servicio(HttpStatusCode.OK,
+                "{\"Total\":1,\"Filas\":[{\"Propuesta\":7,\"Estado\":\"EnVotacion\",\"EsContinuacion\":true,\"Pregunta\":\"¿Y para el pelo?\",\"Antes\":\"Persona: ¿Qué champú?\"}]}");
+            BandejaPropuestasModel bandeja = await ((IServicioGestionAsesor)api).Propuestas(null, false, 1, 50);
+            Assert.AreEqual("Persona: ¿Qué champú?", bandeja.Filas.Single().Antes);
+
+            PropuestaCriterioModel conAntes = Propuesta(7, EstadosPropuesta.EN_VOTACION);
+            conAntes.Antes = "Persona: ¿Qué champú?";
+            (GestionAsesorViewModel vm, _) = Gestion(conAntes, Propuesta(8, EstadosPropuesta.EN_VOTACION));
+            await vm.RecargarAsync();
+            Assert.AreEqual("Persona: ¿Qué champú?", vm.Propuestas.AntesCharla);
+            vm.Propuestas.Seleccionada = vm.Propuestas.Filas[1];
+            Assert.AreEqual(string.Empty, vm.Propuestas.AntesCharla, "Sin continuación, nada");
         }
 
         [TestMethod]

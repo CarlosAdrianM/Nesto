@@ -270,6 +270,43 @@
                                             </DockPanel>
                                             <TextBlock Text="{Binding Afirmacion}" FontSize="15" TextWrapping="Wrap" Margin="0,10,0,0"
                                                        Foreground="{StaticResource Asesor.Texto}"/>
+                                            <!-- Carlos 18/12/26: los productos que nombra, como en la carta «Validar»: cada uno abre su ficha en otra pestaña -->
+                                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding HayRecomendar, Converter={StaticResource BoolAVisible}}">
+                                                <TextBlock Text="Recomendar:" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Verde}" Margin="0,3,8,0" VerticalAlignment="Top"/>
+                                                <ItemsControl ItemsSource="{Binding RecomendarEnlaces}" Focusable="False">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Command="{Binding VerFichaCommand}" ToolTip="Ver la ficha del producto (se abre en otra pestaña)" Cursor="Hand" Padding="0" Margin="0" Background="Transparent" BorderThickness="0" Focusable="False">
+                                                                <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
+                                                                <Border Style="{StaticResource ChipProducto}" Background="#E6F4EA" BorderBrush="#B7DFC2">
+                                                                    <TextBlock Text="{Binding Texto}" TextDecorations="Underline" Foreground="#1B5E20"/>
+                                                                </Border>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding HayEvitar, Converter={StaticResource BoolAVisible}}">
+                                                <TextBlock Text="Evitar:" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Rojo}" Margin="0,3,8,0" VerticalAlignment="Top"/>
+                                                <ItemsControl ItemsSource="{Binding EvitarEnlaces}" Focusable="False">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Command="{Binding VerFichaCommand}" ToolTip="Ver la ficha del producto (se abre en otra pestaña)" Cursor="Hand" Padding="0" Margin="0" Background="Transparent" BorderThickness="0" Focusable="False">
+                                                                <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
+                                                                <Border Style="{StaticResource ChipProducto}" Background="#FDECEA" BorderBrush="#F5C2BC">
+                                                                    <TextBlock Text="{Binding Texto}" TextDecorations="Underline" Foreground="#8E1B1B"/>
+                                                                </Border>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
                                             <TextBlock Text="{Binding TextoPregunta}" FontSize="12.5" Margin="0,8,0,8" Foreground="{StaticResource Asesor.TextoSecundario}"/>
                                             <StackPanel Orientation="Horizontal">
                                                 <Button Command="{Binding VotarSiCommand}" AutomationProperties.Name="Sí (tecla S)" ToolTip="Tecla S">
