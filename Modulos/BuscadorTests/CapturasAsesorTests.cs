@@ -323,7 +323,7 @@ namespace Nesto.Modulos.Buscador.Tests
                 {
                     InicioAsesorViewModel conVideos = Inicio(conVideos: true);
                     conVideos.CargarJuegoAsync().GetAwaiter().GetResult();
-                    conVideos.Texto = "crema";
+                    conVideos.Texto = "¿Qué crema le doy a una clienta con la piel muy seca?";
                     Assert.AreEqual(3, conVideos.Sugerencias.Count(s => s.Tipo == TipoSugerenciaInicio.Video));
                     Assert.AreEqual("Vídeos", conVideos.Sugerencias.Last(s => s.EsTitulo).Texto);
                     Capturar(PantallaPrincipal(new InicioAsesorView(conVideos)), ancho, alto, $"principal_videos_{nombre}.png");
