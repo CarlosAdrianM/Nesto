@@ -10,34 +10,61 @@
              Background="White">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolAVisibilidad" />
+        <local:ProporcionAltoConverter x:Key="ProporcionAlto" Minimo="72" />
     </UserControl.Resources>
-    <!-- Novedades 1258: solicitudes de autorización de pedidos que no pasan la validación de ofertas y descuentos. -->
-    <Grid Margin="16">
+    <!-- Novedades 1258: solicitudes de autorización de pedidos que no pasan la validación de ofertas y descuentos.
+         18/12/26: a 1366×768 la solicitud elegida (fila Auto) crecía más que la pantalla y se comía la lista y los botones. Ahora la
+         lista y la solicitud se reparten el alto (1 : 3) cuando hay una elegida (y la ayuda se esconde); dentro, la cabecera tiene tope con barra, las rejillas
+         se reparten lo que queda con su barra y los botones van abajo, siempre a la vista. -->
+    <Grid Margin="16,12,16,8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="90" />
+            <RowDefinition>
+                <RowDefinition.Style>
+                    <Style TargetType="RowDefinition">
+                        <Setter Property="Height" Value="Auto" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HaySeleccionada}" Value="True">
+                                <Setter Property="Height" Value="3*" />
+                                <Setter Property="MinHeight" Value="230" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </RowDefinition.Style>
+            </RowDefinition>
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <TextBlock Text="{Binding Titulo}" FontSize="20" FontWeight="SemiBold" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="{Binding Titulo}" FontSize="20" FontWeight="SemiBold" ToolTip="{Binding Ayuda}" />
             <Button Content="Actualizar" Command="{Binding CargarCommand}" Padding="12,2" Margin="16,0,0,0" VerticalAlignment="Center"
                     ToolTip="Vuelve a leer las solicitudes" />
             <TextBlock Text="Un momento…" VerticalAlignment="Center" Margin="12,0,0,0"
                        Visibility="{Binding EstaOcupado, Converter={StaticResource BoolAVisibilidad}}" />
         </StackPanel>
 
-        <TextBlock Grid.Row="1" Text="{Binding Ayuda}" TextWrapping="Wrap" Margin="0,0,0,8" Opacity="0.8" />
+        <!-- La ayuda explica cómo elegir: con una elegida se esconde y deja su alto a la solicitud (sigue en la descripción emergente del título) -->
+        <TextBlock Grid.Row="1" Text="{Binding Ayuda}" TextWrapping="Wrap" Margin="0,0,0,6" Opacity="0.8">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HaySeleccionada}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,6">
             <CheckBox Content="Ver también las resueltas" IsChecked="{Binding VerResueltas}" VerticalAlignment="Center" />
             <TextBlock Text="{Binding Resumen}" VerticalAlignment="Center" Margin="16,0,0,0" FontWeight="SemiBold" />
         </StackPanel>
 
-        <DataGrid Grid.Row="3" ItemsSource="{Binding Solicitudes}" SelectedItem="{Binding Seleccionada}" AutoGenerateColumns="False"
+        <DataGrid x:Name="RejillaSolicitudes" Grid.Row="3" ItemsSource="{Binding Solicitudes}" SelectedItem="{Binding Seleccionada}" AutoGenerateColumns="False"
                   CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Single">
             <DataGrid.RowStyle>
                 <Style TargetType="DataGridRow">
@@ -80,48 +107,79 @@
         </DataGrid>
 
         <!-- La solicitud elegida: el borrador con las líneas que no pasan marcadas, y las acciones -->
-        <Border Grid.Row="4" BorderThickness="1" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
-                Padding="12" Margin="0,8,0,0"
+        <Border x:Name="PanelSolicitud" Grid.Row="4" BorderThickness="1" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
+                Padding="10,8" Margin="0,8,0,0"
                 Visibility="{Binding HaySeleccionada, Converter={StaticResource BoolAVisibilidad}}">
-            <StackPanel>
-                <TextBlock Text="{Binding Seleccionada.Cliente}" FontWeight="SemiBold" FontSize="14" />
-                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
-                    <Run Text="Comentario de quien la pide: " FontWeight="SemiBold" /><Run Text="{Binding Comentario, Mode=OneWay, TargetNullValue='—'}" />
-                </TextBlock>
-                <TextBlock Margin="0,4,0,0" Text="{Binding Seleccionada.TextoResolucion}" TextWrapping="Wrap" FontWeight="SemiBold"
-                           Visibility="{Binding Seleccionada.HayResolucion, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}" />
+            <Grid>
+                <Grid.RowDefinitions>
+                    <!-- cabecera: cliente, comentario, resolución y avisos, hasta el 30 % del recuadro y con su barra -->
+                    <RowDefinition Height="Auto" />
+                    <!-- qué cambia (solo en cambios de un pedido que ya existe) -->
+                    <RowDefinition>
+                        <RowDefinition.Style>
+                            <Style TargetType="RowDefinition">
+                                <Setter Property="Height" Value="Auto" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Seleccionada.EsModificacion, FallbackValue=False}" Value="True">
+                                        <Setter Property="Height" Value="*" />
+                                        <Setter Property="MinHeight" Value="70" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </RowDefinition.Style>
+                    </RowDefinition>
+                    <RowDefinition Height="Auto" />
+                    <!-- las líneas del pedido -->
+                    <RowDefinition Height="2*" MinHeight="64" />
+                    <!-- los botones: siempre a la vista -->
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                <!-- Incidencia 1556: banda de aviso si parece la misma petición que otra ya autorizada (el texto, el de la API) -->
-                <Border Margin="0,8,0,0" Padding="10,6" Background="#FFFFF4E5" BorderBrush="#FFE0A030" BorderThickness="1" CornerRadius="3"
-                        Visibility="{Binding Seleccionada.EsPosibleDuplicada, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="{Binding Seleccionada.TextoAbrirPedidoDuplicado}" Padding="10,2" Margin="8,0,0,0"
-                                    Command="{Binding AbrirPedidoDuplicadoCommand}"
-                                    Visibility="{Binding Seleccionada.HayPedidoDuplicado, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}"
-                                    ToolTip="Abre el pedido que ya se creó al autorizar la otra petición, para compararlos" />
-                            <Button Content="Denegar: es duplicada" Padding="10,2" Margin="8,0,0,0" Command="{Binding DenegarCommand}"
-                                    Visibility="{Binding PuedeAutorizar, Converter={StaticResource BoolAVisibilidad}}"
-                                    ToolTip="Deniega con el motivo ya escrito («Duplicada: es el pedido …»); puede cambiarlo antes de aceptar" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding Seleccionada.TextoPosibleDuplicada}" TextWrapping="Wrap" FontWeight="SemiBold"
-                                   Foreground="#FF7A4800" VerticalAlignment="Center" />
-                    </DockPanel>
-                </Border>
+                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              MaxHeight="{Binding ActualHeight, ElementName=PanelSolicitud, Converter={StaticResource ProporcionAlto}, ConverterParameter=0.3}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Seleccionada.Cliente}" FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap">
+                            <Run Text="Comentario de quien la pide: " FontWeight="SemiBold" /><Run Text="{Binding Comentario, Mode=OneWay, TargetNullValue='—'}" />
+                        </TextBlock>
+                        <TextBlock Margin="0,2,0,0" Text="{Binding Seleccionada.TextoResolucion}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                   Visibility="{Binding Seleccionada.HayResolucion, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}" />
 
-                <!-- 17/12/26: cambios en un pedido que ya existe: si ya no se pueden aplicar, por qué; otra petición en el mismo pedido; qué cambia -->
-                <Border Margin="0,8,0,0" Padding="10,6" Background="#FFFDE2E2" BorderBrush="#FFD08080" BorderThickness="1" CornerRadius="3"
-                        Visibility="{Binding HayTextoNoAplicable, Converter={StaticResource BoolAVisibilidad}}">
-                    <TextBlock Text="{Binding TextoNoAplicable}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="DarkRed" />
-                </Border>
-                <Border Margin="0,8,0,0" Padding="10,6" Background="#FFFFF4E5" BorderBrush="#FFE0A030" BorderThickness="1" CornerRadius="3"
-                        Visibility="{Binding Seleccionada.HayOtraPendiente, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
-                    <TextBlock Text="{Binding Seleccionada.TextoOtraPendiente}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#FF7A4800" />
-                </Border>
-                <StackPanel Visibility="{Binding Seleccionada.EsModificacion, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
-                    <TextBlock Margin="0,8,0,0" Text="{Binding ResumenCambios}" TextWrapping="Wrap" FontWeight="SemiBold" />
-                    <DataGrid ItemsSource="{Binding Cambios}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                              IsReadOnly="True" Margin="0,4,0,0" MaxHeight="120">
+                        <!-- Incidencia 1556: banda de aviso si parece la misma petición que otra ya autorizada (el texto, el de la API) -->
+                        <Border Margin="0,6,0,0" Padding="10,4" Background="#FFFFF4E5" BorderBrush="#FFE0A030" BorderThickness="1" CornerRadius="3"
+                                Visibility="{Binding Seleccionada.EsPosibleDuplicada, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="{Binding Seleccionada.TextoAbrirPedidoDuplicado}" Padding="10,2" Margin="8,0,0,0"
+                                            Command="{Binding AbrirPedidoDuplicadoCommand}"
+                                            Visibility="{Binding Seleccionada.HayPedidoDuplicado, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}"
+                                            ToolTip="Abre el pedido que ya se creó al autorizar la otra petición, para compararlos" />
+                                    <Button Content="Denegar: es duplicada" Padding="10,2" Margin="8,0,0,0" Command="{Binding DenegarCommand}"
+                                            Visibility="{Binding PuedeAutorizar, Converter={StaticResource BoolAVisibilidad}}"
+                                            ToolTip="Deniega con el motivo ya escrito («Duplicada: es el pedido …»); puede cambiarlo antes de aceptar" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Seleccionada.TextoPosibleDuplicada}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                           Foreground="#FF7A4800" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+
+                        <!-- 17/12/26: cambios en un pedido que ya existe: si ya no se pueden aplicar, por qué; otra petición en el mismo pedido -->
+                        <Border Margin="0,6,0,0" Padding="10,4" Background="#FFFDE2E2" BorderBrush="#FFD08080" BorderThickness="1" CornerRadius="3"
+                                Visibility="{Binding HayTextoNoAplicable, Converter={StaticResource BoolAVisibilidad}}">
+                            <TextBlock Text="{Binding TextoNoAplicable}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="DarkRed" />
+                        </Border>
+                        <Border Margin="0,6,0,0" Padding="10,4" Background="#FFFFF4E5" BorderBrush="#FFE0A030" BorderThickness="1" CornerRadius="3"
+                                Visibility="{Binding Seleccionada.HayOtraPendiente, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
+                            <TextBlock Text="{Binding Seleccionada.TextoOtraPendiente}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#FF7A4800" />
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 17/12/26: qué cambia en el pedido que ya existe -->
+                <DockPanel Grid.Row="1" Visibility="{Binding Seleccionada.EsModificacion, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,6,0,0" Text="{Binding ResumenCambios}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                    <DataGrid x:Name="RejillaCambios" ItemsSource="{Binding Cambios}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                              IsReadOnly="True" Margin="0,4,0,0" HorizontalScrollBarVisibility="Disabled">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Cambio" Binding="{Binding Tipo}" />
                             <DataGridTextColumn Header="Nº orden" Binding="{Binding NumeroOrden}" />
@@ -136,11 +194,12 @@
                             </DataGridTextColumn>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <TextBlock Margin="0,8,0,0" Text="El pedido tal como quedaría:" FontWeight="SemiBold" />
-                </StackPanel>
+                </DockPanel>
+                <TextBlock Grid.Row="2" Margin="0,6,0,0" Text="El pedido tal como quedaría:" FontWeight="SemiBold"
+                           Visibility="{Binding Seleccionada.EsModificacion, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}" />
 
-                <DataGrid ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                          IsReadOnly="True" Margin="0,8,0,0" MaxHeight="200">
+                <DataGrid x:Name="RejillaLineas" Grid.Row="3" ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                          IsReadOnly="True" Margin="0,6,0,0" HorizontalScrollBarVisibility="Disabled">
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow">
                             <Style.Triggers>
@@ -169,20 +228,22 @@
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <WrapPanel Margin="0,8,0,0">
-                    <Button Content="{Binding TextoBotonAutorizar}" Padding="12,2" Margin="0,0,8,4" Command="{Binding AutorizarCommand}"
+                <WrapPanel x:Name="BotonesSolicitud" Grid.Row="4" Margin="0,8,0,0">
+                    <Button Content="{Binding TextoBotonAutorizar}" Padding="12,2" Margin="0,0,8,0" Command="{Binding AutorizarCommand}"
                             Visibility="{Binding PuedeAutorizar, Converter={StaticResource BoolAVisibilidad}}"
                             ToolTip="Crea el pedido (o aplica los cambios en el pedido) tal cual lo mandó el vendedor, sin pasar la validación" />
-                    <Button Content="Denegar" Padding="12,2" Margin="0,0,8,4" Command="{Binding DenegarCommand}"
+                    <Button Content="Denegar" Padding="12,2" Margin="0,0,8,0" Command="{Binding DenegarCommand}"
                             Visibility="{Binding PuedeAutorizar, Converter={StaticResource BoolAVisibilidad}}"
                             ToolTip="Pide el motivo, que le llega a quien la pidió" />
-                    <Button Content="Anular mi solicitud" Padding="12,2" Margin="0,0,8,4" Command="{Binding AnularCommand}"
+                    <Button Content="Anular mi solicitud" Padding="12,2" Margin="0,0,8,0" Command="{Binding AnularCommand}"
                             Visibility="{Binding PuedeAnularSeleccionada, Converter={StaticResource BoolAVisibilidad}}" />
-                    <Button Content="Abrir el pedido creado" Padding="12,2" Margin="0,0,8,4" Command="{Binding AbrirPedidoCreadoCommand}" />
+                    <Button Content="Abrir el pedido creado" Padding="12,2" Margin="0,0,8,0" Command="{Binding AbrirPedidoCreadoCommand}" />
                 </WrapPanel>
-            </StackPanel>
+            </Grid>
         </Border>
 
-        <TextBlock Grid.Row="5" Text="{Binding Mensaje}" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto" MaxHeight="60" Margin="0,6,0,0">
+            <TextBlock Text="{Binding Mensaje}" TextWrapping="Wrap" />
+        </ScrollViewer>
     </Grid>
 </UserControl>
