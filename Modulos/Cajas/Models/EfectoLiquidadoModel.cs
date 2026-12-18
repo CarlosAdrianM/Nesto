@@ -113,10 +113,20 @@ namespace Nesto.Modulos.Cajas.Models
         public bool YaEstaba { get; set; }
         /// <summary>Solo en el enlace de pago (en Cajas siempre false: allí es un 409 EFECTO_YA_DEVUELTO).</summary>
         public bool YaDevuelto { get; set; }
+        /// <summary>
+        /// NestoAPI#937 (18/12/26): true si el cobro queda reservado a su recibo (recibo girado que puede venir devuelto), false si queda
+        /// como saldo a favor del cliente, libre. null con una API anterior (entonces se deduce de la estrategia, como antes).
+        /// </summary>
+        public bool? Reservado { get; set; }
+        /// <summary>NestoAPI#937: qué pasa con el cobro (reservado o saldo libre), de usted. Vacío con una API anterior.</summary>
+        public string TextoReserva { get; set; }
         /// <summary>De usted, para enseñarlo tal cual.</summary>
         public string Mensaje { get; set; }
 
         public bool EsReciboGirado => string.Equals(Estrategia?.Trim(), EfectoLiquidado.ESTRATEGIA_RECIBO_GIRADO, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Si el cobro queda reservado: lo que diga la API y, con una API anterior, como antes (siempre reservado).</summary>
+        public bool QuedaReservado => Reservado ?? true;
     }
 
     /// <summary>
@@ -191,9 +201,7 @@ namespace Nesto.Modulos.Cajas.Models
         {
             var partes = new List<string>
             {
-                ensayo.EsReciboGirado
-                    ? "Recibo girado: el cobro se reserva hasta que llegue la devolución del banco."
-                    : "Otro efecto ya liquidado: el cobro se apunta contra él.",
+                QueQuedaDelCobro(ensayo),
                 $"Concepto: {ensayo.Concepto?.Trim()}"
             };
             if (ensayo.ImporteGastos != 0)
@@ -210,6 +218,25 @@ namespace Nesto.Modulos.Cajas.Models
             return string.Join(Environment.NewLine, partes);
         }
 
+        /// <summary>
+        /// NestoAPI#937 (18/12/26): si el cobro queda reservado o libre, con el texto de la API (TextoReserva). Con una API anterior, el
+        /// texto de antes según la estrategia.
+        /// </summary>
+        public static string QueQuedaDelCobro(CobroEfectoLiquidadoRespuesta respuesta)
+        {
+            if (!string.IsNullOrWhiteSpace(respuesta?.TextoReserva))
+            {
+                return respuesta.TextoReserva.Trim();
+            }
+            if (respuesta?.Reservado == false)
+            {
+                return "El cobro queda como saldo a favor del cliente, libre para descontar de otros efectos o pedidos.";
+            }
+            return respuesta?.EsReciboGirado == true
+                ? "Recibo girado: el cobro se reserva hasta que llegue la devolución del banco."
+                : "Otro efecto ya liquidado: el cobro se apunta contra él.";
+        }
+
         /// <summary>El mensaje del cobro hecho: el asiento y, si es un recibo girado, hasta cuándo se espera la devolución.</summary>
         public static string Hecho(CobroEfectoLiquidadoRespuesta real)
         {
@@ -218,6 +245,11 @@ namespace Nesto.Modulos.Cajas.Models
                 return real.Mensaje.Trim(); // «Este cobro ya estaba hecho (asiento …): no se ha vuelto a contabilizar.»
             }
             string texto = real.Asiento.HasValue ? $"Creado el asiento {real.Asiento.Value}." : "Cobro contabilizado.";
+            if (!real.QuedaReservado)
+            {
+                // NestoAPI#937: no se reserva (no es un recibo girado): queda como saldo a favor del cliente
+                return texto + " " + QueQuedaDelCobro(real);
+            }
             if (real.EsReciboGirado)
             {
                 texto += real.FechaLimiteAviso.HasValue
