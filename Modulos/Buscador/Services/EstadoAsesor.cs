@@ -26,6 +26,7 @@ namespace Nesto.Modulos.Buscador.Services
         private int _total;
         private int? _puestoSemana;
         private string _usuario;
+        private bool _esGestor;
 
         public EstadoAsesor(IServicioAsesor servicio)
         {
@@ -47,6 +48,16 @@ namespace Nesto.Modulos.Buscador.Services
 
         /// <summary>Cambia <see cref="PuedeUsar"/> (en el hilo de quien comprobó).</summary>
         public event EventHandler PuedeUsarCambiado;
+
+        /// <summary>
+        /// Asesor · Gestión: además supervisa el asesor (Dirección e Informática, <c>EsGestor</c> de GET …/Puede). Solo entonces se ven
+        /// los botones de «Gestión». Mientras no se sabe, false.
+        /// </summary>
+        public bool EsGestor
+        {
+            get => _esGestor;
+            private set => SetProperty(ref _esGestor, value);
+        }
 
         /// <summary>Se ha leído el marcador o ha llegado algún punto: el juego se enseña.</summary>
         public bool JuegoDisponible
@@ -119,6 +130,17 @@ namespace Nesto.Modulos.Buscador.Services
                 puede = null;
             }
             _comprobado = puede.HasValue;
+            if (puede == true)
+            {
+                try
+                {
+                    EsGestor = await _servicio.EsGestor();
+                }
+                catch (Exception)
+                {
+                    EsGestor = false;
+                }
+            }
             PuedeUsar = puede == true;
             return PuedeUsar;
         }

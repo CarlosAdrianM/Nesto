@@ -19,6 +19,18 @@ namespace Nesto.Modulos.Buscador.Services
     public class AsesorApiException : Exception
     {
         public const string CODIGO_JUEGO_SIN_TABLAS = "BUSCADOR_ASESOR_JUEGO_SIN_TABLAS";
+        /// <summary>Asesor · Gestión: falta el script de las tablas de gestión (aportaciones y criterios del juego).</summary>
+        public const string CODIGO_GESTION_SIN_TABLAS = "BUSCADOR_ASESOR_GESTION_SIN_TABLAS";
+        /// <summary>Asesor · Gestión: no está cargado el texto de instrucciones CRITERIO (el criterio se escribe a mano).</summary>
+        public const string CODIGO_SIN_TEXTO_CRITERIO = "BUSCADOR_ASESOR_SIN_TEXTO_CRITERIO";
+        /// <summary>Votar una propuesta ya aceptada o rechazada (o redactar una decidida).</summary>
+        public const string CODIGO_PROPUESTA_DECIDIDA = "PROPUESTA_DECIDIDA";
+        /// <summary>La propuesta aún no tiene texto.</summary>
+        public const string CODIGO_PROPUESTA_SIN_REDACTAR = "PROPUESTA_SIN_REDACTAR";
+        /// <summary>Forzar lo que ya es.</summary>
+        public const string CODIGO_PROPUESTA_YA_DECIDIDA_ASI = "PROPUESTA_YA_DECIDIDA_ASI";
+        /// <summary>El modelo ha fallado al redactar.</summary>
+        public const string CODIGO_IA_NO_DISPONIBLE = "BUSCADOR_ASESOR_IA_NO_DISPONIBLE";
 
         public AsesorApiException(int estado, string codigo, string mensajeApi, Exception interna = null)
             : base(Models.ReglasPantallaAsesor.MensajeError(estado, codigo, mensajeApi), interna)
@@ -38,6 +50,9 @@ namespace Nesto.Modulos.Buscador.Services
 
         /// <summary>Lo del juego no está (sin sus tablas, o una API anterior que no tiene la ruta): se esconde, sin avisar.</summary>
         public bool JuegoNoDisponible => Codigo == CODIGO_JUEGO_SIN_TABLAS || Estado == 404 || Estado == 501;
+
+        /// <summary>La API no tiene las tablas de gestión.</summary>
+        public bool GestionSinTablas => Codigo == CODIGO_GESTION_SIN_TABLAS;
     }
 
     /// <summary>La API del asesor (api/Buscador/Asesor). Los errores llegan como <see cref="AsesorApiException"/>.</summary>
@@ -45,6 +60,9 @@ namespace Nesto.Modulos.Buscador.Services
     {
         /// <summary>Si este usuario puede usar el asesor. Cualquier error = null (se trata como «no»).</summary>
         Task<bool?> Puede();
+
+        /// <summary>Si además gestiona el asesor (<c>EsGestor</c> de GET …/Puede, aditivo). Cualquier error o si no viene = false.</summary>
+        Task<bool> EsGestor();
 
         Task<RespuestaAsesorModel> Preguntar(PreguntaAsesorModel pregunta, CancellationToken cancelacion = default);
 
@@ -58,9 +76,29 @@ namespace Nesto.Modulos.Buscador.Services
         Task<List<CharlaResumenModel>> Charlas(int pagina = 1, int tamano = 30);
 
         Task<CharlaAsesorModel> Charla(Guid charla);
+
+        /// <summary>
+        /// La carta «Validar una propuesta» (CAMBIO DE CARLOS 18/12/26): la siguiente propuesta de un compañero que puede votar (o otra
+        /// con <paramref name="otra"/>); null si no hay ninguna (204).
+        /// </summary>
+        Task<ValidacionAsesorModel> SiguienteValidacion(bool otra = false);
+
+        Task<RespuestaVotoModel> Votar(int propuesta, VotoValidacionModel voto);
+
+        /// <summary>Cuántas propuestas puede validar (para la pantalla principal). Cualquier error = null (no se enseña).</summary>
+        Task<int?> ValidacionesPendientes();
+
+        /// <summary>
+        /// El trivial de la espera de esa pregunta (se pide a la vez que se pregunta). Null si no toca (204) o si falla: nunca lanza ni
+        /// retrasa la respuesta.
+        /// </summary>
+        Task<TrivialAsesorModel> Trivial(string idPeticion);
+
+        /// <summary>Llegó la respuesta y no votó el trivial. Nunca lanza.</summary>
+        Task SaltarTrivial(int propuesta);
     }
 
-    public class ServicioAsesor : IServicioAsesor
+    public partial class ServicioAsesor : IServicioAsesor, IServicioGestionAsesor
     {
         public const string RUTA = "Buscador/Asesor";
         /// <summary>Preguntar tarda 5-10 s; con margen, sin que se quede colgado para siempre.</summary>
@@ -91,6 +129,19 @@ namespace Nesto.Modulos.Buscador.Services
             }
         }
 
+        public async Task<bool> EsGestor()
+        {
+            try
+            {
+                PuedeAsesorModel puede = await Enviar<PuedeAsesorModel>(HttpMethod.Get, $"{RUTA}/Puede", null).ConfigureAwait(false);
+                return puede?.Puede == true && puede.EsGestor == true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         public Task<RespuestaAsesorModel> Preguntar(PreguntaAsesorModel pregunta, CancellationToken cancelacion = default)
             => Enviar<RespuestaAsesorModel>(HttpMethod.Post, $"{RUTA}/Preguntar", JsonConvert.SerializeObject(pregunta), cancelacion, TIEMPO_PREGUNTAR);
 
@@ -107,6 +158,58 @@ namespace Nesto.Modulos.Buscador.Services
                ?? new List<CharlaResumenModel>();
 
         public Task<CharlaAsesorModel> Charla(Guid charla) => Enviar<CharlaAsesorModel>(HttpMethod.Get, RutaCharla(charla), null);
+
+        public static string RutaSiguienteValidacion(bool otra) => otra ? $"{RUTA}/Validaciones/Siguiente?otra=true" : $"{RUTA}/Validaciones/Siguiente";
+        public static string RutaVoto(int propuesta) => $"{RUTA}/Validaciones/{propuesta}/Voto";
+
+        public Task<ValidacionAsesorModel> SiguienteValidacion(bool otra = false)
+            => Enviar<ValidacionAsesorModel>(HttpMethod.Get, RutaSiguienteValidacion(otra), null);
+
+        public Task<RespuestaVotoModel> Votar(int propuesta, VotoValidacionModel voto)
+            => Enviar<RespuestaVotoModel>(HttpMethod.Post, RutaVoto(propuesta), JsonConvert.SerializeObject(voto));
+
+        public static string RutaTrivial(string idPeticion) => $"{RUTA}/Trivial?idPeticion={Uri.EscapeDataString(idPeticion ?? string.Empty)}";
+        public static string RutaSaltar(int propuesta) => $"{RUTA}/Validaciones/{propuesta}/Saltar";
+
+        public async Task<TrivialAsesorModel> Trivial(string idPeticion)
+        {
+            try
+            {
+                TrivialAsesorModel trivial = await Enviar<TrivialAsesorModel>(HttpMethod.Get, RutaTrivial(idPeticion), null,
+                    tiempo: TimeSpan.FromSeconds(4)).ConfigureAwait(false);
+                return trivial == null || trivial.Id <= 0 || string.IsNullOrWhiteSpace(trivial.Afirmacion) ? null : trivial;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public async Task SaltarTrivial(int propuesta)
+        {
+            try
+            {
+                _ = await Enviar<object>(HttpMethod.Post, RutaSaltar(propuesta), "{}").ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Saltar es informativo: nunca molesta
+            }
+        }
+
+        public async Task<int?> ValidacionesPendientes()
+        {
+            try
+            {
+                ValidacionesPendientesModel cuantas = await Enviar<ValidacionesPendientesModel>(HttpMethod.Get,
+                    $"{RUTA}/Validaciones/Pendientes/Cuantas", null).ConfigureAwait(false);
+                return cuantas?.Cuantas;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
 
         /// <summary>
         /// PURA. El error de una respuesta: el <c>error.code</c>/<c>error.message</c> de la API, o su <c>Message</c>, o la cadena JSON

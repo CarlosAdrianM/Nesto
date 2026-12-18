@@ -215,10 +215,11 @@ namespace Nesto.Modulos.Buscador.Tests
             return (vm, servicio);
         }
 
-        private static InicioAsesorViewModel Inicio()
+        private static InicioAsesorViewModel Inicio(int? validaciones = null)
         {
             IServicioAsesor servicio = A.Fake<IServicioAsesor>();
             A.CallTo(() => servicio.Marcador()).Returns(Marcador());
+            A.CallTo(() => servicio.ValidacionesPendientes()).Returns(validaciones);
             A.CallTo(() => servicio.Reto(false)).Returns(new RetoAsesorModel
             {
                 Mensaje = 97, Pregunta = "¿Qué crema recomendaría a una mujer de 35 años con la piel muy seca y algo sensible?", ValoradoPor = 2, PuntosPosibles = 9
@@ -273,6 +274,7 @@ namespace Nesto.Modulos.Buscador.Tests
                 Assert.IsNotNull(new AsesorView(vm).Content);
                 Assert.IsNotNull(new InicioAsesorView(Inicio()).Content);
                 Assert.IsNotNull(new BuscadorMenuBar().Content);
+                Assert.IsNotNull(new GestionAsesorView(Gestion().Item1).Content);
             });
         }
 
@@ -370,5 +372,274 @@ namespace Nesto.Modulos.Buscador.Tests
                 }
             });
         }
+
+        #region Validar, trivial y supervisión (Carlos 18/12/26: datos inventados y neutros)
+
+        private static ValidacionAsesorModel ValidacionEjemplo() => new ValidacionAsesorModel
+        {
+            Propuesta = 41,
+            Pregunta = "¿Qué champú le doy a un cliente con el cuero cabelludo graso que se lava el pelo a diario?",
+            Antes = "Antes preguntó: «algo suave para lavar a diario»",
+            Respuesta = new RespuestaPropuestaModel
+            {
+                Tipo = "recomendar",
+                Opciones = new List<ProductoAsesorModel>
+                {
+                    Producto("20101", "Champú equilibrante de uso frecuente", "Suave y pensado para lavar a diario.", 9, 12.5m, 250),
+                    Producto("20102", "Champú purificante de arcilla", "Limpia en profundidad; mejor dos veces por semana.", 4, 14.9m, 250)
+                }
+            },
+            Criterio = new CriterioCartaModel
+            {
+                Texto = "Para un cuero cabelludo graso que se lava a diario, recomendar primero un champú suave sin siliconas y dejar el purificante para una o dos veces por semana.",
+                Productos = new List<ProductoCriterioDetalleModel>
+                {
+                    new ProductoCriterioDetalleModel { Producto = "20101", Nombre = "Champú equilibrante de uso frecuente", Sentido = "Recomendar", Disponible = 9 },
+                    new ProductoCriterioDetalleModel { Producto = "20103", Nombre = "Champú con siliconas extra brillo", Sentido = "Evitar", Disponible = 0 }
+                }
+            },
+            Tipo = "EchaEnFalta",
+            PuntosPosibles = 5,
+            Texto = "Texto de la API que la carta no enseña"
+        };
+
+        private static TrivialAsesorModel TrivialEjemplo(bool obligatorio) => new TrivialAsesorModel
+        {
+            Id = 41,
+            Afirmacion = "Sobre «champú para cuero cabelludo graso»: para lavar a diario, mejor un champú suave sin siliconas que uno purificante.",
+            Obligatorio = obligatorio
+        };
+
+        [TestMethod]
+        public void Captura_Validar_PantallaPrincipalYCarta()
+        {
+            EnSta(() =>
+            {
+                foreach ((string nombre, int ancho, int altoInicio, int alto) in TAMANOS)
+                {
+                    InicioAsesorViewModel inicio = Inicio(validaciones: 3);
+                    inicio.CargarJuegoAsync().GetAwaiter().GetResult();
+                    Assert.AreEqual("Hay 3 afirmaciones por validar", inicio.TextoValidaciones);
+                    Capturar(PantallaPrincipal(new InicioAsesorView(inicio)), ancho, altoInicio, $"validar_principal_{nombre}.png");
+
+                    (AsesorViewModel vm, IServicioAsesor servicio) = Pestana();
+                    A.CallTo(() => servicio.SiguienteValidacion(A<bool>._)).Returns(ValidacionEjemplo());
+                    A.CallTo(() => servicio.ValidacionesPendientes()).Returns(3);
+                    A.CallTo(() => servicio.Votar(A<int>._, A<VotoValidacionModel>._)).Returns(new RespuestaVotoModel
+                    {
+                        Estado = EstadosPropuesta.EN_VOTACION, Puntos = new PuntosPreguntaModel { Ganados = 2, Total = 48 }
+                    });
+                    vm.CargarValidacionAsync(otra: false).GetAwaiter().GetResult();
+                    Capturar(new AsesorView(vm), ancho, alto + 250, $"validar_carta_{nombre}.png");
+                    Capturar(new AsesorView(vm), ancho, alto + 250, $"validar_votado_{nombre}.png", () =>
+                    {
+                        vm.Validacion.Motivo = "El purificante a diario reseca";
+                        vm.Validacion.VotarAsync(VotosValidacion.SI).GetAwaiter().GetResult();
+                    });
+
+                    (AsesorViewModel sin, IServicioAsesor servicioSin) = Pestana();
+                    A.CallTo(() => servicioSin.SiguienteValidacion(A<bool>._)).Returns(Task.FromResult<ValidacionAsesorModel>(null));
+                    sin.CargarValidacionAsync(otra: false).GetAwaiter().GetResult();
+                    Capturar(new AsesorView(sin), ancho, alto, $"validar_sin_afirmaciones_{nombre}.png");
+                }
+            });
+        }
+
+        [TestMethod]
+        public void Captura_Trivial_EsperaPlegadoYObligatorio()
+        {
+            EnSta(() =>
+            {
+                foreach ((string nombre, int ancho, _, int alto) in TAMANOS)
+                {
+                    // Mientras se prepara la respuesta
+                    (AsesorViewModel espera, IServicioAsesor servicio) = Pestana();
+                    A.CallTo(() => servicio.Trivial(A<string>._)).Returns(TrivialEjemplo(obligatorio: false));
+                    A.CallTo(() => servicio.Preguntar(A<PreguntaAsesorModel>._, A<CancellationToken>._)).Returns(new TaskCompletionSource<RespuestaAsesorModel>().Task);
+                    _ = espera.PreguntarAsync("Champú para cabello graso con caspa");
+                    Assert.IsTrue(espera.Turnos[0].HayTrivial);
+                    Capturar(new AsesorView(espera), ancho, alto, $"trivial_espera_{nombre}.png");
+
+                    // Votó y llegó la respuesta: plegado con «+2 puntos»
+                    (AsesorViewModel plegado, IServicioAsesor servicio2) = Pestana();
+                    var respuesta = new TaskCompletionSource<RespuestaAsesorModel>();
+                    A.CallTo(() => servicio2.Trivial(A<string>._)).Returns(TrivialEjemplo(obligatorio: false));
+                    A.CallTo(() => servicio2.Preguntar(A<PreguntaAsesorModel>._, A<CancellationToken>._)).Returns(respuesta.Task);
+                    A.CallTo(() => servicio2.Votar(A<int>._, A<VotoValidacionModel>._)).Returns(new RespuestaVotoModel { Puntos = new PuntosPreguntaModel { Ganados = 2, Total = 48 } });
+                    Task pregunta = plegado.PreguntarAsync("Champú para cabello graso con caspa");
+                    plegado.Turnos[0].Trivial.VotarAsync(VotosValidacion.SI).GetAwaiter().GetResult();
+                    respuesta.SetResult(RespuestaRecomendar());
+                    pregunta.GetAwaiter().GetResult();
+                    Capturar(new AsesorView(plegado), ancho, alto, $"trivial_plegado_{nombre}.png");
+
+                    // Obligatorio: la respuesta está lista pero espera al voto
+                    (AsesorViewModel obligatorio, IServicioAsesor servicio3) = Pestana();
+                    A.CallTo(() => servicio3.Trivial(A<string>._)).Returns(TrivialEjemplo(obligatorio: true));
+                    A.CallTo(() => servicio3.Preguntar(A<PreguntaAsesorModel>._, A<CancellationToken>._)).Returns(RespuestaRecomendar());
+                    obligatorio.PreguntarAsync("Champú para cabello graso con caspa").GetAwaiter().GetResult();
+                    Assert.IsTrue(obligatorio.Turnos[0].RespuestaRetenida);
+                    Capturar(new AsesorView(obligatorio), ancho, alto, $"trivial_obligatorio_{nombre}.png");
+                }
+            });
+        }
+
+        private static PropuestaCriterioModel PropuestaEjemplo(int id, string estado, string pregunta, bool seguridad = false, string clave = null) => new PropuestaCriterioModel
+        {
+            Propuesta = id,
+            Estado = estado,
+            Tipo = seguridad ? "Dano" : "EchaEnFalta",
+            Seguridad = seguridad,
+            Mensaje = 100 + id,
+            FechaMensaje = new DateTime(2026, 12, 18, 10, 31, 0),
+            PreguntadoPor = "usuario1",
+            Pregunta = pregunta,
+            Antes = id == 7 ? "Antes preguntó: «algo suave para lavar a diario»" : null,
+            RespuestaResumen = "Champú equilibrante de uso frecuente · Champú purificante de arcilla",
+            Criterio = new CriterioRedactadoModel
+            {
+                Pregunta = "cuero cabelludo graso, lavado diario",
+                Texto = "Recomendar primero un champú suave sin siliconas y dejar el purificante para una o dos veces por semana.",
+                Productos = new List<ProductoCriterioModel>
+                {
+                    new ProductoCriterioModel { Producto = "20101", Nombre = "Champú equilibrante de uso frecuente", Sentido = "Recomendar" },
+                    new ProductoCriterioModel { Producto = "20103", Nombre = "Champú con siliconas extra brillo", Sentido = "Evitar" }
+                }
+            },
+            Aportaciones = new List<AportacionPropuestaModel>
+            {
+                new AportacionPropuestaModel { Usuario = "usuario2", Tipo = "EchaEnFalta", Producto = "20101", NombreProducto = "Champú equilibrante", Texto = "El purificante a diario reseca" },
+                new AportacionPropuestaModel { Usuario = "usuario3", Tipo = "Motivo", Texto = "Las siliconas apelmazan el pelo graso" }
+            },
+            Autores = new List<string> { "usuario2", "usuario3" },
+            Votos = new List<VotoPropuestaModel>
+            {
+                new VotoPropuestaModel { Usuario = "usuario4", Voto = "Si", Motivo = "Es lo que hacemos en cabina", Fiabilidad = new FiabilidadVotanteModel { Contestadas = 7, Aciertos = 6, Cuenta = true } },
+                new VotoPropuestaModel { Usuario = "usuario5", Voto = "NoSe" },
+                new VotoPropuestaModel { Usuario = "usuario7", Voto = "Si", EsDirectoraTecnica = true },
+                new VotoPropuestaModel { Usuario = "usuario6", Voto = "No", Fiabilidad = new FiabilidadVotanteModel { Contestadas = 6, Aciertos = 2, Cuenta = false } }
+            },
+            Si = 3, No = 1, NoSe = 1,
+            FaltanParaDecidir = estado == EstadosPropuesta.EN_VOTACION ? 1 : (int?)null,
+            SoloDirectoraTecnica = seguridad,
+            CriterioClave = clave,
+            CriterioActivo = clave == null ? (bool?)null : true,
+            DecididaPor = estado == EstadosPropuesta.ACEPTADA ? "Votos" : estado == EstadosPropuesta.RECHAZADA ? "DirectoraTecnica:usuario7" : null,
+            Decidida = estado == EstadosPropuesta.ACEPTADA || estado == EstadosPropuesta.RECHAZADA ? new DateTime(2026, 12, 18, 12, 5, 0) : (DateTime?)null,
+            Fecha = new DateTime(2026, 12, 18, 10, 40, 0),
+            Intentos = estado == EstadosPropuesta.SIN_REDACTAR ? 2 : 0,
+            UltimoError = estado == EstadosPropuesta.SIN_REDACTAR ? "El modelo no estaba disponible." : null
+        };
+
+        private static (GestionAsesorViewModel, IServicioGestionAsesor) Gestion()
+        {
+            IServicioGestionAsesor servicio = A.Fake<IServicioGestionAsesor>();
+            A.CallTo(() => servicio.Resumen()).Returns(new ResumenGestionModel
+            {
+                PreguntasHoy = 12, PreguntasSemana = 85, Valoraciones = 140, Participantes = 9, VotosSemana = 37, PropuestasEnVotacion = 6, Seguridad = 2,
+                SinRedactar = 1, AceptadasSolasSemana = 3, RechazadasSemana = 1, CriteriosDelJuego = 14, GastoHoyUsd = 0.42m, GastoMesUsd = 8.1m
+            });
+            var filas = new List<PropuestaCriterioModel>
+            {
+                PropuestaEjemplo(7, EstadosPropuesta.EN_VOTACION, "¿Qué champú le doy a un cliente con el cuero cabelludo graso que se lava el pelo a diario?"),
+                PropuestaEjemplo(8, EstadosPropuesta.EN_VOTACION, "Mascarilla para pelo teñido muy castigado", seguridad: false),
+                PropuestaEjemplo(9, EstadosPropuesta.EN_VOTACION, "Crema de manos para una clienta embarazada", seguridad: true),
+                PropuestaEjemplo(10, EstadosPropuesta.SIN_REDACTAR, "Esmalte que dure más de una semana"),
+                PropuestaEjemplo(11, EstadosPropuesta.ACEPTADA, "Protector solar para piel mixta", clave: "J14"),
+                PropuestaEjemplo(12, EstadosPropuesta.RECHAZADA, "Aceite para barba seca")
+            };
+            A.CallTo(() => servicio.Propuestas(A<string>._, A<bool>._, A<int>._, A<int>._)).Returns(new BandejaPropuestasModel
+            {
+                Total = 23, EnVotacion = 9, SinRedactar = 1, Seguridad = 2, Filas = filas
+            });
+            A.CallTo(() => servicio.Probar(A<int>._)).Returns(new RespuestaProbarModel
+            {
+                Cambia = true,
+                Antes = new RespuestaAsesorModel { Tipo = "recomendar", Opciones = new List<ProductoAsesorModel>
+                {
+                    Producto("20102", "Champú purificante de arcilla", "Limpia en profundidad.", 4, 14.9m, 250),
+                    Producto("20103", "Champú con siliconas extra brillo", "Da brillo.", 0, 11m, 250)
+                } },
+                Ahora = new RespuestaAsesorModel { Tipo = "recomendar", Opciones = new List<ProductoAsesorModel>
+                {
+                    Producto("20101", "Champú equilibrante de uso frecuente", "Suave para lavar a diario.", 9, 12.5m, 250),
+                    Producto("20102", "Champú purificante de arcilla", "Una o dos veces por semana.", 4, 14.9m, 250)
+                } },
+                Diferencias = new List<string> { "Entra 20101 en primer lugar", "Sale 20103" }
+            });
+            A.CallTo(() => servicio.CriteriosDelJuego()).Returns(new List<CriterioJuegoModel>
+            {
+                new CriterioJuegoModel { Clave = "J14", Pregunta = "Protector solar para piel mixta", Texto = "Recomendar textura fluida y sin aceites.", Activo = true,
+                    Autores = new List<string> { "usuario2" }, AceptadoPor = "Votos", Fecha = new DateTime(2026, 12, 18), Usos = 4, TieneVector = true },
+                new CriterioJuegoModel { Clave = "J13", Pregunta = "Lima para uñas frágiles", Texto = "Mejor lima de grano fino.", Activo = false,
+                    Autores = new List<string> { "usuario3", "usuario4" }, AceptadoPor = "Gestion:usuario8", Fecha = new DateTime(2026, 12, 17), Usos = 0 }
+            });
+            A.CallTo(() => servicio.Retos(A<string>._, A<int>._, A<int>._)).Returns(new ListaRetosModel
+            {
+                Total = 3,
+                Filas = new List<RetoGestionModel>
+                {
+                    new RetoGestionModel { Mensaje = 97, Fecha = new DateTime(2026, 12, 18), Usuario = "usuario2", Pregunta = "¿Qué crema recomendaría para la piel muy seca y algo sensible?", Opciones = 3, AptoPorRegla = true, Apto = true, Valoraciones = 2 },
+                    new RetoGestionModel { Mensaje = 98, Fecha = new DateTime(2026, 12, 17), Usuario = "usuario3", Pregunta = "Algo para las durezas de los pies", Opciones = 1, AptoPorRegla = false, MotivoRegla = "(solo 1 opción)", Apto = false },
+                    new RetoGestionModel { Mensaje = 99, Fecha = new DateTime(2026, 12, 17), Usuario = "usuario4", Pregunta = "Champú para caspa grasa", Opciones = 3, AptoPorRegla = true, AMano = false, Apto = false, Valoraciones = 1 }
+                }
+            });
+            A.CallTo(() => servicio.Marcador()).Returns(Marcador());
+            A.CallTo(() => servicio.Votantes()).Returns(new List<VotanteAsesorModel>
+            {
+                new VotanteAsesorModel { Usuario = "usuario4", Votos = 40, Contestadas = 7, Aciertos = 6, Porcentaje = 85.7m, Cuenta = true },
+                new VotanteAsesorModel { Usuario = "usuario6", Votos = 12, Contestadas = 6, Aciertos = 2, Porcentaje = 33.3m, Cuenta = false },
+                new VotanteAsesorModel { Usuario = "usuario5", Votos = 3 }
+            });
+            A.CallTo(() => servicio.FueraDelMarcador()).Returns(new List<string> { "prueba1" });
+            IServicioAsesor asesor = A.Fake<IServicioAsesor>();
+            return (new GestionAsesorViewModel(servicio, new EstadoAsesor(asesor)), servicio);
+        }
+
+        [TestMethod]
+        public void Captura_Gestion_Supervision()
+        {
+            EnSta(() =>
+            {
+                foreach ((string nombre, int ancho, _, int alto) in TAMANOS)
+                {
+                    (GestionAsesorViewModel vm, _) = Gestion();
+                    vm.RecargarAsync().GetAwaiter().GetResult();
+                    Capturar(new GestionAsesorView(vm), ancho, alto, $"gestion_afirmaciones_{nombre}.png");
+                    Capturar(new GestionAsesorView(vm), ancho, alto + 350, $"gestion_afirmaciones_alta_{nombre}.png");
+
+                    (GestionAsesorViewModel probar, _) = Gestion();
+                    probar.RecargarAsync().GetAwaiter().GetResult();
+                    probar.Propuestas.Motivo = "Lo confirma la ficha del producto";
+                    probar.Propuestas.ProbarAsync().GetAwaiter().GetResult();
+                    probar.Propuestas.ForzarAsync(aceptar: true, ensayo: true).GetAwaiter().GetResult();
+                    Capturar(new GestionAsesorView(probar), ancho, alto + 350, $"gestion_probar_{nombre}.png");
+
+                    (GestionAsesorViewModel criterios, _) = Gestion();
+                    criterios.RecargarAsync().GetAwaiter().GetResult();
+                    criterios.PestanaSeleccionada = 1;
+                    criterios.Criterios.Seleccionado = criterios.Criterios.Filas.FirstOrDefault();
+                    Capturar(new GestionAsesorView(criterios), ancho, alto, $"gestion_criterios_{nombre}.png");
+
+                    (GestionAsesorViewModel retos, _) = Gestion();
+                    retos.RecargarAsync().GetAwaiter().GetResult();
+                    retos.PestanaSeleccionada = 2;
+                    Capturar(new GestionAsesorView(retos), ancho, alto, $"gestion_retos_{nombre}.png");
+
+                    (GestionAsesorViewModel puntos, _) = Gestion();
+                    puntos.RecargarAsync().GetAwaiter().GetResult();
+                    puntos.PestanaSeleccionada = 3;
+                    Capturar(new GestionAsesorView(puntos), ancho, alto, $"gestion_puntos_{nombre}.png");
+
+                    (GestionAsesorViewModel sinTablas, IServicioGestionAsesor servicio) = Gestion();
+                    A.CallTo(() => servicio.Resumen()).Throws(new AsesorApiException(503, AsesorApiException.CODIGO_GESTION_SIN_TABLAS, null));
+                    A.CallTo(() => servicio.Propuestas(A<string>._, A<bool>._, A<int>._, A<int>._))
+                        .Throws(new AsesorApiException(503, AsesorApiException.CODIGO_GESTION_SIN_TABLAS, null));
+                    sinTablas.RecargarAsync().GetAwaiter().GetResult();
+                    Capturar(new GestionAsesorView(sinTablas), ancho, alto, $"gestion_sin_tablas_{nombre}.png");
+                }
+            });
+        }
+
+        #endregion
     }
 }

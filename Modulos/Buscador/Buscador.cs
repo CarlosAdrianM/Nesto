@@ -32,6 +32,11 @@ namespace Nesto.Modulos.Buscador
                 r.Resolver<ServicioBusquedaProductos>(),
                 RegistrarError(r)));
             registro.Transitorio<AsesorViewModel>();
+            // Supervisión del juego (Dirección e Informática): el mismo servicio, otra cara
+            registro.Vista<GestionAsesorView>(InicioAsesorViewModel.VISTA_GESTION);
+            registro.Singleton<IServicioGestionAsesor>(r => r.Resolver<IServicioAsesor>() as IServicioGestionAsesor
+                ?? new ServicioAsesor(r.Resolver<IClienteApiFactory>()));
+            registro.Transitorio<GestionAsesorViewModel>();
 
             registro.Transitorio<BuscadorMenuBar>();
             registro.Transitorio<BuscadorMenuBarViewModel>();

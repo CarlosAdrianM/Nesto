@@ -184,6 +184,78 @@ namespace Nesto.Modulos.Buscador.ViewModels
             OnPropertyChanged(string.Empty);
         }
 
+        #region Trivial de la espera
+
+        private TrivialAsesorViewModel _trivial;
+        private RespuestaAsesorModel _retenida;
+
+        /// <summary>El trivial de la espera de este turno (null si no toca).</summary>
+        public TrivialAsesorViewModel Trivial
+        {
+            get => _trivial;
+            private set
+            {
+                if (SetProperty(ref _trivial, value))
+                {
+                    OnPropertyChanged(nameof(HayTrivial));
+                }
+            }
+        }
+
+        public bool HayTrivial => _trivial != null;
+
+        /// <summary>La respuesta está lista pero retenida hasta que vote el trivial obligatorio.</summary>
+        public bool RespuestaRetenida => _retenida != null;
+
+        /// <summary>Llega el trivial: solo si aún se espera la respuesta (si llega tarde, no se enseña).</summary>
+        public bool PonerTrivial(TrivialAsesorViewModel trivial)
+        {
+            if (trivial == null || _trivial != null || !Esperando || _respuesta != null || HayError)
+            {
+                return false;
+            }
+            Trivial = trivial;
+            trivial.Contestado += OnTrivialContestado;
+            return true;
+        }
+
+        /// <summary>
+        /// Llega la respuesta. Con un trivial obligatorio sin votar, se RETIENE (no se enseña hasta votar); si no, se pone y el trivial se
+        /// pliega (si no votó, cuenta como saltado). Devuelve si se ha enseñado.
+        /// </summary>
+        public bool RecibirRespuesta(RespuestaAsesorModel respuesta)
+        {
+            if (_trivial != null && _trivial.Obligatorio && !_trivial.HaVotado)
+            {
+                _retenida = respuesta;
+                Esperando = false;
+                _trivial.RespuestaLista = true;
+                OnPropertyChanged(nameof(RespuestaRetenida));
+                return false;
+            }
+            PonerRespuesta(respuesta);
+            _trivial?.AlLlegarRespuesta();
+            return true;
+        }
+
+        /// <summary>Se enseña la respuesta retenida (lo llama el trivial al votar).</summary>
+        public event EventHandler RespuestaSoltada;
+
+        private void OnTrivialContestado(object sender, EventArgs e)
+        {
+            if (_retenida == null)
+            {
+                return;
+            }
+            RespuestaAsesorModel respuesta = _retenida;
+            _retenida = null;
+            PonerRespuesta(respuesta);
+            OnPropertyChanged(nameof(RespuestaRetenida));
+            RespuestaSoltada?.Invoke(this, EventArgs.Empty);
+        }
+
+        #endregion
+
         public void PonerError(string error)
         {
             Esperando = false;

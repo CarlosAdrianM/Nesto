@@ -96,6 +96,7 @@ namespace Nesto.Infrastructure.Menu
             (Clave("Clientes", "Ventas", "Autorizaciones"), new DestinoMenu(VENTAS, "Pedidos", 37, "Autorizaciones de pedidos")),
             // Buscador asesor (18/12/26): solo lo ve quien puede usar el asesor
             (Clave("Productos", "Asesor", "Asesor"), new DestinoMenu(VENTAS, "Asesor", 5, "Preguntar al asesor")),
+            (Clave("Productos", "Asesor", "Gestión"), new DestinoMenu(VENTAS, "Asesor", 6, "Gestión del asesor")),
             (Clave("Clientes", "Rapports", "Rapports"), new DestinoMenu(VENTAS, "Vendedores", 40)),
             (Clave("Vendedores", "Clientes", "Ficha"), new DestinoMenu(VENTAS, "Vendedores", 50, "Clientes del vendedor")),
             (Clave("Vendedores", "Clientes", "Planes de Ventajas"), new DestinoMenu(VENTAS, "Vendedores", 60)),
