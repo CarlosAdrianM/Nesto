@@ -14,6 +14,11 @@
                               Command="{Binding AbrirAsesorCommand}"
                               Visibility="{Binding PuedeUsarAsesor, Converter={StaticResource BoolAVisible}}"
                               ToolTip="Pregunte al asesor qué producto recomendar (en pruebas)"/>
+                <RibbonButton Label="Gestión"
+                              LargeImageSource="/Buscador;component/Images/Asesor.png"
+                              Command="{Binding AbrirGestionCommand}"
+                              Visibility="{Binding EsGestorAsesor, Converter={StaticResource BoolAVisible}}"
+                              ToolTip="Supervisión del juego del asesor: afirmaciones, votos, criterios, retos y puntos (Dirección e Informática)"/>
             </RibbonGroup>
         </RibbonTab>
     </Ribbon>

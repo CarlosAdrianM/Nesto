@@ -77,6 +77,8 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public const string PARAMETRO_MODO = "modoAsesor";
         public const string MODO_RETO = "reto";
         public const string MODO_MARCADOR = "marcador";
+        public const string MODO_VALIDAR = "validar";
+        public const string VISTA_GESTION = "GestionAsesorView";
         public const int RETARDO_PRODUCTOS_MS = 300;
 
         private readonly IServicioAsesor _servicio;
@@ -89,6 +91,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private string _texto = string.Empty;
         private SugerenciaInicio _seleccionada;
         private RetoAsesorModel _reto;
+        private int? _validacionesPendientes;
         private string _error;
 
         public InicioAsesorViewModel(IServicioAsesor servicio, EstadoAsesor estado, IServicioNavegacion navegacion,
@@ -103,6 +106,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             _registrarError = registrarError;
             _esperar = esperar ?? ((ms, token) => Task.Delay(ms, token));
             AbrirRetoCommand = new RelayCommand(AbrirReto, () => HayReto);
+            AbrirValidarCommand = new RelayCommand(AbrirValidar, () => HayValidaciones);
             AbrirMarcadorCommand = new RelayCommand(AbrirMarcador);
             EjecutarCommand = new RelayCommand<SugerenciaInicio>(s => Ejecutar(s));
             Estado.PropertyChanged += OnEstadoCambiado;
@@ -178,6 +182,14 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public IRelayCommand AbrirRetoCommand { get; }
 
+        /// <summary>Hay afirmaciones por validar (la carta, junto al reto).</summary>
+        public bool HayValidaciones => _validacionesPendientes > 0;
+
+        /// <summary>«Hay 3 afirmaciones por validar».</summary>
+        public string TextoValidaciones => ReglasGestionAsesor.TextoValidacionesPendientes(_validacionesPendientes);
+
+        public IRelayCommand AbrirValidarCommand { get; }
+
         public ICommand AbrirMarcadorCommand { get; }
 
         /// <summary>Lee el reto de hoy y el marcador (al enseñarse la pantalla principal). Nunca lanza: si falla, no se enseñan.</summary>
@@ -209,6 +221,22 @@ namespace Nesto.Modulos.Buscador.ViewModels
                     reto = null; // 204, error o sin el juego: nada
                 }
             }
+            int? validaciones = null;
+            if (Estado.JuegoDisponible)
+            {
+                try
+                {
+                    validaciones = await _servicio.ValidacionesPendientes();
+                }
+                catch (Exception)
+                {
+                    validaciones = null;
+                }
+            }
+            _validacionesPendientes = validaciones;
+            OnPropertyChanged(nameof(HayValidaciones));
+            OnPropertyChanged(nameof(TextoValidaciones));
+            AbrirValidarCommand.NotifyCanExecuteChanged();
             _reto = reto;
             OnPropertyChanged(nameof(HayReto));
             OnPropertyChanged(nameof(PreguntaReto));
@@ -218,6 +246,9 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         private void AbrirReto()
             => Navegar(VISTA_ASESOR, new ParametrosNavegacion { { PARAMETRO_MODO, MODO_RETO } });
+
+        private void AbrirValidar()
+            => Navegar(VISTA_ASESOR, new ParametrosNavegacion { { PARAMETRO_MODO, MODO_VALIDAR } });
 
         private void AbrirMarcador()
             => Navegar(VISTA_ASESOR, new ParametrosNavegacion { { PARAMETRO_MODO, MODO_MARCADOR } });

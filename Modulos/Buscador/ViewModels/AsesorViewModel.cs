@@ -40,6 +40,11 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private bool _enReto;
         private string _textoSinReto;
         private bool _cargandoReto;
+        private bool _enValidacion;
+        private ValidacionAsesorViewModel _validacion;
+        private string _textoSinValidacion;
+        private bool _cargandoValidacion;
+        private int? _validacionesPendientes;
 
         /// <summary>El que usa el contenedor.</summary>
         public AsesorViewModel(IServicioAsesor servicio, EstadoAsesor estado, IServicioNavegacion navegacion,
@@ -68,6 +73,9 @@ namespace Nesto.Modulos.Buscador.ViewModels
             CerrarMarcadorCommand = new RelayCommand(() => MostrarMarcador = false);
             OtroRetoCommand = new AsyncRelayCommand(() => CargarRetoAsync(otro: true));
             HacerMiPreguntaCommand = new RelayCommand(NuevaPregunta);
+            ValidarCommand = new AsyncRelayCommand(() => CargarValidacionAsync(otra: false));
+            OtraValidacionCommand = new AsyncRelayCommand(() => CargarValidacionAsync(otra: true));
+            AbrirGestionCommand = new RelayCommand(AbrirGestion, () => Estado.EsGestor);
 
             // Débil: la pestaña se puede cerrar y el estado vive lo que Nesto
             PropertyChangedEventManager.AddHandler(Estado, OnEstadoCambiado, string.Empty);
@@ -80,7 +88,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public ObservableCollection<TurnoAsesorViewModel> Turnos { get; } = new ObservableCollection<TurnoAsesorViewModel>();
 
-        public bool SinTurnos => Turnos.Count == 0 && !EnReto;
+        public bool SinTurnos => Turnos.Count == 0 && !EnReto && !EnValidacion;
 
         public Guid? Charla => _charla;
 
@@ -114,7 +122,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public bool PuedePreguntar => !_esperando && !string.IsNullOrWhiteSpace(_textoPregunta);
 
         /// <summary>El texto de ayuda de la caja de abajo: seguir la charla o empezar una.</summary>
-        public string AyudaCaja => _charla.HasValue && !EnReto ? "Responda o siga preguntando…" : "Pregunte lo que quiera…";
+        public string AyudaCaja => _charla.HasValue && !EnReto && !EnValidacion ? "Responda o siga preguntando…" : "Pregunte lo que quiera…";
 
         public ICommand PreguntarCommand { get; }
         public ICommand NuevaPreguntaCommand { get; }
@@ -144,6 +152,10 @@ namespace Nesto.Modulos.Buscador.ViewModels
             else if (modo == InicioAsesorViewModel.MODO_RETO)
             {
                 _ = CargarRetoAsync(otro: false);
+            }
+            else if (modo == InicioAsesorViewModel.MODO_VALIDAR)
+            {
+                _ = CargarValidacionAsync(otra: false);
             }
             else if (modo == InicioAsesorViewModel.MODO_MARCADOR)
             {
@@ -195,6 +207,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             Turnos.Clear();
             EnReto = false;
             TextoSinReto = null;
+            SalirDeValidacion();
             TextoPregunta = string.Empty;
             OnPropertyChanged(nameof(Charla));
             OnPropertyChanged(nameof(SinTurnos));
@@ -213,9 +226,9 @@ namespace Nesto.Modulos.Buscador.ViewModels
             {
                 return;
             }
-            if (EnReto)
+            if (EnReto || EnValidacion)
             {
-                // Escribir con un reto en pantalla es hacer su propia pregunta
+                // Escribir con un reto (o una propuesta por validar) en pantalla es hacer su propia pregunta
                 NuevaPregunta();
             }
             var turno = new TurnoAsesorViewModel(texto, _servicio, Estado, VerFicha, ResponderAsync) { Esperando = true };
@@ -225,6 +238,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             _turnoEnEspera = turno;
             Esperando = true;
             TurnoActualizado?.Invoke(this, turno);
+            _ = CargarTrivialAsync(turno);
             try
             {
                 RespuestaAsesorModel respuesta = await _servicio.Preguntar(new PreguntaAsesorModel
@@ -243,7 +257,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                     {
                         _charla = respuesta.Charla;
                     }
-                    turno.PonerRespuesta(respuesta);
+                    turno.RecibirRespuesta(respuesta);
                     Estado.ActualizarTotal(respuesta.Puntos?.Total);
                     if (respuesta.Puntos != null)
                     {
@@ -274,6 +288,50 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 TurnoActualizado?.Invoke(this, turno);
                 PedirFoco();
             }
+        }
+
+        /// <summary>
+        /// El trivial de la espera (Carlos 18/12/26, 14:00): se pide a la vez que la pregunta, sin esperarla. Si llega mientras se
+        /// espera, sale en el sitio del texto de espera. Nunca lanza.
+        /// </summary>
+        private async Task CargarTrivialAsync(TurnoAsesorViewModel turno)
+        {
+            if (!Estado.JuegoDisponible)
+            {
+                return;
+            }
+            try
+            {
+                TrivialAsesorModel trivial = await _servicio.Trivial(turno.IdPeticion);
+                if (trivial != null && trivial.Id > 0 && !string.IsNullOrWhiteSpace(trivial.Afirmacion))
+                {
+                    var vm = new TrivialAsesorViewModel(trivial, _servicio, Estado);
+                    if (turno.PonerTrivial(vm))
+                    {
+                        turno.RespuestaSoltada += (s, e) =>
+                        {
+                            TurnoActualizado?.Invoke(this, turno);
+                            FocoEnCajaPedido?.Invoke(this, EventArgs.Empty);
+                        };
+                        TurnoActualizado?.Invoke(this, turno);
+                        TrivialMostrado?.Invoke(this, EventArgs.Empty);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Registrar(ex, "leer el trivial");
+            }
+        }
+
+        /// <summary>Ha salido un trivial: la vista deja el foco donde lleguen los atajos (la caja está desactivada mientras se espera).</summary>
+        public event EventHandler TrivialMostrado;
+
+        /// <summary>Atajos del trivial (S / N / ?) cuando no se está escribiendo: el del último turno que se pueda votar.</summary>
+        public bool AtajoTrivial(string tecla)
+        {
+            TrivialAsesorViewModel trivial = Turnos.Reverse().Select(t => t.Trivial).FirstOrDefault(t => t != null && t.PuedeVotar);
+            return trivial != null && trivial.Atajo(tecla);
         }
 
         /// <summary>Un botón de la pregunta clave: su texto, como continuación de la charla.</summary>
@@ -439,6 +497,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 RetoAsesorModel reto = await _servicio.Reto(otro);
                 _charla = null;
                 Turnos.Clear();
+                SalirDeValidacion();
                 EnReto = true;
                 if (reto == null || reto.Opciones == null || reto.Opciones.Count == 0)
                 {
@@ -456,6 +515,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             {
                 _charla = null;
                 Turnos.Clear();
+                SalirDeValidacion();
                 EnReto = true;
                 TextoSinReto = ex.JuegoNoDisponible ? "Los retos todavía no están disponibles." : ex.Message;
                 if (ex.Codigo == AsesorApiException.CODIGO_JUEGO_SIN_TABLAS)
@@ -468,6 +528,159 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 CargandoReto = false;
                 OnPropertyChanged(nameof(Charla));
                 OnPropertyChanged(nameof(SinTurnos));
+            }
+        }
+
+        #endregion
+
+        #region Validar una propuesta
+
+        /// <summary>En pantalla, la carta «Validar una propuesta» (en lugar de la conversación).</summary>
+        public bool EnValidacion
+        {
+            get => _enValidacion;
+            private set
+            {
+                if (SetProperty(ref _enValidacion, value))
+                {
+                    OnPropertyChanged(nameof(SinTurnos));
+                    OnPropertyChanged(nameof(AyudaCaja));
+                }
+            }
+        }
+
+        public ValidacionAsesorViewModel Validacion
+        {
+            get => _validacion;
+            private set
+            {
+                if (SetProperty(ref _validacion, value))
+                {
+                    OnPropertyChanged(nameof(HayValidacion));
+                }
+            }
+        }
+
+        public bool HayValidacion => _validacion != null;
+
+        public bool CargandoValidacion
+        {
+            get => _cargandoValidacion;
+            private set => SetProperty(ref _cargandoValidacion, value);
+        }
+
+        /// <summary>«Ahora mismo no hay propuestas…» (en lugar de la carta).</summary>
+        public string TextoSinValidacion
+        {
+            get => _textoSinValidacion;
+            private set => SetProperty(ref _textoSinValidacion, value);
+        }
+
+        /// <summary>Cuántas puede validar (null = no se sabe).</summary>
+        public int? ValidacionesPendientes
+        {
+            get => _validacionesPendientes;
+            private set
+            {
+                if (SetProperty(ref _validacionesPendientes, value))
+                {
+                    OnPropertyChanged(nameof(TextoBotonValidar));
+                }
+            }
+        }
+
+        /// <summary>«Validar (3)» o «Validar».</summary>
+        public string TextoBotonValidar => _validacionesPendientes > 0 ? $"Validar ({_validacionesPendientes})" : "Validar";
+
+        public ICommand ValidarCommand { get; }
+        public ICommand OtraValidacionCommand { get; }
+
+        /// <summary>La siguiente propuesta por validar (u otra). Nunca lanza.</summary>
+        public async Task CargarValidacionAsync(bool otra)
+        {
+            if (_esperando || _cargandoValidacion)
+            {
+                return;
+            }
+            CargandoValidacion = true;
+            try
+            {
+                ValidacionAsesorModel validacion = await _servicio.SiguienteValidacion(otra);
+                _charla = null;
+                Turnos.Clear();
+                EnReto = false;
+                TextoSinReto = null;
+                EnValidacion = true;
+                if (validacion == null)
+                {
+                    Validacion = null;
+                    TextoSinValidacion = ReglasGestionAsesor.TEXTO_SIN_VALIDACIONES;
+                    ValidacionesPendientes = 0;
+                }
+                else
+                {
+                    TextoSinValidacion = null;
+                    Validacion = new ValidacionAsesorViewModel(validacion, _servicio, Estado);
+                }
+            }
+            catch (AsesorApiException ex)
+            {
+                _charla = null;
+                Turnos.Clear();
+                EnReto = false;
+                EnValidacion = true;
+                Validacion = null;
+                TextoSinValidacion = ex.GestionSinTablas || ex.Estado == 404 || ex.Estado == 501
+                    ? "Validar afirmaciones todavía no está disponible."
+                    : ReglasGestionAsesor.MensajeError(ex);
+            }
+            finally
+            {
+                CargandoValidacion = false;
+                OnPropertyChanged(nameof(Charla));
+                OnPropertyChanged(nameof(SinTurnos));
+            }
+            _ = ContarValidacionesAsync();
+        }
+
+        private void SalirDeValidacion()
+        {
+            EnValidacion = false;
+            Validacion = null;
+            TextoSinValidacion = null;
+        }
+
+        /// <summary>El contador del botón «Validar». Nunca lanza.</summary>
+        public async Task ContarValidacionesAsync()
+        {
+            try
+            {
+                ValidacionesPendientes = await _servicio.ValidacionesPendientes();
+            }
+            catch (Exception)
+            {
+                ValidacionesPendientes = null;
+            }
+        }
+
+        #endregion
+
+        #region Gestión
+
+        /// <summary>«Gestión» (solo Dirección e Informática): la pantalla de supervisión del asesor.</summary>
+        public bool EsGestor => Estado.EsGestor;
+
+        public IRelayCommand AbrirGestionCommand { get; }
+
+        private void AbrirGestion()
+        {
+            try
+            {
+                _navegacion.RequestNavigate("MainRegion", InicioAsesorViewModel.VISTA_GESTION);
+            }
+            catch (Exception ex)
+            {
+                Registrar(ex, "abrir la gestión del asesor");
             }
         }
 
@@ -517,6 +730,10 @@ namespace Nesto.Modulos.Buscador.ViewModels
             try
             {
                 await CargarMarcadorAsync();
+                if (Estado.JuegoDisponible)
+                {
+                    await ContarValidacionesAsync();
+                }
             }
             catch (Exception)
             {
@@ -546,6 +763,11 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         private void OnEstadoCambiado(object sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(EstadoAsesor.EsGestor))
+            {
+                OnPropertyChanged(nameof(EsGestor));
+                AbrirGestionCommand.NotifyCanExecuteChanged();
+            }
             if (e.PropertyName == nameof(EstadoAsesor.JuegoDisponible))
             {
                 foreach (TurnoAsesorViewModel turno in Turnos)

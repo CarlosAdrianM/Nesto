@@ -28,6 +28,7 @@ namespace Nesto.Modulos.Buscador.Views
             InitializeComponent();
             DataContextChanged += (s, e) => Suscribir(e.NewValue as AsesorViewModel);
             Unloaded += (s, e) => Suscribir(null);
+            PreviewTextInput += OnPreviewTextInput;
             Loaded += (s, e) =>
             {
                 Suscribir(DataContext as AsesorViewModel);
@@ -40,6 +41,21 @@ namespace Nesto.Modulos.Buscador.Views
             DataContext = viewModel;
         }
 
+        /// <summary>
+        /// Atajos del trivial de la espera (S / N / ?), solo si no se está escribiendo en una caja de texto (allí son letras).
+        /// </summary>
+        private void OnPreviewTextInput(object sender, TextCompositionEventArgs e)
+        {
+            if (e == null || string.IsNullOrEmpty(e.Text) || e.OriginalSource is TextBox || _suscrito == null)
+            {
+                return;
+            }
+            if (_suscrito.AtajoTrivial(e.Text))
+            {
+                e.Handled = true;
+            }
+        }
+
         private void Suscribir(AsesorViewModel viewModel)
         {
             if (_suscrito == viewModel)
@@ -50,16 +66,39 @@ namespace Nesto.Modulos.Buscador.Views
             {
                 _suscrito.TurnoActualizado -= OnTurnoActualizado;
                 _suscrito.FocoEnCajaPedido -= OnFocoEnCajaPedido;
+                _suscrito.TrivialMostrado -= OnTrivialMostrado;
             }
             _suscrito = viewModel;
             if (_suscrito != null)
             {
                 _suscrito.TurnoActualizado += OnTurnoActualizado;
                 _suscrito.FocoEnCajaPedido += OnFocoEnCajaPedido;
+                _suscrito.TrivialMostrado += OnTrivialMostrado;
             }
         }
 
         private void OnFocoEnCajaPedido(object sender, EventArgs e) => EnfocarCaja();
+
+        /// <summary>Con la caja desactivada, el foco a la propia vista para que lleguen S / N / ? (si no está ya en otra caja).</summary>
+        private void OnTrivialMostrado(object sender, EventArgs e)
+        {
+            try
+            {
+                _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                {
+                    if (IsLoaded && Keyboard.FocusedElement is not TextBox { IsEnabled: true })
+                    {
+                        Focusable = true;
+                        FocusVisualStyle = null;
+                        _ = Focus();
+                    }
+                }));
+            }
+            catch (Exception)
+            {
+                // Al desmontar: nada que enfocar
+            }
+        }
 
         private void EnfocarCaja()
         {

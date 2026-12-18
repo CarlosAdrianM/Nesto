@@ -16,6 +16,8 @@ namespace Nesto.Modulos.Buscador.Models
     {
         public bool Puede { get; set; }
         public string Motivo { get; set; }
+        /// <summary>Aditivo (Asesor · Gestión): Dirección e Informática. Si no viene, no es gestor.</summary>
+        public bool? EsGestor { get; set; }
     }
 
     /// <summary>POST …/Preguntar.</summary>

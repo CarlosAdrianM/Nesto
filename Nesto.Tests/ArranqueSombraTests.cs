@@ -703,6 +703,7 @@ namespace Nesto.Tests
             "    RibbonButton «Envíos por asignar» [ProductoMenuBarViewModel]", // Nesto#636, después de la referencia de Prism
             "  RibbonGroup «Asesor» [BuscadorMenuBarViewModel]", // Buscador asesor (18/12/26), después de la referencia de Prism
             "    RibbonButton «Asesor» [BuscadorMenuBarViewModel]", // Buscador asesor (18/12/26), después de la referencia de Prism
+            "    RibbonButton «Gestión» [BuscadorMenuBarViewModel]", // Supervisión del asesor (18/12/26)
             "RibbonTab «Proveedores» [CarteraPagosViewModel]",
             "  RibbonGroup «Cartera Pagos» [CarteraPagosViewModel]",
             "    RibbonButton «Remesa» [CarteraPagosViewModel]",
@@ -790,6 +791,7 @@ namespace Nesto.Tests
             "GanavisionesView | GanavisionesView | GanavisionesViewModel",
             "OfertasCombinadasView | OfertasCombinadasView | OfertasCombinadasViewModel",
             "AsesorView | AsesorView | AsesorViewModel", // Buscador asesor (18/12/26), después de la referencia de Prism
+            "GestionAsesorView | GestionAsesorView | GestionAsesorViewModel", // Supervisión del asesor (18/12/26)
         };
 
         private static readonly string[] DialogosConPrism =

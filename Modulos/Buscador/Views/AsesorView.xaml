@@ -13,6 +13,21 @@
                 <ResourceDictionary Source="/Buscador;component/Views/EstilosAsesor.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- Validar una propuesta: botones grandes Sí / No / No lo sé; el votado se rellena de su color -->
+            <Style x:Key="BotonVoto" TargetType="Button" BasedOn="{StaticResource Asesor.Boton}">
+                <Setter Property="FontSize" Value="15"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Padding" Value="10,10"/>
+                <Setter Property="MinWidth" Value="130"/>
+                <Setter Property="Margin" Value="0,0,10,0"/>
+            </Style>
+            <Style x:Key="ChipProducto" TargetType="Border">
+                <Setter Property="CornerRadius" Value="12"/>
+                <Setter Property="Padding" Value="10,3"/>
+                <Setter Property="Margin" Value="0,0,6,6"/>
+                <Setter Property="BorderThickness" Value="1"/>
+            </Style>
+
             <!-- «La recomendaría» / «No encaja»: se marca el elegido -->
             <Style x:Key="BotonJuicio" TargetType="Button" BasedOn="{StaticResource Asesor.Boton}">
                 <Setter Property="Padding" Value="6,4"/>
@@ -237,6 +252,89 @@
                         <TextBlock Text="{Binding TextoEspera}" Margin="12,0,0,0" Foreground="{StaticResource Asesor.TextoSecundario}" VerticalAlignment="Center"/>
                     </StackPanel>
 
+                    <!-- El trivial de la espera (Carlos 18/12/26, 14:00): una afirmación mientras se prepara la respuesta; se pliega sola -->
+                    <ContentControl Content="{Binding Trivial}" Focusable="False"
+                                    Visibility="{Binding HayTrivial, Converter={StaticResource BoolAVisible}}">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate DataType="{x:Type vm:TrivialAsesorViewModel}">
+                                <StackPanel>
+                                    <Border Margin="0,14,0,0" Padding="18,14" CornerRadius="12" MaxWidth="640" HorizontalAlignment="Left"
+                                            Background="{StaticResource Asesor.FondoSuave}" BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="1"
+                                            Visibility="{Binding Abierto, Converter={StaticResource BoolAVisible}}">
+                                        <StackPanel>
+                                            <DockPanel LastChildFill="True">
+                                                <TextBlock DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" Text="&#xE7FC;" FontSize="16"
+                                                           Foreground="{StaticResource Asesor.Puntos}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" FontSize="13.5" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource Asesor.Acento}" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Afirmacion}" FontSize="15" TextWrapping="Wrap" Margin="0,10,0,0"
+                                                       Foreground="{StaticResource Asesor.Texto}"/>
+                                            <TextBlock Text="{Binding TextoPregunta}" FontSize="12.5" Margin="0,8,0,8" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Command="{Binding VotarSiCommand}" AutomationProperties.Name="Sí (tecla S)" ToolTip="Tecla S">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource BotonVoto}">
+                                                            <Setter Property="MinWidth" Value="96"/>
+                                                            <Setter Property="Padding" Value="10,6"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource Asesor.Verde}"/>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource Asesor.Verde}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding VotoSi}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource Asesor.Verde}"/>
+                                                                    <Setter Property="Foreground" Value="White"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                    <TextBlock><Run Text="Sí"/><Run Text="  S" FontSize="11" FontWeight="Normal"/></TextBlock>
+                                                </Button>
+                                                <Button Command="{Binding VotarNoCommand}" AutomationProperties.Name="No (tecla N)" ToolTip="Tecla N">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource BotonVoto}">
+                                                            <Setter Property="MinWidth" Value="96"/>
+                                                            <Setter Property="Padding" Value="10,6"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource Asesor.Rojo}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding VotoNo}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource Asesor.Rojo}"/>
+                                                                    <Setter Property="Foreground" Value="White"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                    <TextBlock><Run Text="No"/><Run Text="  N" FontSize="11" FontWeight="Normal"/></TextBlock>
+                                                </Button>
+                                                <Button Command="{Binding VotarNoSeCommand}" AutomationProperties.Name="No lo sé (tecla ?)" ToolTip="Tecla ?">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource BotonVoto}">
+                                                            <Setter Property="MinWidth" Value="96"/>
+                                                            <Setter Property="Padding" Value="10,6"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding VotoNoSe}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource Asesor.TextoSecundario}"/>
+                                                                    <Setter Property="Foreground" Value="White"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                    <TextBlock><Run Text="No lo sé"/><Run Text="  ?" FontSize="11" FontWeight="Normal"/></TextBlock>
+                                                </Button>
+                                                <TextBlock Style="{StaticResource Asesor.PuntosAnimados}" VerticalAlignment="Center"
+                                                           Text="{Binding PuntosAnimados, NotifyOnTargetUpdated=True}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding TextoHecho}" Margin="0,8,0,0" Foreground="{StaticResource Asesor.Puntos}" FontWeight="SemiBold"
+                                                       Visibility="{Binding TextoHecho, Converter={StaticResource TextoAVisible}}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="{Binding TextoHecho}" Margin="0,10,0,0" FontSize="12.5" Foreground="{StaticResource Asesor.Puntos}"
+                                               Visibility="{Binding HayLineaPlegada, Converter={StaticResource BoolAVisible}}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
+
                     <!-- Error (429, 409, 503…): el mensaje, sin ventanas -->
                     <Border Margin="0,16,0,0" Padding="12,9" CornerRadius="8" Background="#FDECEA" BorderBrush="#F5C2BE" BorderThickness="1"
                             Visibility="{Binding HayError, Converter={StaticResource BoolAVisible}}">
@@ -439,7 +537,12 @@
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE734;" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"
                                    Foreground="{StaticResource Asesor.Puntos}"/>
                         <TextBlock Text="{Binding Estado.TextoMarcador}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource Asesor.Texto}"/>
-                        <Button Style="{StaticResource Asesor.Boton}" Content="Clasificación" Margin="10,0,0,0" Command="{Binding AlternarMarcadorCommand}"/>
+                        <Button Style="{StaticResource Asesor.Boton}" Content="{Binding TextoBotonValidar}" Margin="10,0,0,0" Command="{Binding ValidarCommand}"
+                                ToolTip="Diga si está de acuerdo con afirmaciones sobre las respuestas del asesor: con suficientes «sí», el asesor las usa"/>
+                        <Button Style="{StaticResource Asesor.Boton}" Content="Clasificación" Margin="8,0,0,0" Command="{Binding AlternarMarcadorCommand}"/>
+                        <Button Style="{StaticResource Asesor.Boton}" Content="Gestión" Margin="8,0,0,0" Command="{Binding AbrirGestionCommand}"
+                                Visibility="{Binding EsGestor, Converter={StaticResource BoolAVisible}}"
+                                ToolTip="Supervisar las propuestas, los criterios del juego, los retos y los puntos (Dirección e Informática)"/>
                     </StackPanel>
                     <Button Style="{StaticResource Asesor.Boton}" Command="{Binding AlternarConversacionesCommand}" Margin="0,0,8,0">
                         <StackPanel Orientation="Horizontal">
@@ -518,6 +621,155 @@
                                    Visibility="{Binding TextoSinReto, Converter={StaticResource TextoAVisible}}"/>
                         <ProgressBar IsIndeterminate="True" Height="3" Width="200" HorizontalAlignment="Left" Margin="0,12,0,0" BorderThickness="0"
                                      Visibility="{Binding CargandoReto, Converter={StaticResource BoolAVisible}}"/>
+                    </StackPanel>
+
+                    <!-- Validar una propuesta (CAMBIO DE CARLOS 18/12/26) -->
+                    <StackPanel Margin="0,0,0,20" Visibility="{Binding EnValidacion, Converter={StaticResource BoolAVisible}}">
+                        <TextBlock Text="Validar" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
+                        <TextBlock Text="Lea la pregunta, lo que contestó el asesor y la afirmación. Con su voto, el asesor aprende qué recomendar."
+                                   TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                        <TextBlock Text="{Binding TextoSinValidacion}" TextWrapping="Wrap" Margin="0,16,0,0" FontSize="14"
+                                   Visibility="{Binding TextoSinValidacion, Converter={StaticResource TextoAVisible}}"/>
+                        <ProgressBar IsIndeterminate="True" Height="3" Width="200" HorizontalAlignment="Left" Margin="0,12,0,0" BorderThickness="0"
+                                     Visibility="{Binding CargandoValidacion, Converter={StaticResource BoolAVisible}}"/>
+
+                        <Border Margin="0,16,0,0" Padding="22,18" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource Asesor.Borde}"
+                                Background="White" DataContext="{Binding Validacion}"
+                                Visibility="{Binding DataContext.HayValidacion, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolAVisible}}">
+                            <StackPanel>
+                                <TextBlock Text="LA PREGUNTA" Style="{StaticResource Asesor.Etiqueta}"/>
+                                <TextBlock Text="{Binding Antes}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12.5"
+                                           Foreground="{StaticResource Asesor.TextoSecundario}" Visibility="{Binding Antes, Converter={StaticResource TextoAVisible}}"/>
+                                <TextBlock Text="{Binding Pregunta, StringFormat='«{0}»'}" FontSize="15.5" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Foreground="{StaticResource Asesor.Texto}"/>
+
+                                <TextBlock Text="LO QUE RESPONDIÓ EL ASESOR" Style="{StaticResource Asesor.Etiqueta}" Margin="0,16,0,4"/>
+                                <ItemsControl ItemsSource="{Binding RespuestaAsesor}"
+                                              Visibility="{Binding HayRespuestaPorProductos, Converter={StaticResource BoolAVisible}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock TextWrapping="Wrap" Margin="0,1,0,1" Foreground="{StaticResource Asesor.Texto}">
+                                                <Run Text="•" Foreground="{StaticResource Asesor.TextoApagado}"/>
+                                                <Run Text="{Binding Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding RespuestaTexto}" TextWrapping="Wrap" Foreground="{StaticResource Asesor.Texto}"
+                                           Visibility="{Binding RespuestaTexto, Converter={StaticResource TextoAVisible}}"/>
+                                <TextBlock Text="{Binding AvisoAsesor, StringFormat='Aviso: {0}'}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Foreground="{StaticResource Asesor.AvisoTexto}" Visibility="{Binding AvisoAsesor, Converter={StaticResource TextoAVisible}}"/>
+
+                                <Border Margin="0,16,0,0" Padding="16,12" CornerRadius="10" Background="{StaticResource Asesor.AcentoClaro}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding TextoCabecera}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
+                                        <TextBlock Text="{Binding TextoPropuesta}" TextWrapping="Wrap" FontSize="15" Margin="0,5,0,0"
+                                                   Foreground="{StaticResource Asesor.Texto}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding HayRecomendar, Converter={StaticResource BoolAVisible}}">
+                                            <TextBlock Text="Recomendar:" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Verde}" Margin="0,3,8,0" VerticalAlignment="Top"/>
+                                            <ItemsControl ItemsSource="{Binding Recomendar}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Style="{StaticResource ChipProducto}" Background="#E6F4EA" BorderBrush="#B7DFC2">
+                                                            <TextBlock Text="{Binding}" Foreground="#1B5E20"/>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding HayEvitar, Converter={StaticResource BoolAVisible}}">
+                                            <TextBlock Text="Evitar:" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Rojo}" Margin="0,3,8,0" VerticalAlignment="Top"/>
+                                            <ItemsControl ItemsSource="{Binding Evitar}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Style="{StaticResource ChipProducto}" Background="#FDECEA" BorderBrush="#F5C2BC">
+                                                            <TextBlock Text="{Binding}" Foreground="#8E1B1B"/>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding AvisoPropuesta}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                   Foreground="{StaticResource Asesor.AvisoTexto}" Visibility="{Binding AvisoPropuesta, Converter={StaticResource TextoAVisible}}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Margin="0,14,0,8" Text="{Binding TextoPuntosPosibles}" Foreground="{StaticResource Asesor.Puntos}"
+                                           Visibility="{Binding TextoPuntosPosibles, Converter={StaticResource TextoAVisible}}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="BotonSi" Command="{Binding VotarSiCommand}" AutomationProperties.Name="Sí, estoy de acuerdo">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BotonVoto}">
+                                                <Setter Property="Foreground" Value="{StaticResource Asesor.Verde}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource Asesor.Verde}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding VotoSi}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource Asesor.Verde}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE73E;" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Sí"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding VotarNoCommand}" AutomationProperties.Name="No, no estoy de acuerdo">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BotonVoto}">
+                                                <Setter Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource Asesor.Rojo}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding VotoNo}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource Asesor.Rojo}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE711;" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock Text="No"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding VotarNoSeCommand}" Content="No lo sé" AutomationProperties.Name="No lo sé">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BotonVoto}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding VotoNoSe}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource Asesor.TextoSecundario}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <TextBlock Style="{StaticResource Asesor.PuntosAnimados}" VerticalAlignment="Center"
+                                               Text="{Binding PuntosAnimados, NotifyOnTargetUpdated=True}"/>
+                                </StackPanel>
+                                <TextBox Style="{StaticResource Asesor.Caja}" Margin="0,12,0,0" MaxLength="500" Tag="Por qué (opcional)"
+                                         Text="{Binding Motivo, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding PuedeVotar}"
+                                         AutomationProperties.Name="Por qué vota así (opcional)"/>
+                                <TextBlock Text="{Binding TextoResultado}" TextWrapping="Wrap" Margin="0,12,0,0" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Asesor.Puntos}" Visibility="{Binding TextoResultado, Converter={StaticResource TextoAVisible}}"/>
+                                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource Asesor.Rojo}"
+                                           Visibility="{Binding Error, Converter={StaticResource TextoAVisible}}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                            <Button Style="{StaticResource Asesor.BotonPrincipal}" Content="Otra" Command="{Binding OtraValidacionCommand}" Padding="16,6"
+                                    AutomationProperties.Name="Otra afirmación"/>
+                            <Button Style="{StaticResource Asesor.Boton}" Content="Hacer mi propia pregunta" Command="{Binding HacerMiPreguntaCommand}"
+                                    Margin="10,0,0,0" Padding="16,6"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding Turnos}" ItemTemplate="{StaticResource Turno}"/>
