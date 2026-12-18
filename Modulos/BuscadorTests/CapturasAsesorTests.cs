@@ -215,7 +215,7 @@ namespace Nesto.Modulos.Buscador.Tests
             return (vm, servicio);
         }
 
-        private static InicioAsesorViewModel Inicio(int? validaciones = null)
+        private static InicioAsesorViewModel Inicio(int? validaciones = null, bool conVideos = false)
         {
             IServicioAsesor servicio = A.Fake<IServicioAsesor>();
             A.CallTo(() => servicio.Marcador()).Returns(Marcador());
@@ -238,8 +238,24 @@ namespace Nesto.Modulos.Buscador.Tests
                     new AutocompleteItem { Id = "40124", Texto = "Bálsamo nutritivo de noche", TextoSecundario = "Marca", Tamanno = 50, UnidadMedida = "ml" },
                     new AutocompleteItem { Id = "40125", Texto = "Leche corporal sin perfume", TextoSecundario = "Otra marca", Tamanno = 250, UnidadMedida = "ml" }
                 }));
+            IServicioVideosAsesor videos = null;
+            if (conVideos)
+            {
+                // Datos inventados
+                videos = A.Fake<IServicioVideosAsesor>();
+                A.CallTo(() => videos.Buscar(A<string>._, A<int>._, A<CancellationToken>._)).Returns(Task.FromResult<IReadOnlyList<VideoAsesorModel>>(
+                    new List<VideoAsesorModel>
+                    {
+                        new VideoAsesorModel { Id = 1, Titulo = "Protocolo de hidratación profunda para pieles secas", EsUnProtocolo = true,
+                            FechaPublicacion = new DateTime(2026, 11, 12), TiempoAparicion = 205, ProductoCoincidente = "Crema hidratante intensiva" },
+                        new VideoAsesorModel { Id = 2, Titulo = "Rutina de noche en cabina: paso a paso", EsUnProtocolo = true,
+                            FechaPublicacion = new DateTime(2026, 10, 3) },
+                        new VideoAsesorModel { Id = 3, Titulo = "Novedades de temporada en cremas corporales", EsUnProtocolo = false,
+                            FechaPublicacion = new DateTime(2026, 9, 21), TiempoAparicion = 3725, ProductoCoincidente = "Leche corporal sin perfume" }
+                    }));
+            }
             return new InicioAsesorViewModel(servicio, new EstadoAsesor(servicio), A.Fake<IServicioNavegacion>(), () => catalogo, productos, null,
-                (ms, ct) => Task.CompletedTask);
+                (ms, ct) => Task.CompletedTask, videos, A.Fake<IAbridorEnlaces>());
         }
 
         /// <summary>Como la pantalla principal de MainWindow: el usuario arriba a la derecha, la barra en medio y el equipo abajo.</summary>
@@ -294,6 +310,23 @@ namespace Nesto.Modulos.Buscador.Tests
                     conTexto.Texto = "crema";
                     Assert.IsTrue(conTexto.Sugerencias.Count > 3);
                     Capturar(PantallaPrincipal(new InicioAsesorView(conTexto)), ancho, alto, $"principal_sugerencias_{nombre}.png");
+                }
+            });
+        }
+
+        [TestMethod]
+        public void Captura_PantallaPrincipal_ConVideos()
+        {
+            EnSta(() =>
+            {
+                foreach ((string nombre, int ancho, int alto, _) in TAMANOS)
+                {
+                    InicioAsesorViewModel conVideos = Inicio(conVideos: true);
+                    conVideos.CargarJuegoAsync().GetAwaiter().GetResult();
+                    conVideos.Texto = "crema";
+                    Assert.AreEqual(3, conVideos.Sugerencias.Count(s => s.Tipo == TipoSugerenciaInicio.Video));
+                    Assert.AreEqual("Vídeos", conVideos.Sugerencias.Last(s => s.EsTitulo).Texto);
+                    Capturar(PantallaPrincipal(new InicioAsesorView(conVideos)), ancho, alto, $"principal_videos_{nombre}.png");
                 }
             });
         }

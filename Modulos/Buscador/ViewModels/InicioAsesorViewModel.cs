@@ -21,10 +21,11 @@ namespace Nesto.Modulos.Buscador.ViewModels
     {
         /// <summary>«Preguntar al asesor: "texto"» (siempre la primera).</summary>
         Preguntar,
-        /// <summary>El título de un grupo («Pantallas», «Productos»): no se puede elegir.</summary>
+        /// <summary>El título de un grupo («Pantallas», «Productos», «Vídeos»): no se puede elegir.</summary>
         Titulo,
         Pantalla,
         Producto,
+        Video,
     }
 
     /// <summary>Una fila de la lista de sugerencias de la pantalla principal.</summary>
@@ -41,12 +42,13 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public TipoSugerenciaInicio Tipo { get; }
         public string Texto { get; }
-        /// <summary>La ruta de la pantalla o la familia y medida del producto.</summary>
+        /// <summary>La ruta de la pantalla, la familia y medida del producto o «Protocolo · fecha · minuto» del vídeo.</summary>
         public string Detalle { get; }
         public bool Seleccionable => Tipo != TipoSugerenciaInicio.Titulo;
         public bool EsTitulo => Tipo == TipoSugerenciaInicio.Titulo;
         public ResultadoBusquedaMenu Pantalla { get; init; }
         public string Producto { get; init; }
+        public VideoAsesorModel Video { get; init; }
 
         public bool Seleccionada
         {
@@ -63,7 +65,9 @@ namespace Nesto.Modulos.Buscador.ViewModels
     /// <list type="bullet">
     /// <item>Al escribir (2 letras o más): «Preguntar al asesor» (siempre la primera, y la elegida), «Pantallas» (el catálogo del menú,
     /// con la regla de <see cref="FiltroCatalogoMenu"/>: solo las que puede abrir) y «Productos» (api/buscador, el del autocompletar,
-    /// con el mismo retardo de escritura).</item>
+    /// con el mismo retardo de escritura) y «Vídeos» (los vídeo-protocolos de api/Videos/Buscar, con el mismo retardo y la misma
+    /// cancelación). Los dos grupos que llegan de la API se colocan siempre en ese orden, lleguen como lleguen, y sin tocar la fila
+    /// elegida.</item>
     /// <item>Flechas para moverse (saltando los títulos), Intro abre la elegida, Esc limpia.</item>
     /// <item>Debajo, el reto de hoy y sus puntos (si la API tiene el juego).</item>
     /// </list>
@@ -79,7 +83,16 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public const string MODO_MARCADOR = "marcador";
         public const string MODO_VALIDAR = "validar";
         public const string VISTA_GESTION = "GestionAsesorView";
+        /// <summary>La pestaña «Vídeos» del módulo de Producto (lista, vídeo elegido y su protocolo), por nombre.</summary>
+        public const string VISTA_VIDEOS = "VideosView";
+        /// <summary>Lo buscado: la pestaña de vídeos busca lo mismo para enseñar la misma lista.</summary>
+        public const string PARAMETRO_BUSQUEDA_VIDEO = "busquedaVideo";
+        /// <summary>El Id (de Nesto, no el de YouTube) del vídeo que se abre elegido.</summary>
+        public const string PARAMETRO_ID_VIDEO = "idVideo";
         public const int RETARDO_PRODUCTOS_MS = 300;
+        public const string TITULO_PANTALLAS = "Pantallas";
+        public const string TITULO_PRODUCTOS = "Productos";
+        public const string TITULO_VIDEOS = "Vídeos";
 
         private readonly IServicioAsesor _servicio;
         private readonly IServicioNavegacion _navegacion;
@@ -87,6 +100,8 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private readonly IServicioBusquedaAutocomplete _productos;
         private readonly Action<Exception, string> _registrarError;
         private readonly Func<int, CancellationToken, Task> _esperar;
+        private readonly IServicioVideosAsesor _videos;
+        private readonly IAbridorEnlaces _abridor;
         private CancellationTokenSource _cancelacionProductos;
         private string _texto = string.Empty;
         private SugerenciaInicio _seleccionada;
@@ -96,7 +111,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public InicioAsesorViewModel(IServicioAsesor servicio, EstadoAsesor estado, IServicioNavegacion navegacion,
             Func<CatalogoMenu> catalogo, IServicioBusquedaAutocomplete productos, Action<Exception, string> registrarError = null,
-            Func<int, CancellationToken, Task> esperar = null)
+            Func<int, CancellationToken, Task> esperar = null, IServicioVideosAsesor videos = null, IAbridorEnlaces abridor = null)
         {
             _servicio = servicio ?? throw new ArgumentNullException(nameof(servicio));
             Estado = estado ?? throw new ArgumentNullException(nameof(estado));
@@ -105,6 +120,8 @@ namespace Nesto.Modulos.Buscador.ViewModels
             _productos = productos;
             _registrarError = registrarError;
             _esperar = esperar ?? ((ms, token) => Task.Delay(ms, token));
+            _videos = videos;
+            _abridor = abridor;
             AbrirRetoCommand = new RelayCommand(AbrirReto, () => HayReto);
             AbrirValidarCommand = new RelayCommand(AbrirValidar, () => HayValidaciones);
             AbrirMarcadorCommand = new RelayCommand(AbrirMarcador);
@@ -115,6 +132,8 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public EstadoAsesor Estado { get; }
 
         public string TextoAyuda => ReglasPantallaAsesor.TEXTO_AYUDA_BARRA;
+
+        public string Subtitulo => ReglasPantallaAsesor.TEXTO_SUBTITULO_INICIO;
 
         public string Texto
         {
@@ -299,7 +318,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             }
             if (pantallas.Count > 0)
             {
-                Sugerencias.Add(new SugerenciaInicio(TipoSugerenciaInicio.Titulo, "Pantallas"));
+                Sugerencias.Add(new SugerenciaInicio(TipoSugerenciaInicio.Titulo, TITULO_PANTALLAS));
                 foreach (ResultadoBusquedaMenu pantalla in pantallas.Take(ReglasPantallaAsesor.MAXIMO_PANTALLAS))
                 {
                     Sugerencias.Add(new SugerenciaInicio(TipoSugerenciaInicio.Pantalla, pantalla.Titulo, pantalla.Seccion) { Pantalla = pantalla });
@@ -307,10 +326,18 @@ namespace Nesto.Modulos.Buscador.ViewModels
             }
             OnPropertyChanged(nameof(HaySugerencias));
 
-            if (_productos != null)
+            if (_productos != null || _videos != null)
             {
+                // Una cancelación para los dos grupos: si se sigue escribiendo, ni se piden ni se pintan
                 _cancelacionProductos = new CancellationTokenSource();
-                _ = BuscarProductosAsync(_texto, _cancelacionProductos.Token);
+                if (_productos != null)
+                {
+                    _ = BuscarProductosAsync(_texto, _cancelacionProductos.Token);
+                }
+                if (_videos != null)
+                {
+                    _ = BuscarVideosAsync(_texto, _cancelacionProductos.Token);
+                }
             }
         }
 
@@ -337,15 +364,14 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 {
                     return;
                 }
-                Sugerencias.Add(new SugerenciaInicio(TipoSugerenciaInicio.Titulo, "Productos"));
-                foreach (AutocompleteItem producto in productos.Take(ReglasPantallaAsesor.MAXIMO_PRODUCTOS))
-                {
-                    Sugerencias.Add(new SugerenciaInicio(TipoSugerenciaInicio.Producto, producto.Texto?.Trim(), DetalleProducto(producto))
+                var filas = new List<SugerenciaInicio> { new SugerenciaInicio(TipoSugerenciaInicio.Titulo, TITULO_PRODUCTOS) };
+                filas.AddRange(productos.Take(ReglasPantallaAsesor.MAXIMO_PRODUCTOS).Select(producto =>
+                    new SugerenciaInicio(TipoSugerenciaInicio.Producto, producto.Texto?.Trim(), DetalleProducto(producto))
                     {
                         Producto = producto.Id?.Trim()
-                    });
-                }
-                OnPropertyChanged(nameof(HaySugerencias));
+                    }));
+                // Si los vídeos han llegado antes, los productos van delante de ellos
+                InsertarGrupo(filas, IndiceTitulo(TITULO_VIDEOS));
             }
             catch (OperationCanceledException)
             {
@@ -355,6 +381,62 @@ namespace Nesto.Modulos.Buscador.ViewModels
             {
                 Registrar(ex, "buscar productos");
             }
+        }
+
+        /// <summary>Los vídeos, tras el mismo retardo y con la misma cancelación. El servicio nunca lanza: sin vídeos, sin grupo.</summary>
+        private async Task BuscarVideosAsync(string texto, CancellationToken cancelacion)
+        {
+            try
+            {
+                await _esperar(RETARDO_PRODUCTOS_MS, cancelacion);
+                if (cancelacion.IsCancellationRequested)
+                {
+                    return;
+                }
+                IReadOnlyList<VideoAsesorModel> videos = await _videos.Buscar(texto.Trim(), ReglasPantallaAsesor.MAXIMO_VIDEOS, cancelacion);
+                if (cancelacion.IsCancellationRequested || videos == null || videos.Count == 0)
+                {
+                    return;
+                }
+                var filas = new List<SugerenciaInicio> { new SugerenciaInicio(TipoSugerenciaInicio.Titulo, TITULO_VIDEOS) };
+                filas.AddRange(videos.Where(v => v != null).Take(ReglasPantallaAsesor.MAXIMO_VIDEOS).Select(video =>
+                    new SugerenciaInicio(TipoSugerenciaInicio.Video, video.Titulo?.Trim(), ReglasPantallaAsesor.TextoDetalleVideo(video))
+                    {
+                        Video = video
+                    }));
+                InsertarGrupo(filas, -1); // el último grupo: siempre al final
+            }
+            catch (OperationCanceledException)
+            {
+                // Se ha seguido escribiendo
+            }
+            catch (Exception ex)
+            {
+                Registrar(ex, "buscar vídeos");
+            }
+        }
+
+        private int IndiceTitulo(string titulo)
+        {
+            for (int i = 0; i < Sugerencias.Count; i++)
+            {
+                if (Sugerencias[i].EsTitulo && Sugerencias[i].Texto == titulo)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Inserta las filas de un grupo en <paramref name="posicion"/> (-1 = al final). La fila elegida no cambia.</summary>
+        private void InsertarGrupo(IList<SugerenciaInicio> filas, int posicion)
+        {
+            int indice = posicion < 0 ? Sugerencias.Count : posicion;
+            foreach (SugerenciaInicio fila in filas)
+            {
+                Sugerencias.Insert(indice++, fila);
+            }
+            OnPropertyChanged(nameof(HaySugerencias));
         }
 
         private static string DetalleProducto(AutocompleteItem producto)
@@ -402,9 +484,50 @@ namespace Nesto.Modulos.Buscador.ViewModels
                     return Navegar(VISTA_PRODUCTO, new ParametrosNavegacion { { PARAMETRO_PRODUCTO, sugerencia.Producto } });
                 case TipoSugerenciaInicio.Pantalla when sugerencia.Pantalla != null:
                     return AbrirPantalla(sugerencia.Pantalla);
+                case TipoSugerenciaInicio.Video when sugerencia.Video != null:
+                    Limpiar();
+                    return AbrirVideo(sugerencia.Video, texto);
                 default:
                     return false;
             }
+        }
+
+        /// <summary>
+        /// El vídeo elegido se abre en la pestaña «Vídeos» de Nesto (busca lo mismo y lo deja elegido, con su protocolo y sus productos;
+        /// su botón de ver lo abre en el momento del producto). Si esa pestaña no se puede abrir, el vídeo en el navegador (en el segundo
+        /// del producto si lo hay).
+        /// </summary>
+        private bool AbrirVideo(VideoAsesorModel video, string busqueda)
+        {
+            try
+            {
+                var parametros = new ParametrosNavegacion { { PARAMETRO_ID_VIDEO, video.Id } };
+                if (!string.IsNullOrWhiteSpace(busqueda))
+                {
+                    parametros.Add(PARAMETRO_BUSQUEDA_VIDEO, busqueda);
+                }
+                _navegacion.RequestNavigate("MainRegion", VISTA_VIDEOS, parametros);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Registrar(ex, "abrir " + VISTA_VIDEOS);
+            }
+            string enlace = ReglasPantallaAsesor.EnlaceVideo(video);
+            if (enlace != null && _abridor != null)
+            {
+                try
+                {
+                    _abridor.Abrir(enlace);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Registrar(ex, "abrir el vídeo en el navegador");
+                }
+            }
+            Error = $"No se ha podido abrir el vídeo «{video.Titulo?.Trim()}». Se ha registrado el error para revisarlo.";
+            return false;
         }
 
         /// <summary>Esc: borra lo escrito.</summary>

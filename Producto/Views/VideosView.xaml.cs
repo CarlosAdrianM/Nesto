@@ -254,13 +254,19 @@ namespace Nesto.Modules.Producto.Views
         private void PlayButton_Click(object sender, RoutedEventArgs e)
         {
             var video = _viewModel?.VideoCompletoSeleccionado;
-            if (video != null && !string.IsNullOrEmpty(video.UrlVideo))
+            var elegido = _viewModel?.VideoSeleccionado;
+            if (elegido != null && !string.IsNullOrWhiteSpace(elegido.UrlVideoEnMomento) && (video == null || video.Id == elegido.Id))
+            {
+                // Buscado por un producto del vídeo: en el segundo en que aparece
+                Process.Start(new ProcessStartInfo(elegido.UrlVideoEnMomento) { UseShellExecute = true });
+            }
+            else if (video != null && !string.IsNullOrEmpty(video.UrlVideo))
             {
                 Process.Start(new ProcessStartInfo(video.UrlVideo) { UseShellExecute = true });
             }
             else if (_viewModel?.VideoSeleccionado != null && !string.IsNullOrEmpty(_viewModel.VideoSeleccionado.UrlVideo))
             {
-                Process.Start(new ProcessStartInfo(_viewModel.VideoSeleccionado.UrlVideo) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(_viewModel.VideoSeleccionado.UrlParaVer) { UseShellExecute = true });
             }
         }
 

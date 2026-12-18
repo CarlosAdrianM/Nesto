@@ -42,6 +42,48 @@ namespace Producto.Tests
             A.CallTo(() => _servicio.CargarVideos(0, A<int>._)).MustHaveHappenedOnceExactly();
         }
 
+        [TestMethod]
+        public void Videos_AlLlegarDesdeLaBarraDelAsesor_BuscaLoMismoYDejaElegidoElVideo()
+        {
+            // Buscador asesor (Carlos 18/12/26): la barra de la pantalla principal abre aquí el vídeo elegido
+            A.CallTo(() => _servicio.BuscarVideos("crema de prueba", 0, A<int>._)).Returns(Task.FromResult(new List<VideoLookupModel>
+            {
+                new VideoLookupModel { Id = 6, Titulo = "Otro" },
+                new VideoLookupModel { Id = 7, Titulo = "Protocolo de prueba", VideoId = "abc7", UrlVideo = "https://www.youtube.com/watch?v=abc7",
+                    TiempoAparicion = 205, UrlVideoEnMomento = "https://www.youtube.com/watch?v=abc7&t=205s" }
+            }));
+            var vm = new VideosViewModel(_servicio, A.Fake<IServicioDialogos>(), A.Fake<IConfiguracion>(), A.Fake<IServicioNavegacion>());
+
+            vm.AlLlegar(new ParametrosNavegacion { { VideosViewModel.PARAMETRO_ID_VIDEO, 7 }, { VideosViewModel.PARAMETRO_BUSQUEDA_VIDEO, "crema de prueba" } });
+
+            Assert.AreEqual("crema de prueba", vm.TextoBusqueda);
+            Assert.IsTrue(vm.EsBusqueda);
+            Assert.AreEqual(7, vm.VideoSeleccionado?.Id);
+            Assert.AreEqual("https://www.youtube.com/watch?v=abc7&t=205s", vm.VideoSeleccionado.UrlParaVer, "Ver el vídeo lo abre en el momento del producto");
+            A.CallTo(() => _servicio.CargarVideos(A<int>._, A<int>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public void Videos_AlLlegarConUnVideoQueNoEstaEnLaLista_NoEligeNinguno()
+        {
+            A.CallTo(() => _servicio.BuscarVideos(A<string>._, A<int>._, A<int>._)).Returns(Task.FromResult(new List<VideoLookupModel>
+            {
+                new VideoLookupModel { Id = 6, Titulo = "Otro" }
+            }));
+            var vm = new VideosViewModel(_servicio, A.Fake<IServicioDialogos>(), A.Fake<IConfiguracion>(), A.Fake<IServicioNavegacion>());
+
+            vm.AlLlegar(new ParametrosNavegacion { { VideosViewModel.PARAMETRO_ID_VIDEO, 7 }, { VideosViewModel.PARAMETRO_BUSQUEDA_VIDEO, "crema" } });
+
+            Assert.IsNull(vm.VideoSeleccionado);
+            Assert.AreEqual(1, vm.Videos.Count);
+        }
+
+        [TestMethod]
+        public void Videos_UrlParaVer_SinMomentoElDelVideo()
+        {
+            Assert.AreEqual("https://www.youtube.com/watch?v=x", new VideoLookupModel { UrlVideo = "https://www.youtube.com/watch?v=x" }.UrlParaVer);
+        }
+
         private ProductoViewModel NuevoProducto(IConfiguracion configuracion) => new ProductoViewModel(A.Fake<IServicioNavegacion>(),
             configuracion, _servicio, new WeakReferenceMessenger(), A.Fake<IServicioDialogos>(), A.Fake<IServicioAutenticacion>());
 

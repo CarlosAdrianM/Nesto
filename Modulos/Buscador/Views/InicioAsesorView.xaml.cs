@@ -56,10 +56,12 @@ namespace Nesto.Modulos.Buscador.Views
             {
                 case Key.Down:
                     vm.Mover(+1);
+                    VerElegida(vm);
                     e.Handled = true;
                     break;
                 case Key.Up:
                     vm.Mover(-1);
+                    VerElegida(vm);
                     e.Handled = true;
                     break;
                 case Key.Enter:
@@ -70,6 +72,22 @@ namespace Nesto.Modulos.Buscador.Views
                     vm.Cancelar();
                     e.Handled = true;
                     break;
+            }
+        }
+
+        /// <summary>Con las flechas, la fila elegida a la vista (con los vídeos, en 1366 la lista no cabe entera). Nunca lanza.</summary>
+        private void VerElegida(InicioAsesorViewModel vm)
+        {
+            try
+            {
+                if (vm.Seleccionada != null && ListaSugerencias?.ItemContainerGenerator.ContainerFromItem(vm.Seleccionada) is FrameworkElement fila)
+                {
+                    fila.BringIntoView();
+                }
+            }
+            catch (Exception)
+            {
+                // Desplazar nunca rompe nada
             }
         }
 

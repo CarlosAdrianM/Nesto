@@ -30,7 +30,13 @@ namespace Nesto.Modulos.Buscador
                 r.Resolver<IServicioNavegacion>(),
                 () => r.Resolver<IServicioCinta>().Catalogo,
                 r.Resolver<ServicioBusquedaProductos>(),
-                RegistrarError(r)));
+                RegistrarError(r),
+                null,
+                r.Resolver<IServicioVideosAsesor>(),
+                r.Resolver<IAbridorEnlaces>()));
+            // Los vídeo-protocolos en la barra (api/Videos/Buscar) y, si la pestaña «Vídeos» no se puede abrir, el navegador
+            registro.Singleton<IServicioVideosAsesor>(r => new ServicioVideosAsesor(r.Resolver<IClienteApiFactory>()));
+            registro.Singleton<IAbridorEnlaces>(r => new AbridorEnlacesNavegador());
             registro.Transitorio<AsesorViewModel>();
             // Supervisión del juego (Dirección e Informática): el mismo servicio, otra cara
             registro.Vista<GestionAsesorView>(InicioAsesorViewModel.VISTA_GESTION);

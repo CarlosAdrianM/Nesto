@@ -19,8 +19,11 @@ namespace Nesto.Modulos.Buscador.Models
 
         public const int MAXIMO_PANTALLAS = 4;
         public const int MAXIMO_PRODUCTOS = 5;
+        /// <summary>Los vídeo-protocolos de formación (api/Videos/Buscar), después de los productos.</summary>
+        public const int MAXIMO_VIDEOS = 3;
 
-        public const string TEXTO_AYUDA_BARRA = "Busque una pantalla, un producto o pregunte lo que quiera";
+        public const string TEXTO_AYUDA_BARRA = "Busque una pantalla, un producto, un vídeo o pregunte lo que quiera";
+        public const string TEXTO_SUBTITULO_INICIO = "Pantallas, productos, vídeos y el asesor, en una sola barra";
         public const string TEXTO_EN_PRUEBAS = "En pruebas. Sus correcciones lo mejoran.";
         public const string TEXTO_PENSANDO = "Pensando la respuesta… suele tardar unos segundos";
         public const string TEXTO_NO_DISPONIBLE = "El asesor no está disponible ahora mismo.";
@@ -77,6 +80,61 @@ namespace Nesto.Modulos.Buscador.Models
                 return medida;
             }
             return medida.Length == 0 ? referencia : referencia + " · " + medida;
+        }
+
+        /// <summary>«3:25» (minutos y segundos), «1:02:05» pasada la hora; vacío sin momento o negativo.</summary>
+        public static string TextoMinuto(int? segundos)
+        {
+            if (!segundos.HasValue || segundos.Value < 0)
+            {
+                return string.Empty;
+            }
+            var tiempo = TimeSpan.FromSeconds(segundos.Value);
+            return tiempo.TotalHours >= 1
+                ? $"{(int)tiempo.TotalHours}:{tiempo.Minutes:00}:{tiempo.Seconds:00}"
+                : $"{(int)tiempo.TotalMinutes}:{tiempo.Seconds:00}";
+        }
+
+        /// <summary>
+        /// El detalle de un vídeo en la barra: «Protocolo» si lo es, la fecha y «aparece {producto} en el minuto m:ss» si la búsqueda
+        /// casa con un producto del vídeo. «Protocolo · 12/11/2026 · aparece Crema X en el minuto 3:25».
+        /// </summary>
+        public static string TextoDetalleVideo(VideoAsesorModel video)
+        {
+            if (video == null)
+            {
+                return string.Empty;
+            }
+            var partes = new List<string>();
+            if (video.EsUnProtocolo)
+            {
+                partes.Add("Protocolo");
+            }
+            if (video.FechaPublicacion > DateTime.MinValue)
+            {
+                partes.Add(video.FechaPublicacion.ToString("dd/MM/yyyy", _es));
+            }
+            string minuto = TextoMinuto(video.TiempoAparicion);
+            if (minuto.Length > 0)
+            {
+                string producto = video.ProductoCoincidente?.Trim();
+                partes.Add(string.IsNullOrEmpty(producto) ? $"en el minuto {minuto}" : $"aparece {producto} en el minuto {minuto}");
+            }
+            return string.Join(" · ", partes);
+        }
+
+        /// <summary>El enlace para ver el vídeo: en el momento del producto si lo hay; si no, el del vídeo; null sin ninguno.</summary>
+        public static string EnlaceVideo(VideoAsesorModel video)
+        {
+            if (video == null)
+            {
+                return null;
+            }
+            if (!string.IsNullOrWhiteSpace(video.UrlVideoEnMomento))
+            {
+                return video.UrlVideoEnMomento.Trim();
+            }
+            return string.IsNullOrWhiteSpace(video.UrlVideo) ? null : video.UrlVideo.Trim();
         }
 
         /// <summary>«No lo sabemos con seguridad» cuando la respuesta a una duda es «parte» o «no».</summary>

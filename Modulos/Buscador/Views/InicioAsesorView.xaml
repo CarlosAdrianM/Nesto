@@ -26,7 +26,7 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="Icono" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"
                                    Foreground="{StaticResource Asesor.TextoApagado}" Text="&#xE721;"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel x:Name="Linea" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="Texto" Text="{Binding Texto}" FontSize="15" Foreground="{StaticResource Asesor.Texto}"
                                        TextTrimming="CharacterEllipsis" MaxWidth="460"/>
                             <TextBlock x:Name="Detalle" Text="{Binding Detalle}" FontSize="12.5" Margin="10,0,0,0" VerticalAlignment="Center"
@@ -56,6 +56,17 @@
                     </DataTrigger>
                     <DataTrigger Binding="{Binding Tipo}" Value="{x:Static vm:TipoSugerenciaInicio.Producto}">
                         <Setter TargetName="Icono" Property="Text" Value="&#xE7BF;"/>
+                    </DataTrigger>
+                    <!-- Vídeo: el detalle («Protocolo · fecha · aparece … en el minuto m:ss») es largo: va debajo del título, entero -->
+                    <DataTrigger Binding="{Binding Tipo}" Value="{x:Static vm:TipoSugerenciaInicio.Video}">
+                        <Setter TargetName="Fila" Property="Padding" Value="18,5"/>
+                        <Setter TargetName="Icono" Property="Text" Value="&#xE714;"/>
+                        <Setter TargetName="Linea" Property="Orientation" Value="Vertical"/>
+                        <Setter TargetName="Texto" Property="MaxWidth" Value="620"/>
+                        <Setter TargetName="Texto" Property="HorizontalAlignment" Value="Left"/>
+                        <Setter TargetName="Detalle" Property="MaxWidth" Value="620"/>
+                        <Setter TargetName="Detalle" Property="Margin" Value="0,1,0,0"/>
+                        <Setter TargetName="Detalle" Property="HorizontalAlignment" Value="Left"/>
                     </DataTrigger>
                     <DataTrigger Binding="{Binding Seleccionada}" Value="True">
                         <Setter TargetName="Fila" Property="Background" Value="#EEF2F5"/>
@@ -87,7 +98,7 @@
         <!-- La marca -->
         <StackPanel Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,26">
             <TextBlock Text="Nesto" FontSize="52" FontWeight="Light" Foreground="{StaticResource Asesor.Acento}" HorizontalAlignment="Center"/>
-            <TextBlock Text="Pantallas, productos y el asesor, en una sola barra" FontSize="13.5" Margin="0,2,0,0"
+            <TextBlock Text="{Binding Subtitulo}" FontSize="13.5" Margin="0,2,0,0"
                        Foreground="{StaticResource Asesor.TextoSecundario}" HorizontalAlignment="Center"/>
         </StackPanel>
 
@@ -190,7 +201,8 @@
                     <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.16" Direction="270"/>
                 </Border.Effect>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                    <ItemsControl ItemsSource="{Binding Sugerencias}" ItemTemplate="{StaticResource FilaSugerencia}" Focusable="False"/>
+                    <ItemsControl x:Name="ListaSugerencias" ItemsSource="{Binding Sugerencias}" ItemTemplate="{StaticResource FilaSugerencia}"
+                                  Focusable="False"/>
                 </ScrollViewer>
             </Border>
         </Grid>

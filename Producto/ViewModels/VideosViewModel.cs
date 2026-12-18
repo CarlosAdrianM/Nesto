@@ -255,7 +255,7 @@ namespace Nesto.Modules.Producto.ViewModels
         {
             if (VideoSeleccionado != null && !string.IsNullOrEmpty(VideoSeleccionado.UrlVideo))
             {
-                Process.Start(new ProcessStartInfo(VideoSeleccionado.UrlVideo) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(VideoSeleccionado.UrlParaVer) { UseShellExecute = true });
             }
         }
 
@@ -446,9 +446,46 @@ namespace Nesto.Modules.Producto.ViewModels
 
         // Nesto#490 (4C.4): cada navegación abre una pestaña de Vídeos nueva (antes IsNavigationTarget = false) y carga
         // la primera página.
+        // Buscador asesor (Carlos 18/12/26): la barra de la pantalla principal abre aquí el vídeo elegido, por nombre de vista y
+        // parámetros (el módulo Buscador no conoce este): busca lo mismo y lo deja elegido, con su protocolo y sus productos.
+        public const string PARAMETRO_BUSQUEDA_VIDEO = "busquedaVideo";
+        public const string PARAMETRO_ID_VIDEO = "idVideo";
+
         public void AlLlegar(ParametrosNavegacion parametros)
         {
-            _ = CargarVideosIniciales();
+            string busqueda = null;
+            int? idVideo = null;
+            if (parametros != null)
+            {
+                if (parametros.TryGetValue(PARAMETRO_BUSQUEDA_VIDEO, out string texto) && !string.IsNullOrWhiteSpace(texto))
+                {
+                    busqueda = texto.Trim();
+                }
+                if (parametros.TryGetValue(PARAMETRO_ID_VIDEO, out int id) && id > 0)
+                {
+                    idVideo = id;
+                }
+            }
+            _ = busqueda == null && idVideo == null ? CargarVideosIniciales() : AbrirVideoBuscadoAsync(busqueda, idVideo);
+        }
+
+        /// <summary>Carga la lista (lo buscado o la primera página) y elige el vídeo <paramref name="idVideo"/> si está en ella.</summary>
+        internal async Task AbrirVideoBuscadoAsync(string busqueda, int? idVideo)
+        {
+            if (busqueda != null)
+            {
+                TextoBusqueda = busqueda;
+                EsBusqueda = true;
+            }
+            await CargarVideosAsync(true);
+            if (idVideo.HasValue)
+            {
+                VideoLookupModel elegido = Videos.FirstOrDefault(v => v.Id == idVideo.Value);
+                if (elegido != null)
+                {
+                    VideoSeleccionado = elegido;
+                }
+            }
         }
 
         #endregion
