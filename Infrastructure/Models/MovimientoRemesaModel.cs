@@ -32,6 +32,13 @@ namespace Nesto.Infrastructure.Models
         // Slice 5: el grid de detalle de impagados pinta también la fecha del efecto.
         public DateTime Fecha { get; set; }
 
+        // Carlos 18/12/26: las columnas Importe Pdte., Fecha Vto., Ruta y Vendedor de Impagados salían siempre en blanco
+        // porque el modelo no las traía. Con una API anterior siguen en blanco (null).
+        public decimal? ImportePdte { get; set; }
+        public DateTime? FechaVto { get; set; }
+        public string Ruta { get; set; }
+        public string Vendedor { get; set; }
+
         /// <summary>
         /// Nesto#666 (18/12/26): cómo se avisó al cliente antes de girar el recibo devuelto (solo en la pestaña Impagados). Null con
         /// una API anterior, en los apuntes de gastos o si la API no ha podido leer las gestiones: las columnas quedan en blanco.
