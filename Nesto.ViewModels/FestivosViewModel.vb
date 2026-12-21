@@ -24,9 +24,15 @@ Public Class FestivosViewModel
     Public Const AVISO_SOLO_REPARTO_PROPIO As String = "Usted solo puede dar de alta y de baja los días sin reparto propio (furgoneta); el resto de festivos los lleva Administración."
     Public Const ERROR_SOLO_REPARTO_PROPIO As String = "Usted solo puede dar de alta y de baja los días sin reparto propio (furgoneta)."
 
-    Public Sub New(servicio As IServicioFestivos, dialogService As IServicioDialogos, configuracion As IConfiguracion)
+    Public Sub New(servicio As IServicioFestivos, dialogService As IServicioDialogos, configuracion As IConfiguracion,
+                   servicioRuta As IServicioExcepcionesRutaInterna)
         _servicio = servicio
         _dialogService = dialogService
+        _servicioRuta = servicioRuta
+        _excepcionesRuta = New ObservableCollection(Of ExcepcionRutaInterna)
+        CargarExcepcionesRutaCommand = New AsyncRelayCommand(AddressOf CargarExcepcionesRutaAsync)
+        AnadirExcepcionRutaCommand = New AsyncRelayCommand(AddressOf AnadirExcepcionRutaAsync, AddressOf PuedeAnadirExcepcionRuta)
+        QuitarExcepcionRutaCommand = New AsyncRelayCommand(AddressOf QuitarExcepcionRutaAsync, AddressOf PuedeQuitarExcepcionRuta)
         ' NestoAPI#841: Almacén (sin ser Administración, Dirección o Informática) solo el tipo RepartoPropio
         _soloRepartoPropio = PermisosFestivos.PuedeMantenerSoloRepartoPropio(configuracion)
         _opcionesTipo = If(_soloRepartoPropio,
@@ -44,6 +50,7 @@ Public Class FestivosViewModel
         BorrarCommand = New AsyncRelayCommand(AddressOf BorrarAsync, AddressOf PuedeBorrar)
 
         Dim unused = CargarAsync()
+        Dim unusedRuta = CargarExcepcionesRutaAsync()
     End Sub
 
 #Region "Propiedades"
@@ -313,6 +320,245 @@ Public Class FestivosViewModel
 
         FestivoSeleccionado = Nothing
         Await CargarAsync()
+    End Function
+
+#End Region
+
+#Region "Nuestra ruta: días que cambian (NestoAPI 21/12/26)"
+
+    ' La ruta de un día concreto sale otro (Navidad 2026: la del jueves sale el miércoles y la del viernes, el lunes).
+    ' Escriben Dirección, Informática, Almacén y Administración (los mismos que entran aquí); la API lo vuelve a comprobar (403)
+    ' y valida las fechas (400): sus mensajes se enseñan tal cual. Con 503 (sin tabla todavía), un texto tranquilo en la sección.
+
+    Private ReadOnly _servicioRuta As IServicioExcepcionesRutaInterna
+
+    Private _excepcionesRuta As ObservableCollection(Of ExcepcionRutaInterna)
+    Public Property ExcepcionesRuta As ObservableCollection(Of ExcepcionRutaInterna)
+        Get
+            Return _excepcionesRuta
+        End Get
+        Private Set(value As ObservableCollection(Of ExcepcionRutaInterna))
+            If SetProperty(_excepcionesRuta, value) Then
+                OnPropertyChanged(NameOf(AvisoRuta))
+                OnPropertyChanged(NameOf(HayAvisoRuta))
+            End If
+        End Set
+    End Property
+
+    Private _rutaNoDisponible As Boolean
+    ''' <summary>La API ha contestado 503 (la tabla todavía no existe): la sección solo enseña el texto tranquilo.</summary>
+    Public Property RutaNoDisponible As Boolean
+        Get
+            Return _rutaNoDisponible
+        End Get
+        Private Set(value As Boolean)
+            If SetProperty(_rutaNoDisponible, value) Then
+                OnPropertyChanged(NameOf(RutaDisponible))
+                OnPropertyChanged(NameOf(AvisoRuta))
+                OnPropertyChanged(NameOf(HayAvisoRuta))
+                AnadirExcepcionRutaCommand?.NotifyCanExecuteChanged()
+                QuitarExcepcionRutaCommand?.NotifyCanExecuteChanged()
+            End If
+        End Set
+    End Property
+
+    Public ReadOnly Property RutaDisponible As Boolean
+        Get
+            Return Not RutaNoDisponible
+        End Get
+    End Property
+
+    Private _errorCargaRuta As String
+    ''' <summary>Si falla la lectura por otra cosa: el texto en la sección, sin ventanas (es una parte secundaria de la pantalla).</summary>
+    Public Property ErrorCargaRuta As String
+        Get
+            Return _errorCargaRuta
+        End Get
+        Private Set(value As String)
+            If SetProperty(_errorCargaRuta, value) Then
+                OnPropertyChanged(NameOf(AvisoRuta))
+                OnPropertyChanged(NameOf(HayAvisoRuta))
+            End If
+        End Set
+    End Property
+
+    ''' <summary>El texto bajo el título de la sección: no disponible, error al leer o que no hay ninguna.</summary>
+    Public ReadOnly Property AvisoRuta As String
+        Get
+            If RutaNoDisponible Then
+                Return TextosExcepcionRutaInterna.NO_DISPONIBLE
+            End If
+            If Not String.IsNullOrWhiteSpace(ErrorCargaRuta) Then
+                Return ErrorCargaRuta
+            End If
+            If ExcepcionesRuta Is Nothing OrElse ExcepcionesRuta.Count = 0 Then
+                Return TextosExcepcionRutaInterna.SIN_EXCEPCIONES
+            End If
+            Return Nothing
+        End Get
+    End Property
+
+    Public ReadOnly Property HayAvisoRuta As Boolean
+        Get
+            Return AvisoRuta IsNot Nothing
+        End Get
+    End Property
+
+    Private _excepcionRutaSeleccionada As ExcepcionRutaInterna
+    Public Property ExcepcionRutaSeleccionada As ExcepcionRutaInterna
+        Get
+            Return _excepcionRutaSeleccionada
+        End Get
+        Set(value As ExcepcionRutaInterna)
+            If SetProperty(_excepcionRutaSeleccionada, value) Then
+                QuitarExcepcionRutaCommand?.NotifyCanExecuteChanged()
+            End If
+        End Set
+    End Property
+
+    Private _nuevaFechaNominal As Date?
+    ''' <summary>El día en que tocaría la ruta (p. ej. el jueves 24/12).</summary>
+    Public Property NuevaFechaNominal As Date?
+        Get
+            Return _nuevaFechaNominal
+        End Get
+        Set(value As Date?)
+            If SetProperty(_nuevaFechaNominal, value) Then
+                AnadirExcepcionRutaCommand?.NotifyCanExecuteChanged()
+            End If
+        End Set
+    End Property
+
+    Private _nuevaFechaReparto As Date?
+    ''' <summary>El día en que sale de verdad (p. ej. el miércoles 23/12).</summary>
+    Public Property NuevaFechaReparto As Date?
+        Get
+            Return _nuevaFechaReparto
+        End Get
+        Set(value As Date?)
+            If SetProperty(_nuevaFechaReparto, value) Then
+                AnadirExcepcionRutaCommand?.NotifyCanExecuteChanged()
+            End If
+        End Set
+    End Property
+
+    Private _nuevoMotivoRuta As String
+    Public Property NuevoMotivoRuta As String
+        Get
+            Return _nuevoMotivoRuta
+        End Get
+        Set(value As String)
+            If SetProperty(_nuevoMotivoRuta, value) Then
+                AnadirExcepcionRutaCommand?.NotifyCanExecuteChanged()
+            End If
+        End Set
+    End Property
+
+    Public ReadOnly Property LongitudMotivoRuta As Integer
+        Get
+            Return TextosExcepcionRutaInterna.LONGITUD_MOTIVO
+        End Get
+    End Property
+
+    Public Property CargarExcepcionesRutaCommand As AsyncRelayCommand
+    Public Property AnadirExcepcionRutaCommand As AsyncRelayCommand
+    Public Property QuitarExcepcionRutaCommand As AsyncRelayCommand
+
+    ''' <summary>Las de hoy en adelante. Nunca abre ventanas: lo que pase se cuenta en la propia sección.</summary>
+    Public Async Function CargarExcepcionesRutaAsync() As Task
+        If _servicioRuta Is Nothing Then
+            RutaNoDisponible = True
+            Return
+        End If
+        Try
+            Dim lista = Await _servicioRuta.Leer(Date.Today)
+            RutaNoDisponible = False
+            ErrorCargaRuta = Nothing
+            ExcepcionesRuta = New ObservableCollection(Of ExcepcionRutaInterna)(
+                If(lista, New List(Of ExcepcionRutaInterna)).Where(Function(e) e IsNot Nothing).OrderBy(Function(e) e.FechaNominal))
+        Catch ex As ExcepcionesRutaInternaException When ex.NoDisponible
+            ExcepcionesRuta = New ObservableCollection(Of ExcepcionRutaInterna)
+            RutaNoDisponible = True
+        Catch ex As Exception
+            ExcepcionesRuta = New ObservableCollection(Of ExcepcionRutaInterna)
+            ErrorCargaRuta = $"No se han podido cargar los cambios de día de nuestra ruta: {ex.Message}"
+        End Try
+    End Function
+
+    Private Function PuedeAnadirExcepcionRuta() As Boolean
+        Return Not RutaNoDisponible AndAlso NuevaFechaNominal.HasValue AndAlso NuevaFechaReparto.HasValue AndAlso
+            Not String.IsNullOrWhiteSpace(NuevoMotivoRuta)
+    End Function
+
+    ''' <summary>Alta (o cambio de la de esa fecha nominal) y recarga. Si la API dice que no (400/403), su mensaje tal cual.</summary>
+    Public Async Function AnadirExcepcionRutaAsync() As Task
+        If _servicioRuta Is Nothing Then
+            Return
+        End If
+        If Not PuedeAnadirExcepcionRuta() Then
+            _dialogService.ShowError("Indique el día en que tocaría la ruta, el día en que sale y el motivo.")
+            Return
+        End If
+        Dim peticion As New PeticionExcepcionRutaInterna With {
+            .FechaNominal = NuevaFechaNominal.Value.Date,
+            .FechaReparto = NuevaFechaReparto.Value.Date,
+            .Motivo = NuevoMotivoRuta.Trim()
+        }
+        Try
+            EstaOcupado = True
+            Await _servicioRuta.Guardar(peticion)
+        Catch ex As ExcepcionesRutaInternaException When ex.NoDisponible
+            RutaNoDisponible = True
+            _dialogService.ShowNotification("Nuestra ruta", TextosExcepcionRutaInterna.NO_DISPONIBLE)
+            Return
+        Catch ex As ExcepcionesRutaInternaException
+            _dialogService.ShowError(ex.Message)
+            Return
+        Catch ex As Exception
+            _dialogService.ShowError($"No se ha podido guardar el cambio de día de la ruta: {ex.Message}")
+            Return
+        Finally
+            EstaOcupado = False
+        End Try
+
+        NuevaFechaNominal = Nothing
+        NuevaFechaReparto = Nothing
+        NuevoMotivoRuta = Nothing
+        Await CargarExcepcionesRutaAsync()
+    End Function
+
+    Private Function PuedeQuitarExcepcionRuta() As Boolean
+        Return Not RutaNoDisponible AndAlso ExcepcionRutaSeleccionada IsNot Nothing
+    End Function
+
+    ''' <summary>Quita la seleccionada, con confirmación: la ruta de ese día vuelve a salir como siempre.</summary>
+    Public Async Function QuitarExcepcionRutaAsync() As Task
+        Dim excepcion = ExcepcionRutaSeleccionada
+        If _servicioRuta Is Nothing OrElse excepcion Is Nothing Then
+            Return
+        End If
+        If Not _dialogService.ShowConfirmationAnswer("Nuestra ruta", TextosExcepcionRutaInterna.PreguntaQuitar(excepcion)) Then
+            Return
+        End If
+        Try
+            EstaOcupado = True
+            Await _servicioRuta.Borrar(excepcion.FechaNominal)
+        Catch ex As ExcepcionesRutaInternaException When ex.NoDisponible
+            RutaNoDisponible = True
+            _dialogService.ShowNotification("Nuestra ruta", TextosExcepcionRutaInterna.NO_DISPONIBLE)
+            Return
+        Catch ex As ExcepcionesRutaInternaException
+            _dialogService.ShowError(ex.Message)
+            Return
+        Catch ex As Exception
+            _dialogService.ShowError($"No se ha podido quitar el cambio de día de la ruta: {ex.Message}")
+            Return
+        Finally
+            EstaOcupado = False
+        End Try
+
+        ExcepcionRutaSeleccionada = Nothing
+        Await CargarExcepcionesRutaAsync()
     End Function
 
 #End Region

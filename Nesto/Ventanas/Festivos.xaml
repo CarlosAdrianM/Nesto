@@ -17,6 +17,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Margin="0,0,0,10">
@@ -80,6 +81,45 @@
                 <Button Grid.Column="4" Content="Dar de baja" Command="{Binding BorrarCommand}" Width="110" Height="28" Margin="8,0,0,0"
                         ToolTip="Da de baja el festivo seleccionado (solo los de la tabla)"/>
             </Grid>
+            <!-- NestoAPI 21/12/26: excepciones del día de reparto de nuestra ruta (api/Festivos/RutaInterna) -->
+            <Border Grid.Row="5" BorderBrush="#CCCCCC" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,10,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="Nuestra ruta: días que cambian" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <Button Content="Actualizar" Command="{Binding CargarExcepcionesRutaCommand}" Height="24" Padding="10,0" Margin="15,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock TextWrapping="Wrap" Foreground="#555" Margin="0,0,0,6"
+                               Text="Cuando la ruta de un día concreto sale otro día (por ejemplo, en Navidad la del jueves sale el miércoles). Solo cambia ese día; el resto de semanas sale como siempre."/>
+                    <TextBlock Text="{Binding AvisoRuta}" TextWrapping="Wrap" Foreground="#555" FontStyle="Italic" Margin="0,0,0,6"
+                               Visibility="{Binding HayAvisoRuta, Converter={StaticResource BoolToVis}}"/>
+                    <ListBox ItemsSource="{Binding ExcepcionesRuta}" SelectedItem="{Binding ExcepcionRutaSeleccionada, Mode=TwoWay}"
+                             DisplayMemberPath="Descripcion" MaxHeight="120" Background="White"
+                             Visibility="{Binding RutaDisponible, Converter={StaticResource BoolToVis}}"/>
+                    <Grid Margin="0,8,0,0" Visibility="{Binding RutaDisponible, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="La ruta del" VerticalAlignment="Center"/>
+                        <DatePicker Grid.Column="1" SelectedDate="{Binding NuevaFechaNominal, Mode=TwoWay}" Width="130" Margin="6,0,0,0"
+                                    VerticalAlignment="Center" ToolTip="El día en que tocaría la ruta (por ejemplo, el jueves 24/12)"/>
+                        <TextBlock Grid.Column="2" Text="sale el" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <DatePicker Grid.Column="3" SelectedDate="{Binding NuevaFechaReparto, Mode=TwoWay}" Width="130" Margin="6,0,0,0"
+                                    VerticalAlignment="Center" ToolTip="El día en que sale de verdad (por ejemplo, el miércoles 23/12)"/>
+                        <TextBox Grid.Column="4" Text="{Binding NuevoMotivoRuta, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="{Binding LongitudMotivoRuta}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                 ToolTip="Motivo (por ejemplo, Nochebuena). Para cambiar uno que ya está, vuelva a darlo de alta con el mismo día"/>
+                        <Button Grid.Column="5" Content="Añadir" Command="{Binding AnadirExcepcionRutaCommand}" Width="110" Height="28" Margin="8,0,0,0"/>
+                        <Button Grid.Column="6" Content="Quitar" Command="{Binding QuitarExcepcionRutaCommand}" Width="110" Height="28" Margin="8,0,0,0"
+                                ToolTip="Quita el cambio seleccionado: la ruta de ese día vuelve a salir como siempre"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
         </Grid>
     </xctk:BusyIndicator>
 </UserControl>

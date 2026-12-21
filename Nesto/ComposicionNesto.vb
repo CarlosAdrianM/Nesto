@@ -241,6 +241,8 @@ Public NotInheritable Class ComposicionNesto
         registro.Singleton(Of IServicioFamiliasMantenimiento)(Function(r) New FamiliasMantenimientoService(r.Resolver(Of IClienteApiFactory)()))
         ' Nesto#616 (NestoAPI#779): festivos en la tabla, contra api/Festivos
         registro.Singleton(Of IServicioFestivos)(Function(r) New ServicioFestivos(r.Resolver(Of IClienteApiFactory)()))
+        ' NestoAPI 21/12/26: excepciones del día de reparto de nuestra ruta, contra api/Festivos/RutaInterna
+        registro.Singleton(Of IServicioExcepcionesRutaInterna)(Function(r) New ServicioExcepcionesRutaInterna(r.Resolver(Of IClienteApiFactory)()))
 
         registro.Transitorio(GetType(IPlantillaVenta), GetType(PlantillaVenta))
         registro.Transitorio(GetType(IPlantillaVentaService), GetType(PlantillaVentaService))
