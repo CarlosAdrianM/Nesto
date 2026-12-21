@@ -4062,6 +4062,9 @@ Public Class PlantillaVentaViewModel
         OnPropertyChanged(NameOf(AyudaRecogeEnTienda))
         OnPropertyChanged(NameOf(RecogeEnTienda))
         ActualizarEtiquetaPortes()
+        ' Novedad 1745: con la casilla marcada el pie dice «Listo para recoger en …», no «Se entrega a la agencia» (al momento,
+        ' sin esperar a la API; la regla está en TextosFechaEntregaAgencia)
+        FechaEntregaAgencia.CambiarRecogida(If(RecogeEnTiendaVisible, CType(RecogeEnTienda, Boolean?), Nothing), Estado?.AlmacenCodigo)
     End Sub
 #End Region
 

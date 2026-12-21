@@ -39,6 +39,18 @@ namespace Nesto.Infrastructure.Models
         /// API es anterior a la propiedad: entonces no hay detalle que enseñar.
         /// </summary>
         public List<PartidaFechaEntregaAgenciaDTO> Desglose { get; set; }
+
+        public const string DESTINO_AGENCIA = "Agencia";
+        public const string DESTINO_NUESTRA_RUTA = "NuestraRuta";
+        public const string DESTINO_RECOGIDA = "Recogida";
+
+        /// <summary>
+        /// Novedad 1745 (21/12/26): a dónde va el pedido cuando sale («Agencia», «NuestraRuta» o «Recogida»: «Recoge en tienda»).
+        /// Null si la API es anterior a la propiedad.
+        /// </summary>
+        public string Destino { get; set; }
+        /// <summary>Novedad 1745: con «Recogida», el almacén de la tienda donde se recoge (ALG, ALC, REI).</summary>
+        public string AlmacenRecogida { get; set; }
     }
 
     /// <summary>
@@ -81,8 +93,14 @@ namespace Nesto.Infrastructure.Models
         public const string SIN_FECHA = "Sin fecha todavía";
         private static readonly CultureInfo Espanol = CultureInfo.GetCultureInfo("es-ES");
 
-        /// <summary>Null si no hay respuesta (API caída o anterior al endpoint): entonces no se enseña nada.</summary>
-        public static string Texto(FechaEntregaAgenciaDTO fecha, DateTime hoy)
+        /// <summary>
+        /// Null si no hay respuesta (API caída o anterior al endpoint): entonces no se enseña nada.
+        /// <para>Novedad 1745 (Sancho, 21/12/26): con «Recoge en tienda» no se habla de agencia: «Listo para recoger en Algete hoy»
+        /// (o «el jueves 15/10»). <paramref name="recogeEnPantalla"/> es lo que enseña la casilla de la pantalla (manda sobre lo que
+        /// diga la API, que es lo guardado: la casilla puede estar marcada o desmarcada sin guardar); null = lo que diga la API
+        /// (<see cref="FechaEntregaAgenciaDTO.Destino"/>). <paramref name="almacenPantalla"/>: el almacén del pedido en la pantalla.</para>
+        /// </summary>
+        public static string Texto(FechaEntregaAgenciaDTO fecha, DateTime hoy, bool? recogeEnPantalla = null, string almacenPantalla = null)
         {
             if (fecha == null)
             {
@@ -92,7 +110,10 @@ namespace Nesto.Infrastructure.Models
             {
                 return SIN_FECHA;
             }
-            string texto = "Se entrega a la agencia " + Dia(fecha.FechaEntregaAgencia.Value, hoy, conArticulo: true);
+            string almacenRecogida = AlmacenRecogida(fecha, recogeEnPantalla, almacenPantalla, out bool recoge);
+            string texto = recoge
+                ? $"Listo para recoger en {NombreTienda(almacenRecogida)} " + Dia(fecha.FechaEntregaAgencia.Value, hoy, conArticulo: true)
+                : "Se entrega a la agencia " + Dia(fecha.FechaEntregaAgencia.Value, hoy, conArticulo: true);
             if (string.Equals(fecha.Aplica, FechaEntregaAgenciaDTO.APLICA_PRIMERA, StringComparison.OrdinalIgnoreCase)
                 && fecha.EntregaCompleta.HasValue
                 && fecha.EntregaCompleta.Value.Date != fecha.FechaEntregaAgencia.Value.Date)
@@ -100,6 +121,25 @@ namespace Nesto.Infrastructure.Models
                 texto += " · completo " + Dia(fecha.EntregaCompleta.Value, hoy, conArticulo: true);
             }
             return texto;
+        }
+
+        /// <summary>
+        /// Novedad 1745: ¿se recoge en tienda?, y en qué almacén. Manda la casilla de la pantalla si se sabe; si no, la API. Con
+        /// la casilla marcada vale el almacén de la pantalla y, si no se sabe, el que diga la API (o Algete).
+        /// </summary>
+        private static string AlmacenRecogida(FechaEntregaAgenciaDTO fecha, bool? recogeEnPantalla, string almacenPantalla, out bool recoge)
+        {
+            bool segunApi = string.Equals(fecha?.Destino, FechaEntregaAgenciaDTO.DESTINO_RECOGIDA, StringComparison.OrdinalIgnoreCase);
+            recoge = recogeEnPantalla ?? segunApi;
+            if (!recoge)
+            {
+                return null;
+            }
+            if (recogeEnPantalla == true && !string.IsNullOrWhiteSpace(almacenPantalla))
+            {
+                return almacenPantalla.Trim();
+            }
+            return string.IsNullOrWhiteSpace(fecha?.AlmacenRecogida) ? (string.IsNullOrWhiteSpace(almacenPantalla) ? "ALG" : almacenPantalla.Trim()) : fecha.AlmacenRecogida.Trim();
         }
 
         /// <summary>«Prometida: …» solo si hay prometida y no coincide con la que sale ahora.</summary>
@@ -274,10 +314,28 @@ namespace Nesto.Infrastructure.Models
             private set => SetProperty(ref _detallePorLinea, value);
         }
 
+        private FechaEntregaAgenciaDTO _fecha;
+        private DateTime _hoy = DateTime.Today;
+        private bool? _recogeEnPantalla;
+        private string _almacenPantalla;
+
+        /// <summary>
+        /// Novedad 1745: la casilla «Recoge en tienda» de la pantalla (null = lo que diga la API) y el almacén del pedido. Vuelve a
+        /// redactar el texto con la última respuesta, sin preguntar a la API (la casilla se aplica al guardar).
+        /// </summary>
+        public void CambiarRecogida(bool? recogeEnPantalla, string almacenPantalla)
+        {
+            _recogeEnPantalla = recogeEnPantalla;
+            _almacenPantalla = almacenPantalla;
+            Texto = TextosFechaEntregaAgencia.Texto(_fecha, _hoy, _recogeEnPantalla, _almacenPantalla);
+        }
+
         /// <summary>Null (sin respuesta) lo deja todo vacío: no se enseña nada.</summary>
         public void Aplicar(FechaEntregaAgenciaDTO fecha, DateTime hoy)
         {
-            Texto = TextosFechaEntregaAgencia.Texto(fecha, hoy);
+            _fecha = fecha;
+            _hoy = hoy;
+            Texto = TextosFechaEntregaAgencia.Texto(fecha, hoy, _recogeEnPantalla, _almacenPantalla);
             Motivo = string.IsNullOrWhiteSpace(fecha?.Motivo) ? null : fecha.Motivo;
             TextoPrometida = TextosFechaEntregaAgencia.TextoPrometida(fecha, hoy);
             Aviso = string.IsNullOrWhiteSpace(fecha?.Aviso) ? null : fecha.Aviso.Trim();

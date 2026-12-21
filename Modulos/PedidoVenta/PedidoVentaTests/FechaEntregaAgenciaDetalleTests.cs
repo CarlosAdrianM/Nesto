@@ -86,6 +86,39 @@ namespace PedidoVentaTests
             Assert.IsFalse(vm.FechaEntregaAgencia.HayAviso);
         }
 
+        // Novedad 1745 (Sancho, 21/12/26): «Recoge en tienda» marcada (Algete) y el pie decía «Se entrega a la agencia hoy».
+        [TestMethod]
+        public void RecogeEnTiendaGuardado_DiceListoParaRecogerEnAlgete()
+        {
+            var (vm, _, _) = Vm(Fecha(Hoy));
+            PedidoVentaDTO recogida = Pedido(933700);
+            recogida.ruta = "AM";
+
+            vm.pedido = new PedidoVentaWrapper(recogida);
+
+            Assert.IsTrue(vm.RecogeEnTienda);
+            Assert.AreEqual("Listo para recoger en Algete hoy", vm.FechaEntregaAgencia.Texto);
+        }
+
+        [TestMethod]
+        public void RecogeEnTiendaMarcadoSinGuardar_ElTextoCambiaAlMomento_YAlDesmarcarVuelve()
+        {
+            var (vm, _, _) = Vm(Fecha(new DateTime(2026, 10, 15)));
+            PedidoVentaDTO porAgencia = Pedido(933701);
+            porAgencia.ruta = "FW";
+            vm.pedido = new PedidoVentaWrapper(porAgencia);
+            Assert.AreEqual("Se entrega a la agencia el jueves 15/10", vm.FechaEntregaAgencia.Texto);
+
+            vm.RecogeEnTienda = true;
+
+            Assert.IsTrue(vm.RecogeEnTienda);
+            Assert.AreEqual("Listo para recoger en Algete el jueves 15/10", vm.FechaEntregaAgencia.Texto);
+
+            vm.RecogeEnTienda = false;
+
+            Assert.AreEqual("Se entrega a la agencia el jueves 15/10", vm.FechaEntregaAgencia.Texto);
+        }
+
         [TestMethod]
         public void HoyYManana()
         {

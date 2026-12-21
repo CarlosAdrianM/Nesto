@@ -825,6 +825,7 @@ Public Class DetallePedidoViewModel
             modelo.RecogeEnTienda = value
             modelo.RecogeEnTiendaTocado = True
             OnPropertyChanged(NameOf(RecogeEnTienda))
+            AplicarRecogidaAFechaEntrega() ' Novedad 1745: el texto de la fecha sigue a la casilla aunque no se haya guardado
         End Set
     End Property
 
@@ -837,6 +838,15 @@ Public Class DetallePedidoViewModel
         OnPropertyChanged(NameOf(PuedeCambiarRecogeEnTienda))
         OnPropertyChanged(NameOf(AyudaRecogeEnTienda))
         OnPropertyChanged(NameOf(RecogeEnTienda))
+        AplicarRecogidaAFechaEntrega()
+    End Sub
+
+    ''' <summary>
+    ''' Novedad 1745 (Sancho, 21/12/26): con «Recoge en tienda» marcada, el pie no dice «Se entrega a la agencia» sino «Listo para
+    ''' recoger en Algete …» (LA regla está en TextosFechaEntregaAgencia). Manda lo que enseña la casilla; sin casilla, la API.
+    ''' </summary>
+    Private Sub AplicarRecogidaAFechaEntrega()
+        FechaEntregaAgencia.CambiarRecogida(If(RecogeEnTiendaVisible, CType(RecogeEnTienda, Boolean?), Nothing), AlmacenRecogeEnTienda)
     End Sub
 
     ''' <summary>
@@ -4268,6 +4278,7 @@ Public Class DetallePedidoViewModel
         If version <> _versionFechaEntregaAgencia Then
             Return
         End If
+        AplicarRecogidaAFechaEntrega() ' Novedad 1745: la casilla de este pedido
         FechaEntregaAgencia.Aplicar(fecha, Hoy.Invoke())
     End Function
 

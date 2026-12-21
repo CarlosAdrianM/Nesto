@@ -53,6 +53,60 @@ namespace Infrastructure.Tests
             Assert.AreEqual("Se entrega a la agencia hoy", TextosFechaEntregaAgencia.Texto(Fecha(Hoy), Hoy));
         }
 
+        // Novedad 1745 (Sancho, 21/12/26): con «Recoge en tienda» no se habla de agencia.
+        [TestMethod]
+        public void Texto_RecogidaSegunLaApi_DiceListoParaRecogerEnLaTienda()
+        {
+            FechaEntregaAgenciaDTO fecha = Fecha(Hoy);
+            fecha.Destino = FechaEntregaAgenciaDTO.DESTINO_RECOGIDA;
+            fecha.AlmacenRecogida = "ALG";
+
+            Assert.AreEqual("Listo para recoger en Algete hoy", TextosFechaEntregaAgencia.Texto(fecha, Hoy));
+        }
+
+        [TestMethod]
+        public void Texto_RecogidaConDosEntregas_DiceTambienCuandoEstaCompleto()
+        {
+            FechaEntregaAgenciaDTO fecha = Fecha(Hoy.AddDays(1), completa: new DateTime(2026, 10, 19));
+            fecha.Destino = FechaEntregaAgenciaDTO.DESTINO_RECOGIDA;
+            fecha.AlmacenRecogida = "REI";
+
+            Assert.AreEqual("Listo para recoger en Reina mañana · completo el lunes 19/10", TextosFechaEntregaAgencia.Texto(fecha, Hoy));
+        }
+
+        [TestMethod]
+        public void Texto_LaCasillaDeLaPantallaMandaSobreLaApi()
+        {
+            FechaEntregaAgenciaDTO porAgencia = Fecha(new DateTime(2026, 10, 15));
+            porAgencia.Destino = FechaEntregaAgenciaDTO.DESTINO_AGENCIA;
+            FechaEntregaAgenciaDTO recogida = Fecha(new DateTime(2026, 10, 15));
+            recogida.Destino = FechaEntregaAgenciaDTO.DESTINO_RECOGIDA;
+            recogida.AlmacenRecogida = "ALG";
+
+            Assert.AreEqual("Listo para recoger en Algete el jueves 15/10", TextosFechaEntregaAgencia.Texto(porAgencia, Hoy, true, "ALG"));
+            Assert.AreEqual("Se entrega a la agencia el jueves 15/10", TextosFechaEntregaAgencia.Texto(recogida, Hoy, false, "ALG"));
+            Assert.AreEqual("Listo para recoger en Algete el jueves 15/10", TextosFechaEntregaAgencia.Texto(porAgencia, Hoy, true, null));
+        }
+
+        [TestMethod]
+        public void Texto_SinDestino_ComoSiempre()
+        {
+            Assert.AreEqual("Se entrega a la agencia el jueves 15/10", TextosFechaEntregaAgencia.Texto(Fecha(new DateTime(2026, 10, 15)), Hoy));
+            Assert.AreEqual(TextosFechaEntregaAgencia.SIN_FECHA, TextosFechaEntregaAgencia.Texto(Fecha(null), Hoy, true, "ALG"));
+        }
+
+        [TestMethod]
+        public void Vista_CambiarRecogida_VuelveARedactarSinPreguntar()
+        {
+            var vista = new FechaEntregaAgenciaVista();
+            vista.Aplicar(Fecha(Hoy), Hoy);
+            Assert.AreEqual("Se entrega a la agencia hoy", vista.Texto);
+
+            vista.CambiarRecogida(true, "ALG");
+
+            Assert.AreEqual("Listo para recoger en Algete hoy", vista.Texto);
+        }
+
         [TestMethod]
         public void Texto_Manana_DiceManana()
         {
