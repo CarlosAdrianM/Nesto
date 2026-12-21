@@ -4344,11 +4344,40 @@ Partial Public Class AgenciasViewModel
     Private Function CanAbrirEnlaceSeguimientoCommand() As Boolean
         Return EnlaceSeguimientoEnvio <> ""
     End Function
-    Private Sub OnAbrirEnlaceSeguimientoCommand()
-        Dim unused = Process.Start(New ProcessStartInfo(EnlaceSeguimientoEnvio) With {
-            .UseShellExecute = True
-        })
+    Private Async Sub OnAbrirEnlaceSeguimientoCommand()
+        Await AbrirSeguimientoEnvioActualAsync()
     End Sub
+
+    Private _mostradorSeguimientoEnvio As ControlesUsuario.Services.IMostradorSeguimientoEnvio
+    ''' <summary>Novedad 1743: el mismo paso que el detalle del pedido (perezoso; sustituible en los tests).</summary>
+    Friend Property MostradorSeguimientoEnvio As ControlesUsuario.Services.IMostradorSeguimientoEnvio
+        Get
+            If _mostradorSeguimientoEnvio Is Nothing Then
+                _mostradorSeguimientoEnvio = New ControlesUsuario.Services.MostradorSeguimientoEnvio(
+                    Function(numero) _servicio.LeerSeguimiento(numero), _dialogService,
+                    Sub(ex)
+                        Dim unused = RegistrarErrorAgenciaEnElmah(ex, "AgenciasViewModel.AbrirSeguimiento")
+                    End Sub,
+                    Sub(ocupado) EstaOcupado = ocupado)
+            End If
+            Return _mostradorSeguimientoEnvio
+        End Get
+        Set(value As ControlesUsuario.Services.IMostradorSeguimientoEnvio)
+            _mostradorSeguimientoEnvio = value
+        End Set
+    End Property
+
+    ''' <summary>
+    ''' Novedad 1743 (21/12/26): «Abrir seguimiento» ya no abre el navegador directamente (Nesto va por escritorio remoto y la web de
+    ''' CTT no enseña nada al servidor): pide el seguimiento a la API y enseña sus pasos en la ventana común «Seguimiento del envío».
+    ''' Si la agencia no los da, o la API es anterior o falla, abre el enlace como antes. Friend para probarlo sin UI.
+    ''' </summary>
+    Friend Async Function AbrirSeguimientoEnvioActualAsync() As Task
+        Dim envio As EnviosAgencia = envioActual
+        Dim numero As Integer = If(envio Is Nothing, 0, envio.Numero)
+        Dim pedidoEnvio As String = If(envio IsNot Nothing AndAlso envio.Pedido.HasValue, envio.Pedido.Value.ToString(), String.Empty)
+        Await MostradorSeguimientoEnvio.Mostrar(numero, EnlaceSeguimientoEnvio, pedidoEnvio)
+    End Function
 
     ' Nesto#418: en Incidentados el usuario necesita a menudo el nº de pedido para buscarlo en otro
     ' sitio, y Ctrl+C sobre el grid copia la fila entera (SelectionUnit por defecto = FullRow). Este

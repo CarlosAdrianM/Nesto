@@ -1,0 +1,91 @@
+<UserControl x:Class="ControlesUsuario.Dialogs.SeguimientoEnvioDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="520" MaxWidth="760" Background="White">
+    <!-- Novedad 1743 (21/12/26): el seguimiento de un envío de cualquier agencia, leído por la API. Cabecera, pasos del más reciente al
+         más antiguo (o el motivo si la agencia no los da) y los botones del enlace. Solo lectura; nada propio de ninguna agencia. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisible" />
+        <Style x:Key="Etiqueta" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#555555"/>
+            <Setter Property="Margin" Value="0,3,12,3"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style x:Key="Valor" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="{Binding Cabecera}" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Agencia:" Style="{StaticResource Etiqueta}"/>
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Agencia}" Style="{StaticResource Valor}"/>
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Código de seguimiento:" Style="{StaticResource Etiqueta}"/>
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CodigoSeguimiento, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                     Background="Transparent" FontWeight="SemiBold" Margin="0,3"/>
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Estado:" Style="{StaticResource Etiqueta}"/>
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Estado}" Style="{StaticResource Valor}"/>
+        </Grid>
+
+        <Border Grid.Row="2" Margin="0,12,0,0" BorderBrush="#BBBBBB" BorderThickness="1" Background="White" MinHeight="120">
+            <Grid>
+                <DataGrid ItemsSource="{Binding Pasos}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                          CanUserAddRows="False" CanUserDeleteRows="False" GridLinesVisibility="Horizontal" Background="White"
+                          RowBackground="White" AlternatingRowBackground="#F7F7F7" BorderThickness="0" MaxHeight="360"
+                          Visibility="{Binding HayPasos, Converter={StaticResource BoolAVisible}}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Fecha y hora" Binding="{Binding Fecha}" Width="Auto"/>
+                        <DataGridTextColumn Header="Descripción" Binding="{Binding Descripcion}" Width="*">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Detalle" Binding="{Binding Detalle}" Width="*">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="{Binding Mensaje}" Foreground="#777777" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           TextWrapping="Wrap" Margin="10"
+                           Visibility="{Binding HayMensaje, Converter={StaticResource BoolAVisible}}"/>
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="3" Text="{Binding Aviso}" Foreground="#555555" Margin="0,8,0,0" TextWrapping="Wrap"/>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Copiar enlace" Command="{Binding CopiarEnlaceCommand}" MinWidth="90" Padding="8,3" Margin="0,0,8,0"
+                    Visibility="{Binding HayEnlace, Converter={StaticResource BoolAVisible}}"/>
+            <Button Content="Abrir en el navegador" Command="{Binding AbrirEnNavegadorCommand}" MinWidth="90" Padding="8,3" Margin="0,0,8,0"
+                    Visibility="{Binding HayEnlace, Converter={StaticResource BoolAVisible}}"/>
+            <Button Content="Cerrar" Command="{Binding CerrarCommand}" MinWidth="90" Padding="8,3" IsDefault="True" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

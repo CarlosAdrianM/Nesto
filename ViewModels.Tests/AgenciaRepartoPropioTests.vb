@@ -181,6 +181,33 @@ Public Class AgenciaRepartoPropioTests
 
     Private Const URL_SEGUIMIENTO As String = "https://api.nuevavision.es/seguimiento/AAPWbBzS0rOv1Sx4cQ3Rd0F2"
 
+    ' ---- Novedad 1743: «Abrir seguimiento» enseña los pasos dentro de Nesto (la misma ventana que el detalle del pedido) ----
+
+    <TestMethod()>
+    Public Async Function AbrirSeguimiento_ConPasos_AbreLaVentanaComunConElPedido() As Task
+        viewModel.envioActual = Envio(13, CShort(Constantes.Agencias.ESTADO_TRAMITADO_ENVIO))
+        A.CallTo(Function() servicio.LeerSeguimiento(251500)).Returns(Task.FromResult(New SeguimientoEnvio With {
+            .Numero = 251500, .TieneEventos = True, .AgenciaConsultada = True,
+            .Eventos = New List(Of EventoSeguimientoEnvio) From {New EventoSeguimientoEnvio With {.Descripcion = "EN REPARTO"}}}))
+
+        Await viewModel.AbrirSeguimientoEnvioActualAsync()
+
+        A.CallTo(Sub() dialogService.ShowDialog(SeguimientoEnvioDialogViewModel.NOMBRE, A(Of ParametrosDialogo).Ignored, A(Of Action(Of ResultadoDialogo)).Ignored)) _
+            .MustHaveHappenedOnceExactly()
+        Assert.IsFalse(viewModel.EstaOcupado)
+    End Function
+
+    <TestMethod()>
+    Public Async Function AbrirSeguimiento_ConMostradorFalso_RecibeElEnvioYSuEnlace() As Task
+        Dim mostrador = A.Fake(Of IMostradorSeguimientoEnvio)()
+        viewModel.MostradorSeguimientoEnvio = mostrador
+        viewModel.envioActual = Envio(13, CShort(Constantes.Agencias.ESTADO_TRAMITADO_ENVIO))
+
+        Await viewModel.AbrirSeguimientoEnvioActualAsync()
+
+        A.CallTo(Function() mostrador.Mostrar(251500, viewModel.EnlaceSeguimientoEnvio, A(Of String).Ignored)).MustHaveHappenedOnceExactly()
+    End Function
+
     <TestMethod()>
     Public Async Function AbrirSeguimiento_RepartoPropio_PideElEnlaceALaApiYActivaElBoton() As Task
         A.CallTo(Function() servicio.LeerEnlaceSeguimiento(251500)).Returns(Task.FromResult(URL_SEGUIMIENTO))

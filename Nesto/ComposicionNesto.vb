@@ -338,6 +338,8 @@ Public NotInheritable Class ComposicionNesto
         registro.RegistrarDialogo(Of CambioSinAgenciaDialog, CambioSinAgenciaDialogViewModel)
         ' Nesto#571 (NestoAPI#739): prueba de entrega (firma, DNI, cobro del reembolso) de un envío del reparto propio
         registro.RegistrarDialogo(Of PruebaEntregaDialog, PruebaEntregaDialogViewModel)
+        ' Novedad 1743: el seguimiento de un envío de cualquier agencia, leído por la API (detalle del pedido y Agencias)
+        registro.RegistrarDialogo(Of SeguimientoEnvioDialog, SeguimientoEnvioDialogViewModel)
         ' NestoAPI#699 (corte 2): «volver a enviar» un envío devuelto (dirección corregible y casilla de portes)
         registro.RegistrarDialogo(Of ReenviarEnvioDialog, ReenviarEnvioDialogViewModel)(ReenviarEnvioDialogViewModel.NOMBRE)
         ' Nesto#625 (NestoAPI#726): cambiar la dirección de entrega de un envío que ya viaja (CTT)

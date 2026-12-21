@@ -153,7 +153,10 @@ Public Class DetallePedidoViewModel
         cmdModificarPedido = New RelayCommand(AddressOf OnModificarPedido, Function() Not PedidoCambiadoPorOtro) ' Nesto#642
         InicializarVersionPedido(avisosEnTiempoReal) ' Nesto#642
         cmdPonerDescuentoPedido = New RelayCommand(AddressOf OnPonerDescuentoPedido, AddressOf CanPonerDescuentoPedido)
-        AbrirEnlaceSeguimientoCommand = New RelayCommand(Of String)(AddressOf OnAbrirEnlaceSeguimientoCommand)
+        AbrirEnlaceSeguimientoCommand = New AsyncRelayCommand(Of EnvioAgenciaDTO)(AddressOf AbrirSeguimientoAsync)
+        ' Novedad 1743: el seguimiento del envío dentro de Nesto, leído por la API (el navegador se abría en el servidor)
+        MostradorSeguimientoEnvio = New ControlesUsuario.Services.MostradorSeguimientoEnvio(New ControlesUsuario.Services.ServicioSeguimientoEnvios(
+            New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)), dialogService)
         ' Prueba de entrega por agencia (10/11/26): la de cada envío entregado del pedido, como en Agencias › Tramitados
         MostradorPruebaEntrega = New ControlesUsuario.Services.MostradorPruebaEntrega(New ControlesUsuario.Services.ServicioPruebaEntregaEnvios(
             New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)), dialogService)
@@ -4424,12 +4427,23 @@ Public Class DetallePedidoViewModel
         OnPropertyChanged(NameOf(pedido))
     End Sub
 
-    Public Property AbrirEnlaceSeguimientoCommand As RelayCommand(Of String)
-    Private Sub OnAbrirEnlaceSeguimientoCommand(enlace As String)
-        Dim unused = Process.Start(New ProcessStartInfo(enlace) With {
-            .UseShellExecute = True
-        })
-    End Sub
+    Public Property AbrirEnlaceSeguimientoCommand As AsyncRelayCommand(Of EnvioAgenciaDTO)
+
+    ''' <summary>Novedad 1743: el mismo paso que Agencias › «Abrir seguimiento» (sustituible en los tests).</summary>
+    Friend Property MostradorSeguimientoEnvio As ControlesUsuario.Services.IMostradorSeguimientoEnvio
+
+    ''' <summary>
+    ''' Novedad 1743 (21/12/26): el enlace de la columna «Enlace» ya no abre el navegador directamente (Nesto va por escritorio remoto
+    ''' y el navegador se abría en el servidor, donde la web de CTT no enseña nada): pide el seguimiento a la API y enseña sus pasos en
+    ''' la ventana «Seguimiento del envío». Si la agencia no los da, o la API es anterior o falla, abre el enlace como antes. Nada
+    ''' propio de ninguna agencia.
+    ''' </summary>
+    Friend Async Function AbrirSeguimientoAsync(envio As EnvioAgenciaDTO) As Task
+        If envio Is Nothing OrElse MostradorSeguimientoEnvio Is Nothing Then
+            Return
+        End If
+        Await MostradorSeguimientoEnvio.Mostrar(envio.Numero, envio.EnlaceSeguimiento, If(pedido Is Nothing, String.Empty, pedido.numero.ToString()))
+    End Function
 
     ''' <summary>Prueba de entrega por agencia (10/11/26): el mismo paso que Agencias › Tramitados (sustituible en los tests).</summary>
     Friend Property MostradorPruebaEntrega As ControlesUsuario.Services.IMostradorPruebaEntrega

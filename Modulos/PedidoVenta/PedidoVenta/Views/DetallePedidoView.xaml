@@ -760,8 +760,9 @@
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBlock>
-                                                    <Hyperlink Command="{Binding DataContext.AbrirEnlaceSeguimientoCommand, RelativeSource={RelativeSource FindAncestor, AncestorType=UserControl}}" 
-                                                               CommandParameter="{Binding EnlaceSeguimiento}">
+                                                    <!-- Novedad 1743: el envío entero (no solo el enlace): el seguimiento se ve dentro de Nesto -->
+                                                    <Hyperlink Command="{Binding DataContext.AbrirEnlaceSeguimientoCommand, RelativeSource={RelativeSource FindAncestor, AncestorType=UserControl}}"
+                                                               CommandParameter="{Binding}">
                                                         <Hyperlink.ContextMenu>
                                                             <ContextMenu>
                                                                 <MenuItem Header="Copiar enlace" 

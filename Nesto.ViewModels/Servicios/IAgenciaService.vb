@@ -145,6 +145,9 @@ Public Interface IAgenciaService
     ' EnlaceSeguimiento). El del reparto propio va firmado con una clave que solo tiene la API. Nothing si no hay enlace
     ' (o el envío no existe); lanza si la API falla.
     Function LeerEnlaceSeguimiento(numeroEnvio As Integer) As Task(Of String)
+    ' Novedad 1743: el seguimiento del envío de cualquier agencia (GET api/EnviosAgencias/{id}/Seguimiento), el mismo servicio que
+    ' el detalle del pedido. Nothing si la API no lo tiene (versión anterior) o el envío no existe; lanza si la API falla.
+    Function LeerSeguimiento(numeroEnvio As Integer) As Task(Of ControlesUsuario.Services.SeguimientoEnvio)
     ' Envío 251983 (17/12/26): si un PENDIENTE con código de barras se puede borrar (GET api/EnviosAgencias/{id}/PuedeBorrarPendiente).
     ' En GLS el código lo calcula Nesto en local: la API pregunta a GLS. Nothing si la API no lo tiene (versión vieja) o falla: entonces
     ' Nesto hace lo de siempre (no deja borrar).

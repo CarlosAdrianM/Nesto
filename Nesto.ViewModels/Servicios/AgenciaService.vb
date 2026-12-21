@@ -1261,6 +1261,11 @@ Public Class AgenciaService
         Return New ControlesUsuario.Services.ServicioPruebaEntregaEnvios(_clienteApiFactory).Leer(numeroEnvio)
     End Function
 
+    Public Function LeerSeguimiento(numeroEnvio As Integer) As Task(Of ControlesUsuario.Services.SeguimientoEnvio) Implements IAgenciaService.LeerSeguimiento
+        ' Novedad 1743: el mismo servicio que usa el detalle del pedido: una sola forma de pedirlo.
+        Return New ControlesUsuario.Services.ServicioSeguimientoEnvios(_clienteApiFactory).Leer(numeroEnvio)
+    End Function
+
     ''' <summary>Nesto#573 (NestoAPI#748): ruta del enlace de seguimiento de un envío.</summary>
     Friend Shared Function RutaEnlaceSeguimiento(numeroEnvio As Integer) As String
         Return $"EnviosAgencias/{numeroEnvio}/EnlaceSeguimiento"

@@ -950,6 +950,7 @@ namespace Nesto.Tests
             "MotivoCambioEstadoDialog | MotivoCambioEstadoDialog | MotivoCambioEstadoDialogViewModel", // Nesto#558
             "CambioSinAgenciaDialog | CambioSinAgenciaDialog | CambioSinAgenciaDialogViewModel", // Nesto#564
             "PruebaEntregaDialog | PruebaEntregaDialog | PruebaEntregaDialogViewModel", // Nesto#571
+            "SeguimientoEnvioDialog | SeguimientoEnvioDialog | SeguimientoEnvioDialogViewModel", // Novedad 1743 (seguimiento dentro de Nesto)
             "ReenviarEnvioDialog | ReenviarEnvioDialog | ReenviarEnvioDialogViewModel", // NestoAPI#699 (Devueltos)
             "DireccionEntregaEnvioDialog | DireccionEntregaEnvioDialog | DireccionEntregaEnvioDialogViewModel", // Nesto#625 (NestoAPI#726)
             "EnviarPorCorreoDialog | EnviarPorCorreoDialog | EnviarPorCorreoDialogViewModel", // Nesto#563
