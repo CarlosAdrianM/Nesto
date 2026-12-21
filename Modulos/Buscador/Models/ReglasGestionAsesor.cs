@@ -23,7 +23,9 @@ namespace Nesto.Modulos.Buscador.Models
         public const string TEXTO_SIN_PERMISO = "Esta pantalla es solo para Dirección e Informática.";
         public const string TEXTO_SIN_VALIDACIONES = "Ahora mismo no hay afirmaciones por validar. ¡Gracias por su ayuda!";
         /// <summary>La pregunta de la carta: NEUTRA (Carlos 13:45: si se dice que lo ha dicho un compañero, se tiende a darle la razón).</summary>
-        public const string TEXTO_PREGUNTA_VALIDAR = "¿Está de acuerdo con esta afirmación?";
+        // Carlos 21/12/26 (novedad 1737): el primer votante dijo «No» a dos frases correctas porque juzgó la RESPUESTA del asesor que se
+        // enseña al lado, no la frase. La pregunta dice ahora QUÉ se vota y para qué sirve; sigue neutra (no dice quién la propone).
+        public const string TEXTO_PREGUNTA_VALIDAR = "¿Es correcta esta frase? Si se aprueba, el asesor la seguirá como norma.";
 
         private static readonly CultureInfo _es = CultureInfo.GetCultureInfo("es-ES");
 

@@ -128,7 +128,7 @@ namespace Nesto.Modulos.Buscador.Tests
             IServicioAsesor servicio = A.Fake<IServicioAsesor>();
             var vm = new ValidacionAsesorViewModel(Validacion(), servicio, new EstadoAsesor(servicio));
 
-            Assert.AreEqual("¿Está de acuerdo con esta afirmación?", vm.TextoCabecera, "Siempre la misma, aunque la API mande otra cosa");
+            Assert.AreEqual("¿Es correcta esta frase? Si se aprueba, el asesor la seguirá como norma.", vm.TextoCabecera, "Siempre la misma, aunque la API mande otra cosa");
             Assert.AreEqual("Antes preguntó: «algo suave para lavar a diario»", vm.Antes);
             var publicas = typeof(ValidacionAsesorViewModel).GetProperties().Select(p => p.Name).ToList();
             CollectionAssert.DoesNotContain(publicas, "TextoVotos", "Quien vota no ve cuántos han votado");

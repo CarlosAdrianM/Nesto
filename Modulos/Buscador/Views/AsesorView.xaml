@@ -663,7 +663,7 @@
                     <!-- Validar una propuesta (CAMBIO DE CARLOS 18/12/26) -->
                     <StackPanel Margin="0,0,0,20" Visibility="{Binding EnValidacion, Converter={StaticResource BoolAVisible}}">
                         <TextBlock Text="Validar" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
-                        <TextBlock Text="Lea la pregunta, lo que contestó el asesor y la afirmación. Con su voto, el asesor aprende qué recomendar."
+                        <TextBlock Text="Aquí NO se valora lo que contestó el asesor: se vota si la frase del recuadro es correcta. Si la frase es correcta, vote Sí aunque la respuesta del asesor fuera mala: precisamente esa frase es la que la corrige."
                                    TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"/>
                         <TextBlock Text="{Binding TextoSinValidacion}" TextWrapping="Wrap" Margin="0,16,0,0" FontSize="14"
                                    Visibility="{Binding TextoSinValidacion, Converter={StaticResource TextoAVisible}}"/>
@@ -680,7 +680,7 @@
                                 <TextBlock Text="{Binding Pregunta, StringFormat='«{0}»'}" FontSize="15.5" TextWrapping="Wrap" Margin="0,4,0,0"
                                            Foreground="{StaticResource Asesor.Texto}"/>
 
-                                <TextBlock Text="LO QUE RESPONDIÓ EL ASESOR" Style="{StaticResource Asesor.Etiqueta}" Margin="0,16,0,4"/>
+                                <TextBlock Text="LO QUE RESPONDIÓ EL ASESOR (PARA SITUARSE: ESTO NO SE VOTA)" Style="{StaticResource Asesor.Etiqueta}" Margin="0,16,0,4"/>
                                 <ItemsControl ItemsSource="{Binding RespuestaEnlaces}"
                                               Visibility="{Binding HayRespuestaPorProductos, Converter={StaticResource BoolAVisible}}">
                                     <ItemsControl.ItemTemplate>
@@ -762,7 +762,7 @@
                                         </Button.Style>
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE73E;" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                            <TextBlock Text="Sí"/>
+                                            <TextBlock Text="Sí, la frase es correcta"/>
                                         </StackPanel>
                                     </Button>
                                     <Button Command="{Binding VotarNoCommand}" AutomationProperties.Name="No, no estoy de acuerdo">
@@ -780,7 +780,7 @@
                                         </Button.Style>
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE711;" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                            <TextBlock Text="No"/>
+                                            <TextBlock Text="No, la frase es incorrecta"/>
                                         </StackPanel>
                                     </Button>
                                     <Button Command="{Binding VotarNoSeCommand}" Content="No lo sé" AutomationProperties.Name="No lo sé">
