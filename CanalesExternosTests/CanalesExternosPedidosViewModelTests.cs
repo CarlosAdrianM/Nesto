@@ -88,6 +88,76 @@ namespace CanalesExternosTests
             A.CallTo(() => abridor.Abrir("3", 987654)).MustHaveHappenedOnceExactly();
         }
 
+        // Novedad 1673 (Carlos 21/12/26): el pedido OLQKFLPZS de la tienda se importó dos veces (933080 y 933097) con el mismo cobro.
+
+        private static PedidoCanalExterno PedidoDeLaLista(int pedidoNestoId)
+        {
+            var pedido = new Nesto.Models.PedidoVentaDTO { empresa = "1" };
+            pedido.Lineas.Add(new Nesto.Models.LineaPedidoVentaDTO { Producto = "17404", Cantidad = 1 });
+            return new PedidoCanalExterno
+            {
+                PedidoCanalId = "OLQKFLPZS",
+                PedidoNestoId = pedidoNestoId,
+                Nombre = "MARÍA LÓPEZ",
+                Direccion = "CALLE MAYOR 1",
+                TelefonoMovil = "600000000",
+                Pedido = pedido
+            };
+        }
+
+        [TestMethod]
+        public void CrearPedido_YaEstaEnNesto_NoLlamaALaApiYLoDice()
+        {
+            var dialogos = A.Fake<IServicioDialogos>();
+            var servicio = A.Fake<IPedidoVentaService>();
+            A.CallTo(() => servicio.cargarPedidoSiExiste("1", 933080)).Returns(new Nesto.Models.PedidoVentaDTO { empresa = "1", numero = 933080 });
+            var vm = new CanalesExternosPedidosViewModel(A.Fake<IConfiguracion>(), dialogos, servicio, A.Fake<IAbridorPedidos>(),
+                A.Fake<IFacturasAmazonService>(), A.Fake<IClientesPorTelefonoService>());
+
+            vm.CrearPedidoCommand.Execute(PedidoDeLaLista(933080));
+
+            A.CallTo(() => servicio.CrearPedido(A<Nesto.Models.PedidoVentaDTO>._)).MustNotHaveHappened();
+            A.CallTo(() => dialogos.ShowError("El pedido OLQKFLPZS ya está en Nesto: es el pedido 933080. No se crea otra vez. " +
+                "Si aquel pedido está mal, corríjalo o bórrelo y vuelva a cargar la lista.")).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public void CrearPedido_ElDeNestoSeBorro_SeCrea()
+        {
+            // En Amazon el número viene del SellerOrderId, que no se entera de que el pedido de Nesto se borró
+            var servicio = A.Fake<IPedidoVentaService>();
+            A.CallTo(() => servicio.cargarPedidoSiExiste("1", 933080)).Returns((Nesto.Models.PedidoVentaDTO)null);
+            var vm = new CanalesExternosPedidosViewModel(A.Fake<IConfiguracion>(), A.Fake<IServicioDialogos>(), servicio, A.Fake<IAbridorPedidos>(),
+                A.Fake<IFacturasAmazonService>(), A.Fake<IClientesPorTelefonoService>());
+
+            vm.CrearPedidoCommand.Execute(PedidoDeLaLista(933080));
+
+            A.CallTo(() => servicio.CrearPedido(A<Nesto.Models.PedidoVentaDTO>._)).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public void CrearPedido_NoEstaEnNesto_SeCreaSinPreguntarNada()
+        {
+            var servicio = A.Fake<IPedidoVentaService>();
+            var vm = new CanalesExternosPedidosViewModel(A.Fake<IConfiguracion>(), A.Fake<IServicioDialogos>(), servicio, A.Fake<IAbridorPedidos>(),
+                A.Fake<IFacturasAmazonService>(), A.Fake<IClientesPorTelefonoService>());
+
+            vm.CrearPedidoCommand.Execute(PedidoDeLaLista(0));
+
+            A.CallTo(() => servicio.cargarPedidoSiExiste(A<string>._, A<int>._)).MustNotHaveHappened();
+            A.CallTo(() => servicio.CrearPedido(A<Nesto.Models.PedidoVentaDTO>._)).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public void MotivoYaEstaEnNesto_ElUnoDeMiraviaEsUnMarcador()
+        {
+            // CanalExternoPedidosMiravia pone PedidoNestoId = 1 a fuego en todos sus pedidos: no es un pedido de Nesto
+            Assert.IsNull(CanalesExternosPedidosViewModel.MotivoYaEstaEnNesto(PedidoDeLaLista(CanalesExternosPedidosViewModel.MARCADOR_MIRAVIA)));
+            Assert.IsNull(CanalesExternosPedidosViewModel.MotivoYaEstaEnNesto(PedidoDeLaLista(0)));
+            Assert.IsNull(CanalesExternosPedidosViewModel.MotivoYaEstaEnNesto(null));
+            Assert.IsNotNull(CanalesExternosPedidosViewModel.MotivoYaEstaEnNesto(PedidoDeLaLista(933080)));
+        }
+
         [TestMethod]
         public void Factory_TieneLaTiendaDeEvaVisnu()
         {

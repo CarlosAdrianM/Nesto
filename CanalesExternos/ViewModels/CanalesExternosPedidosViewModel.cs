@@ -497,11 +497,41 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
                 (!string.IsNullOrWhiteSpace(pedidoExterno.TelefonoFijo) || !string.IsNullOrWhiteSpace(pedidoExterno.TelefonoMovil)) || 
                 pedidoExterno.PedidoCanalId.StartsWith("FBA"));
         }
+        /// <summary>
+        /// Miravia pone <c>PedidoNestoId = 1</c> a fuego en todos sus pedidos (CanalExternoPedidosMiravia, «BORRAR ESTA LÍNEA CUANDO PASEMOS A
+        /// PRODUCCIÓN»): es un marcador, no un pedido de Nesto, y no cuenta como «ya está en Nesto».
+        /// </summary>
+        internal const int MARCADOR_MIRAVIA = 1;
+
+        /// <summary>
+        /// Novedad 1673: el mensaje si el pedido del canal ya está en Nesto (PedidoNestoId relleno al cargar la lista: PrestaShop por la
+        /// referencia, Amazon por el SellerOrderId); null si se puede crear.
+        /// </summary>
+        internal static string MotivoYaEstaEnNesto(PedidoCanalExterno pedidoExterno)
+        {
+            if (pedidoExterno == null || pedidoExterno.PedidoNestoId == 0 || pedidoExterno.PedidoNestoId == MARCADOR_MIRAVIA)
+            {
+                return null;
+            }
+            return $"El pedido {pedidoExterno.PedidoCanalId} ya está en Nesto: es el pedido {pedidoExterno.PedidoNestoId}. No se crea otra vez. " +
+                "Si aquel pedido está mal, corríjalo o bórrelo y vuelva a cargar la lista.";
+        }
+
         private async void OnCrearPedidoAsync(PedidoCanalExterno pedidoExterno)
         {
             try
             {
                 EstaOcupado = true;
+                // Novedad 1673 (Carlos 21/12/26): un pedido que ya está en Nesto no se crea otra vez (la API también lo corta con un 409).
+                // Si aquel pedido se borró, sí: se comprueba que siga existiendo (en Amazon el número viene del SellerOrderId, que no se
+                // entera de que se borró; en PrestaShop puede haberse borrado después de cargar la lista).
+                string yaEnNesto = MotivoYaEstaEnNesto(pedidoExterno);
+                if (yaEnNesto != null &&
+                    await PedidoVentaService.cargarPedidoSiExiste(pedidoExterno.Pedido?.empresa, pedidoExterno.PedidoNestoId) != null)
+                {
+                    DialogService.ShowError(yaEnNesto);
+                    return;
+                }
                 PedidoVentaDTO pedido = pedidoExterno.Pedido;
                 // Novedades 548: sin líneas (p. ej. todas anuladas por el cliente en Amazon) no se crea
                 if (pedido.Lineas == null || !pedido.Lineas.Any())
