@@ -91,6 +91,7 @@ Public Class PlantillaVentaViewModel
         ServicioCupones = New Nesto.Infrastructure.Services.ServicioCupones(_clienteApiFactory) ' Nesto#518
         ServicioRegaloPrimerPedido = New Nesto.Infrastructure.Services.ServicioRegaloPrimerPedido(_clienteApiFactory) ' NestoAPI#912
         ServicioEstadoNifCliente = New Nesto.Infrastructure.Services.ServicioEstadoNifCliente(_clienteApiFactory) ' Retención por NIF incorrecto (16/12/26)
+        InsigniaClub = New Nesto.Infrastructure.Models.InsigniaClubVista(New Nesto.Infrastructure.Services.ServicioNivelClubCliente(_clienteApiFactory)) ' NestoAPI#918
         AdelantarCuponCommand = New AsyncRelayCommand(AddressOf AdelantarCuponAsync, Function() PuedeAdelantarCupon) ' Nesto#648
         ServicioSugerenciasProductos = New Nesto.Infrastructure.Services.ServicioSugerenciasProductos(_clienteApiFactory) ' Nesto#537
         InicializarPagoAPlazos(servicioAutenticacion) ' Nesto#640
@@ -7452,6 +7453,7 @@ Public Class PlantillaVentaViewModel
         Titulo = String.Format("Plantilla Ventas ({0})", value.cliente)
         CargarProductosYProponerRegaloBienvenida() ' NestoAPI#912: el regalo del primer pedido, con la plantilla ya cargada
         CargarAvisoNifCliente() ' Retención por NIF incorrecto (16/12/26): aviso si sus pedidos van a quedar retenidos (sin esperar)
+        CargarInsigniaClub(value) ' NestoAPI#918: «Club Platino» / «Club Oro» junto a sus datos (sin esperar; nada si el club no está en vigor)
         cmdComprobarPendientes.Execute(Nothing)
         iva = clienteSeleccionado.iva
         PaginaActual = PaginasWizard.Where(Function(p) p.Name = PAGINA_SELECCION_PRODUCTOS).First

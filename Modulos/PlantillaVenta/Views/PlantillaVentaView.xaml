@@ -366,6 +366,24 @@
                                     <Run Text=" - "></Run>
                                     <Run Text="{Binding clienteSeleccionado.nombre}"></Run>
                                 </TextBlock>
+                                <!-- NestoAPI#918: insignia del club Oro y Platino; sin club en vigor, sin nivel o sin respuesta de la API no ocupa sitio -->
+                                <Border HorizontalAlignment="Left" Margin="0,2,0,2" Padding="6,1" CornerRadius="3" BorderThickness="1"
+                                        DataContext="{Binding InsigniaClub}"
+                                        ToolTip="{Binding Ayuda}" Visibility="{Binding HayInsignia, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="#FFF8E1"/>
+                                            <Setter Property="BorderBrush" Value="#C9A227"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Suspendido}" Value="True">
+                                                    <Setter Property="Background" Value="#F2F2F2"/>
+                                                    <Setter Property="BorderBrush" Value="#9E9E9E"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding Texto}" FontSize="11" FontWeight="SemiBold" Foreground="#6D4C00"/>
+                                </Border>
                                 <TextBlock Text="{Binding clienteSeleccionado.DireccionMostrar, Mode=OneWay}"></TextBlock>
                                 <TextBlock Text="{Binding clienteSeleccionado.poblacionConCodigoPostal}"></TextBlock>
                                 <TextBlock Text="{Binding clienteSeleccionado.telefono}"></TextBlock>

@@ -59,6 +59,8 @@ Public Class ClienteComercialViewModel
         Me.servicioRapports = servicioRapports
         Me.servicioAutenticacion = servicioAutenticacion
         _clienteApiFactory = New ClienteApiFactory(configuracion.servidorAPI, servicioAutenticacion)
+        ' NestoAPI#918: la insignia del club Oro y Platino (sin esperar; con el club apagado no se pinta nada)
+        InsigniaClub = New InsigniaClubVista(New Global.Nesto.Infrastructure.Services.ServicioNivelClubCliente(_clienteApiFactory))
         cargarDatos()
         clienteActivo = Nothing
         'inicializarListaClientesVendedor()
@@ -98,6 +100,12 @@ Public Class ClienteComercialViewModel
     End Sub
 
 #Region "Propiedades"
+    ''' <summary>
+    ''' NestoAPI#918: «Club Platino» / «Club Oro» (y «beneficios suspendidos») de la clienta. Nothing con el constructor de los
+    ''' tests. Solo se pinta con el club en vigor; si la API no contesta, nada.
+    ''' </summary>
+    Public Property InsigniaClub As InsigniaClubVista
+
     Private _clienteServidor As ClienteJson
     Public Property clienteServidor As ClienteJson
         Get
@@ -2337,6 +2345,7 @@ Public Class ClienteComercialViewModel
 
     Protected Overrides Sub AlCambiarClienteActivo(value As ClienteJson)
         _modificarClienteCommand?.NotifyCanExecuteChanged() ' Sugerencia 1687
+        InsigniaClub?.Cargar(value?.empresa, value?.cliente) ' NestoAPI#918: sin esperar; con otro cliente se cancela la anterior
         ' Nesto#558: el estado con que llegó la ficha (el TextBox edita este mismo objeto, así que es la única
         ' ocasión de saber de qué estado se viene al guardar).
         _estadoCargado = value?.estado
