@@ -26,6 +26,15 @@
     ''' </summary>
     Public Property FechaCobro As Date?
 
+    ''' <summary>Carlos 21/12/26: el Id del prepago (Prepagos.Id) que trae el GET del pedido, para «Pasar al extracto». Nothing en uno nuevo.</summary>
+    Public Property Id As Integer?
+
+    ''' <summary>
+    ''' Carlos 21/12/26: la API dice si este usuario puede «Pasar al extracto» este prepago (sin factura, importe distinto de 0 y
+    ''' Administración, Dirección o Informática). Solo lectura: la API lo ignora al guardar.
+    ''' </summary>
+    Public Property PuedePasarAlExtracto As Boolean
+
     ''' <summary>
     ''' Carlos 04/12/26: la fecha de cobro solo se toca en un prepago puesto a mano (las transferencias que apunta Aida, para que cuadre con
     ''' el banco al conciliar) y sin facturar. Los automáticos traen la del banco y los facturados ya están contabilizados (la API rechaza

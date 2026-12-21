@@ -1077,6 +1077,19 @@
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Factura" Binding="{Binding Factura}" IsReadOnly="True" Width="*"/>
                                 <DataGridTextColumn Header="Origen" Binding="{Binding TextoOrigen, Mode=OneWay}" IsReadOnly="True" Width="Auto"/>
+                                <!-- Carlos 21/12/26: contabilizar ya el cobro en el extracto del cliente (reservado a este pedido) y quitarlo del
+                                     pedido, para cuadrar el banco sin esperar a la factura. Solo si la API dice PuedePasarAlExtracto. -->
+                                <DataGridTemplateColumn Header="" Width="Auto" IsReadOnly="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Pasar al extracto" Margin="2,0" Padding="4,0"
+                                                    ToolTip="Contabiliza el cobro en el extracto del cliente (reservado a este pedido) y lo quita del pedido"
+                                                    Visibility="{Binding PuedePasarAlExtracto, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                                                    Command="{Binding DataContext.PasarPrepagoAlExtractoCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Grid>

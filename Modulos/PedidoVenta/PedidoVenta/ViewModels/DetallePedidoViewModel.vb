@@ -186,6 +186,7 @@ Public Class DetallePedidoViewModel
         InicializarAbonoRecogida() ' Nesto#581
         InicializarFacturarLoServido() ' Carlos 01/12/26
         InicializarValoradoFacturacion(servicioAutenticacion) ' Incidencia 1534
+        InicializarPrepagoAlExtracto(servicioAutenticacion) ' Carlos 21/12/26
 
         ' Nesto#490 (4C.1): Messenger en vez de IEventAggregator (mismo hilo que quien envía, como antes).
         messenger.Register(Of ProductoSeleccionadoMensaje)(Me, Sub(r, m) DirectCast(r, DetallePedidoViewModel).InsertarProducto(m.Value))
