@@ -1,5 +1,6 @@
 ﻿Imports System.Globalization
 Imports System.Windows.Input
+Imports System.ComponentModel
 Imports System.Windows.Threading
 
 Public Class DetallePedidoView
@@ -9,7 +10,6 @@ Public Class DetallePedidoView
         DataContext = viewModel
     End Sub
     Private actualizarTotales As Boolean = False
-    Private lineaEnEdicion As LineaPedidoVentaWrapper = Nothing
     ' Issue #258: Guardar el último tipoLinea usado para heredarlo en líneas nuevas
     Private ultimoTipoLineaUsado As Byte = 1
 
@@ -260,8 +260,13 @@ Public Class DetallePedidoView
         ' Aquí comprobaremos las condiciones de precios (servicio.comprobarCondicionesPrecio)
 
         ' Si se cancela la edición o se confirma, verificar la línea
+        ' Incidencia 1751 (21/12/26): la línea que se comprueba es LA QUE SE CONFIRMA, guardada aquí. Antes se miraba un campo que
+        ' cambia en cada BeginningEdit: con Intro en «Cantidad», MoverASiguienteLineaProducto abre la fila nueva (AddNew) antes de que
+        ' llegue esta comprobación, que encontraba la fila nueva vacía y la quitaba de la colección en plena transacción. El DataGrid
+        ' se quedaba con la fila de añadir oculta para siempre (ni Intro ni flecha abajo la devolvían).
         If e.EditAction = DataGridEditAction.Commit Then
-            Dim unused = Dispatcher.BeginInvoke(Sub() VerificarYEliminarLineaVacia(), DispatcherPriority.Background)
+            Dim lineaConfirmada As LineaPedidoVentaWrapper = TryCast(e.Row.Item, LineaPedidoVentaWrapper)
+            Dim unused = Dispatcher.BeginInvoke(Sub() VerificarYEliminarLineaVacia(lineaConfirmada), DispatcherPriority.Background)
         End If
     End Sub
 
@@ -587,7 +592,6 @@ Public Class DetallePedidoView
     End Class
 
     Private Sub grdLineas_BeginningEdit(sender As Object, e As DataGridBeginningEditEventArgs)
-        lineaEnEdicion = TryCast(e.Row.Item, LineaPedidoVentaWrapper)
         Dim item As LineaPedidoVentaWrapper = TryCast(e.Row.Item, LineaPedidoVentaWrapper)
         If item Is Nothing Then
             Return
@@ -764,27 +768,37 @@ Public Class DetallePedidoView
         Return If(grdLineas.Items.Count > 0, 0, -1)
     End Function
 
-    Private Sub VerificarYEliminarLineaVacia()
-        If lineaEnEdicion IsNot Nothing Then
-            ' Verificar si la línea está vacía (sin producto y sin texto)
-            If String.IsNullOrWhiteSpace(lineaEnEdicion.Producto) AndAlso String.IsNullOrWhiteSpace(lineaEnEdicion.texto) Then
-                ' Verificar que no sea una línea que ya existía (tiene ID > 0 normalmente significa que ya estaba guardada)
-                If lineaEnEdicion.id = 0 OrElse lineaEnEdicion.id = Nothing Then
-                    Try
-                        ' Eliminar la línea de la colección
-                        Dim viewModel As DetallePedidoViewModel = TryCast(DataContext, DetallePedidoViewModel)
-                        If viewModel IsNot Nothing AndAlso viewModel.pedido IsNot Nothing AndAlso viewModel.pedido.Lineas IsNot Nothing Then
-                            If viewModel.pedido.Lineas.Contains(lineaEnEdicion) Then
-                                Dim unused = viewModel.pedido.Lineas.Remove(lineaEnEdicion)
-                            End If
-                        End If
-                    Catch ex As Exception
-                        ' Si hay error al eliminar, simplemente ignorar
-                    End Try
+    ''' <summary>
+    ''' Quita la línea recién confirmada si se ha quedado vacía (sin producto ni texto) y no estaba guardada. Incidencia 1751: nunca la
+    ''' que el DataGrid está añadiendo o editando en ese momento (quitarla en plena transacción deja oculta la fila de añadir).
+    ''' </summary>
+    Private Sub VerificarYEliminarLineaVacia(linea As LineaPedidoVentaWrapper)
+        If linea Is Nothing Then
+            Return
+        End If
+        ' Verificar si la línea está vacía (sin producto y sin texto)
+        If Not String.IsNullOrWhiteSpace(linea.Producto) OrElse Not String.IsNullOrWhiteSpace(linea.texto) Then
+            Return
+        End If
+        ' Verificar que no sea una línea que ya existía (tiene ID > 0 normalmente significa que ya estaba guardada)
+        If linea.id <> 0 Then
+            Return
+        End If
+        Dim vista As IEditableCollectionView = grdLineas.Items
+        If ReferenceEquals(vista.CurrentAddItem, linea) OrElse ReferenceEquals(vista.CurrentEditItem, linea) Then
+            Return ' se ha vuelto a abrir para editarla: no se toca
+        End If
+        Try
+            ' Eliminar la línea de la colección
+            Dim viewModel As DetallePedidoViewModel = TryCast(DataContext, DetallePedidoViewModel)
+            If viewModel IsNot Nothing AndAlso viewModel.pedido IsNot Nothing AndAlso viewModel.pedido.Lineas IsNot Nothing Then
+                If viewModel.pedido.Lineas.Contains(linea) Then
+                    Dim unused = viewModel.pedido.Lineas.Remove(linea)
                 End If
             End If
-            lineaEnEdicion = Nothing
-        End If
+        Catch ex As Exception
+            ' Si hay error al eliminar, simplemente ignorar
+        End Try
     End Sub
 
     Private Sub DetallePedidoView_KeyUp(sender As Object, e As KeyEventArgs) Handles Me.KeyUp
