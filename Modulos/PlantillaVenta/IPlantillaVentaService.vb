@@ -91,8 +91,10 @@ Public Interface IPlantillaVentaService
     ''' <summary>
     ''' Obtiene los productos bonificables para un pedido segun los Ganavisiones disponibles.
     ''' Issue #94: Sistema Ganavisiones - FASE 7
+    ''' Novedades 1744/1746: <paramref name="pedido"/> es el pedido que se está modificando (Nothing al crear); lo que ese
+    ''' pedido ya tiene reservado cuenta como disponible para él.
     ''' </summary>
-    Function CargarProductosBonificablesParaPedido(empresa As String, baseImponibleBonificable As Decimal, almacen As String, servirJunto As Boolean, cliente As String, Optional incluirBloqueados As Boolean = False) As Task(Of ProductosBonificablesResponse)
+    Function CargarProductosBonificablesParaPedido(empresa As String, baseImponibleBonificable As Decimal, almacen As String, servirJunto As Boolean, cliente As String, Optional incluirBloqueados As Boolean = False, Optional pedido As Integer? = Nothing) As Task(Of ProductosBonificablesResponse)
     Function CalcularFechaEntrega(fecha As DateTime, ruta As String, almacen As String) As Task(Of DateTime)
     Function CargarVendedoresEquipo(jefeEquipo As String) As Task(Of List(Of VendedorDTO))
     ' ValidarServirJunto se eliminó de aquí (NestoAPI#161): ahora lo expone

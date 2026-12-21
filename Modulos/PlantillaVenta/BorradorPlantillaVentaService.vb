@@ -274,7 +274,9 @@ Public Class BorradorPlantillaVentaService
                 .producto = regalo.Producto,
                 .texto = regalo.Texto,
                 .cantidad = regalo.Cantidad,
-                .idLineaPedido = regalo.IdLinea
+                .idLineaPedido = regalo.IdLinea,
+                .precio = regalo.Precio, ' Novedades 1744/1746: para conservarlo tal cual si hoy no sale en la lista
+                .iva = regalo.Iva
             })
         Next
 

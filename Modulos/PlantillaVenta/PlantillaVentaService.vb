@@ -664,10 +664,13 @@ Public Class PlantillaVentaService
     ''' Obtiene los productos bonificables para un pedido segun los Ganavisiones disponibles.
     ''' Issue #94: Sistema Ganavisiones - FASE 7
     ''' </summary>
-    Public Async Function CargarProductosBonificablesParaPedido(empresa As String, baseImponibleBonificable As Decimal, almacen As String, servirJunto As Boolean, cliente As String, Optional incluirBloqueados As Boolean = False) As Task(Of ProductosBonificablesResponse) Implements IPlantillaVentaService.CargarProductosBonificablesParaPedido
+    Public Async Function CargarProductosBonificablesParaPedido(empresa As String, baseImponibleBonificable As Decimal, almacen As String, servirJunto As Boolean, cliente As String, Optional incluirBloqueados As Boolean = False, Optional pedido As Integer? = Nothing) As Task(Of ProductosBonificablesResponse) Implements IPlantillaVentaService.CargarProductosBonificablesParaPedido
         Using client As HttpClient = _clienteApiFactory.Crear()
             Try
                 Dim urlConsulta As String = $"Ganavisiones/ProductosBonificables?empresa={empresa}&baseImponibleBonificable={baseImponibleBonificable.ToString(Globalization.CultureInfo.InvariantCulture)}&almacen={almacen}&servirJunto={servirJunto.ToString().ToLower()}&cliente={cliente}&incluirBloqueados={incluirBloqueados.ToString().ToLower()}"
+                If pedido.HasValue AndAlso pedido.Value > 0 Then
+                    urlConsulta &= $"&pedido={pedido.Value}" ' Novedades 1744/1746: lo que el pedido ya tiene reservado es suyo
+                End If
                 Dim response = Await client.GetAsync(urlConsulta).ConfigureAwait(False)
 
                 If response.IsSuccessStatusCode Then

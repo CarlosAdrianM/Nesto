@@ -74,4 +74,7 @@ Public Class RegaloParaPlantillaModel
     Public Property Cantidad As Integer
     Public Property IdLinea As Integer
     Public Property TienePicking As Boolean
+    ''' <summary>Novedades 1744/1746: precio unitario e IVA con los que está guardado (0 y Nothing con una API anterior).</summary>
+    Public Property Precio As Decimal
+    Public Property Iva As String
 End Class

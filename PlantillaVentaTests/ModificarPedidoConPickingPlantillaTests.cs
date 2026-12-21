@@ -269,6 +269,65 @@ namespace PlantillaVentaTests
             return Task.CompletedTask;
         });
 
+        /// <summary>
+        /// Novedades 1744 y 1746 (Sancho, pedido 933707, 21/12/26): el pedido llevaba tres regalos de Ganavisiones con picking
+        /// (43222, 43223 y 43227) y solo quería añadir productos. La única unidad del 43222 en Algete era la del propio pedido,
+        /// así que la lista de regalos de hoy no lo traía, se caía del DTO y la plantilla no dejaba guardar («La línea del
+        /// producto 43222 ya tiene picking en el almacén y no se puede quitar desde la plantilla»).
+        /// </summary>
+        [TestMethod]
+        public void ModificarConPlantilla_RegaloConPickingQueHoyNoSaleEnLaLista_SeQuedaEnElPedido() => EnStaConDispatcher(async () =>
+        {
+            PedidoParaPlantillaModel ConRegalos()
+            {
+                PedidoParaPlantillaModel p = Pedido929116();
+                foreach (LineaParaPlantillaModel l in p.Lineas)
+                {
+                    l.Grupo = "COS"; // que haya Ganavisiones para que se pida la lista de regalos
+                }
+                p.Regalos = new List<RegaloParaPlantillaModel>
+                {
+                    new RegaloParaPlantillaModel { Producto = "43222", Texto = "BARRA DE LABIOS CAZCARRA (BONIFICADO)", Cantidad = 1, IdLinea = 331568500, TienePicking = true, Precio = 9.95M, Iva = "G21" },
+                    new RegaloParaPlantillaModel { Producto = "43223", Texto = "BARRA DE LABIOS CAZCARRA 2 (BONIFICADO)", Cantidad = 1, IdLinea = 331568600, TienePicking = true, Precio = 9.95M, Iva = "G21" },
+                    new RegaloParaPlantillaModel { Producto = "43227", Texto = "BARRA DE LABIOS CAZCARRA 3 (BONIFICADO)", Cantidad = 1, IdLinea = 331568700, TienePicking = true, Precio = 9.95M, Iva = "G21" }
+                };
+                return p;
+            }
+            A.CallTo(() => _servicio.CargarPedidoParaPlantilla("1", PEDIDO)).ReturnsLazily(() => Task.FromResult(ConRegalos()));
+            // La lista de hoy, como la daba la API: sin el 43222 (su única unidad está reservada por el propio pedido)
+            A.CallTo(() => _servicio.CargarProductosBonificablesParaPedido(A<string>._, A<decimal>._, A<string>._, A<bool>._, A<string>._, A<bool>._, A<int?>._))
+                .ReturnsLazily(() => Task.FromResult(new ProductosBonificablesResponse
+                {
+                    GanavisionesDisponibles = 10,
+                    Productos = new List<ProductoBonificableDTO>
+                    {
+                        new ProductoBonificableDTO { ProductoId = "43223", ProductoNombre = "BARRA DE LABIOS CAZCARRA 2", PVP = 9.95M, Ganavisiones = 1, Iva = "G21" },
+                        new ProductoBonificableDTO { ProductoId = "43227", ProductoNombre = "BARRA DE LABIOS CAZCARRA 3", PVP = 9.95M, Ganavisiones = 1, Iva = "G21" }
+                    }
+                }));
+            var vm = CrearViewModel();
+            await CargarYEsperar(vm);
+            Linea(vm, NUEVO).cantidad = 2; // solo añade un producto
+
+            vm.cmdCargarProductosBonificables.Execute(null); // entra en la página de Ganavisiones
+            await Task.Delay(1000);
+
+            A.CallTo(() => _servicio.CargarProductosBonificablesParaPedido(A<string>._, A<decimal>._, A<string>._, A<bool>._, A<string>._, A<bool>._, PEDIDO))
+                .MustHaveHappened(); // y la API cuenta lo reservado por el pedido como suyo
+            PedidoVentaDTO pedido = vm.PrepararPedido();
+            Assert.IsNull(PlantillaVentaViewModel.ValidarLineasConPicking(ConRegalos(), pedido), "No debe decir que se quita el 43222");
+            LineaPedidoVentaDTO regalo = pedido.Lineas.SingleOrDefault(l => l.id == 331568500);
+            Assert.IsNotNull(regalo, $"El 43222 se ha caído. Ids enviados: {string.Join(", ", pedido.Lineas.Select(x => x.id))}");
+            Assert.AreEqual("43222", regalo.Producto.Trim());
+            Assert.AreEqual(1, regalo.Cantidad);
+            Assert.AreEqual(9.95M, regalo.PrecioUnitario);
+            Assert.AreEqual(1M, regalo.DescuentoLinea);
+            Assert.AreEqual("G21", regalo.iva);
+            Assert.AreEqual("BARRA DE LABIOS CAZCARRA (BONIFICADO)", regalo.texto, "Sin duplicar «(BONIFICADO)»");
+            Assert.IsNotNull(pedido.Lineas.SingleOrDefault(l => l.id == 331568600));
+            Assert.IsNotNull(pedido.Lineas.SingleOrDefault(l => l.id == 331568700));
+        });
+
         [TestMethod]
         public void SinBloqueo_NoSeRegistraNada() => EnStaConDispatcher(() =>
         {

@@ -874,10 +874,9 @@ Public Class PlantillaVentaViewModel
                 regalosBorrador = _borradorEnRestauracion.LineasRegalo.ToList()
             End If
 
-            ' Si no hay Ganavisiones disponibles, no cargar productos
+            ' Si no hay Ganavisiones disponibles, no cargar productos (los regalos que el pedido ya lleva se quedan: novedades 1744/1746)
             If GanavisionesDisponibles <= 0 Then
-                ListaProductosBonificables = New ObservableCollection(Of LineaRegalo)()
-                ListaFiltrableRegalos.ListaOriginal = New ObservableCollection(Of IFiltrableItem)()
+                PonerListaRegalos(New ObservableCollection(Of LineaRegalo)(), regalosBorrador)
                 ActualizarIndicadoresGanavisiones()
                 Return
             End If
@@ -885,13 +884,15 @@ Public Class PlantillaVentaViewModel
             Dim servirJunto As Boolean = If(direccionEntregaSeleccionada?.servirJunto, True)
             Dim almacen As String = If(almacenSeleccionado?.Codigo, "ALG")
 
+            ' Novedades 1744/1746: al modificar, lo que el pedido ya tiene reservado cuenta como disponible para él
             Dim respuesta = Await servicio.CargarProductosBonificablesParaPedido(
                 Constantes.Empresas.EMPRESA_DEFECTO,
                 BaseImponibleBonificable,
                 almacen,
                 servirJunto,
                 clienteSeleccionado.cliente,
-                incluirBloqueados:=True).ConfigureAwait(True)
+                incluirBloqueados:=True,
+                pedido:=NumeroPedidoEnEdicion).ConfigureAwait(True)
 
             If Not IsNothing(respuesta) AndAlso Not IsNothing(respuesta.Productos) Then
                 ' Issue #314: Excluir productos que ya están en el pedido con precio
@@ -902,7 +903,8 @@ Public Class PlantillaVentaViewModel
                         .Where(Function(p) Not String.IsNullOrEmpty(p)),
                     StringComparer.OrdinalIgnoreCase)
 
-                ListaProductosBonificables = New ObservableCollection(Of LineaRegalo)(
+                ' Issue #286 y novedades 1744/1746: cantidades del borrador y, aunque no vengan en la lista, los regalos ya guardados
+                PonerListaRegalos(New ObservableCollection(Of LineaRegalo)(
                     respuesta.Productos _
                         .Where(Function(p) Not productosEnPedido.Contains(p.ProductoId?.Trim())) _
                         .Select(Function(p) New LineaRegalo With {
@@ -914,30 +916,9 @@ Public Class PlantillaVentaViewModel
                         .stocks = p.Stocks,
                         .importeParaDesbloquear = p.ImporteParaDesbloquear,
                         .bloqueado = p.Bloqueado
-                    }))
-
-                ' Issue #286: Aplicar cantidades del borrador a los productos cargados
-                If regalosBorrador IsNot Nothing AndAlso regalosBorrador.Any() Then
-                    For Each regaloBorrador In regalosBorrador
-                        Dim regaloExistente = ListaProductosBonificables.FirstOrDefault(
-                            Function(r) r.producto?.Trim() = regaloBorrador.producto?.Trim())
-                        If regaloExistente IsNot Nothing Then
-                            regaloExistente.cantidad = regaloBorrador.cantidad
-                            regaloExistente.idLineaPedido = regaloBorrador.idLineaPedido ' Novedad 750: el PUT la actualiza, no la recrea
-                        End If
-                    Next
-                End If
-
-                ' Actualizar la colección filtrable con los productos
-                ListaFiltrableRegalos.ListaOriginal = New ObservableCollection(Of IFiltrableItem)(ListaProductosBonificables)
-
-                ' Suscribirse a cambios en cantidad para actualizar los indicadores
-                For Each linea In ListaProductosBonificables
-                    AddHandler linea.PropertyChanged, AddressOf OnRegaloPropertyChanged
-                Next
+                    })), regalosBorrador)
             Else
-                ListaProductosBonificables = New ObservableCollection(Of LineaRegalo)()
-                ListaFiltrableRegalos.ListaOriginal = New ObservableCollection(Of IFiltrableItem)()
+                PonerListaRegalos(New ObservableCollection(Of LineaRegalo)(), regalosBorrador)
             End If
 
             ActualizarIndicadoresGanavisiones()
@@ -947,6 +928,19 @@ Public Class PlantillaVentaViewModel
             estaOcupado = False
         End Try
     End Function
+
+    ''' <summary>
+    ''' La lista de regalos de la página de Ganavisiones con lo del borrador aplicado (<see cref="RegalosGuardadosPlantilla"/>):
+    ''' los regalos que el pedido ya lleva guardados se quedan aunque hoy no vengan en la lista (novedades 1744/1746).
+    ''' </summary>
+    Private Sub PonerListaRegalos(lista As ObservableCollection(Of LineaRegalo), regalosBorrador As List(Of LineaRegalo))
+        Dim unused = RegalosGuardadosPlantilla.Aplicar(lista, regalosBorrador)
+        ListaProductosBonificables = lista
+        ListaFiltrableRegalos.ListaOriginal = New ObservableCollection(Of IFiltrableItem)(ListaProductosBonificables)
+        For Each linea In ListaProductosBonificables
+            AddHandler linea.PropertyChanged, AddressOf OnRegaloPropertyChanged
+        Next
+    End Sub
 
     Private Sub OnRegaloPropertyChanged(sender As Object, e As PropertyChangedEventArgs)
         If e.PropertyName = NameOf(LineaRegalo.cantidad) Then
