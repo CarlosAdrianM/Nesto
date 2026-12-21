@@ -93,7 +93,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 new ReglaComunidadPropietariosReina(),
                 new ReglaSegurosSaludPrivados(),
                 new ReglaStripe(),
-                new ReglaEmbargo(),
+                new ReglaEmbargo(_bancosService), // Carlos 21/12/26: con el formato nuevo del banco pregunta a la API
                 new ReglaAmazonPayComision(),
                 new ReglaPaypal(),
                 new ReglaAplazame(),

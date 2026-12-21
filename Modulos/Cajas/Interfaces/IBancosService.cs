@@ -30,6 +30,8 @@ namespace Nesto.Modulos.Cajas.Interfaces
         Task<SubvencionExpedienteDTO> LeerSubvencionExpediente(string empresa, string expediente, decimal importe);
         /// <summary>GET api/Bancos/PagoMetaPendiente: la factura de Meta pendiente de ese importe cerca de esa fecha (solo lectura).</summary>
         Task<PagoMetaPendienteDTO> LeerPagoMetaPendiente(decimal importe, DateTime fecha, string empresa = null);
+        /// <summary>GET api/Bancos/EmbargoNominaPendiente: el embargo de nómina de la 46500004 sin saldar de ese importe cerca de esa fecha (solo lectura).</summary>
+        Task<EmbargoNominaPendienteDTO> LeerEmbargoNominaPendiente(decimal importe, DateTime fecha, string empresa = null);
 
         // Cuando exista un servicio de extracto de proveedor hay que mover estos
         Task<List<ExtractoProveedorDTO>> LeerExtractoProveedorAsiento(string empresa, int asiento);
