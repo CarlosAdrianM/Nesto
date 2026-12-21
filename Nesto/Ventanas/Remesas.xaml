@@ -69,14 +69,18 @@
                                                          Seleccionado="{Binding BancoRemesa, Mode=TwoWay}"
                                                          VisibilidadEtiqueta="Collapsed"/>
                                 <Button Content="Crear _remesa" Command="{Binding CrearRemesaCommand}" Padding="8,2" Margin="15,0,0,0" FontWeight="Bold"/>
-                                <!-- #1: TextBox de solo lectura (no TextBlock) para poder seleccionar
-                                     y copiar el total con Ctrl+C o botón derecho (texto plano) -->
-                                <TextBox VerticalAlignment="Center" Margin="20,0,0,0" IsReadOnly="True"
-                                         BorderThickness="0" Background="Transparent" FontWeight="Bold"
-                                         Cursor="IBeam" IsTabStop="False"
-                                         Text="{Binding ResumenSeleccionado, Mode=OneWay}"
-                                         ToolTip="Seleccione y copie el total (Ctrl+C o botón derecho)"/>
                             </StackPanel>
+                            <!-- #1: TextBox de solo lectura (no TextBlock) para poder seleccionar
+                                 y copiar el total con Ctrl+C o botón derecho (texto plano).
+                                 21/12/26 (Carlos): en su propia línea y pegado a la izquierda. Antes iba a la derecha de
+                                 «Crear remesa» y, al terminar la carga, los botones que aparecen lo empujaban: donde estaba
+                                 el total quedaba el botón y se podía crear una remesa sin querer. Aquí nunca se mueve y no
+                                 comparte fila con ningún botón. -->
+                            <TextBox HorizontalAlignment="Left" Margin="0,6,0,0" IsReadOnly="True"
+                                     BorderThickness="0" Background="Transparent" FontWeight="Bold"
+                                     Cursor="IBeam" IsTabStop="False"
+                                     Text="{Binding ResumenSeleccionado, Mode=OneWay}"
+                                     ToolTip="Seleccione y copie el total (Ctrl+C o botón derecho)"/>
                             <!-- NestoAPI#345: fechas de cargo de la remesa -->
                             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                                 <CheckBox Content="Respetar el vencimiento de cada efecto (un cargo al banco por fecha; los vencidos se cobran hoy)"
