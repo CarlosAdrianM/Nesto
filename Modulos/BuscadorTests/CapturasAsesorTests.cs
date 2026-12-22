@@ -469,6 +469,9 @@ namespace Nesto.Modulos.Buscador.Tests
                     });
                     vm.CargarValidacionAsync(otra: false).GetAwaiter().GetResult();
                     Capturar(new AsesorView(vm), ancho, alto + 250, $"validar_carta_{nombre}.png");
+                    Assert.IsFalse(vm.Validacion.ContextoAbierto);
+                    Capturar(new AsesorView(vm), ancho, alto + 450, $"validar_de_donde_sale_{nombre}.png", () => vm.Validacion.ContextoAbierto = true);
+                    vm.Validacion.ContextoAbierto = false;
                     Capturar(new AsesorView(vm), ancho, alto + 250, $"validar_votado_{nombre}.png", () =>
                     {
                         vm.Validacion.Motivo = "El purificante a diario reseca";

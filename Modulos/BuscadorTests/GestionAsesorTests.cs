@@ -128,7 +128,8 @@ namespace Nesto.Modulos.Buscador.Tests
             IServicioAsesor servicio = A.Fake<IServicioAsesor>();
             var vm = new ValidacionAsesorViewModel(Validacion(), servicio, new EstadoAsesor(servicio));
 
-            Assert.AreEqual("¿Es correcta esta frase? Si se aprueba, el asesor la seguirá como norma.", vm.TextoCabecera, "Siempre la misma, aunque la API mande otra cosa");
+            Assert.AreEqual("LA FRASE QUE SE VOTA", vm.TextoCabecera, "Siempre la misma, aunque la API mande otra cosa");
+            Assert.AreEqual("¿Está de acuerdo con esta afirmación?", vm.TextoPreguntaAcuerdo);
             Assert.AreEqual("Antes preguntó: «algo suave para lavar a diario»", vm.Antes);
             var publicas = typeof(ValidacionAsesorViewModel).GetProperties().Select(p => p.Name).ToList();
             CollectionAssert.DoesNotContain(publicas, "TextoVotos", "Quien vota no ve cuántos han votado");
@@ -139,6 +140,55 @@ namespace Nesto.Modulos.Buscador.Tests
                 string valor = p.GetValue(vm) as string ?? string.Empty;
                 Assert.IsFalse(valor.Contains("compañero", StringComparison.OrdinalIgnoreCase), $"{p.Name} no puede hablar de un compañero: {valor}");
             }
+        }
+
+        // Incidencia 1757 (Carlos 22/12/26): la pregunta y la respuesta del asesor, plegadas detrás de «Ver de dónde sale»
+        [TestMethod]
+        public void Validar_DeDondeSale_EmpiezaPlegadoYDiceQueNoSeVota()
+        {
+            IServicioAsesor servicio = A.Fake<IServicioAsesor>();
+            var vm = new ValidacionAsesorViewModel(Validacion(), servicio, new EstadoAsesor(servicio));
+
+            Assert.IsTrue(vm.HayContexto);
+            Assert.IsFalse(vm.ContextoAbierto, "La carta nace con la pregunta y la respuesta plegadas");
+            Assert.AreEqual("Ver de dónde sale", vm.TextoVerDeDondeSale);
+            StringAssert.Contains(vm.TextoContextoNoSeVota, "NO se vota");
+            vm.ContextoAbierto = true;
+            Assert.IsTrue(vm.ContextoAbierto);
+        }
+
+        [TestMethod]
+        public async Task Validar_DeDondeSale_SePliegaAlPasarALaSiguiente()
+        {
+            (AsesorViewModel vm, IServicioAsesor servicio, _, _) = Pestana();
+            A.CallTo(() => servicio.SiguienteValidacion(A<bool>._)).ReturnsNextFromSequence(Validacion(41), Validacion(42));
+            await vm.CargarValidacionAsync(otra: false);
+            vm.Validacion.ContextoAbierto = true;
+
+            await vm.CargarValidacionAsync(otra: true);
+
+            Assert.AreEqual(42, vm.Validacion.Modelo.Propuesta);
+            Assert.IsFalse(vm.Validacion.ContextoAbierto, "La carta siguiente vuelve a salir plegada");
+        }
+
+        [TestMethod]
+        public void Validar_DeDondeSale_SinPreguntaNiRespuestaNoSeOfrece()
+        {
+            IServicioAsesor servicio = A.Fake<IServicioAsesor>();
+            ValidacionAsesorModel sinContexto = Validacion();
+            sinContexto.Pregunta = null;
+            sinContexto.Antes = "  ";
+            sinContexto.Respuesta = null;
+            var vm = new ValidacionAsesorViewModel(sinContexto, servicio, new EstadoAsesor(servicio));
+
+            Assert.IsFalse(vm.HayContexto);
+            vm.ContextoAbierto = true;
+            Assert.IsFalse(vm.ContextoAbierto, "Sin nada que enseñar no se abre");
+            Assert.AreEqual("Para cuero cabelludo graso, mejor un champú sin siliconas.", vm.TextoPropuesta, "La frase sigue ahí");
+
+            ValidacionAsesorModel soloPregunta = Validacion();
+            soloPregunta.Respuesta = null;
+            Assert.IsTrue(new ValidacionAsesorViewModel(soloPregunta, servicio, new EstadoAsesor(servicio)).HayContexto);
         }
 
         [TestMethod]

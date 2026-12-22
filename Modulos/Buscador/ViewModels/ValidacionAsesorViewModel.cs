@@ -11,8 +11,8 @@ namespace Nesto.Modulos.Buscador.ViewModels
 {
     /// <summary>
     /// La carta «Validar una propuesta» (CAMBIO DE CARLOS 18/12/26): una mejora a una respuesta del asesor que los jugadores votan (Sí /
-    /// No / No lo sé, motivo opcional). Con votos suficientes se acepta o se rechaza SOLA (la regla está en la API). Enseña la pregunta
-    /// original, lo que respondió el asesor y la afirmación en claro. NEUTRA Y ANÓNIMA (Carlos 13:45): «¿Está de acuerdo con esta
+    /// No / No lo sé, motivo opcional). Con votos suficientes se acepta o se rechaza SOLA (la regla está en la API). Enseña la afirmación
+    /// en claro; la pregunta original y lo que respondió el asesor, solo plegados en «Ver de dónde sale» (incidencia 1757). NEUTRA Y ANÓNIMA (Carlos 13:45): «¿Está de acuerdo con esta
     /// afirmación?», sin decir de quién es, ni cuántos han votado, ni qué.
     /// </summary>
     public class ValidacionAsesorViewModel : ObservableObject
@@ -26,6 +26,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private string _error;
         private string _puntosAnimados;
         private bool _decidida;
+        private bool _contextoAbierto;
 
         public ValidacionAsesorViewModel(ValidacionAsesorModel modelo, IServicioAsesor servicio, EstadoAsesor estado, Action<string> verFicha = null)
         {
@@ -65,8 +66,29 @@ namespace Nesto.Modulos.Buscador.ViewModels
         /// <summary>Lo anterior de la charla si la pregunta era una continuación.</summary>
         public string Antes => Modelo.Antes?.Trim() ?? string.Empty;
 
-        /// <summary>«¿Está de acuerdo con esta afirmación?»: siempre la misma, neutra (no se usa el texto de la API).</summary>
-        public string TextoCabecera => ReglasGestionAsesor.TEXTO_PREGUNTA_VALIDAR;
+        /// <summary>La cabecera del recuadro de la frase: siempre la misma, neutra (no se usa el texto de la API).</summary>
+        public string TextoCabecera => ReglasGestionAsesor.TEXTO_CABECERA_FRASE_VALIDAR;
+
+        /// <summary>Bajo la frase: para qué sirve aprobarla.</summary>
+        public string TextoNorma => ReglasGestionAsesor.TEXTO_NORMA_VALIDAR;
+
+        /// <summary>«¿Está de acuerdo con esta afirmación?», encima de los botones.</summary>
+        public string TextoPreguntaAcuerdo => ReglasGestionAsesor.TEXTO_ACUERDO_VALIDAR;
+
+        // Carlos 22/12/26 (incidencia 1757): la pregunta original y la respuesta del asesor, plegadas detrás de «Ver de dónde sale».
+        public string TextoVerDeDondeSale => ReglasGestionAsesor.TEXTO_VER_DE_DONDE_SALE;
+        public string TextoContextoNoSeVota => ReglasGestionAsesor.TEXTO_CONTEXTO_NO_SE_VOTA;
+
+        /// <summary>Hay algo que enseñar en «Ver de dónde sale» (si no, el desplegable no sale).</summary>
+        public bool HayContexto => Pregunta.Length > 0 || Antes.Length > 0 || HayRespuestaPorProductos
+            || !string.IsNullOrWhiteSpace(Modelo.Respuesta?.Respuesta) || AvisoAsesor.Length > 0;
+
+        /// <summary>El desplegable «Ver de dónde sale», abierto o no. Cada carta nace plegada (una carta nueva es un view model nuevo).</summary>
+        public bool ContextoAbierto
+        {
+            get => _contextoAbierto;
+            set => SetProperty(ref _contextoAbierto, value && HayContexto);
+        }
 
         /// <summary>Lo que respondió el asesor, producto a producto.</summary>
         public IReadOnlyList<string> RespuestaAsesor { get; }

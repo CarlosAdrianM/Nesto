@@ -26,6 +26,18 @@ namespace Nesto.Modulos.Buscador.Models
         // Carlos 21/12/26 (novedad 1737): el primer votante dijo «No» a dos frases correctas porque juzgó la RESPUESTA del asesor que se
         // enseña al lado, no la frase. La pregunta dice ahora QUÉ se vota y para qué sirve; sigue neutra (no dice quién la propone).
         public const string TEXTO_PREGUNTA_VALIDAR = "¿Es correcta esta frase? Si se aprueba, el asesor la seguirá como norma.";
+        // Carlos 22/12/26 (incidencia 1757): con la pregunta y la respuesta del asesor a la vista se creía que se votaba la respuesta. La
+        // carta enseña SOLO la frase que se vota; lo demás, plegado detrás de «Ver de dónde sale» y diciendo que no se vota.
+        /// <summary>La cabecera del recuadro de la frase en la carta «Validar».</summary>
+        public const string TEXTO_CABECERA_FRASE_VALIDAR = "LA FRASE QUE SE VOTA";
+        /// <summary>Debajo de la frase, en el recuadro: para qué sirve.</summary>
+        public const string TEXTO_NORMA_VALIDAR = "Si se aprueba, el asesor la seguirá como norma.";
+        /// <summary>La pregunta de la carta «Validar», encima de los botones: neutra.</summary>
+        public const string TEXTO_ACUERDO_VALIDAR = "¿Está de acuerdo con esta afirmación?";
+        /// <summary>El desplegable con la pregunta original y lo que respondió el asesor.</summary>
+        public const string TEXTO_VER_DE_DONDE_SALE = "Ver de dónde sale";
+        /// <summary>Dentro del desplegable.</summary>
+        public const string TEXTO_CONTEXTO_NO_SE_VOTA = "Solo para situarse: esto NO se vota. Es la pregunta que se le hizo al asesor y lo que contestó; la frase de arriba salió de ahí.";
 
         private static readonly CultureInfo _es = CultureInfo.GetCultureInfo("es-ES");
 
