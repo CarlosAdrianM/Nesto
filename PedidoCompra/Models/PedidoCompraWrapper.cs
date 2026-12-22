@@ -120,7 +120,9 @@ namespace Nesto.Modulos.PedidoCompra.Models
 
         public string PlazosPago
         {
-            get => Model?.PlazosPago;
+            // Incidencia 1764: sin el relleno de la columna char («1/30      » en los pedidos sin crear): el selector lo compara tal cual con
+            // su lista, que viene sin él, y decía «ya no está permitido para este cliente» en todos, con el desplegable vacío.
+            get => Model?.PlazosPago?.Trim();
             set => CambiarCabecera(Model?.PlazosPago?.Trim(), value?.Trim(), v => Model.PlazosPago = v);
         }
 
