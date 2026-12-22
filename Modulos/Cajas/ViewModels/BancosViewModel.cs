@@ -92,6 +92,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 new ReglaComunidadPropietariosAlgete(),
                 new ReglaComunidadPropietariosReina(),
                 new ReglaSegurosSaludPrivados(),
+                new ReglaSeguroAccidentesMapfre(), // Carlos 22/12/26: el recibo anual del seguro de accidentes del convenio
                 new ReglaStripe(),
                 new ReglaEmbargo(_bancosService), // Carlos 21/12/26: con el formato nuevo del banco pregunta a la API
                 new ReglaAmazonPayComision(),

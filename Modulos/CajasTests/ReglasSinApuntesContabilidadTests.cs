@@ -160,6 +160,67 @@ namespace CajasTests
             Assert.AreEqual(1, regla.ApuntesContabilizar([pago], null!, _banco).Lineas.Count, "Tampoco con null");
         }
 
+        // Carlos 22/12/26: los dos cargos del 01/12/26 que no reconocía ninguna regla, con el texto real del banco
+        [TestMethod]
+        public void IbiDeMadrid_ConElTextoEnMinusculasDelBanco_VaALaCuentaDelIbiYAReina()
+        {
+            var ibi = new ApunteBancarioDTO
+            {
+                ConceptoComun = "17", ConceptoPropio = "016", ImporteMovimiento = -1052.78M, FechaOperacion = new DateTime(2026, 12, 1),
+                Referencia2 = "IB1393201322    ",
+                RegistrosConcepto =
+                [
+                    new RegistroComplementarioConcepto { Concepto = "COREAyuntamiento de Madrid", Concepto2 = "" },
+                    new RegistroComplementarioConcepto { Concepto = "ES92462P2807900B                   ", Concepto2 = "IB1393201322" },
+                    new RegistroComplementarioConcepto { Concepto = "TAXSIBI 26AN CIF/A78368255 Cuota: 1.05", Concepto2 = "2,78 0749016VK4704H0002KX CALLE RE" },
+                    new RegistroComplementarioConcepto { Concepto = "IN      A, 5 1 00 DR", Concepto2 = "" }
+                ]
+            };
+            var regla = new ReglaAyuntamientoMadrid(A.Fake<IServicioDialogos>());
+
+            Assert.IsTrue(regla.EsContabilizable([ibi], []));
+            PreContabilidadDTO linea = regla.ApuntesContabilizar([ibi], [], _banco).Lineas.Single();
+
+            Assert.AreEqual("63100000", linea.Cuenta);
+            Assert.AreEqual("REI", linea.Delegacion);
+            Assert.AreEqual(1052.78M, linea.Debe);
+            Assert.AreEqual("1393201322", linea.Documento);
+        }
+
+        [TestMethod]
+        public void SeguroDeAccidentesDeMapfre_VaALa625ComoOtrosAnos_ConElReciboDeDocumento()
+        {
+            var mapfre = new ApunteBancarioDTO
+            {
+                ConceptoComun = "03", ConceptoPropio = "035", ImporteMovimiento = -325.73M, FechaOperacion = new DateTime(2026, 12, 1),
+                Referencia2 = "030020542806    ",
+                RegistrosConcepto =
+                [
+                    new RegistroComplementarioConcepto { Concepto = "COREMAPFRE VIDA S.A", Concepto2 = "" },
+                    new RegistroComplementarioConcepto { Concepto = "ES92001A28229599                   ", Concepto2 = "030020542806" },
+                    new RegistroComplementarioConcepto { Concepto = "RECIBO:8827994670 POLIZA:0551880235124", Concepto2 = "  DEL 01122026 AL 01122027 NIF" },
+                    new RegistroComplementarioConcepto { Concepto = ":A      78368255     ACCIDENTES COLECT", Concepto2 = "IVOSAC3-CONVENIOS          Tef:900" }
+                ]
+            };
+            var regla = new ReglaSeguroAccidentesMapfre();
+
+            Assert.IsTrue(regla.EsContabilizable([mapfre], []));
+            PreContabilidadDTO linea = regla.ApuntesContabilizar([mapfre], [], _banco).Lineas.Single();
+
+            Assert.AreEqual("62500000", linea.Cuenta);
+            Assert.AreEqual("ALG", linea.Delegacion);
+            Assert.AreEqual("ADM", linea.Departamento);
+            Assert.AreEqual("CA", linea.CentroCoste);
+            Assert.AreEqual(325.73M, linea.Debe);
+            Assert.AreEqual("8827994670", linea.Documento);
+            Assert.AreEqual("Mapfre convenio colectivo accidentes anual", linea.Concepto);
+
+            // Otro recibo de Mapfre Vida (otra póliza, otro ramo) no es este seguro
+            mapfre.RegistrosConcepto[2].Concepto = "RECIBO:8548615060 POLIZA:0961470017427";
+            mapfre.RegistrosConcepto[3] = new RegistroComplementarioConcepto { Concepto = "SEGURO DE VIDA", Concepto2 = "" };
+            Assert.IsFalse(regla.EsContabilizable([mapfre], []));
+        }
+
         private static IEnumerable<object[]> ReglasSoloDelBanco()
         {
             yield return [new ReglaAyuntamientoAlcobendas(), "17", "016", "COREAYTO DE ALCOBENDAS", "63100003"];

@@ -28,11 +28,12 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
 
             ApunteBancarioDTO apunteBancario = apuntesBancarios.First();
 
+            // Carlos 22/12/26: el banco manda ahora «COREAyuntamiento de Madrid» (IBI del 01/12/26): sin distinguir mayúsculas
             // Buscar el registro que contiene el concepto de Madrid
             var registroMadrid = apunteBancario.RegistrosConcepto.FirstOrDefault(r =>
                 !string.IsNullOrEmpty(r?.ConceptoCompleto) &&
-                (r.ConceptoCompleto.StartsWith("COREAYUNTAMIENTO DE MADRID") ||
-                 r.ConceptoCompleto.StartsWith("PAGO AYTO. MADRID")));
+                (r.ConceptoCompleto.StartsWith("COREAYUNTAMIENTO DE MADRID", StringComparison.OrdinalIgnoreCase) ||
+                 r.ConceptoCompleto.StartsWith("PAGO AYTO. MADRID", StringComparison.OrdinalIgnoreCase)));
 
             if (registroMadrid == null)
             {
@@ -40,7 +41,7 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
             }
 
             // Determinar si necesitamos pedir concepto adicional
-            bool esPagoAytoMadrid = registroMadrid.ConceptoCompleto.StartsWith("PAGO AYTO. MADRID");
+            bool esPagoAytoMadrid = registroMadrid.ConceptoCompleto.StartsWith("PAGO AYTO. MADRID", StringComparison.OrdinalIgnoreCase);
             string conceptoAdicional = string.Empty;
 
             if (esPagoAytoMadrid)
@@ -132,8 +133,8 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
                 apunteBancario.RegistrosConcepto != null &&
                 apunteBancario.RegistrosConcepto.Any(r =>
                     !string.IsNullOrEmpty(r?.ConceptoCompleto) &&
-                    (r.ConceptoCompleto.StartsWith("COREAYUNTAMIENTO DE MADRID") ||
-                     r.ConceptoCompleto.StartsWith("PAGO AYTO. MADRID")));
+                    (r.ConceptoCompleto.StartsWith("COREAYUNTAMIENTO DE MADRID", StringComparison.OrdinalIgnoreCase) ||
+                     r.ConceptoCompleto.StartsWith("PAGO AYTO. MADRID", StringComparison.OrdinalIgnoreCase)));
         }
     }
 }
