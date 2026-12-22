@@ -1018,6 +1018,20 @@ WPF control for customer selection with:
   diálogos), los dos diálogos en `ControlesUsuario/Dialogs`, `Nesto.ViewModels/AgenciasViewModel.Perdidos.vb` (partial) e
   `IAgenciaService.EnviosPerdidos`. Tests: ControlesUsuario.Tests `EnviosPerdidosTests` y ViewModels.Tests `AgenciasViewModelPerdidosTests`.
 
+### Menú lateral: «Favoritos» arriba del todo (sugerencia 1759, Laura; OK de Carlos 22/12/26)
+- Como el «Acceso rápido» del Explorador: grupo «Favoritos» (estrella) el primero del menú lateral, solo si hay alguna favorita que
+  el usuario pueda usar, con una COPIA de cada entrada en el orden en que se fijó (la última, abajo); la entrada sigue en su sitio.
+- Se añade y quita con el menú contextual de la entrada (botón derecho, tecla de menú o Mayús+F10): «Añadir a favoritos» / «Quitar
+  de favoritos», también desde la copia. Un único `ContextMenu` con el estilo de Windows (no el de WPF-UI: ver el popup de informes).
+- Lógica en `Infrastructure/Menu/FavoritosMenu.cs` (C# puro; `ConmutadorNavegacionLateral.Favoritos`); el panel
+  (`PanelNavegacionLateral.vb`) solo pinta. Se guarda por usuario en `NavegacionLateralFavoritos`: NO el texto sino la huella de la
+  CLAVE «Pestaña › Grupo › Botón» (FNV-1a plegado a 6 hex; Valor es char(162) varchar: la clave entera solo dejaría 3-4), separadas por
+  «;», como mucho 20. Huella que ya no casa: no se pinta, se conserva mientras quepa y es lo primero que se tira. Sin permiso
+  (`Mostrar` false): oculta también en «Favoritos».
+- Fila «(defecto)» = '': `Scripts_Sugerencia1759_FavoritosMenu.sql`. Sin ella (o sin poder leer): ni favoritos ni menú contextual.
+- Tests: Infrastructure.Tests `FavoritosMenuTests` (huella estable y sin choques en el mapa) y Nesto.Tests `PanelNavegacionLateralTests`
+  (`Favoritos_…`, con captura `panel-lateral-favoritos.png` en %TEMP%). «Buscar pantalla» (Ctrl+K) no cambia.
+
 ## Configuration
 
 - Connection strings and API endpoints configured in App.config

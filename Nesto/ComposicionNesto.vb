@@ -100,7 +100,9 @@ Public NotInheritable Class ComposicionNesto
                     Sub(valor) GuardarSinEsperar(cfg, Parametros.Claves.NavegacionLateralCompacta, valor, registrarError),
                     registrarError,
                     Function() cfg.LeerParametroSync(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.NavegacionLateralFija),
-                    Sub(valor) GuardarSinEsperar(cfg, Parametros.Claves.NavegacionLateralFija, valor, registrarError))
+                    Sub(valor) GuardarSinEsperar(cfg, Parametros.Claves.NavegacionLateralFija, valor, registrarError),
+                    Function() cfg.LeerParametroSync(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.NavegacionLateralFavoritos),
+                    Sub(valor) GuardarSinEsperar(cfg, Parametros.Claves.NavegacionLateralFavoritos, valor, registrarError))
             End Function)
         registro.Singleton(GetType(IConfiguracion), GetType(Configuracion))
         ' Nesto#490 (4C.1): mensajería entre pantallas con CommunityToolkit en vez del IEventAggregator

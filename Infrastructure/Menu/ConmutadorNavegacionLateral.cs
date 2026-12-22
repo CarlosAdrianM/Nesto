@@ -36,9 +36,12 @@ namespace Nesto.Infrastructure.Menu
         /// <param name="registrarError">Error y contexto de un fallo no fatal (en Nesto, a ELMAH).</param>
         /// <param name="leerFija">Nesto#655: lee <c>NavegacionLateralFija</c> (la chincheta; si es null, se pliega solo).</param>
         /// <param name="guardarFija">Nesto#655: guarda <c>NavegacionLateralFija</c> ("1" fija, "0" se pliega sola).</param>
+        /// <param name="leerFavoritos">Sugerencia 1759: lee <c>NavegacionLateralFavoritos</c> (si es null, sin favoritos).</param>
+        /// <param name="guardarFavoritos">Sugerencia 1759: guarda <c>NavegacionLateralFavoritos</c>.</param>
         public ConmutadorNavegacionLateral(Func<string> leerParametro, Func<string> leerCompacta = null,
             Action<string> guardarCompacta = null, Action<Exception, string> registrarError = null,
-            Func<string> leerFija = null, Action<string> guardarFija = null)
+            Func<string> leerFija = null, Action<string> guardarFija = null,
+            Func<string> leerFavoritos = null, Action<string> guardarFavoritos = null)
         {
             if (leerParametro == null)
             {
@@ -47,6 +50,7 @@ namespace Nesto.Infrastructure.Menu
             _guardarCompacta = guardarCompacta;
             _registrarError = registrarError;
             Plegado = new PlegadoMenuLateral(leerFija, guardarFija, registrarError);
+            Favoritos = new FavoritosMenu(leerFavoritos, guardarFavoritos, registrarError);
             _activa = new Lazy<bool>(() =>
             {
                 try
@@ -76,6 +80,9 @@ namespace Nesto.Infrastructure.Menu
 
         /// <summary>Nesto#655 (paso 0): el plegado solo y la chincheta del panel.</summary>
         public PlegadoMenuLateral Plegado { get; }
+
+        /// <summary>Sugerencia 1759: las entradas favoritas del menú (el grupo «Favoritos», arriba del todo).</summary>
+        public FavoritosMenu Favoritos { get; }
 
         /// <summary>Si el panel sale compacto al arrancar (se lee la primera vez; por defecto, sí).</summary>
         public bool CompactaAlArrancar => _compactaAlArrancar.Value;

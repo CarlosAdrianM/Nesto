@@ -20,6 +20,7 @@ Imports Ui = Wpf.Ui.Controls
 ''' <item>Tramo 2: arriba, «Buscar pantalla…» (<see cref="BuscadorMenu"/>), con Ctrl+K desde toda la ventana. Con el panel
 ''' compacto, Ctrl+K (o la lupa) lo abre solo mientras se busca. La caja nunca coge el foco sola (ni al arrancar ni al
 ''' cambiar de pestaña: no es parada del tabulador) y, al terminar, el foco vuelve a la pestaña activa.</item>
+''' <item>Sugerencia 1759: arriba del todo, «Favoritos» (<see cref="FavoritosMenu"/>), con el menú contextual de cada entrada.</item>
 ''' </list>
 ''' </summary>
 Public NotInheritable Class PanelNavegacionLateral
@@ -79,6 +80,11 @@ Public NotInheritable Class PanelNavegacionLateral
             .IsPaneOpen = Not _conmutador.CompactaAlArrancar
         }
 
+        ' Sugerencia 1759: las favoritas del usuario, arriba del todo (antes de crear los items: el menú contextual mira si se ofrece)
+        _favoritos = _conmutador.Favoritos
+        _favoritos.Cargar(FiltroCatalogoMenu.Candidatos(catalogo).Select(Function(c) c.Elemento))
+        Navegacion.MenuItems.Add(CrearGrupoFavoritos())
+
         For Each seccion In catalogo.Secciones
             Dim itemSeccion = CrearSeccion(seccion)
             Navegacion.MenuItems.Add(itemSeccion)
@@ -88,6 +94,7 @@ Public NotInheritable Class PanelNavegacionLateral
             _pie.Add(itemPie)
             Navegacion.FooterMenuItems.Add(itemPie)
         Next
+        RehacerFavoritos()
 
         _buscador = New BuscadorMenu(catalogo, AddressOf _conmutador.Registrar)
         Navegacion.PaneHeader = CrearBusqueda()
@@ -210,7 +217,7 @@ Public NotInheritable Class PanelNavegacionLateral
         Return item
     End Function
 
-    Private Function CrearItem(elemento As ElementoMenu, simboloFijo As String) As Ui.NavigationViewItem
+    Private Function CrearItem(elemento As ElementoMenu, simboloFijo As String, Optional esCopiaFavorita As Boolean = False) As Ui.NavigationViewItem
         Dim item As New Ui.NavigationViewItem()
         Enlazar(item, ContentControl.ContentProperty, elemento, NameOf(ElementoMenuBase.Titulo))
         Enlazar(item, ToolTipProperty, elemento, NameOf(ElementoMenuBase.Ayuda))
@@ -224,10 +231,101 @@ Public NotInheritable Class PanelNavegacionLateral
             Enlazar(icono, Ui.ImageIcon.SourceProperty, elemento, NameOf(ElementoMenuBase.Icono))
             item.Icon = icono
         End If
-        _items(elemento) = item
+        ' La copia de «Favoritos» no es el item de la entrada: el de su sitio de siempre sigue siendo el registrado
+        If Not esCopiaFavorita Then
+            _items(elemento) = item
+        End If
         AddHandler item.Click, Sub(s, e) AlPulsarElemento()
+        PonerMenuFavoritos(item, elemento)
         Return item
     End Function
+
+    ' ── Sugerencia 1759: favoritos ─────────────────────────────────────────────────────────────────────────────────────
+    ' Arriba del todo, el grupo «Favoritos» (solo si hay alguno que el usuario pueda usar) con una copia de cada favorita, en el
+    ' orden en que las fijó; cada una sigue además en su sitio. Se añaden y quitan con el menú contextual de la propia entrada
+    ' (botón derecho, tecla de menú o Mayús+F10), que solo se pone si el parámetro NavegacionLateralFavoritos se ha podido leer.
+    ' La lógica está en FavoritosMenu (Infrastructure); aquí solo se pinta.
+
+    Private _favoritos As FavoritosMenu
+    Private _grupoFavoritos As Ui.NavigationViewItem
+    Private _menuFavoritos As ContextMenu
+    Private _opcionFavorito As MenuItem
+
+    ''' <summary>El item del grupo «Favoritos» (para las pruebas).</summary>
+    Public ReadOnly Property ItemFavoritos As Ui.NavigationViewItem
+        Get
+            Return _grupoFavoritos
+        End Get
+    End Property
+
+    ''' <summary>La opción «Añadir a favoritos» / «Quitar de favoritos» del menú contextual (para las pruebas; Nothing si no se ofrece).</summary>
+    Public ReadOnly Property OpcionFavorito As MenuItem
+        Get
+            Return _opcionFavorito
+        End Get
+    End Property
+
+    Private Function CrearGrupoFavoritos() As Ui.NavigationViewItem
+        _grupoFavoritos = New Ui.NavigationViewItem With {
+            .Content = FavoritosMenu.TITULO_GRUPO,
+            .ToolTip = FavoritosMenu.AYUDA_GRUPO,
+            .Icon = New Ui.SymbolIcon With {.Symbol = Simbolo(FavoritosMenu.ICONO_GRUPO), .Filled = True},
+            .IsExpanded = True
+        }
+        Enlazar(_grupoFavoritos, VisibilityProperty, _favoritos, NameOf(FavoritosMenu.HayFavoritos), New BooleanToVisibilityConverter())
+        AddHandler _grupoFavoritos.Click, Sub(s, e) AlPulsarSeccion(_grupoFavoritos)
+        AddHandler _favoritos.Elementos.CollectionChanged, Sub(s, e) RehacerFavoritos()
+        Return _grupoFavoritos
+    End Function
+
+    ' Las copias se rehacen enteras (son pocas): así siguen siempre el orden guardado
+    Private Sub RehacerFavoritos()
+        Try
+            For Each anterior In _grupoFavoritos.MenuItems.OfType(Of DependencyObject)().ToList()
+                BindingOperations.ClearAllBindings(anterior)
+            Next
+            _grupoFavoritos.MenuItems.Clear()
+            For Each elemento In _favoritos.Elementos.ToList()
+                _grupoFavoritos.MenuItems.Add(CrearItem(elemento, Nothing, esCopiaFavorita:=True))
+            Next
+        Catch ex As Exception
+            _conmutador.Registrar(ex, "NavegacionLateral: pintar los favoritos")
+        End Try
+    End Sub
+
+    ' Un único menú contextual para todas las entradas (se ajusta al abrirse). Con el estilo de Windows, como los demás menús
+    ' contextuales de Nesto: los de WPF-UI en un popup cambian de plantilla al cerrarse (ver el popup de informes, 09/12/26).
+    Private Sub PonerMenuFavoritos(item As Ui.NavigationViewItem, elemento As ElementoMenu)
+        If _favoritos Is Nothing OrElse Not _favoritos.Disponible Then
+            Return ' sin el parámetro no se ofrece guardar nada
+        End If
+        If _menuFavoritos Is Nothing Then
+            _opcionFavorito = New MenuItem With {
+                .Style = New Style(GetType(MenuItem)),
+                .Command = _favoritos.AlternarCommand,
+                .Header = FavoritosMenu.TEXTO_ANADIR,
+                .Icon = New TextBlock With {.Text = "★", .HorizontalAlignment = HorizontalAlignment.Center}
+            }
+            _menuFavoritos = New ContextMenu With {.Style = New Style(GetType(ContextMenu))}
+            _menuFavoritos.Items.Add(_opcionFavorito)
+        End If
+        item.ContextMenu = _menuFavoritos
+        AddHandler item.ContextMenuOpening, Sub(s, e) PrepararMenuFavoritos(elemento)
+    End Sub
+
+    ''' <summary>Ajusta la opción del menú contextual a la entrada sobre la que se abre. Public para las pruebas.</summary>
+    Public Sub PrepararMenuFavoritos(elemento As ElementoMenu)
+        Try
+            If _opcionFavorito Is Nothing Then
+                Return
+            End If
+            _opcionFavorito.CommandParameter = elemento
+            _opcionFavorito.Header = _favoritos.TextoAlternar(elemento)
+            _favoritos.AlternarCommand.NotifyCanExecuteChanged()
+        Catch ex As Exception
+            _conmutador.Registrar(ex, "NavegacionLateral: preparar el menú de favoritos")
+        End Try
+    End Sub
 
     ' Trampa 4 del plan: «Fechas» e «Incluir Global» guardan estado que usan los informes (ventas del grupo, balances,
     ' rapports). Se pintan con los estilos de WPF-UI del panel (el popup cuelga de él, ver el constructor) enlazados al

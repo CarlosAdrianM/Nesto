@@ -74,6 +74,11 @@
             // Nesto#655 (paso 0): "1" = la chincheta del menú lateral puesta (no se pliega solo); cualquier otro valor o sin
             // fila = se pliega solo al trabajar fuera de él. Lo guarda el propio panel; necesita la fila «(defecto)» = "0".
             public const string NavegacionLateralFija = "NavegacionLateralFija";
+            // Sugerencia 1759 (Laura, Carlos 22/12/26): las entradas favoritas del menú lateral (grupo «Favoritos», arriba del todo).
+            // Huellas de 6 caracteres de la CLAVE de cada entrada separadas por «;» (FavoritosMenu), como mucho 20. Lo guarda el propio
+            // panel. Fila «(defecto)» = '' (sin favoritos): Scripts_Sugerencia1759_FavoritosMenu.sql. Sin la fila, no hay favoritos ni
+            // se ofrece marcarlos (sin errores al usuario).
+            public const string NavegacionLateralFavoritos = "NavegacionLateralFavoritos";
             // Nesto#340 (Agencias A4.3/A4.4, 23/09/26): PagarReembolsosPorApi y ModificarEnvioPorApi se
             // retiraron: validados en vivo, el camino de Entity Framework se borró y ya siempre va por la API.
             public const string PathNorma19 = "PathNorma19";

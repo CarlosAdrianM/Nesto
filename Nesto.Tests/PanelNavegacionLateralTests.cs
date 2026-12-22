@@ -101,6 +101,7 @@ namespace Nesto.Tests
             public Comando ComandoPedidos;
             public List<string> Guardados = new List<string>();
             public List<string> GuardadosFija = new List<string>();
+            public List<string> GuardadosFavoritos = new List<string>();
             public List<string> Errores = new List<string>();
             public TabControl Pestanas;
             public TextBox CajaPestana1;
@@ -108,7 +109,7 @@ namespace Nesto.Tests
             public ConmutadorNavegacionLateral Conmutador;
         }
 
-        private static Montaje Montar(string compactaGuardada = null, string fijaGuardada = null)
+        private static Montaje Montar(string compactaGuardada = null, string fijaGuardada = null, Func<string> leerFavoritos = null)
         {
             var m = new Montaje { ComandoPlantilla = new Comando(), ComandoPedidos = new Comando() };
             m.Plantilla = new ElementoMenu(MapaMenuPorRol.Clave("Clientes", "Ventas", "Plantilla")) { Titulo = "Plantilla", Comando = m.ComandoPlantilla };
@@ -116,7 +117,8 @@ namespace Nesto.Tests
             var parametros = new ElementoMenu(MapaMenuPorRol.Clave("Menú de aplicación", "", "Parámetros")) { Titulo = "Parámetros", Comando = new Comando() };
             CatalogoMenu catalogo = CatalogoMenu.Construir(new ElementoMenuBase[] { m.Plantilla, m.Pedidos }, new[] { parametros });
             var conmutador = new ConmutadorNavegacionLateral(() => "1", () => compactaGuardada, m.Guardados.Add,
-                (ex, contexto) => m.Errores.Add(contexto + " | " + ex), () => fijaGuardada, m.GuardadosFija.Add);
+                (ex, contexto) => m.Errores.Add(contexto + " | " + ex), () => fijaGuardada, m.GuardadosFija.Add,
+                leerFavoritos, m.GuardadosFavoritos.Add);
 
             m.Conmutador = conmutador;
             m.Panel = new PanelNavegacionLateral(catalogo, conmutador);
@@ -889,6 +891,100 @@ namespace Nesto.Tests
             {
                 Console.WriteLine("Sin captura: " + ex.Message);
             }
+        }
+
+        // ── Sugerencia 1759: favoritos ───────────────────────────────────────────────────────────────────────────────────
+
+        [TestMethod]
+        public void Favoritos_ArribaDelTodoConUnaCopiaYLaEntradaSigueEnSuSitio()
+        {
+            EnSta(() =>
+            {
+                string pedidos = FavoritosMenu.Huella(MapaMenuPorRol.Clave("Clientes", "Ventas", "Pedidos"));
+                Montaje m = Montar("0", leerFavoritos: () => pedidos);
+                try
+                {
+                    Ui.NavigationViewItem grupo = m.Panel.ItemFavoritos;
+                    Assert.AreSame(grupo, m.Panel.Navegacion.MenuItems[0], "Arriba del todo");
+                    Assert.AreEqual(Visibility.Visible, grupo.Visibility);
+                    Ui.NavigationViewItem copia = grupo.MenuItems.OfType<Ui.NavigationViewItem>().Single();
+                    Assert.AreEqual("Pedidos de venta", copia.Content);
+                    Assert.AreSame(m.ComandoPedidos, copia.Command, "El mismo comando que la entrada");
+                    Assert.AreNotSame(copia, m.Panel.ItemsDeElementos[m.Pedidos], "La entrada sigue en su sitio");
+                    m.Panel.ItemsDeSecciones.Values.Single().IsExpanded = true;
+                    Bombear();
+                    GuardarCaptura(m.Ventana, "panel-lateral-favoritos.png");
+
+                    m.ComandoPedidos.Cambiar(false);
+                    Assert.AreEqual(Visibility.Collapsed, copia.Visibility, "Sin permiso, tampoco en favoritos");
+                    Assert.AreEqual(Visibility.Collapsed, grupo.Visibility, "Y sin ninguna que usar, no hay grupo");
+                }
+                finally
+                {
+                    m.Ventana.Close();
+                }
+            });
+        }
+
+        [TestMethod]
+        public void Favoritos_SeAnadenYQuitanConElMenuContextualDeLaEntrada()
+        {
+            EnSta(() =>
+            {
+                Montaje m = Montar("0", leerFavoritos: () => string.Empty);
+                try
+                {
+                    Ui.NavigationViewItem plantilla = m.Panel.ItemsDeElementos[m.Plantilla];
+                    Assert.IsNotNull(plantilla.ContextMenu, "Con el parámetro, se ofrece");
+                    Assert.AreEqual(Visibility.Collapsed, m.Panel.ItemFavoritos.Visibility, "Sin favoritos, no hay grupo");
+
+                    m.Panel.PrepararMenuFavoritos(m.Plantilla);
+                    Assert.AreEqual(FavoritosMenu.TEXTO_ANADIR, m.Panel.OpcionFavorito.Header);
+                    m.Panel.OpcionFavorito.Command.Execute(m.Panel.OpcionFavorito.CommandParameter);
+                    Bombear();
+
+                    Assert.AreEqual(Visibility.Visible, m.Panel.ItemFavoritos.Visibility);
+                    Assert.AreEqual(1, m.Panel.ItemFavoritos.MenuItems.Count);
+                    Assert.AreEqual(FavoritosMenu.Huella(m.Plantilla.Clave), m.GuardadosFavoritos.Single());
+
+                    // Desde la copia de «Favoritos» también se quita
+                    var copia = (Ui.NavigationViewItem)m.Panel.ItemFavoritos.MenuItems[0];
+                    Assert.IsNotNull(copia.ContextMenu);
+                    m.Panel.PrepararMenuFavoritos(m.Plantilla);
+                    Assert.AreEqual(FavoritosMenu.TEXTO_QUITAR, m.Panel.OpcionFavorito.Header);
+                    m.Panel.OpcionFavorito.Command.Execute(m.Panel.OpcionFavorito.CommandParameter);
+                    Bombear();
+
+                    Assert.AreEqual(0, m.Panel.ItemFavoritos.MenuItems.Count);
+                    Assert.AreEqual(Visibility.Collapsed, m.Panel.ItemFavoritos.Visibility);
+                    Assert.AreEqual(string.Empty, m.GuardadosFavoritos.Last());
+                    Assert.AreSame(plantilla, m.Panel.ItemsDeElementos[m.Plantilla], "El item registrado sigue siendo el de su sitio");
+                }
+                finally
+                {
+                    m.Ventana.Close();
+                }
+            });
+        }
+
+        [TestMethod]
+        public void Favoritos_SinElParametro_NiGrupoNiMenuContextual()
+        {
+            EnSta(() =>
+            {
+                Montaje m = Montar("0", leerFavoritos: () => throw new InvalidOperationException("No se puede leer el parámetro"));
+                try
+                {
+                    Assert.AreEqual(Visibility.Collapsed, m.Panel.ItemFavoritos.Visibility);
+                    Assert.IsNull(m.Panel.ItemsDeElementos[m.Plantilla].ContextMenu, "No se ofrece guardar nada");
+                    Assert.IsNull(m.Panel.OpcionFavorito);
+                    Assert.AreEqual(0, m.GuardadosFavoritos.Count);
+                }
+                finally
+                {
+                    m.Ventana.Close();
+                }
+            });
         }
     }
 }
