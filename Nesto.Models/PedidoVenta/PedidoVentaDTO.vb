@@ -162,6 +162,19 @@ Public Class PedidoVentaDTO
     ''' </summary>
     <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
     Public Property AceptaRestoAlContado As Boolean?
+    ''' <summary>
+    ''' Carlos 22/12/26 (NestoAPI ReglaCobroSuperaTotal): True = la API avisa con 409 COBRO_SUPERA_TOTAL si el PUT baja el total y lo ya
+    ''' cobrado pasa a superarlo. Lo pone <see cref="CobroSuperaTotalException.GuardarPreguntando"/> solo durante la llamada; solo viaja si
+    ''' tiene valor; no cuenta como cambio sin guardar.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property AvisaCobroSuperaTotal As Boolean?
+    ''' <summary>
+    ''' Carlos 22/12/26: True = el usuario guarda aunque sobre parte de lo cobrado (la API avisa a Administración). Lo pone
+    ''' <see cref="CobroSuperaTotalException.GuardarPreguntando"/> y lo vacía cada guardado nuevo; solo viaja si tiene valor.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property ConfirmarCobroSuperaTotal As Boolean?
     ''' <summary>NestoAPI#538: el último PUT ha borrado el pedido (PedidoBorrado = true en la respuesta). Lo pone el servicio; no viaja.</summary>
     <Newtonsoft.Json.JsonIgnore>
     Public Property PedidoBorradoEnServidor As Boolean

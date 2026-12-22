@@ -2872,7 +2872,7 @@ Public Class DetallePedidoViewModel
                 ' Nesto#420: procesar también aquí los avisos del guardado (este camino se usa
                 ' al guardar cambios pendientes antes de crear albarán/factura).
                 Dim avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana,
-                                                                                           AddressOf ElegirAmpliacionEnPreparacion) ' NestoAPI#712, Nesto#567 y caso 931007
+                                                                                           AddressOf ElegirAmpliacionEnPreparacion, preguntarPorDefectoNo:=AddressOf PreguntarPorDefectoNo) ' NestoAPI#712, Nesto#567, caso 931007 y cobro de más (22/12/26)
                 If pedido.Model.PedidoBorradoEnServidor Then
                     pedidoBorradoAlGuardar = True ' NestoAPI#538: se ha quedado sin líneas y ha dicho que se borre
                     Exit Try
@@ -3486,7 +3486,7 @@ Public Class DetallePedidoViewModel
                 Dim avisosModificacion As List(Of AvisoPedidoModel) = Nothing
                 Try
                     avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana,
-                                                                                          AddressOf ElegirAmpliacionEnPreparacion) ' NestoAPI#712, Nesto#567 y caso 931007
+                                                                                          AddressOf ElegirAmpliacionEnPreparacion, preguntarPorDefectoNo:=AddressOf PreguntarPorDefectoNo) ' NestoAPI#712, Nesto#567, caso 931007 y cobro de más (22/12/26)
                 Catch ex As ValidationException
                     crearModificarEx = ex
                 End Try
@@ -3513,10 +3513,12 @@ Public Class DetallePedidoViewModel
                         avisosModificacion = Await InscripcionesEventoAnularException.GuardarPreguntando(pedido.Model,
                             Function() PedidoSinLineasException.GuardarPreguntando(pedido.Model,
                                 Function() RestoAlContadoException.GuardarPreguntando(pedido.Model,
-                                    Function() ProductosRepetidosException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana),
+                                    Function() ProductosRepetidosException.GuardarPreguntando(pedido.Model,
+                                        Function() CobroSuperaTotalException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarPorDefectoNo),
+                                        AddressOf PreguntarFechaEntregaLejana),
                                     AddressOf PreguntarFechaEntregaLejana),
                                 AddressOf PreguntarFechaEntregaLejana),
-                            AddressOf PreguntarFechaEntregaLejana) ' Nesto#567, NestoAPI#538, productos repetidos (11/12/26) y resto al contado (15/12/26)
+                            AddressOf PreguntarFechaEntregaLejana) ' Nesto#567, NestoAPI#538, productos repetidos (11/12/26), resto al contado (15/12/26) y cobro de más (22/12/26)
                     Else
                         Throw crearModificarEx
                     End If
@@ -3574,6 +3576,9 @@ Public Class DetallePedidoViewModel
             dialogService.ShowError(ex.Message)
         Catch ex As RestoAlContadoException
             ' 15/12/26: resto al contado que la API no deja aceptar: su mensaje tal cual; no se ha guardado nada.
+            dialogService.ShowError(ex.Message)
+        Catch ex As CobroSuperaTotalException
+            ' 22/12/26: cobro de más que la API no deja confirmar: su mensaje tal cual; no se ha guardado nada.
             dialogService.ShowError(ex.Message)
         Catch ex As PedidoAjenoException
             ' Permisos de los pedidos (02/12/26): 403 PEDIDO_AJENO (solo con el control encendido; en sombra no llega). Su mensaje de
@@ -3728,6 +3733,11 @@ Public Class DetallePedidoViewModel
     ''' <summary>NestoAPI#712: «La fecha de entrega de las líneas es el miércoles 27/10/2027 (dentro de 365 días). ¿Es correcta?»</summary>
     Private Function PreguntarFechaEntregaLejana(titulo As String, mensaje As String) As Task(Of Boolean)
         Return dialogService.ShowConfirmationAsync(titulo, mensaje)
+    End Function
+
+    ''' <summary>22/12/26: las preguntas con consecuencias (lo cobrado que sobra con el cambio), con «No» como botón por defecto.</summary>
+    Private Function PreguntarPorDefectoNo(titulo As String, mensaje As String) As Task(Of Boolean)
+        Return Task.FromResult(dialogService.ShowConfirmationAnswer(titulo, mensaje, True))
     End Function
 
     ''' <summary>

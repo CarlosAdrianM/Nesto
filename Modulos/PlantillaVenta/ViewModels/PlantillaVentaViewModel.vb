@@ -5618,7 +5618,7 @@ Public Class PlantillaVentaViewModel
                 Dim modificarEx As ValidationException = Nothing
                 Try
                     avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido, Function() servicioPedidosVenta.modificarPedido(pedido), AddressOf PreguntarFechaEntregaLejana,
-                                                                                          AddressOf ElegirAmpliacionEnPreparacion) ' NestoAPI#712, Nesto#567 y caso 931007
+                                                                                          AddressOf ElegirAmpliacionEnPreparacion, preguntarPorDefectoNo:=AddressOf PreguntarPorDefectoNo) ' NestoAPI#712, Nesto#567, caso 931007 y cobro de más (22/12/26)
                 Catch ex As ModoConPickingException
                     rechazoConPicking = ex ' Nesto#489: se resuelve fuera del Catch (hay que esperar al diálogo)
                 Catch ex As ValidationException
@@ -5651,7 +5651,8 @@ Public Class PlantillaVentaViewModel
                     ' Reintento: si vuelve a fallar, la excepción la recoge el Catch exterior. Las confirmaciones ya dadas en el primer intento
                     ' (productos repetidos, inscripciones, borrar sin líneas) se conservan: no se vuelve a preguntar por ellas (11/12/26).
                     avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido, Function() servicioPedidosVenta.modificarPedido(pedido), AddressOf PreguntarFechaEntregaLejana,
-                                                                                          AddressOf ElegirAmpliacionEnPreparacion, conservarConfirmaciones:=True)
+                                                                                          AddressOf ElegirAmpliacionEnPreparacion, conservarConfirmaciones:=True,
+                                                                                          preguntarPorDefectoNo:=AddressOf PreguntarPorDefectoNo)
                 End If
                 ' NestoAPI#538: se quedaba sin líneas y ha dicho que se borre: la API lo ha borrado. Como el borrado del detalle: se dice,
                 ' se avisa a las listas y se cierra la plantilla (no hay pedido que abrir ni que cobrar).
@@ -5914,6 +5915,9 @@ Public Class PlantillaVentaViewModel
         Catch ex As RestoAlContadoException
             ' 15/12/26: resto al contado que la API no deja aceptar: su mensaje tal cual, sin borrador automático.
             dialogService.ShowError(ex.Message)
+        Catch ex As CobroSuperaTotalException
+            ' 22/12/26: cobro de más que la API no deja confirmar: su mensaje tal cual, sin borrador automático.
+            dialogService.ShowError(ex.Message)
         Catch ex As ModoServicioNoPermitidoException
             ' NestoAPI#518: el stock cambió y el modo ya no vale; se enseña el mensaje y se preselecciona el que sí.
             dialogService.ShowError(ex.Message)
@@ -5970,6 +5974,11 @@ Public Class PlantillaVentaViewModel
     ''' <summary>NestoAPI#712: «La fecha de entrega de las líneas es el miércoles 27/10/2027 (dentro de 365 días). ¿Es correcta?»</summary>
     Private Function PreguntarFechaEntregaLejana(titulo As String, mensaje As String) As Task(Of Boolean)
         Return dialogService.ShowConfirmationAsync(titulo, mensaje)
+    End Function
+
+    ''' <summary>22/12/26: las preguntas con consecuencias (lo cobrado que sobra con el cambio), con «No» como botón por defecto.</summary>
+    Private Function PreguntarPorDefectoNo(titulo As String, mensaje As String) As Task(Of Boolean)
+        Return Task.FromResult(dialogService.ShowConfirmationAnswer(titulo, mensaje, True))
     End Function
 
     ''' <summary>Caso 931007: el pedido que se modifica o amplía está en preparación: pedido nuevo con lo añadido, pedírselo a Almacén o cancelar.</summary>
