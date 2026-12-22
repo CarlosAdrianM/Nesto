@@ -102,6 +102,11 @@ namespace Nesto.Modulos.Buscador.Models
         /// <summary>Lo anterior de la charla si era una continuación (null si no).</summary>
         public string Antes { get; set; }
         public RespuestaPropuestaModel Respuesta { get; set; }
+        /// <summary>
+        /// La frase que se vota. La API la manda en «Afirmacion» (CartaValidacionAsesorDTO): sin este nombre no se leía y el
+        /// recuadro de la carta salía vacío, sin frase que votar (incidencia 1757, Carlos 22/12/26).
+        /// </summary>
+        [JsonProperty("Afirmacion")]
         public CriterioCartaModel Criterio { get; set; }
         /// <summary>De qué nació: EchaEnFalta, NoEncaja, Recomendaria, FaltaPreguntar o Dano.</summary>
         public string Tipo { get; set; }

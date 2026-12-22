@@ -544,6 +544,23 @@ namespace Nesto.Modulos.Buscador.Tests
             Assert.AreEqual("evitar", t.Productos.Single().Sentido);
         }
 
+        // Incidencia 1757 (Carlos 22/12/26): la API manda la frase en «Afirmacion» y el modelo la esperaba en «Criterio»: el
+        // recuadro «¿Es correcta esta frase?» salía vacío y nadie sabía qué se votaba. El JSON, con la forma real de la API.
+        [TestMethod]
+        public async Task Servicio_SiguienteValidacion_LeeLaFraseQueSeVota()
+        {
+            (ServicioAsesor servicio, _) = Servicio(HttpStatusCode.OK,
+                "{\"Propuesta\":6,\"Pregunta\":\"¿Qué anticelulítico recomiendo?\",\"Antes\":null,"
+                + "\"Respuesta\":{\"Tipo\":\"recomendar\",\"Opciones\":[{\"Producto\":\"22268\",\"Nombre\":\"CREMA REDUCTOR\"}]},"
+                + "\"Afirmacion\":{\"Texto\":\"Para continuar el tratamiento en casa, productos que mantengan el efecto.\","
+                + "\"Productos\":[{\"Producto\":\"22268\",\"Nombre\":\"CREMA REDUCTOR\",\"Sentido\":\"recomendar\"}],\"Seguridad\":false,\"Aviso\":null},"
+                + "\"PuntosPosibles\":5,\"Texto\":\"¿Está de acuerdo con esta afirmación?\"}");
+            ValidacionAsesorModel v = await servicio.SiguienteValidacion();
+            var vm = new ValidacionAsesorViewModel(v, A.Fake<IServicioAsesor>(), null);
+            Assert.AreEqual("Para continuar el tratamiento en casa, productos que mantengan el efecto.", vm.TextoPropuesta);
+            Assert.IsTrue(vm.HayRecomendar, "Los productos de la frase también se leen");
+        }
+
         #endregion
 
         #region Servicio: rutas
