@@ -523,9 +523,33 @@ namespace Nesto.Modules.Producto.ViewModels
                 {
                     return TEXTO_PRIMERO_ENVIA;
                 }
-                return PuntualBloqueada ? _estadoPuntual.Motivo?.Trim() : null;
+                if (PuntualBloqueada)
+                {
+                    return _estadoPuntual.Motivo?.Trim();
+                }
+                // Sugerencia 1760: en un día sin viaje se puede, pero hay algo que decir (solo con compañero, o el repartidor pasa hoy)
+                return TextoDiaSinViaje(_estadoPuntual);
             }
         }
+
+        /// <summary>
+        /// Sugerencia 1760 (Carlos 22/12/26): lo que dice la API de una puntual que SÍ se puede en un día sin viaje del calendario: el
+        /// motivo si solo puede ir con un compañero («…el repartidor no tiene hoy ninguna parada en Reina. Si la lleva un compañero,
+        /// indique quién.») o el aviso de que el repartidor pasa hoy. Null si no hay nada que decir (o la API es anterior).
+        /// </summary>
+        internal static string TextoDiaSinViaje(EstadoReposicionPuntual estado)
+        {
+            if (estado == null || !estado.SePuede || estado.FechaRecogida != null)
+            {
+                return null;
+            }
+            string texto = estado.SoloConCompanero ? estado.Motivo : estado.Aviso;
+            return string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+        }
+
+        /// <summary>Sugerencia 1760: por qué solo puede ir con un compañero: lo que diga la API de hoy o, si no dice nada, que el repartidor ya se la llevó.</summary>
+        internal static string TextoSoloCompanero(EstadoReposicionPuntual estado) =>
+            estado != null && estado.SoloConCompanero ? TextoDiaSinViaje(estado) ?? TEXTO_SOLO_COMPANERO : TEXTO_SOLO_COMPANERO;
 
         internal const string TOOLTIP_PUNTUAL = "Mandar a Algete solo unos productos concretos, aparte de la reposición del calendario " +
             "(por ejemplo, si se los piden después de enviar la de hoy). La lleva el repartidor o, si ya ha pasado, un compañero. Alt+P";
@@ -611,11 +635,11 @@ namespace Nesto.Modules.Producto.ViewModels
             if (!PuedeElegirRepartidor && !LaLlevaCompanero)
             {
                 LaLlevaCompanero = true;
-                return TEXTO_SOLO_COMPANERO;
+                return TextoSoloCompanero(_estadoPuntual);
             }
             if (LaLlevaCompanero && string.IsNullOrWhiteSpace(NombreCompanero))
             {
-                return !PuedeElegirRepartidor ? TEXTO_SOLO_COMPANERO : TEXTO_FALTA_COMPANERO;
+                return !PuedeElegirRepartidor ? TextoSoloCompanero(_estadoPuntual) : TEXTO_FALTA_COMPANERO;
             }
             if (LaLlevaCompanero && NombreCompanero.Trim().Length > LARGO_NOMBRE_COMPANERO)
             {

@@ -202,6 +202,8 @@ namespace Nesto.Infrastructure.Models
         public const string SIN_ENVIAR = "SinEnviar";
         public const string RECOGIDA = "Recogida";
         public const string ABIERTA = "Abierta";
+        /// <summary>Sugerencia 1760: día sin viaje del calendario y el repartidor ya ha hecho hoy su parada en la tienda.</summary>
+        public const string REPARTIDOR_YA_PASO = "RepartidorYaPaso";
 
         public string Origen { get; set; }
         public string Destino { get; set; }
@@ -236,6 +238,11 @@ namespace Nesto.Infrastructure.Models
         public bool PuedeLlevarlaCompanero { get; set; }
         /// <summary>NestoAPI#814: el repartidor ya ha pasado: la puntual solo puede ir con un compañero.</summary>
         public bool SoloConCompanero { get; set; }
+        /// <summary>Sugerencia 1760 (Carlos 22/12/26): hoy no hay viaje de la tienda a Algete en el calendario (la puntual va con el
+        /// repartidor si tiene parada hoy en la tienda o, si no, con un compañero). False con una API anterior.</summary>
+        public bool SinViajeCalendario { get; set; }
+        /// <summary>Sugerencia 1760: algo que decir aunque se pueda («…el repartidor tiene parada hoy en Reina: se la llevará al pasar.»).</summary>
+        public string Aviso { get; set; }
     }
 
     /// <summary>NestoAPI#772 (Nesto#590): un momento de la historia de una reposición o de uno de sus bultos.</summary>

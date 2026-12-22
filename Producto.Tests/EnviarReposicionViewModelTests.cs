@@ -1544,5 +1544,47 @@ namespace Producto.Tests
 
             A.CallTo(() => _servicio.LeerEnPreparacion(A<string>._, A<string>._)).MustNotHaveHappened();
         }
+
+        // Sugerencia 1760 (Carlos 22/12/26): la puntual en un día sin viaje del calendario
+
+        [TestMethod]
+        public void DiaSinViaje_SoloConCompanero_EnsenaElMotivoDeLaApi_NoQueElRepartidorYaSeLaLlevo()
+        {
+            var estado = new EstadoReposicionPuntual
+            {
+                Situacion = EstadoReposicionPuntual.SIN_VIAJE, SePuede = true, SoloConCompanero = true, SinViajeCalendario = true,
+                Motivo = "Hoy no hay viaje de Reina a Algete y el repartidor no tiene hoy ninguna parada en Reina. Si la lleva un compañero, indique quién."
+            };
+
+            Assert.AreEqual(estado.Motivo, EnviarReposicionViewModel.TextoDiaSinViaje(estado));
+            Assert.AreEqual(estado.Motivo, EnviarReposicionViewModel.TextoSoloCompanero(estado));
+        }
+
+        [TestMethod]
+        public void DiaSinViaje_ConParadaDelRepartidor_EnsenaElAviso()
+        {
+            var estado = new EstadoReposicionPuntual
+            {
+                Situacion = EstadoReposicionPuntual.ABIERTA, SePuede = true, SinViajeCalendario = true,
+                Aviso = "Hoy no hay viaje de Reina a Algete, pero el repartidor tiene parada hoy en Reina: se la llevará al pasar."
+            };
+
+            Assert.AreEqual(estado.Aviso, EnviarReposicionViewModel.TextoDiaSinViaje(estado));
+        }
+
+        [TestMethod]
+        public void DiaConViaje_ElRepartidorYaSeLaLlevo_SigueElTextoDeSiempre()
+        {
+            var recogida = new EstadoReposicionPuntual
+            {
+                Situacion = EstadoReposicionPuntual.RECOGIDA, SePuede = true, SoloConCompanero = true,
+                FechaRecogida = new DateTime(2026, 12, 21, 12, 10, 0), Motivo = "El repartidor ya se la ha llevado."
+            };
+
+            Assert.IsNull(EnviarReposicionViewModel.TextoDiaSinViaje(recogida));
+            Assert.AreEqual(EnviarReposicionViewModel.TEXTO_SOLO_COMPANERO, EnviarReposicionViewModel.TextoSoloCompanero(recogida));
+            Assert.IsNull(EnviarReposicionViewModel.TextoDiaSinViaje(new EstadoReposicionPuntual { Situacion = EstadoReposicionPuntual.ABIERTA, SePuede = true }));
+            Assert.IsNull(EnviarReposicionViewModel.TextoDiaSinViaje(null));
+        }
     }
 }
