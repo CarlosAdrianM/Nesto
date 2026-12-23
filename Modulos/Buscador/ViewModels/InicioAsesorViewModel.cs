@@ -323,6 +323,11 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 {
                     Sugerencias.Add(new SugerenciaInicio(TipoSugerenciaInicio.Pantalla, pantalla.Titulo, pantalla.Seccion) { Pantalla = pantalla });
                 }
+                // Carlos 23/12/26: «ban» + Intro abre Bancos, no le pregunta «ban» al asesor
+                if (ReglasPantallaAsesor.EligeLaPantalla(_texto, pantallas[0].Coincidencia == CoincidenciaBusquedaMenu.InicioDelTitulo))
+                {
+                    Seleccionada = Sugerencias.First(s => s.Tipo == TipoSugerenciaInicio.Pantalla);
+                }
             }
             OnPropertyChanged(nameof(HaySugerencias));
 

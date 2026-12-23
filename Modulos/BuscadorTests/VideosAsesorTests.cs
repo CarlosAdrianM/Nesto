@@ -144,7 +144,7 @@ namespace Nesto.Modulos.Buscador.Tests
         public void Videos_SinProductos_SoloElGrupoDeVideos_YSeLlegaConLasFlechas()
         {
             Barra b = Montar(videosAlMomento: true);
-            b.Vm.Texto = "pedi";
+            b.Vm.Texto = "venta";
             b.RespuestaProductos.SetResult(new List<AutocompleteItem>());
 
             CollectionAssert.AreEqual(new[] { "Pantallas", "Vídeos" }, Titulos(b.Vm));

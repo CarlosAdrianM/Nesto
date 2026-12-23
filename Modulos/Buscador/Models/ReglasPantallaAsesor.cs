@@ -37,6 +37,18 @@ namespace Nesto.Modulos.Buscador.Models
         /// <summary>Se sugieren pantallas y productos con 2 letras o más (sin contar espacios de los lados).</summary>
         public static bool HaySugerencias(string texto) => (texto?.Trim().Length ?? 0) >= MINIMO_LETRAS;
 
+        /// <summary>
+        /// Carlos 23/12/26: escribir «ban» e Intro abría una pregunta al asesor («ban») en vez de Bancos. Si lo escrito es UNA sola
+        /// palabra, sin interrogación, y es el principio del título de una pantalla, lo que se quiere es esa pantalla: sale elegida
+        /// ella y no «Preguntar al asesor» (que sigue la primera de la lista, a una flecha). Con dos palabras o más, como siempre.
+        /// </summary>
+        public static bool EligeLaPantalla(string texto, bool tituloEmpiezaPorLoEscrito)
+        {
+            string limpio = texto?.Trim() ?? string.Empty;
+            return tituloEmpiezaPorLoEscrito && limpio.Length >= MINIMO_LETRAS
+                && !limpio.Any(char.IsWhiteSpace) && limpio.IndexOfAny(new[] { '?', '¿' }) < 0;
+        }
+
         /// <summary>La primera fila de las sugerencias: «Preguntar al asesor: "texto"».</summary>
         public static string TextoPreguntar(string texto) => $"Preguntar al asesor: «{texto?.Trim()}»";
 

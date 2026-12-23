@@ -86,7 +86,8 @@ namespace Nesto.Modulos.Buscador.Tests
 
             Assert.AreEqual(TipoSugerenciaInicio.Preguntar, vm.Sugerencias[0].Tipo);
             Assert.AreEqual("Preguntar al asesor: «pedi»", vm.Sugerencias[0].Texto);
-            Assert.AreSame(vm.Sugerencias[0], vm.Seleccionada, "La primera fila, elegida");
+            // Carlos 23/12/26: una sola palabra que es el principio de una pantalla elige la pantalla, no la pregunta
+            Assert.AreEqual("Pedidos de venta", vm.Seleccionada.Texto);
             CollectionAssert.AreEqual(new[] { "Pantallas", "Pedidos de venta", "Productos", "Crema pedicura" },
                 vm.Sugerencias.Skip(1).Select(s => s.Texto).ToArray());
             Assert.AreEqual("Ref. 40123 · 250 ml · Marca", vm.Sugerencias.Last().Detalle);
@@ -120,7 +121,8 @@ namespace Nesto.Modulos.Buscador.Tests
         public void Barra_FlechasSaltanTitulos_EIntroAbreLaPantallaConSuComando()
         {
             (InicioAsesorViewModel vm, IServicioNavegacion navegacion, Comando comando, _, _) = Inicio();
-            vm.Texto = "pedi";
+            vm.Texto = "venta";
+            Assert.AreEqual(TipoSugerenciaInicio.Preguntar, vm.Seleccionada.Tipo, "No es el principio del título: sigue elegida la pregunta");
 
             vm.Mover(+1);
             Assert.AreEqual("Pedidos de venta", vm.Seleccionada.Texto, "Salta el título «Pantallas»");
@@ -130,10 +132,40 @@ namespace Nesto.Modulos.Buscador.Tests
         }
 
         [TestMethod]
+        public void Barra_UnaPalabraQueEmpiezaUnaPantalla_IntroAbreLaPantallaYNoPregunta()
+        {
+            // Carlos 23/12/26: Ctrl+K, «ban», Intro le preguntaba «ban» al asesor (y daba un punto) en vez de abrir Bancos
+            (InicioAsesorViewModel vm, IServicioNavegacion navegacion, Comando comando, _, _) = Inicio();
+            vm.Texto = "pedi";
+
+            Assert.AreEqual(TipoSugerenciaInicio.Pantalla, vm.Seleccionada.Tipo);
+            Assert.AreEqual(1, vm.Sugerencias.Count(s => s.Seleccionada), "Una sola fila marcada");
+            Assert.IsTrue(vm.Ejecutar());
+
+            Assert.AreEqual(1, comando.Ejecuciones);
+            A.CallTo(() => navegacion.RequestNavigate(A<string>._, A<string>._, A<ParametrosNavegacion>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public void Barra_VariasPalabrasOUnaPregunta_SigueElegidaLaPregunta()
+        {
+            (InicioAsesorViewModel vm, _, _, _, _) = Inicio();
+
+            vm.Texto = "pedidos de";
+            Assert.AreEqual(TipoSugerenciaInicio.Preguntar, vm.Seleccionada.Tipo);
+            vm.Texto = "¿pedidos?";
+            Assert.AreEqual(TipoSugerenciaInicio.Preguntar, vm.Seleccionada.Tipo);
+
+            Assert.IsTrue(ReglasPantallaAsesor.EligeLaPantalla(" ban ", true));
+            Assert.IsFalse(ReglasPantallaAsesor.EligeLaPantalla("ban", false), "No es el principio de ningún título");
+            Assert.IsFalse(ReglasPantallaAsesor.EligeLaPantalla("b", true), "Con una letra no hay sugerencias");
+        }
+
+        [TestMethod]
         public void Barra_ElegirProducto_AbreSuFicha()
         {
             (InicioAsesorViewModel vm, IServicioNavegacion navegacion, _, _, _) = Inicio();
-            vm.Texto = "pedi";
+            vm.Texto = "venta";
             vm.Mover(-1);
             Assert.AreEqual(TipoSugerenciaInicio.Producto, vm.Seleccionada.Tipo, "Arriba desde la primera da la vuelta");
 
