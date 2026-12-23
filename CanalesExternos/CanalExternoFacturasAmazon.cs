@@ -35,18 +35,22 @@ namespace Nesto.Modulos.CanalesExternos
         private const int MAX_LONGITUD_TEXTO = 50;
         internal const decimal TOLERANCIA_DESCUADRE_SILENCIOSO = 0.005M;
         internal const decimal TOLERANCIA_DESCUADRE_MAXIMA = 0.02M;
+        internal static readonly TimeSpan TIEMPO_ESPERA_SALDOS_555 = TimeSpan.FromMinutes(5);
 
         private readonly IConfiguracion _configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
         private readonly string _carpetaPdfs;
 
         public CanalExternoFacturasAmazon(
             IConfiguracion configuracion,
             IServicioAutenticacion servicioAutenticacion,
+            IClienteApiFactory clienteApiFactory,
             string carpetaPdfs = null)
         {
             _configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
             _carpetaPdfs = carpetaPdfs;
         }
 
@@ -102,7 +106,7 @@ namespace Nesto.Modulos.CanalesExternos
 
         public async Task<IReadOnlyDictionary<string, int>> GetFacturasYaContabilizadasAsync(DateTime desde, DateTime hasta)
         {
-            using (var client = new HttpClient())
+            using (var client = _clienteApiFactory.Crear())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
@@ -147,7 +151,7 @@ namespace Nesto.Modulos.CanalesExternos
                 string pathPdf = await GuardarPdfAsync(factura);
                 object request = ConstruirRequest(factura, pathPdf);
 
-                using (var client = new HttpClient())
+                using (var client = _clienteApiFactory.Crear())
                 {
                     client.BaseAddress = new Uri(_configuracion.servidorAPI);
                     if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
@@ -325,7 +329,7 @@ namespace Nesto.Modulos.CanalesExternos
         /// </summary>
         public async Task<List<ApunteExtractoProveedorDto>> GetExtractoProveedorAsync(DateTime desde, DateTime hasta)
         {
-            using (var client = new HttpClient())
+            using (var client = _clienteApiFactory.Crear())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
@@ -414,11 +418,10 @@ namespace Nesto.Modulos.CanalesExternos
             var cuentas = ConstruirListaCuentas555();
             var resultado = new List<ResumenSaldoCuentaDto>();
 
-            using (var client = new HttpClient())
+            using (var client = _clienteApiFactory.CrearSinReintentos(TIEMPO_ESPERA_SALDOS_555))
             {
                 // Timeout más largo: en cuentas con muchos apuntes el endpoint carga todos
                 // los movimientos del año y corre FIFO, puede tardar.
-                client.Timeout = TimeSpan.FromMinutes(5);
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
                 {
@@ -498,7 +501,7 @@ namespace Nesto.Modulos.CanalesExternos
         /// </summary>
         public async Task<List<ResumenPedidoVentaCanalExternoDto>> GetPedidosCanalAsync(string canal, DateTime desde, DateTime hasta)
         {
-            using (var client = new HttpClient())
+            using (var client = _clienteApiFactory.Crear())
             {
                 client.BaseAddress = new Uri(_configuracion.servidorAPI);
                 if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))

@@ -92,6 +92,30 @@ namespace ClienteTests
             ComprobarQuePasaPorLaFabrica("Clientes/DiaReparto");
         }
 
+        [TestMethod]
+        public async Task CodigosPostales_BuscarYGuardar_PasanPorLaFabrica()
+        {
+            Preparar("[]");
+            await new CodigosPostalesService(_configuracion, _autenticacion, _fabrica).Buscar("28110");
+            ComprobarQuePasaPorLaFabrica("CodigosPostales?filtro=28110");
+
+            Preparar("{}");
+            await new CodigosPostalesService(_configuracion, _autenticacion, _fabrica).Guardar(new Nesto.Modulos.Cliente.Models.CodigoPostalModel());
+            ComprobarQuePasaPorLaFabrica("CodigosPostales");
+        }
+
+        [TestMethod]
+        public async Task Eventos_ElAyudanteComunYElDosier_PasanPorLaFabrica()
+        {
+            Preparar("[]");
+            await new EventosService(_configuracion, _autenticacion, _fabrica).LeerEventos(true);
+            ComprobarQuePasaPorLaFabrica("Eventos?empresa=1&soloActivos=true");
+
+            Preparar("%PDF");
+            await new EventosService(_configuracion, _autenticacion, _fabrica).DescargarDosier(12);
+            ComprobarQuePasaPorLaFabrica("Eventos/12/Dosier");
+        }
+
         // ---- Segunda tanda: los que tienen su propio tiempo de espera, sin reintentos ----
 
         private void PrepararSinReintentos(string cuerpo)

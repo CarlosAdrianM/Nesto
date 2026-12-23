@@ -48,8 +48,9 @@ Public Class MenuBarView
         Dim servicioAutenticacion = resolutor.Resolver(Of IServicioAutenticacion)()
         Dim abridorNovedades = resolutor.Resolver(Of IAbridorNovedades)()
         Dim servicioDialogos = resolutor.Resolver(Of IServicioDialogos)()
+        Dim clienteApiFactory = resolutor.Resolver(Of IClienteApiFactory)()
 
-        Dim viewModel As New MenuBarViewModel(resolutor, navegacion, configuracion, servicioAutenticacion, abridorNovedades, servicioDialogos)
+        Dim viewModel As New MenuBarViewModel(resolutor, navegacion, configuracion, servicioAutenticacion, abridorNovedades, servicioDialogos, clienteApiFactory)
         For Each ventana In VentanasPorNombre
             viewModel.RegistrarTipoVista(ventana.Key, ventana.Value)
         Next

@@ -29,7 +29,7 @@ Public Class MenuBarViewModelTests
     End Sub
 
     Private Function CrearViewModel() As MenuBarViewModel
-        Return New MenuBarViewModel(_resolutor, _navegacion, _configuracion, _servicioAutenticacion, _abridorNovedades, _servicioDialogos)
+        Return New MenuBarViewModel(_resolutor, _navegacion, _configuracion, _servicioAutenticacion, _abridorNovedades, _servicioDialogos, A.Fake(Of IClienteApiFactory))
     End Function
 
 #Region "Inicializacion de Commands"
@@ -281,7 +281,7 @@ Public Class MenuBarViewModelTests
         For Each grupo In {Constantes.GruposSeguridad.ADMINISTRACION, Constantes.GruposSeguridad.DIRECCION, Constantes.GruposSeguridad.INFORMATICA}
             Dim configuracion = A.Fake(Of IConfiguracion)
             A.CallTo(Function() configuracion.UsuarioEnGrupo(grupo)).Returns(True)
-            Dim vm = New MenuBarViewModel(_resolutor, _navegacion, configuracion, _servicioAutenticacion, _abridorNovedades, _servicioDialogos)
+            Dim vm = New MenuBarViewModel(_resolutor, _navegacion, configuracion, _servicioAutenticacion, _abridorNovedades, _servicioDialogos, A.Fake(Of IClienteApiFactory))
             Assert.AreEqual(Visibility.Visible, vm.FestivosVisible, grupo)
             Assert.IsTrue(vm.FestivosCommand.CanExecute(Nothing), grupo)
         Next
@@ -292,7 +292,7 @@ Public Class MenuBarViewModelTests
     Public Sub MenuBarViewModel_Almacen_VeFestivos()
         Dim configuracion = A.Fake(Of IConfiguracion)
         A.CallTo(Function() configuracion.UsuarioEnGrupo(Constantes.GruposSeguridad.ALMACEN)).Returns(True)
-        Dim vm = New MenuBarViewModel(_resolutor, _navegacion, configuracion, _servicioAutenticacion, _abridorNovedades, _servicioDialogos)
+        Dim vm = New MenuBarViewModel(_resolutor, _navegacion, configuracion, _servicioAutenticacion, _abridorNovedades, _servicioDialogos, A.Fake(Of IClienteApiFactory))
         Assert.AreEqual(Visibility.Visible, vm.FestivosVisible)
         Assert.IsTrue(vm.FestivosCommand.CanExecute(Nothing))
     End Sub

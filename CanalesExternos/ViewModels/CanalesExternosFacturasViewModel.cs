@@ -19,7 +19,7 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
         private readonly IServicioAutenticacion _servicioAutenticacion;
         private readonly IServicioDialogos _dialogService;
 
-        public CanalesExternosFacturasViewModel(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IServicioDialogos dialogService)
+        public CanalesExternosFacturasViewModel(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IServicioDialogos dialogService, IClienteApiFactory clienteApiFactory)
         {
             Titulo = "Facturas canales externos";
             _configuracion = configuracion;
@@ -28,7 +28,7 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
 
             Factory = new Dictionary<string, ICanalExternoFacturas>
             {
-                { "Amazon", new CanalExternoFacturasAmazon(configuracion, servicioAutenticacion) }
+                { "Amazon", new CanalExternoFacturasAmazon(configuracion, servicioAutenticacion, clienteApiFactory) }
             };
 
             CargarFacturasCommand = new RelayCommand(async () => await OnCargarFacturasAsync(), PuedeCargar);

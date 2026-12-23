@@ -672,6 +672,49 @@ namespace Infrastructure.Tests
             avisos.Detener();
         }
 
+        // ---- El token rechazado (401) al conectar ----
+
+        private static async Task<IServicioAutenticacion> ConectarTrasUnFallo(Exception fallo)
+        {
+            IServicioAutenticacion autenticacion = AutenticacionCon("t1", "t2");
+            var segunda = new ConexionFalsa();
+            int intentos = 0;
+            var avisos = new AvisosEnTiempoRealSignalR("http://api/signalr", autenticacion,
+                (url, token) =>
+                {
+                    ConexionFalsa conexion = Interlocked.Increment(ref intentos) == 1 ? new ConexionFalsa { FalloAlIniciar = fallo } : segunda;
+                    conexion.Token = token;
+                    return conexion;
+                },
+                (espera, ct) => espera == AvisosEnTiempoRealSignalR.INTERVALO_REVISION_TOKEN ? EsperaInfinita(ct) : Task.CompletedTask, null);
+
+            avisos.Iniciar();
+            await segunda.Iniciada.Task.WaitAsync(TIMEOUT);
+            avisos.Detener();
+            Assert.AreEqual("t2", segunda.Token);
+            return autenticacion;
+        }
+
+        [TestMethod]
+        public async Task AlConectar_Un401_PideOtroTokenAntesDeReintentar()
+        {
+            var rechazado = new Microsoft.AspNet.SignalR.Client.HttpClientException(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized));
+
+            IServicioAutenticacion autenticacion = await ConectarTrasUnFallo(new AggregateException(new InvalidOperationException("al conectar", rechazado)));
+
+            A.CallTo(() => autenticacion.RenovarTokenAsync("t1")).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task AlConectar_OtroFallo_NoTocaElToken()
+        {
+            var caida = new Microsoft.AspNet.SignalR.Client.HttpClientException(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
+
+            IServicioAutenticacion autenticacion = await ConectarTrasUnFallo(caida);
+
+            A.CallTo(() => autenticacion.RenovarTokenAsync(A<string>._)).MustNotHaveHappened();
+        }
+
         // ---- Nesto#630 (NestoAPI#834): la versión de Nesto en la cadena de conexión ----
 
         [TestMethod]

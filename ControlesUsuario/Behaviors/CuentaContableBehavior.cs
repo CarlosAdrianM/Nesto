@@ -484,7 +484,7 @@ namespace ControlesUsuario.Behaviors
                     var configuracion = Contenedor.Actual.Resolver<IConfiguracion>();
                     if (configuracion != null)
                     {
-                        return new ServicioCuentaContable(configuracion);
+                        return new ServicioCuentaContable(configuracion, Contenedor.Actual.Resolver<IClienteApiFactory>());
                     }
                 }
             }

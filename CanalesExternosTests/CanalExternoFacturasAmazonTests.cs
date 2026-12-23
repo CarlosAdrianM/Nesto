@@ -13,7 +13,7 @@ namespace CanalesExternosTests
     [TestClass]
     public class CanalExternoFacturasAmazonTests
     {
-        private CanalExternoFacturasAmazon CrearCanal() => new CanalExternoFacturasAmazon(null, null);
+        private CanalExternoFacturasAmazon CrearCanal() => new CanalExternoFacturasAmazon(null, null, null);
 
         private FacturaCanalExterno CrearFactura(string invoiceId = "INV-1", decimal baseImp = 100M,
             string codigoIva = "G21", string concepto = "operaciones", string pais = "España")

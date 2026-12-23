@@ -451,6 +451,13 @@ namespace Nesto.Tests
                         : ConstructorDeUnity(menu.GetType()).GetParameters().First().ParameterType;
                     Assert.IsInstanceOfType(menu.DataContext, tipoViewModel, $"{menu.GetType().Name} sin el DataContext de su ViewModel");
                 }
+
+                // Los informes del menú (picking, packing, resumen de ventas, balance) también van por la fábrica común: sin ella no
+                // se renovaría el token caducado
+                const BindingFlags campos = BindingFlags.Instance | BindingFlags.NonPublic;
+                object menuViewModel = composicion.MenusEnLaCinta.OfType<MenuBarView>().Single().DataContext;
+                object informes = menuViewModel.GetType().GetField("_servicioInformes", campos).GetValue(menuViewModel);
+                Assert.IsNotNull(informes.GetType().GetField("_clienteApiFactory", campos).GetValue(informes), "Los informes del menú, sin la fábrica común");
             });
         }
 

@@ -16,11 +16,13 @@ namespace Nesto.Modulos.CanalesExternos.Services
     {
         private readonly IConfiguracion _configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public ClientesPorTelefonoService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public ClientesPorTelefonoService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory)
         {
             _configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
 
         public async Task<List<ClientePorTelefono>> BuscarClientesPorTelefonoAsync(string telefono)
@@ -117,10 +119,8 @@ namespace Nesto.Modulos.CanalesExternos.Services
 
         private async Task<HttpClient> CrearClienteAsync()
         {
-            HttpClient client = new()
-            {
-                BaseAddress = new Uri(_configuracion.servidorAPI)
-            };
+            HttpClient client = _clienteApiFactory.Crear();
+            client.BaseAddress = new Uri(_configuracion.servidorAPI);
             if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
             {
                 client.Dispose();

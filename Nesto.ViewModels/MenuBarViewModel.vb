@@ -28,8 +28,8 @@ Public Class MenuBarViewModel
     ' Nesto#490 (4C.5, tramo 3c): sin IUnityContainer. Las ventanas por su tipo se crean con el resolutor propio
     ' (IResolutorNesto), y Novedades y Parámetros llegan por sus interfaces (IAbridorNovedades, IServicioDialogos).
     Public Sub New(resolutor As IResolutorNesto, navegacion As IServicioNavegacion, configuracion As IConfiguracion, servicioAutenticacion As IServicioAutenticacion,
-                   abridorNovedades As IAbridorNovedades, servicioDialogos As IServicioDialogos)
-        Me.New(resolutor, navegacion, configuracion, servicioAutenticacion, abridorNovedades, servicioDialogos, New InformesService(configuracion, servicioAutenticacion))
+                   abridorNovedades As IAbridorNovedades, servicioDialogos As IServicioDialogos, clienteApiFactory As IClienteApiFactory)
+        Me.New(resolutor, navegacion, configuracion, servicioAutenticacion, abridorNovedades, servicioDialogos, New InformesService(configuracion, servicioAutenticacion, clienteApiFactory))
     End Sub
 
     ' Constructor para tests: permite inyectar un IInformesService mockeado.

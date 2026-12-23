@@ -78,8 +78,8 @@ Partial Public Class AgenciasViewModel
 
     Private ReadOnly _servicioInformes As InformesService
 
-    ''' <param name="clienteApiFactory">Nesto#639: la fábrica común del contenedor para los informes. Sin ella (CrearEtiquetaPendiente,
-    ''' tests), su HttpClient a mano de antes.</param>
+    ''' <param name="clienteApiFactory">Nesto#639: la fábrica común del contenedor para los informes. Sin ella (tests), su
+    ''' HttpClient a mano de antes.</param>
     Public Sub New(servicio As IAgenciaService, configuracion As IConfiguracion, dialogService As IServicioDialogos, servicioPedidos As IPedidoVentaService, servicioAutenticacion As IServicioAutenticacion, Optional clienteApiFactory As IClienteApiFactory = Nothing)
         If DesignerProperties.GetIsInDesignMode(New DependencyObject()) Then
             Return
@@ -204,7 +204,8 @@ Partial Public Class AgenciasViewModel
     ' BD (identity), así que Numero > 0 = insertado.
     Public Shared Function CrearEtiquetaPendiente(etiqueta As EnvioAgenciaWrapper, configuracion As IConfiguracion, dialogService As IServicioDialogos) As Boolean
         Dim servicioAutenticacion = Nesto.Infrastructure.Contracts.Contenedor.Actual.Resolver(Of IServicioAutenticacion)()
-        Dim agenciasVM = New AgenciasViewModel(New AgenciaService(configuracion, dialogService, servicioAutenticacion), configuracion, dialogService, New PedidoVentaService(configuracion, servicioAutenticacion), servicioAutenticacion)
+        Dim clienteApiFactory = Nesto.Infrastructure.Contracts.Contenedor.Actual.Resolver(Of IClienteApiFactory)()
+        Dim agenciasVM = New AgenciasViewModel(New AgenciaService(configuracion, dialogService, servicioAutenticacion), configuracion, dialogService, New PedidoVentaService(configuracion, servicioAutenticacion), servicioAutenticacion, clienteApiFactory)
         'Dim agenciasVM = container.Resolve(Of AgenciasViewModel)()
         agenciasVM.InsertarEnvioPendienteCommand.Execute(Nothing)
         If etiqueta.Agencia = 0 Then

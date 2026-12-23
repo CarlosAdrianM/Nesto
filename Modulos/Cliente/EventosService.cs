@@ -18,11 +18,13 @@ namespace Nesto.Modulos.Cliente
     {
         private readonly IConfiguracion configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public EventosService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public EventosService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory)
         {
             this.configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
 
         public async Task<List<EventoModel>> LeerEventos(bool soloActivos)
@@ -283,7 +285,7 @@ namespace Nesto.Modulos.Cliente
 
         public async Task<byte[]> DescargarDosier(int eventoId)
         {
-            using HttpClient client = new();
+            using HttpClient client = _clienteApiFactory.Crear();
             client.BaseAddress = new Uri(configuracion.servidorAPI);
             if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
             {
@@ -437,7 +439,7 @@ namespace Nesto.Modulos.Cliente
             bool vacioSiApiVieja = false, bool vacioSiNoExiste = false, bool mensajeTalCual = false,
             Func<int, string, Exception> alFallar = null)
         {
-            using HttpClient client = new();
+            using HttpClient client = _clienteApiFactory.Crear();
             client.BaseAddress = new Uri(configuracion.servidorAPI);
             if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
             {

@@ -20,7 +20,7 @@ namespace CanalesExternosTests
             var configuracion = A.Fake<IConfiguracion>();
             var servicioAutenticacion = A.Fake<IServicioAutenticacion>();
             var dialogService = A.Fake<IServicioDialogos>();
-            var vm = new CanalesExternosCuadreFacturasViewModel(configuracion, servicioAutenticacion, dialogService);
+            var vm = new CanalesExternosCuadreFacturasViewModel(configuracion, servicioAutenticacion, dialogService, A.Fake<IClienteApiFactory>());
 
             var factoryProp = vm.Factory;
             factoryProp["Amazon"] = canalFake;

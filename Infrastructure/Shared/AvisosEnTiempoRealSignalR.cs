@@ -4,6 +4,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -17,7 +18,8 @@ namespace Nesto.Infrastructure.Shared
     ///   esperas crecientes (<see cref="EsperaTrasFallos"/>) sin bloquear ni molestar. Solo se registra en
     ///   ELMAH un error por sesión, y solo si el fallo dura (se llega a la espera máxima).
     /// - El token de empleado caduca (8 h): cada <see cref="INTERVALO_REVISION_TOKEN"/> se mira si el
-    ///   servicio de autenticación tiene uno nuevo y, si lo tiene, se reconecta con él.
+    ///   servicio de autenticación tiene uno nuevo y, si lo tiene, se reconecta con él. Si al conectar la API lo rechaza (401)
+    ///   aunque aquí parezca vigente, se pide otro antes del siguiente intento.
     /// - Tras recuperar una conexión perdida se avisa una vez (pudo llegar algo mientras no había conexión).
     /// - Nesto#492: <see cref="Estado"/> sigue a la conexión real (conectando, conectada, reintentando al
     ///   perderla o no conseguirla, desactivada si no se ha arrancado o se ha detenido). Renovar el token
@@ -396,9 +398,10 @@ namespace Nesto.Infrastructure.Shared
             {
                 IConexionAvisos conexion = null;
                 bool renovarToken = false;
+                string token = null;
                 try
                 {
-                    string token = await _autenticacion.ObtenerTokenValidoAsync().ConfigureAwait(false);
+                    token = await _autenticacion.ObtenerTokenValidoAsync().ConfigureAwait(false);
                     if (string.IsNullOrEmpty(token))
                     {
                         throw new InvalidOperationException("No hay token para conectar a los avisos en tiempo real");
@@ -456,6 +459,10 @@ namespace Nesto.Infrastructure.Shared
                 {
                     fallos++;
                     RegistrarSiDura(ex, fallos);
+                    if (EsTokenRechazado(ex))
+                    {
+                        await RenovarSinFallar(token).ConfigureAwait(false);
+                    }
                 }
                 finally
                 {
@@ -488,6 +495,32 @@ namespace Nesto.Infrastructure.Shared
                 {
                     break;
                 }
+            }
+        }
+
+        /// <summary>
+        /// La API ha contestado 401 al conectar. Solo con un 401 se pide otro token: con la API caída, pedirlo no sirve y se perdería
+        /// el que hay.
+        /// </summary>
+        internal static bool EsTokenRechazado(Exception ex)
+        {
+            if (ex is AggregateException varias)
+            {
+                return varias.InnerExceptions.Any(EsTokenRechazado);
+            }
+            return ex != null
+                && ((ex as HttpClientException)?.Response?.StatusCode == HttpStatusCode.Unauthorized || EsTokenRechazado(ex.InnerException));
+        }
+
+        private async Task RenovarSinFallar(string tokenRechazado)
+        {
+            try
+            {
+                _ = await _autenticacion.RenovarTokenAsync(tokenRechazado).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Se vuelve a intentar en el siguiente fallo.
             }
         }
 

@@ -18,16 +18,18 @@ namespace Nesto.Modulos.Cliente
     {
         private readonly IConfiguracion configuracion;
         private readonly IServicioAutenticacion _servicioAutenticacion;
+        private readonly IClienteApiFactory _clienteApiFactory;
 
-        public CodigosPostalesService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion)
+        public CodigosPostalesService(IConfiguracion configuracion, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory)
         {
             this.configuracion = configuracion;
             _servicioAutenticacion = servicioAutenticacion;
+            _clienteApiFactory = clienteApiFactory;
         }
 
         public async Task<List<CodigoPostalModel>> Buscar(string filtro, string empresa = null)
         {
-            using HttpClient client = new();
+            using HttpClient client = _clienteApiFactory.Crear();
             client.BaseAddress = new Uri(configuracion.servidorAPI);
             if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
             {
@@ -50,7 +52,7 @@ namespace Nesto.Modulos.Cliente
 
         public async Task<CodigoPostalModel> Guardar(CodigoPostalModel codigoPostal)
         {
-            using HttpClient client = new();
+            using HttpClient client = _clienteApiFactory.Crear();
             client.BaseAddress = new Uri(configuracion.servidorAPI);
             if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
             {
