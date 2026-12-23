@@ -202,15 +202,16 @@ Public Class RapportService
         End Try
     End Function
 
-    Friend Const RUTA_FICHAS_SIN_CONTACTAR_EXCEL As String = "SeguimientosClientes/SinContactar?excel=true"
+    Friend Const RUTA_FICHAS_SIN_CONTACTAR_CORREO As String = "SeguimientosClientes/SinContactar/Correo"
 
-    Public Async Function DescargarFichasSinContactarExcel() As Task(Of Byte()) Implements IRapportService.DescargarFichasSinContactarExcel
+    Public Async Function EnviarFichasSinContactarPorCorreo() As Task(Of String) Implements IRapportService.EnviarFichasSinContactarPorCorreo
         Using client = _clienteApiFactory.Crear()
-            Dim response = Await client.GetAsync(RUTA_FICHAS_SIN_CONTACTAR_EXCEL)
+            Dim response = Await client.PostAsync(RUTA_FICHAS_SIN_CONTACTAR_CORREO, New StringContent("", Encoding.UTF8, "application/json"))
+            Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
             If Not response.IsSuccessStatusCode Then
-                Throw New Exception(HttpErrorHelper.ParsearErrorHttp(Await response.Content.ReadAsStringAsync()))
+                Throw New Exception(HttpErrorHelper.ParsearErrorHttp(cuerpo))
             End If
-            Return Await response.Content.ReadAsByteArrayAsync()
+            Return JObject.Parse(cuerpo).Value(Of String)("Correo")
         End Using
     End Function
 

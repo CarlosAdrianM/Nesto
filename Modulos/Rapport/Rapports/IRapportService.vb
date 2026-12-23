@@ -17,8 +17,10 @@ Public Interface IRapportService
     Function PuedeVerRapportsTodosLosVendedores() As Task(Of Boolean?)
     ' Sugerencia 1776 (Sancho): el Excel de las fichas de la cartera con las que cada vendedor no ha hablado en el último mes (cuadra con la
     ' cobertura del correo diario de rapports). El alcance lo pone la API con el token: su equipo, o todos si puede verlos.
-    ' Lanza con el mensaje de la API si no deja (403) o falla.
-    Function DescargarFichasSinContactarExcel() As Task(Of Byte())
+    ' 23/12/26 (Carlos): en el escritorio remoto Excel no tiene licencia, así que no se abre aquí: la API lo manda ADJUNTO al correo del
+    ' usuario (como «Facturado en tienda») y devuelve a qué correo ha ido.
+    ' Lanza con el mensaje de la API si no deja (403), si el usuario no tiene correo (400) o si falla.
+    Function EnviarFichasSinContactarPorCorreo() As Task(Of String)
     Function CargarListaEstados() As List(Of idShortDescripcion)
     Function CargarListaTipos() As List(Of idDescripcion)
     ' Nesto#558 (NestoAPI#716): motivo y comentario opcionales del cambio de estado (PUT Clientes/DejarDeVisitar); con

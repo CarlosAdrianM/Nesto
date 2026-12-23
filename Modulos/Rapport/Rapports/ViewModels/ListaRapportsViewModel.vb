@@ -993,23 +993,18 @@ Public Class ListaRapportsViewModel
 
 #Region "Comandos"
     ''' <summary>
-    ''' Sugerencia 1776 (Sancho, Carlos 23/12/26): descarga y abre el Excel de las fichas de la cartera con las que cada vendedor no ha
+    ''' Sugerencia 1776 (Sancho, Carlos 23/12/26): manda al correo del usuario el Excel (aquí Excel no tiene licencia) de las fichas de la cartera con las que cada vendedor no ha
     ''' hablado en el último mes (las llamadas «no contactado» no cuentan). Cuadra con la cobertura de cartera del correo diario de
     ''' rapports. Qué vendedores salen lo decide la API con el usuario: su equipo, o todos si puede ver los rapports de todos.
     ''' </summary>
     Public ReadOnly Property FichasSinContactarCommand As AsyncRelayCommand
 
-    ''' <summary>Abre el Excel descargado. Se sustituye en las pruebas.</summary>
-    Friend Property AbrirFichero As Action(Of String) = Sub(ruta) Process.Start(New ProcessStartInfo(ruta) With {.UseShellExecute = True})
-
     Friend Async Function DescargarFichasSinContactarAsync() As Task
         Try
-            Dim excel As Byte() = Await servicio.DescargarFichasSinContactarExcel()
-            Dim ruta As String = IO.Path.Combine(IO.Path.GetTempPath(), $"FichasSinContactar_{Date.Now:yyyyMMdd_HHmmss}.xlsx")
-            IO.File.WriteAllBytes(ruta, excel)
-            AbrirFichero.Invoke(ruta)
+            Dim correo As String = Await servicio.EnviarFichasSinContactarPorCorreo()
+            _dialogService.ShowNotification("Fichas sin contactar", $"Le hemos mandado el Excel a {correo}. Llegará en un momento.")
         Catch ex As Exception
-            _dialogService.ShowError("No se ha podido sacar la lista de fichas sin contactar: " & ex.Message)
+            _dialogService.ShowError("No se ha podido mandar la lista de fichas sin contactar: " & ex.Message)
         End Try
     End Function
 

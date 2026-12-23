@@ -16,7 +16,7 @@
                 <!-- Sugerencia 1776: las fichas de la cartera sin contacto real en el último mes, en Excel -->
                 <RibbonButton Label="Fichas sin contactar" LargeImageSource="Images/Rapport.png" Command="{Binding FichasSinContactarCommand}"
                               ToolTipTitle="Fichas sin contactar"
-                              ToolTipDescription="Excel con las fichas de la cartera con las que cada vendedor no ha hablado en el último mes (las llamadas «no contactado» no cuentan como contacto). Son las que faltan en la cobertura de cartera del correo diario de rapports." />
+                              ToolTipDescription="Le manda a su correo un Excel con las fichas de la cartera con las que cada vendedor no ha hablado en el último mes (las llamadas «no contactado» no cuentan como contacto). Son las que faltan en la cobertura de cartera del correo diario de rapports." />
             </RibbonGroup>
         </RibbonTab>
     </Ribbon>
