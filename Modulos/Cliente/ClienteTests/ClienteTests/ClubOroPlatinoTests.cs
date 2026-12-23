@@ -521,5 +521,55 @@ namespace ClienteTests
 
             Assert.AreEqual(ErroresApiReparto.MENSAJE_SERVIDOR_SIN_ACTUALIZAR, ex.Message);
         }
+        // ----- Sugerencia 1765 (Sancho): a quién se le enseña la pantalla del club en el menú -----
+
+        [TestMethod]
+        public void PermisoClub_SeEnsena_LoQueDigaLaApi_YConUnaApiAnteriorSoloQuienApruebaYDireccionEInformatica()
+        {
+            Assert.IsFalse(new PermisoClubModel { PuedeVerPantalla = false, EsDireccionOInformatica = true }.SeEnsenaLaPantalla, "manda la API");
+            Assert.IsTrue(new PermisoClubModel { PuedeVerPantalla = true }.SeEnsenaLaPantalla, "en vigor: a todos");
+            Assert.IsFalse(new PermisoClubModel().SeEnsenaLaPantalla, "API anterior y un vendedor");
+            Assert.IsTrue(new PermisoClubModel { PuedeAprobar = true }.SeEnsenaLaPantalla, "API anterior y quien aprueba");
+            Assert.IsTrue(new PermisoClubModel { EsDireccionOInformatica = true }.SeEnsenaLaPantalla, "API anterior y Dirección");
+            Assert.AreEqual("Club/PuedeAprobar?empresa=1", ServicioClubOroPlatino.RutaPermiso(null));
+        }
+
+        private CrearClienteViewModel MenuDeClientes(IServicioClubOroPlatino servicioClub)
+            => new CrearClienteViewModel(A.Fake<IServicioNavegacion>(), A.Fake<IConfiguracion>(), A.Fake<IClienteService>(),
+                new CommunityToolkit.Mvvm.Messaging.WeakReferenceMessenger(), dialogos, servicioClub: servicioClub);
+
+        [TestMethod]
+        public async Task MenuDeClientes_ElClubNoSeEnsenaHastaQueLaApiDiceQueSi()
+        {
+            A.CallTo(() => servicio.LeerPermiso(A<string>._)).Returns(new PermisoClubModel { PuedeVerPantalla = true });
+            CrearClienteViewModel vm = MenuDeClientes(servicio);
+
+            Assert.IsFalse(vm.PuedeVerClub, "antes de saberlo, oculto");
+            Assert.IsFalse(vm.AbrirClubOroPlatinoCommand.CanExecute(null));
+
+            await vm.CargarPermisoClub();
+
+            Assert.IsTrue(vm.PuedeVerClub);
+            Assert.IsTrue(vm.AbrirClubOroPlatinoCommand.CanExecute(null));
+        }
+
+        [TestMethod]
+        public async Task MenuDeClientes_UnVendedorAntesDeEnero_OSiLaApiFalla_NoVeElClub()
+        {
+            A.CallTo(() => servicio.LeerPermiso(A<string>._)).Returns(new PermisoClubModel { PuedeVerPantalla = false });
+            CrearClienteViewModel vendedor = MenuDeClientes(servicio);
+            await vendedor.CargarPermisoClub();
+            Assert.IsFalse(vendedor.PuedeVerClub);
+
+            var roto = A.Fake<IServicioClubOroPlatino>();
+            A.CallTo(() => roto.LeerPermiso(A<string>._)).Throws(new HttpRequestException("sin red"));
+            CrearClienteViewModel sinRed = MenuDeClientes(roto);
+            await sinRed.CargarPermisoClub();
+            Assert.IsFalse(sinRed.PuedeVerClub);
+
+            CrearClienteViewModel sinServicio = MenuDeClientes(null);
+            await sinServicio.CargarPermisoClub();
+            Assert.IsFalse(sinServicio.PuedeVerClub);
+        }
     }
 }

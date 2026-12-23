@@ -16,6 +16,7 @@ namespace Nesto.Modulos.Cliente
         {
             InitializeComponent();
             DataContext = viewModel;
+            _ = viewModel.CargarPermisoClub(); // sugerencia 1765: a quién se le enseña «Club Oro y Platino»
         }
     }
 }

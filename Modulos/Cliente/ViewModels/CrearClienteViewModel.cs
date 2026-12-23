@@ -32,8 +32,10 @@ namespace Nesto.Modulos.Cliente
         private IServicioDialogos DialogService { get; }
 
         public CrearClienteViewModel(IServicioNavegacion navegacion, IConfiguracion configuracion, IClienteService servicio, IMessenger messenger, IServicioDialogos dialogService,
-            IOrigenesClienteService servicioOrigenes = null, IServicioCambioFiscal servicioCambioFiscal = null)
+            IOrigenesClienteService servicioOrigenes = null, IServicioCambioFiscal servicioCambioFiscal = null,
+            IServicioClubOroPlatino servicioClub = null)
         {
+            ServicioClub = servicioClub; // sugerencia 1765
             Navegacion = navegacion;
             ServicioOrigenes = servicioOrigenes; // Nesto#523
             ServicioCambioFiscal = servicioCambioFiscal; // NestoAPI#876 (corte nuevo)
@@ -62,8 +64,8 @@ namespace Nesto.Modulos.Cliente
             AbrirHorariosPorRevisarCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", "HorariosPorRevisarView"), CanAbrirHorariosPorRevisar); // Nesto#584
             AbrirEventosCommand = new RelayCommand(OnAbrirEventos, () => PuedeVerEventos); // NestoAPI#591; Nesto#619: para todos
             AbrirSenalesEventosCommand = new RelayCommand(OnAbrirSenalesEventos, () => PuedeVerSenalesEventos); // NestoAPI#591
-            // NestoAPI#918 corte 3: para todos; quién ve qué y quién aprueba lo decide la API
-            AbrirClubOroPlatinoCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", NotificacionBuzon.VISTA_CLUB_ORO_PLATINO));
+            // NestoAPI#918 corte 3: quién ve qué y quién aprueba lo decide la API. Sugerencia 1765: y a quién se le enseña en el menú
+            AbrirClubOroPlatinoCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", NotificacionBuzon.VISTA_CLUB_ORO_PLATINO), () => PuedeVerClub);
             AnnadirPersonaContactoCommand = new RelayCommand(OnAnnadirPersonaContacto);
             BorrarPersonaContactoCommand = new RelayCommand<PersonaContactoDTO>(OnBorrarPersonaContacto);
             MarcarFacturacionElectronicaCommand = new RelayCommand<PersonaContactoDTO>(OnMarcarFacturacionElectronica); // sugerencia 1687
@@ -895,6 +897,40 @@ namespace Nesto.Modulos.Cliente
         // NestoAPI#918 corte 3: «Club Oro y Platino» (propuestas por aprobar y miembros)
         public ICommand AbrirClubOroPlatinoCommand { get; private set; }
 
+        // Sugerencia 1765 (Sancho, Carlos 22/12/26): hasta que el club entra en vigor (01/01/27) la pantalla solo sale en el menú a quien
+        // aprueba y a Dirección e Informática; desde ese día, a todos. Lo decide la API (GET api/Club/PuedeAprobar). Mientras no se sabe,
+        // o si la lectura falla, no se enseña. Lo pide la cinta UNA vez (ClienteMenuBar), no cada alta de cliente.
+        private IServicioClubOroPlatino ServicioClub { get; }
+        private bool _puedeVerClub;
+        public bool PuedeVerClub
+        {
+            get => _puedeVerClub;
+            private set
+            {
+                if (SetProperty(ref _puedeVerClub, value))
+                {
+                    (AbrirClubOroPlatinoCommand as RelayCommand)?.NotifyCanExecuteChanged();
+                }
+            }
+        }
+
+        public async Task CargarPermisoClub()
+        {
+            if (ServicioClub == null)
+            {
+                return;
+            }
+            try
+            {
+                PermisoClubModel permiso = await ServicioClub.LeerPermiso(Constantes.Empresas.EMPRESA_DEFECTO);
+                PuedeVerClub = permiso != null && permiso.SeEnsenaLaPantalla;
+            }
+            catch (Exception)
+            {
+                PuedeVerClub = false; // sin respuesta de la API no se enseña: es lo que pidió la 1765
+            }
+        }
+
         public ICommand AnnadirPersonaContactoCommand { get; private set; }
         private void OnAnnadirPersonaContacto()
         {
@@ -990,6 +1026,7 @@ namespace Nesto.Modulos.Cliente
                 Iban = FormaPagoRecibo ? ClienteIban : "",
                 Nif = ClienteNif,
                 Pais = ClientePais,
+                PaisDireccion = ClientePaisDireccion, // Incidencia 1762: el CP es del país de la dirección, no del fiscal
                 Nombre = ClienteNombre,
                 PersonasContacto = PersonasContacto,
                 PlazosPago = ClientePlazosPago,

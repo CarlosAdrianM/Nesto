@@ -115,6 +115,21 @@ namespace Nesto.Modulos.Cliente
     }
 
     /// <summary>
+    /// GET api/Club/PuedeAprobar. Sugerencia 1765 (Sancho, Carlos 22/12/26): <see cref="SeEnsenaLaPantalla"/> decide si la pantalla del
+    /// club sale en el menú; hasta que el club entra en vigor, solo a quien aprueba y a Dirección e Informática.
+    /// </summary>
+    public class PermisoClubModel
+    {
+        public bool PuedeAprobar { get; set; }
+        public bool EsDireccionOInformatica { get; set; }
+        /// <summary>Lo decide la API (sabe la fecha de entrada en vigor); null con una API anterior a la 1765.</summary>
+        public bool? PuedeVerPantalla { get; set; }
+
+        /// <summary>PURA. Lo que diga la API; si todavía no lo dice, solo quien aprueba y Dirección e Informática.</summary>
+        public bool SeEnsenaLaPantalla => PuedeVerPantalla ?? (PuedeAprobar || EsDireccionOInformatica);
+    }
+
+    /// <summary>
     /// NestoAPI#918: el club Oro y Platino en la API. Los errores (403 de quien no aprueba ese grupo, 404, 400 sin motivo, 409
     /// YA_RESUELTA / REGISTRO_CAMBIADO / TOPE_EXCEPCIONES / NO_ES_EXCEPCION / YA_ES / SIN_FOTO, 503 sin tablas) llegan como
     /// <see cref="ApiRepartoException"/> con el texto de la API tal cual («Mensaje» del ResultadoCambioClubDTO o la cadena del 403).
@@ -122,6 +137,8 @@ namespace Nesto.Modulos.Cliente
     public interface IServicioClubOroPlatino
     {
         Task<ListadoPropuestasClubModel> LeerPropuestas(string empresa);
+        /// <summary>Sugerencia 1765: qué puede el usuario en el club y si se le enseña la pantalla en el menú.</summary>
+        Task<PermisoClubModel> LeerPermiso(string empresa);
         Task<ListadoMiembrosClubModel> LeerMiembros(string empresa);
         Task<ResultadoCambioClubModel> Aprobar(int id);
         Task<ResultadoCambioClubModel> Rechazar(int id, string motivo);
@@ -142,6 +159,7 @@ namespace Nesto.Modulos.Cliente
         }
 
         public static string RutaPropuestas(string empresa) => $"{RUTA}/Propuestas?empresa={Uri.EscapeDataString(Empresa(empresa))}";
+        public static string RutaPermiso(string empresa) => $"{RUTA}/PuedeAprobar?empresa={Uri.EscapeDataString(Empresa(empresa))}";
         public static string RutaMiembros(string empresa) => $"{RUTA}/Miembros?empresa={Uri.EscapeDataString(Empresa(empresa))}";
         public static string RutaAprobar(int id) => $"{RUTA}/Propuestas/{id}/Aprobar?ensayo=false";
         public static string RutaRechazar(int id) => $"{RUTA}/Propuestas/{id}/Rechazar?ensayo=false";
@@ -152,6 +170,10 @@ namespace Nesto.Modulos.Cliente
         public async Task<ListadoPropuestasClubModel> LeerPropuestas(string empresa)
             => await Enviar<ListadoPropuestasClubModel>(HttpMethod.Get, RutaPropuestas(empresa), null).ConfigureAwait(false)
                ?? new ListadoPropuestasClubModel();
+
+        public async Task<PermisoClubModel> LeerPermiso(string empresa)
+            => await Enviar<PermisoClubModel>(HttpMethod.Get, RutaPermiso(empresa), null).ConfigureAwait(false)
+               ?? new PermisoClubModel();
 
         public async Task<ListadoMiembrosClubModel> LeerMiembros(string empresa)
             => await Enviar<ListadoMiembrosClubModel>(HttpMethod.Get, RutaMiembros(empresa), null).ConfigureAwait(false)
