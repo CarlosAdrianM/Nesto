@@ -1244,9 +1244,17 @@ Public Class RemesasViewModel
                 If IsNothing(detallesAntiguos) Then
                     Dim descripcion As String = String.Format("Llamar al cliente {0}/{1}. Vendedor: {2}. {3} en  {4}. Ruta: {5}. Empresa: {6}.",
                             impagado.Cliente, impagado.Contacto, impagado.Vendedor, impagado.NombreCliente, impagado.Direccion, impagado.Ruta, impagado.NombreEmpresa)
-                    detalles.Description = descripcion
+                    ' Carlos 23/12/26: cómo se avisó antes de girar (llamada, WhatsApp, correo estándar) y las notas, para que
+                    ' quien recibe la tarea lo lea en el correo de Planner.
+                    detalles.Description = TareaImpagadoModel.DescripcionConAviso(descripcion, impagado.TextoAvisoTarea())
                     detalles.PreviewType = PlannerPreviewType.Checklist
                     plannerTask.Details = detalles
+                Else
+                    ' La tarea del cliente ya existía (otro recibo suyo): el aviso de este se añade al final de su descripción.
+                    Dim conAviso = TareaImpagadoModel.DescripcionConAviso(detallesAntiguos.Description, impagado.TextoAvisoTarea())
+                    If conAviso <> detallesAntiguos.Description Then
+                        detalles.Description = conAviso
+                    End If
                 End If
 
                 If String.IsNullOrEmpty(plannerTask.Id) Then

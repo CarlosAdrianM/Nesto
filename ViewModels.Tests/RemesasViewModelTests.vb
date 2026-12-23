@@ -259,6 +259,41 @@ Public Class RemesasViewModelTests
         Assert.IsFalse(json.Contains("DetalleAviso"))
     End Sub
 
+    ' Carlos 23/12/26: el aviso de cada recibo, también en la tarea de Planner (con el JSON de la API).
+    <TestMethod()>
+    Public Sub TareaImpagado_TextoAvisoTarea_ConGestiones_DiceElAvisoYCadaGestionConSuNota()
+        Dim json = "{""Id"":7,""Cliente"":""15191"",""Fecha"":""2026-12-15T00:00:00"",""Importe"":1234.5,""Aviso"":{""Tipo"":""Llamada"",""Texto"":""Llamada""," &
+            """Gestiones"":[{""Tipo"":""WhatsApp"",""Texto"":""WhatsApp"",""Usuario"":""Carmen"",""Fecha"":""2026-12-01T09:00:00"",""TextoResultado"":""Leído, sin respuesta""}," &
+            "{""Tipo"":""Llamada"",""Texto"":""Llamada"",""Usuario"":""Carmen"",""Fecha"":""2026-12-02T10:30:00"",""TextoResultado"":""Dice que habrá saldo: se gira"",""Nota"":""Paga el viernes""}]}}"
+        Dim tarea = Newtonsoft.Json.JsonConvert.DeserializeObject(Of TareaImpagadoModel)(json)
+
+        Dim texto = tarea.TextoAvisoTarea()
+
+        StringAssert.StartsWith(texto, "Recibo del 15/12/2026 de 1.234,50 €: aviso antes de girarlo: Llamada. Gestiones:")
+        StringAssert.Contains(texto, "- 01/12/26 09:00 · WhatsApp · Carmen · Leído, sin respuesta")
+        StringAssert.Contains(texto, "- 02/12/26 10:30 · Llamada · Carmen · Dice que habrá saldo: se gira · Paga el viernes")
+    End Sub
+
+    <TestMethod()>
+    Public Sub TareaImpagado_TextoAvisoTarea_CorreoEstandarYSinAviso()
+        Dim estandar = New TareaImpagadoModel With {.Fecha = New Date(2026, 12, 15), .Importe = 80D,
+            .Aviso = New AvisoImpagadoModel With {.Tipo = "CorreoEstandar", .Texto = "Correo estándar"}}
+
+        Assert.AreEqual("Recibo del 15/12/2026 de 80,00 €: antes de girarlo solo se le mandó el correo estándar (no hay ninguna gestión apuntada).",
+                        estandar.TextoAvisoTarea())
+        Assert.IsNull(New TareaImpagadoModel().TextoAvisoTarea(), "Con una API anterior, la tarea como siempre")
+    End Sub
+
+    <TestMethod()>
+    Public Sub TareaImpagado_DescripcionConAviso_LoAñadeAlFinalYNoLoRepite()
+        Dim conAviso = TareaImpagadoModel.DescripcionConAviso("Llamar al cliente 15191/0.", "Recibo A")
+
+        Assert.AreEqual("Llamar al cliente 15191/0." & Environment.NewLine & Environment.NewLine & "Recibo A", conAviso)
+        Assert.AreEqual(conAviso, TareaImpagadoModel.DescripcionConAviso(conAviso, "Recibo A"), "Crear dos veces las tareas no lo duplica")
+        Assert.AreEqual("Llamar", TareaImpagadoModel.DescripcionConAviso("Llamar", Nothing))
+        Assert.AreEqual("Recibo A", TareaImpagadoModel.DescripcionConAviso(Nothing, "Recibo A"))
+    End Sub
+
 #End Region
 
     <TestMethod()>
