@@ -129,6 +129,15 @@ namespace Nesto.Modulos.Cliente
     /// descuentos (api/PedidosVenta/Autorizaciones). Los errores llegan como <see cref="ApiRepartoException"/> con el «Message» de la
     /// API (o «Esto estará disponible cuando se actualice el servidor.» si el servidor aún no lo tiene).
     /// </summary>
+    /// <summary>Sugerencia 1763: la respuesta de «Recordar» (el Mensaje se enseña tal cual).</summary>
+    public class RecordatorioAutorizacionModel
+    {
+        public int Id { get; set; }
+        public List<string> Avisados { get; set; } = new List<string>();
+        public int Quedan { get; set; }
+        public string Mensaje { get; set; }
+    }
+
     public interface IServicioAutorizacionesPedido
     {
         /// <summary>POST: 201 con la solicitud; 400 si en realidad pasa la validación; 409 YA_SOLICITADA si ya la había pedido.</summary>
@@ -154,6 +163,11 @@ namespace Nesto.Modulos.Cliente
         Task<ResultadoAutorizarPedido> Autorizar(int id, string comentario, bool confirmarDuplicada, bool confirmarModificacion);
         Task<AutorizacionPedidoModel> Denegar(int id, string motivo);
         Task<AutorizacionPedidoModel> Anular(int id);
+        /// <summary>
+        /// Sugerencia 1763: quien la pidió se la recuerda a quien puede autorizarla (POST …/{id}/Recordar). La API pone el límite (una
+        /// hora entre avisos, tres como mucho) y lo explica en el error.
+        /// </summary>
+        Task<RecordatorioAutorizacionModel> Recordar(int id);
     }
 
     public class ServicioAutorizacionesPedido : IServicioAutorizacionesPedido
@@ -244,6 +258,11 @@ namespace Nesto.Modulos.Cliente
 
         public Task<AutorizacionPedidoModel> Anular(int id)
             => Enviar<AutorizacionPedidoModel>(HttpMethod.Delete, $"{RUTA}/{id}", null);
+
+        public static string RutaRecordar(int id) => $"{RUTA}/{id}/Recordar";
+
+        public Task<RecordatorioAutorizacionModel> Recordar(int id)
+            => Enviar<RecordatorioAutorizacionModel>(HttpMethod.Post, RutaRecordar(id), "{}");
 
         private async Task<T> Enviar<T>(HttpMethod metodo, string ruta, string cuerpoJson) where T : class
         {

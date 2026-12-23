@@ -226,6 +226,7 @@ namespace Nesto.Modulos.Cliente
             AutorizarCommand = new AsyncRelayCommand(AutorizarAsync, () => !EstaOcupado && PuedeAutorizarSeleccionada);
             DenegarCommand = new AsyncRelayCommand(DenegarAsync, () => !EstaOcupado && PuedeAutorizarSeleccionada);
             AnularCommand = new AsyncRelayCommand(AnularAsync, () => !EstaOcupado && PuedeAnularSeleccionada);
+            RecordarCommand = new AsyncRelayCommand(RecordarAsync, () => !EstaOcupado && PuedeRecordarSeleccionada); // sugerencia 1763
             AbrirPedidoCreadoCommand = new RelayCommand(AbrirPedidoCreado, () => Seleccionada?.Solicitud.PedidoCreado > 0);
             AbrirPedidoDuplicadoCommand = new RelayCommand(AbrirPedidoDuplicado, () => Seleccionada?.PedidoDuplicado.HasValue == true && _abridorPedidos != null);
         }
@@ -304,6 +305,7 @@ namespace Nesto.Modulos.Cliente
                     OnPropertyChanged(nameof(HaySeleccionada));
                     OnPropertyChanged(nameof(PuedeAutorizarSeleccionada));
                     OnPropertyChanged(nameof(PuedeAnularSeleccionada));
+                    OnPropertyChanged(nameof(PuedeRecordarSeleccionada));
                     OnPropertyChanged(nameof(TextoBotonAutorizar));
                     Lineas.Clear();
                     Cambios.Clear();
@@ -323,6 +325,8 @@ namespace Nesto.Modulos.Cliente
         public bool PuedeAutorizarSeleccionada => PuedeAutorizar && Seleccionada?.EstaPendiente == true;
         /// <summary>El solicitante, mientras siga pendiente (quien no autoriza solo ve las suyas).</summary>
         public bool PuedeAnularSeleccionada => Seleccionada?.EstaPendiente == true && (!PuedeAutorizar || EsDelUsuario(Seleccionada.Solicitud));
+        /// <summary>Sugerencia 1763: «Recordar» es de quien la pidió y mientras siga pendiente, como «Anular mi solicitud».</summary>
+        public bool PuedeRecordarSeleccionada => PuedeAnularSeleccionada;
 
         private string _comentario;
         /// <summary>El comentario de quien la pidió.</summary>
@@ -359,6 +363,7 @@ namespace Nesto.Modulos.Cliente
         public IAsyncRelayCommand AutorizarCommand { get; }
         public IAsyncRelayCommand DenegarCommand { get; }
         public IAsyncRelayCommand AnularCommand { get; }
+        public IAsyncRelayCommand RecordarCommand { get; }
         public IRelayCommand AbrirPedidoCreadoCommand { get; }
         /// <summary>Incidencia 1556: «Abrir el pedido N», el que ya se creó con la autorizada de la que esta parece duplicada.</summary>
         public IRelayCommand AbrirPedidoDuplicadoCommand { get; }
@@ -657,6 +662,36 @@ namespace Nesto.Modulos.Cliente
             await Ejecutar(() => _servicio.Anular(fila.Id), "Solicitud anulada.", "No se ha podido anular").ConfigureAwait(true);
         }
 
+        public const string MENSAJE_RECORDADA = "Se lo hemos recordado a quien puede autorizarla.";
+
+        /// <summary>
+        /// Sugerencia 1763 (María José, Carlos 22/12/26): quien pidió la autorización se la recuerda a quien puede autorizarla. Sin
+        /// preguntar: no cambia nada de la solicitud. El límite (una hora entre avisos, tres como mucho) lo pone la API y su texto se
+        /// enseña tal cual, tanto si va bien («Se lo hemos recordado a Manuel…») como si todavía no toca.
+        /// </summary>
+        private async Task RecordarAsync()
+        {
+            FilaAutorizacionPedido fila = Seleccionada;
+            if (fila == null || _dialogos == null)
+            {
+                return;
+            }
+            EstaOcupado = true;
+            try
+            {
+                RecordatorioAutorizacionModel hecho = await _servicio.Recordar(fila.Id).ConfigureAwait(true);
+                Mensaje = string.IsNullOrWhiteSpace(hecho?.Mensaje) ? MENSAJE_RECORDADA : hecho.Mensaje.Trim();
+            }
+            catch (Exception ex)
+            {
+                _dialogos.ShowError(TextoError(ex, "No se ha podido recordar"));
+            }
+            finally
+            {
+                EstaOcupado = false;
+            }
+        }
+
         private async Task Ejecutar(Func<Task<AutorizacionPedidoModel>> accion, string hecho, string queFallo)
         {
             EstaOcupado = true;
@@ -760,9 +795,11 @@ namespace Nesto.Modulos.Cliente
         {
             OnPropertyChanged(nameof(PuedeAutorizarSeleccionada));
             OnPropertyChanged(nameof(PuedeAnularSeleccionada));
+            OnPropertyChanged(nameof(PuedeRecordarSeleccionada));
             AutorizarCommand?.NotifyCanExecuteChanged();
             DenegarCommand?.NotifyCanExecuteChanged();
             AnularCommand?.NotifyCanExecuteChanged();
+            RecordarCommand?.NotifyCanExecuteChanged();
             AbrirPedidoCreadoCommand?.NotifyCanExecuteChanged();
             AbrirPedidoDuplicadoCommand?.NotifyCanExecuteChanged();
         }

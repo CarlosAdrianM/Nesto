@@ -235,6 +235,10 @@
                     <Button Content="Denegar" Padding="12,2" Margin="0,0,8,0" Command="{Binding DenegarCommand}"
                             Visibility="{Binding PuedeAutorizar, Converter={StaticResource BoolAVisibilidad}}"
                             ToolTip="Pide el motivo, que le llega a quien la pidió" />
+                    <!-- Sugerencia 1763: quien la pidió se la recuerda a quien puede autorizarla -->
+                    <Button Content="Recordar" Padding="12,2" Margin="0,0,8,0" Command="{Binding RecordarCommand}"
+                            Visibility="{Binding PuedeRecordarSeleccionada, Converter={StaticResource BoolAVisibilidad}}"
+                            ToolTip="Vuelve a avisar por la campana a quien puede autorizarla. Como mucho tres veces y con una hora entre aviso y aviso." />
                     <Button Content="Anular mi solicitud" Padding="12,2" Margin="0,0,8,0" Command="{Binding AnularCommand}"
                             Visibility="{Binding PuedeAnularSeleccionada, Converter={StaticResource BoolAVisibilidad}}" />
                     <Button Content="Abrir el pedido creado" Padding="12,2" Margin="0,0,8,0" Command="{Binding AbrirPedidoCreadoCommand}" />

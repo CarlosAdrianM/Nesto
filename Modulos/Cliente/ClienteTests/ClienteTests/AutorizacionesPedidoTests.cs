@@ -338,6 +338,50 @@ namespace ClienteTests
             Assert.AreEqual("Solicitud anulada.", vm.Mensaje);
         }
 
+        // ----- Sugerencia 1763 (María José): «Recordar» -----
+
+        [TestMethod]
+        public async Task Recordar_QuienLaPidio_LlamaALaApiSinPreguntar_YEnsenaSuMensaje()
+        {
+            PuedeAutorizarElUsuario(false);
+            A.CallTo(() => servicio.Leer(true, true)).Returns(new List<AutorizacionPedidoModel> { Solicitud(1) });
+            A.CallTo(() => servicio.Recordar(1)).Returns(new RecordatorioAutorizacionModel
+            {
+                Id = 1,
+                Quedan = 2,
+                Mensaje = "Se lo hemos recordado a Manuel. Puede recordarla 2 veces más, la siguiente a partir de las 13:05."
+            });
+            var vm = Crear();
+            await vm.CargarAsync();
+            vm.Seleccionada = vm.Solicitudes.Single();
+
+            Assert.IsTrue(vm.PuedeRecordarSeleccionada);
+            Assert.IsTrue(vm.RecordarCommand.CanExecute(null));
+            await vm.RecordarCommand.ExecuteAsync(null);
+
+            A.CallTo(() => servicio.Recordar(1)).MustHaveHappenedOnceExactly();
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, A<bool>._)).MustNotHaveHappened();
+            StringAssert.StartsWith(vm.Mensaje, "Se lo hemos recordado a Manuel.");
+            Assert.AreEqual("PedidosVenta/Autorizaciones/1/Recordar", ServicioAutorizacionesPedido.RutaRecordar(1));
+        }
+
+        [TestMethod]
+        public async Task Recordar_TodaviaNoToca_EnsenaElMotivoDeLaApi()
+        {
+            PuedeAutorizarElUsuario(false);
+            A.CallTo(() => servicio.Leer(true, true)).Returns(new List<AutorizacionPedidoModel> { Solicitud(1) });
+            A.CallTo(() => servicio.Recordar(1)).ThrowsAsync(ErroresApiReparto.Excepcion(409,
+                "{\"Message\":\"Ya se lo ha recordado hace menos de una hora. Podrá volver a recordárselo a las 14:01.\",\"Codigo\":\"AUTORIZACION_RECORDADA_HACE_POCO\"}", null));
+            var vm = Crear();
+            await vm.CargarAsync();
+            vm.Seleccionada = vm.Solicitudes.Single();
+
+            await vm.RecordarCommand.ExecuteAsync(null);
+
+            StringAssert.Contains(errores.Single(), "Podrá volver a recordárselo a las 14:01.");
+            Assert.IsFalse(vm.EstaOcupado);
+        }
+
         [TestMethod]
         public async Task Lista_ServidorSinActualizar_LoDiceSinRomper()
         {
