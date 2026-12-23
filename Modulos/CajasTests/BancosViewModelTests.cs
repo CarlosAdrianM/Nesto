@@ -1332,6 +1332,27 @@ namespace CajasTests
                 .MustHaveHappenedOnceExactly();
         }
 
+        [TestMethod]
+        public void BancosViewModel_AlCambiarABancoConLasMismasFechas_CargaLosApuntesDelBancoNuevo()
+        {
+            // Regresión (Carlos 23/12/26): al cambiar el banco en el combo no se recargaban los movimientos si el banco nuevo tenía
+            // la misma fecha hasta que el anterior (la carga colgaba del setter de FechaHasta, que solo carga si la fecha cambia).
+            var _bancosService = A.Fake<IBancosService>();
+            var sut = new BancosViewModel(_bancosService, A.Fake<IContabilidadService>(), A.Fake<IConfiguracion>(), A.Fake<IServicioDialogos>(),
+                A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>());
+            var bancoA = A.Fake<IBancoConciliacion>();
+            A.CallTo(() => bancoA.Banco).Returns(new BancoDTO { Codigo = "A" });
+            var bancoB = A.Fake<IBancoConciliacion>();
+            A.CallTo(() => bancoB.Banco).Returns(new BancoDTO { Codigo = "B" });
+            sut.ListaBancos = new List<IBancoConciliacion> { bancoA, bancoB };
+            sut.BancoSeleccionado = bancoA; // sin fechas guardadas: hoy para los dos
+
+            sut.BancoSeleccionado = bancoB;
+
+            A.CallTo(() => _bancosService.LeerApuntesBanco(A<string>.Ignored, "B", A<DateTime>.Ignored, A<DateTime>.Ignored))
+                .MustHaveHappenedOnceExactly();
+        }
+
         #endregion
     }
 

@@ -251,8 +251,13 @@ namespace Nesto.Modulos.Cajas.ViewModels
                         _fechasHastaPorBanco[value.Banco.Codigo] = fechaHastaStr;
                         _ = _configuracion.GuardarParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.ConciliacionBancariaFechaHasta, SerializarDiccionarioFechas(_fechasHastaPorBanco));
                     }
-                    FechaHasta = DateTime.ParseExact(fechaHastaStr, "dd/MM/yy", null);
+                    // Carlos 23/12/26: antes se asignaba FechaHasta y la carga dependía de su setter, que solo carga si la fecha
+                    // CAMBIA. Si el banco nuevo tenía la misma fecha hasta que el anterior (lo normal), no se recargaba nada y
+                    // había que cerrar la ventana. Al cambiar de banco se carga siempre.
+                    _fechaHasta = DateTime.ParseExact(fechaHastaStr, "dd/MM/yy", null);
                     OnPropertyChanged(nameof(FechaDesde));
+                    OnPropertyChanged(nameof(FechaHasta));
+                    _ = CargarApuntes(FechaDesde, FechaHasta);
                     _ = _configuracion.GuardarParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.ConciliacionBancariaUltimoBanco, value.Banco.Codigo);
                 }
             }
