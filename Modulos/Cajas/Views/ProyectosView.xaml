@@ -446,7 +446,7 @@
                                     <Button Content="Adoptar como horas de un curso…" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="6,1"
                                             Foreground="DimGray" Background="White"
                                             Command="{Binding DataContext.AdoptarApunteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding ApunteEnReparto}"
+                                            CommandParameter="{Binding ApunteEnReparto.Apunte}"
                                             ToolTip="Para un ingreso de horas contabilizado a mano: lo lleva a «Adoptar un apunte ya contabilizado» de la pestaña Proyectos"/>
                                     <Button Content="Guardar reparto" Command="{Binding GuardarRepartoCommand}" Padding="14,4" FontWeight="Bold"
                                             HorizontalAlignment="Right" Margin="0,8,0,0"
