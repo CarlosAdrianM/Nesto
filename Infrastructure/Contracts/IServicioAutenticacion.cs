@@ -42,6 +42,14 @@ namespace Nesto.Infrastructure.Contracts
         Task<string> ObtenerTokenValidoAsync();
 
         /// <summary>
+        /// La API ha contestado 401 a una llamada hecha con <paramref name="tokenRechazado"/> (null si iba sin token): devuelve otro
+        /// token con el que reintentarla. Si el guardado ya es otro (lo ha renovado otra llamada a la vez), devuelve ese sin pedir nada.
+        /// </summary>
+        /// <returns>El token nuevo, o null si no hay ninguno mejor (no se ha podido pedir, o el rechazado está recién obtenido y el
+        /// 401 no es por caducidad)</returns>
+        Task<string> RenovarTokenAsync(string tokenRechazado);
+
+        /// <summary>
         /// Nesto#492: hasta cuándo (UTC) <see cref="TieneTokenValido"/> devolverá true con el token actual
         /// (su caducidad menos el margen); null si no hay token. Permite programar un único aviso en ese momento
         /// en vez de preguntar periódicamente.

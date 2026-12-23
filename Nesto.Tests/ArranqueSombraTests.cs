@@ -760,6 +760,7 @@ namespace Nesto.Tests
             "    RibbonButton «Autorizaciones» [PedidoVentaViewModel]", // Novedades 1258, después de la referencia de Prism
             "  RibbonGroup «Rapports» [ListaRapportsViewModel]",
             "    RibbonButton «Rapports» [ListaRapportsViewModel]",
+            "    RibbonButton «Fichas sin contactar» [ListaRapportsViewModel]", // Sugerencia 1776, después de la referencia de Prism
             "  RibbonGroup «Documentos» [CrearClienteViewModel]",
             "    RibbonButton «Modelo 347» [CrearClienteViewModel]",
             "  RibbonGroup «Cartera» [CrearClienteViewModel]",

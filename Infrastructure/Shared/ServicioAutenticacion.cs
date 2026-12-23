@@ -17,23 +17,38 @@ namespace Nesto.Infrastructure.Shared
         private readonly SemaphoreSlim _tokenSemaphore = new SemaphoreSlim(1, 1);
         private static readonly TimeSpan MARGEN_CADUCIDAD = TimeSpan.FromMinutes(5);
 
+        /// <summary>
+        /// Un token obtenido hace menos de esto y rechazado con 401 no está caducado: la API también contesta 401 por falta de
+        /// permisos, y sin este límite cada una de esas llamadas pediría un token nuevo.
+        /// </summary>
+        internal static readonly TimeSpan TIEMPO_TOKEN_RECIENTE = TimeSpan.FromMinutes(1);
+
+        private readonly Func<HttpMessageHandler> _crearTransporte;
+        private readonly Func<long> _milisegundos;
+        private long _obtenidoEn;
+
         /// <summary>Nesto#492: se ha obtenido, renovado o limpiado el token.</summary>
         public event EventHandler TokenCambiado;
 
         public ServicioAutenticacion(string baseUrl)
         {
             _baseUrl = baseUrl ?? throw new ArgumentNullException(nameof(baseUrl));
+            _crearTransporte = () => new HttpClientHandler { UseDefaultCredentials = true };
+            _milisegundos = () => Environment.TickCount64; // no depende del reloj del equipo, que puede estar mal
+        }
+
+        /// <summary>Con el transporte y el cronómetro inyectados (tests).</summary>
+        internal ServicioAutenticacion(string baseUrl, Func<HttpMessageHandler> crearTransporte, Func<long> milisegundos) : this(baseUrl)
+        {
+            _crearTransporte = crearTransporte;
+            _milisegundos = milisegundos;
         }
 
         public async Task<string> ObtenerTokenWindowsAsync()
         {
             try
             {
-                var handler = new HttpClientHandler()
-                {
-                    UseDefaultCredentials = true
-                };
-                using var client = new HttpClient(handler);
+                using var client = new HttpClient(_crearTransporte());
                 client.Timeout = TimeSpan.FromSeconds(30);
                 client.DefaultRequestHeaders.Add("User-Agent", "WPF-Client");
 
@@ -47,6 +62,7 @@ namespace Nesto.Infrastructure.Shared
                     {
                         _tokenActual = tokenResponse.Token;
                         _expiracionToken = ExtraerExpiracionToken(_tokenActual);
+                        _obtenidoEn = _milisegundos();
                         string token = _tokenActual;
                         AvisarTokenCambiado();
                         return token;
@@ -118,6 +134,38 @@ namespace Nesto.Infrastructure.Shared
             finally
             {
                 _tokenSemaphore.Release();
+            }
+        }
+
+        public async Task<string> RenovarTokenAsync(string tokenRechazado)
+        {
+            // El mismo semáforo que ObtenerTokenValidoAsync: varias llamadas con 401 a la vez piden un solo token
+            await _tokenSemaphore.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (TieneTokenValido())
+                {
+                    if (_tokenActual != tokenRechazado)
+                    {
+                        return _tokenActual;
+                    }
+                    if (_milisegundos() - _obtenidoEn < TIEMPO_TOKEN_RECIENTE.TotalMilliseconds)
+                    {
+                        return null;
+                    }
+                }
+
+                string nuevo = await ObtenerTokenWindowsAsync().ConfigureAwait(false);
+                if (string.IsNullOrEmpty(nuevo))
+                {
+                    LimpiarToken(); // el rechazado no sirve: la próxima llamada volverá a pedirlo
+                    return null;
+                }
+                return nuevo;
+            }
+            finally
+            {
+                _ = _tokenSemaphore.Release();
             }
         }
 
