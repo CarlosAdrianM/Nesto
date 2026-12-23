@@ -856,6 +856,26 @@ namespace ClienteTests
             Assert.AreSame(modificado, recibidos[0]);
         }
 
+        [TestMethod]
+        public async System.Threading.Tasks.Task ModificarCliente_DireccionEnOtroPais_MandaElPaisDeLaDireccionYNoCambiaElFiscal()
+        {
+            // Incidencia 1762 (Reina, 22/12/26): ficha con país ES y dirección en Berlín (CP 13156). Solo viajaba el país fiscal y la
+            // API trataba el código postal como español: «No existe el código postal».
+            var modificado = new Nesto.Models.Nesto.Models.Clientes { Empresa = "1", Nº_Cliente = "39292", Contacto = "0" };
+            A.CallTo(() => Servicio.ModificarCliente(A<ClienteCrear>.Ignored)).Returns(modificado);
+            var vm = new CrearClienteViewModel(Navegacion, Configuracion, Servicio, Messenger, DialogService);
+            vm.EsUnaModificacion = true;
+            vm.ClientePais = "ES";
+            vm.ClientePaisDireccion = "DE";
+            vm.ClienteDireccion = "MUSTERSTRASSE 7";
+
+            vm.CrearClienteCommand.Execute(null);
+            await System.Threading.Tasks.Task.Delay(300);
+
+            A.CallTo(() => Servicio.ModificarCliente(A<ClienteCrear>.That.Matches(c => c.PaisDireccion == "DE" && c.Pais == "ES")))
+                .MustHaveHappenedOnceExactly();
+        }
+
         // NestoAPI#541: cerrar un día con pedidos ya en picking → la API no guarda hasta que el usuario acepte avisar a almacén
 
         // ShowConfirmationAnswer devuelve true solo si el usuario pulsa Aceptar.

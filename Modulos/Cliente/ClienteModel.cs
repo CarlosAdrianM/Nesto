@@ -106,6 +106,8 @@ namespace Nesto.Modulos.Cliente
         public string Nif { get; set; }
         // NestoAPI#355: país ISO-2 del cliente (default ES lo pone el servidor si viene vacío).
         public string Pais { get; set; }
+        /// <summary>Incidencia 1762: país de la dirección cuando no es el fiscal (decide cómo se trata el código postal al modificar).</summary>
+        public string PaisDireccion { get; set; }
         public string Nombre { get; set; }
         public bool Peluqueria { get; set; }
         public string PlazosPago { get; set; }
