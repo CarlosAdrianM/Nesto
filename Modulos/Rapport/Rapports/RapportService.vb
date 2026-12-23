@@ -202,6 +202,18 @@ Public Class RapportService
         End Try
     End Function
 
+    Friend Const RUTA_FICHAS_SIN_CONTACTAR_EXCEL As String = "SeguimientosClientes/SinContactar?excel=true"
+
+    Public Async Function DescargarFichasSinContactarExcel() As Task(Of Byte()) Implements IRapportService.DescargarFichasSinContactarExcel
+        Using client = _clienteApiFactory.Crear()
+            Dim response = Await client.GetAsync(RUTA_FICHAS_SIN_CONTACTAR_EXCEL)
+            If Not response.IsSuccessStatusCode Then
+                Throw New Exception(HttpErrorHelper.ParsearErrorHttp(Await response.Content.ReadAsStringAsync()))
+            End If
+            Return Await response.Content.ReadAsByteArrayAsync()
+        End Using
+    End Function
+
     Public Async Function PuedeVerRapportsTodosLosVendedores() As Task(Of Boolean?) Implements IRapportService.PuedeVerRapportsTodosLosVendedores
         Try
             Using client = _clienteApiFactory.Crear()

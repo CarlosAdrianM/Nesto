@@ -98,6 +98,7 @@ namespace Nesto.Infrastructure.Menu
             (Clave("Productos", "Asesor", "Asesor"), new DestinoMenu(VENTAS, "Asesor", 5, "Preguntar al asesor")),
             (Clave("Productos", "Asesor", "Gestión"), new DestinoMenu(VENTAS, "Asesor", 6, "Gestión del asesor")),
             (Clave("Clientes", "Rapports", "Rapports"), new DestinoMenu(VENTAS, "Vendedores", 40)),
+            (Clave("Clientes", "Rapports", "Fichas sin contactar"), new DestinoMenu(VENTAS, "Vendedores", 41)), // sugerencia 1776
             (Clave("Vendedores", "Clientes", "Ficha"), new DestinoMenu(VENTAS, "Vendedores", 50, "Clientes del vendedor")),
             (Clave("Vendedores", "Clientes", "Planes de Ventajas"), new DestinoMenu(VENTAS, "Vendedores", 60)),
             (Clave("Vendedores", "Comisiones", "Comisiones"), new DestinoMenu(VENTAS, "Vendedores", 70)),

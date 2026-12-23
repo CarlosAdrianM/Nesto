@@ -15,6 +15,10 @@ Public Interface IRapportService
     Function BuscarRapportsConAlcance(filtro As String, todosLosVendedores As Boolean) As Task(Of ObservableCollection(Of SeguimientoClienteDTO))
     ' Sugerencia 1628: si el usuario puede pedir los rapports de todos los vendedores. Nothing si la API no lo tiene o falla (se busca como antes).
     Function PuedeVerRapportsTodosLosVendedores() As Task(Of Boolean?)
+    ' Sugerencia 1776 (Sancho): el Excel de las fichas de la cartera con las que cada vendedor no ha hablado en el último mes (cuadra con la
+    ' cobertura del correo diario de rapports). El alcance lo pone la API con el token: su equipo, o todos si puede verlos.
+    ' Lanza con el mensaje de la API si no deja (403) o falla.
+    Function DescargarFichasSinContactarExcel() As Task(Of Byte())
     Function CargarListaEstados() As List(Of idShortDescripcion)
     Function CargarListaTipos() As List(Of idDescripcion)
     ' Nesto#558 (NestoAPI#716): motivo y comentario opcionales del cambio de estado (PUT Clientes/DejarDeVisitar); con
