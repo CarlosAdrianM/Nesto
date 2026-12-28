@@ -78,6 +78,9 @@
                             ToolTip="Abre «Crear Cliente» con lo que ha escrito; al crearlo, queda elegido aquí"
                             Visibility="{Binding PuedeDarDeAlta, Converter={StaticResource BoolToVisibilityConverter}}"/>
                 </StackPanel>
+                <!-- Carlos 28/12/26: con PermitirClientesNulos = False, el anulado no se elige y se dice -->
+                <TextBlock x:Name="txtClienteNulo" Text="{Binding TextoClienteNuloRechazado}" TextWrapping="Wrap" Foreground="DarkRed" Margin="0,2,0,2"
+                           Visibility="{Binding HayClienteNuloRechazado, Converter={StaticResource BoolToVisibilityConverter}}"/>
             </StackPanel>
             <!-- Sugerencia 1331: con MostrarNombreYDireccion = False (detalle del pedido, que los pinta en grande fuera) no se ven aquí -->
             <Grid Grid.Row="3" x:Name="pnlNombreYDireccion">

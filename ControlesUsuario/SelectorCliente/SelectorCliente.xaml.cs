@@ -137,6 +137,12 @@ namespace ControlesUsuario
             };
             // Sugerencia 1538: el cliente dado de alta desde «Dar de alta un cliente nuevo» queda elegido, como si se hubiera tecleado su número
             vm.ClienteDadoDeAlta += AlDarDeAltaCliente;
+            vm.ClienteNuloNoElegido += () =>
+            {
+                // Si lo había puesto la pantalla por binding, tampoco se queda puesto
+                Cliente = null;
+                Contacto = null;
+            };
             vm.listaClientes.HayQueCargarDatos += () => {
                 // Por aquí entra cuando buscamos un cliente en el selector directamente
                 vm.cargarCliente(Empresa, txtFiltro.Text, null);
@@ -200,6 +206,26 @@ namespace ControlesUsuario
               }));
 
         
+
+        /// <summary>
+        /// Carlos 28/12/26: False = en esta pantalla no se puede elegir un cliente anulado (estado negativo): ni sale en la lista ni se carga
+        /// al teclear su número, y se dice. Por defecto True: el resto de pantallas igual.
+        /// </summary>
+        public bool PermitirClientesNulos
+        {
+            get { return (bool)GetValue(PermitirClientesNulosProperty); }
+            set { SetValue(PermitirClientesNulosProperty, value); }
+        }
+
+        public static readonly DependencyProperty PermitirClientesNulosProperty =
+            DependencyProperty.Register(nameof(PermitirClientesNulos), typeof(bool), typeof(SelectorCliente),
+              new FrameworkPropertyMetadata(true, (d, e) =>
+              {
+                  if (d is SelectorCliente selector && selector.DataContext is SelectorClienteViewModel vmSelector)
+                  {
+                      vmSelector.PermitirClientesNulos = (bool)e.NewValue;
+                  }
+              }));
 
         #region "Campos de la Vista"
                 

@@ -410,6 +410,14 @@ WPF control for customer selection with:
   solo rellena campos vacíos y no si es una modificación. Al llegar `ClienteCreadoMensaje` (solo si se pidió el alta desde ese selector),
   el control pone Cliente/Contacto si es la misma empresa y sigue habilitado. El menú «Crear Cliente» no tiene permiso: lo ve todo el mundo.
 
+### Selector de clientes: sin clientes anulados donde la pantalla lo diga (Carlos 28/12/26)
+- `SelectorCliente.PermitirClientesNulos` (True por defecto: todo como siempre). Con False, un cliente con estado negativo no se elige: no sale
+  en la lista y, al teclear su número (o si lo pone la pantalla por binding, o al pasar a un contacto anulado), se dice de usted
+  (`TextoClienteNuloRechazado`) y se queda SIN cliente, tampoco el que hubiera antes. Sin excepciones. Hoy solo en Cobros de Cajas (`CobrosCajaView`).
+- `CajasViewModel` no contabiliza ningún cobro si la ficha elegida está anulada (devolver dinero, sí) y sin cliente vacía la lista de deudas. La
+  API lo rechaza igual (`ReglaCobroClienteAnulado`): si la ficha debe algo, se recupera, se cobra y se vuelve a anular.
+- Tests: `SelectorClienteNulosTests` y `CajasClienteAnuladoTests`.
+
 ### Remesas: riesgo de devolución y «Qué hacer» con cada recibo (NestoAPI#896, Carlos 01/12/26)
 - Quién ve el riesgo lo decide SOLO la API (`GET api/Remesas/ModeloImpagados/Candidatos`): con 403/503/error, `RemesasService.LeerRiesgoCandidatos`
   devuelve Nothing y la pestaña Cartera viva queda como siempre, sin aviso. Nesto no mira grupos: para que lo vea Administración basta la API.

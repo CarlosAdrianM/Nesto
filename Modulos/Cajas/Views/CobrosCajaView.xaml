@@ -40,7 +40,8 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <cu:SelectorCliente Grid.Row="0" Grid.RowSpan="99"
+            <!-- Carlos 28/12/26: aquí no se elige un cliente anulado (si debe algo, primero se recupera la ficha) -->
+            <cu:SelectorCliente Grid.Row="0" Grid.RowSpan="99" PermitirClientesNulos="False"
                 Cliente="{Binding DataContext.ClienteSeleccionado, RelativeSource={RelativeSource AncestorType=UserControl}}"
                 ClienteCompleto="{Binding DataContext.ClienteCompletoSeleccionado, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWayToSource}">
             </cu:SelectorCliente>

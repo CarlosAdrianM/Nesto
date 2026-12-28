@@ -40,16 +40,70 @@ namespace ControlesUsuario.ViewModels
                 {
                     QuitarNoEncontrado();
                     DejarDeEsperarAlta();
+                    ClienteNuloRechazado = null;
                 }
             };
             DarDeAltaClienteCommand = new RelayCommand(DarDeAltaCliente, () => PuedeDarDeAlta);
         }
+
+        #region "Clientes nulos (Carlos 28/12/26)"
+        /// <summary>False: no se puede elegir un cliente anulado (estado negativo). True (por defecto): como siempre.</summary>
+        public bool PermitirClientesNulos { get; set; } = true;
+
+        private ClienteDTO _clienteNuloRechazado;
+        /// <summary>El anulado que se ha buscado y no se ha elegido (null si no lo hay).</summary>
+        public ClienteDTO ClienteNuloRechazado
+        {
+            get => _clienteNuloRechazado;
+            private set
+            {
+                if (SetProperty(ref _clienteNuloRechazado, value))
+                {
+                    OnPropertyChanged(nameof(HayClienteNuloRechazado));
+                    OnPropertyChanged(nameof(TextoClienteNuloRechazado));
+                }
+            }
+        }
+
+        public bool HayClienteNuloRechazado => ClienteNuloRechazado != null;
+
+        public string TextoClienteNuloRechazado
+        {
+            get
+            {
+                if (ClienteNuloRechazado is null)
+                {
+                    return null;
+                }
+                string nombre = string.IsNullOrWhiteSpace(ClienteNuloRechazado.nombre) ? string.Empty : $" ({ClienteNuloRechazado.nombre.Trim()})";
+                return $"El cliente {ClienteNuloRechazado.cliente?.Trim()}, contacto {ClienteNuloRechazado.contacto?.Trim()}{nombre}, está anulado y aquí no se " +
+                    "puede elegir. Compruebe el número; si de verdad es esa ficha, hay que recuperarla antes.";
+            }
+        }
+
+        /// <summary>No se ha dejado elegir un anulado: el control quita el cliente que tuviera puesto la pantalla.</summary>
+        public event Action ClienteNuloNoElegido;
+
+        private bool SePuedeElegir(ClienteDTO cliente) => PermitirClientesNulos || cliente.estado >= 0;
+
+        /// <summary>
+        /// No se elige, y se quita el que hubiera: si se quedara, el mensaje hablaría de un cliente y la pantalla trabajaría con otro.
+        /// </summary>
+        private void RechazarClienteNulo(ClienteDTO cliente)
+        {
+            listaClientes.ElementoSeleccionado = null;
+            listaClientes.FiltrosPuestos?.Clear();
+            ClienteNuloNoElegido?.Invoke();
+            ClienteNuloRechazado = cliente;
+        }
+        #endregion
 
         #region "Sugerencia 1538: búsqueda sin resultados y alta"
         public const string TEXTO_DAR_DE_ALTA = "Dar de alta un cliente nuevo";
 
         // Cada búsqueda lleva su número: el «no se ha encontrado» de una búsqueda vieja no pisa a la nueva
         private int _numeroBusqueda;
+        private int _numeroCarga;
         private bool _esperandoAlta;
 
         private string _textoBuscadoSinResultados;
@@ -384,6 +438,20 @@ namespace ControlesUsuario.ViewModels
                 var listaDevuelta = PriorizarContactoTelefonico
                     ? await Servicio.BuscarClientesContactoTelefonicoPrimero(empresa, vendedor, filtro)
                     : await Servicio.BuscarClientes(empresa, vendedor, filtro);
+                if (listaDevuelta != null && listaDevuelta.Any(c => !SePuedeElegir(c)))
+                {
+                    // Hoy la API no trae anulados en esta búsqueda; si los trajera, donde no se permiten no salen
+                    ClienteDTO nulo = listaDevuelta.First(c => !SePuedeElegir(c));
+                    listaDevuelta = new ObservableCollection<ClienteDTO>(listaDevuelta.Where(SePuedeElegir));
+                    if (!listaDevuelta.Any())
+                    {
+                        if (numero == _numeroBusqueda)
+                        {
+                            RechazarClienteNulo(nulo);
+                        }
+                        return;
+                    }
+                }
                 // Sugerencia 1538 (01/12/26, un teléfono de una clienta que aún no existía): sin resultados se decía nada y quedaba la
                 // «píldora» con el número, como si hubiera elegido algo. Ahora se dice y se quita la píldora.
                 if (numero == _numeroBusqueda && (listaDevuelta == null || !listaDevuelta.Any()))
@@ -424,6 +492,8 @@ namespace ControlesUsuario.ViewModels
             listaClientes.Lista = new();
             // Sugerencia 1538: lo de la búsqueda anterior fuera; y el indicador desde la primera llamada (antes solo en la segunda)
             QuitarNoEncontrado();
+            ClienteNuloRechazado = null;
+            int numeroCarga = ++_numeroCarga;
             mostrarCargando(true);
 
             try
@@ -437,6 +507,14 @@ namespace ControlesUsuario.ViewModels
                     ? await Servicio.CargarClienteContactoTelefonico(empresa, cliente, vendedor)
                     : await Servicio.CargarCliente(empresa, cliente, contactoSeleccionado);
 
+                if (clienteLeido != null && !SePuedeElegir(clienteLeido))
+                {
+                    if (numeroCarga == _numeroCarga) // si ya se ha buscado otro, este no lo quita
+                    {
+                        RechazarClienteNulo(clienteLeido);
+                    }
+                    return;
+                }
                 if (clienteLeido != null)
                 {
                     if ((listaClientes.ElementoSeleccionado as ClienteDTO)?.cliente == clienteLeido.cliente &&

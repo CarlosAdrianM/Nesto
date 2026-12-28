@@ -803,6 +803,12 @@ namespace Nesto.Modulos.Cajas.ViewModels
             {
                 return;
             }
+            // Carlos 28/12/26: ningún cobro (a cuenta, de una deuda, de un efecto o de una señal) a una ficha anulada. Devolver dinero, sí.
+            if (TotalCobrado >= 0 && ClienteCompletoSeleccionado?.estado < 0)
+            {
+                _dialogService.ShowError(MensajeClienteAnulado(ClienteCompletoSeleccionado));
+                return;
+            }
             try
             {
                 EstaOcupado = true;
@@ -824,6 +830,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 EstaOcupado = false;
             }
         }
+
+        internal static string MensajeClienteAnulado(ClienteDTO cliente) =>
+            $"El cliente {cliente.cliente?.Trim()}, contacto {cliente.contacto?.Trim()}, está anulado: no se le puede apuntar un cobro. " +
+            "Compruebe el número; si de verdad es esa ficha, recupérela antes de cobrar.";
 
         private async Task ContabilizarCobro()
         {
@@ -1442,7 +1452,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
         }
         private async Task CargarDeudasCliente()
         {
-            ListaDeudas = [.. (await _clientesService.LeerDeudas(ClienteSeleccionado)).OrderBy(e => e.Id)];
+            // Sin cliente (el selector no ha dejado elegir un anulado) no quedan a la vista las deudas del anterior
+            ListaDeudas = string.IsNullOrWhiteSpace(ClienteSeleccionado)
+                ? []
+                : [.. (await _clientesService.LeerDeudas(ClienteSeleccionado)).OrderBy(e => e.Id)];
             AplicarPreseleccion(); // Nesto#645
             await CargarReservasEvento(); // 19/11/26
             if (PagoEfectoLiquidado)
