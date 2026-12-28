@@ -52,9 +52,11 @@ Public Interface IAgenciaConGestionRemota
     ''' imprime la etiqueta (ZPL). Es lo que ocurre al pasar el envío a "En curso". Devuelve
     ''' Exito=False con el motivo si la agencia rechaza el insert. NestoAPI#870: si es un reenvío cuya caja no ha vuelto, LANZA
     ''' <see cref="EsperandoCajaException"/> (no se ha registrado nada) para que quien imprime pregunte; con
-    ''' <paramref name="yaEstaAqui"/> se repite forzando (la API lo marca «ha vuelto»).
+    ''' <paramref name="yaEstaAqui"/> se repite forzando (la API lo marca «ha vuelto»). Sugerencia 1773: si es del reparto propio y
+    ''' la ruta del pedido no, LANZA <see cref="RepartoPropioRutaAjenaException"/> para que se pregunte; con
+    ''' <paramref name="confirmarRutaAjena"/> se repite siguiendo adelante.
     ''' </summary>
-    Function InsertarYEtiquetar(envio As EnviosAgencia, servicio As IAgenciaService, Optional yaEstaAqui As Boolean = False) As Task(Of RespuestaAgencia)
+    Function InsertarYEtiquetar(envio As EnviosAgencia, servicio As IAgenciaService, Optional yaEstaAqui As Boolean = False, Optional confirmarRutaAjena As Boolean = False) As Task(Of RespuestaAgencia)
 
     ''' <summary>
     ''' Reimprime la etiqueta de un envío YA insertado, sin volver a insertarlo (mismo albarán).

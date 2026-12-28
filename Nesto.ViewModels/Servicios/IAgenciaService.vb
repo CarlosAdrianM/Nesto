@@ -74,7 +74,9 @@ Public Interface IAgenciaService
     Function TramitarEnvio(envio As EnviosAgencia, Optional yaEstaAqui As Boolean = False) As String
     ' Innovatrans (registrar al imprimir): tramita el envío contra la agencia en el servidor
     ' (POST api/EnviosAgencias/{id}/Tramitar) y devuelve el albarán + bultos + etiqueta ZPL.
-    Function TramitarEnvioRemoto(numeroEnvio As Integer, Optional yaEstaAqui As Boolean = False) As Task(Of TramitarEnvioResultadoDto)
+    ' Sugerencia 1773: con avisaRutaAjena, un envío del reparto propio de un pedido de otra ruta lanza
+    ' RepartoPropioRutaAjenaException (no se ha tramitado nada); confirmarRutaAjena = repetir tras el Sí del usuario.
+    Function TramitarEnvioRemoto(numeroEnvio As Integer, Optional yaEstaAqui As Boolean = False, Optional avisaRutaAjena As Boolean = False, Optional confirmarRutaAjena As Boolean = False) As Task(Of TramitarEnvioResultadoDto)
     ' Nesto#411 (NestoAPI#316): anula en la agencia un envío YA registrado; el servidor lo devuelve
     ' a etiqueta pendiente (Estado -1, sin albarán). Lanza con el motivo de la agencia si rechaza
     ' (p. ej. la ventana de edición del día ya cerró).

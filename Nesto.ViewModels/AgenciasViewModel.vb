@@ -2986,19 +2986,9 @@ Partial Public Class AgenciasViewModel
                 ' reimpresión (no hay que volver a avisar al cliente).
                 Dim eraNuevoRegistro As Boolean = String.IsNullOrWhiteSpace(envioActual.CodigoBarras)
                 ' El servidor ya audita la llamada (con el SOAP crudo), así que no se guarda aquí.
-                ' NestoAPI#870: un reenvío cuya caja no ha vuelto no se registra: se pregunta si ya está aquí y, si sí, se repite forzando.
-                Dim respuestaRemota As RespuestaAgencia = Nothing
-                Dim esperandoCaja As EsperandoCajaException = Nothing
-                Try
-                    respuestaRemota = Await agenciaRemota.InsertarYEtiquetar(envioActual, _servicio)
-                Catch ex As EsperandoCajaException
-                    esperandoCaja = ex
-                End Try
-                If esperandoCaja IsNot Nothing Then
-                    If Not ConfirmarYaEstaAqui(esperandoCaja, "imprimir", "imprimirá la etiqueta") Then
-                        Return
-                    End If
-                    respuestaRemota = Await agenciaRemota.InsertarYEtiquetar(envioActual, _servicio, yaEstaAqui:=True)
+                Dim respuestaRemota As RespuestaAgencia = Await RegistrarPreguntando(agenciaRemota, envioActual)
+                If respuestaRemota Is Nothing Then
+                    Return ' El usuario ha dicho que no: no se ha registrado nada
                 End If
                 If Not respuestaRemota.Exito Then
                     _dialogService.ShowError($"No se pudo tramitar el envío con la agencia: {respuestaRemota.TextoRespuestaError}")
@@ -3047,6 +3037,38 @@ Partial Public Class AgenciasViewModel
             EstaOcupado = False
         End Try
     End Sub
+
+    ''' <summary>
+    ''' Registra el envío en su agencia e imprime la etiqueta, preguntando (Sí/No, por defecto No) lo que la API para sin haber
+    ''' tocado nada: NestoAPI#870, un reenvío cuya caja no ha vuelto; sugerencia 1773, Reparto propio con un pedido de otra ruta. Con
+    ''' Sí se repite la misma llamada confirmando; con No, Nothing.
+    ''' </summary>
+    Friend Async Function RegistrarPreguntando(agenciaRemota As IAgenciaConGestionRemota, envio As EnviosAgencia) As Task(Of RespuestaAgencia)
+        Dim yaEstaAqui As Boolean = False
+        Dim confirmarRutaAjena As Boolean = False
+        Do
+            Dim esperandoCaja As EsperandoCajaException = Nothing
+            Dim rutaAjena As RepartoPropioRutaAjenaException = Nothing
+            Try
+                Return Await agenciaRemota.InsertarYEtiquetar(envio, _servicio, yaEstaAqui, confirmarRutaAjena)
+            Catch ex As EsperandoCajaException When Not yaEstaAqui
+                esperandoCaja = ex
+            Catch ex As RepartoPropioRutaAjenaException When Not confirmarRutaAjena
+                rutaAjena = ex
+            End Try
+            If esperandoCaja IsNot Nothing Then
+                If Not ConfirmarYaEstaAqui(esperandoCaja, "imprimir", "imprimirá la etiqueta") Then
+                    Return Nothing
+                End If
+                yaEstaAqui = True
+            Else
+                If Not _dialogService.ShowConfirmationAnswer(Constantes.Agencias.NOMBRE_AGENCIA_REPARTO_PROPIO, rutaAjena.Message, True) Then
+                    Return Nothing
+                End If
+                confirmarRutaAjena = True
+            End If
+        Loop
+    End Function
 
     Private _cmdBorrar As ICommand
     Public ReadOnly Property cmdBorrar() As ICommand

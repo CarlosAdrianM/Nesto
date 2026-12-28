@@ -82,9 +82,10 @@ Public MustInherit Class AgenciaGestionadaPorApi
 
     ' ---- IAgenciaConGestionRemota (flujo registrar al imprimir) ----
 
-    Public Async Function InsertarYEtiquetar(envio As EnviosAgencia, servicio As IAgenciaService, Optional yaEstaAqui As Boolean = False) As Task(Of RespuestaAgencia) Implements IAgenciaConGestionRemota.InsertarYEtiquetar
+    Public Async Function InsertarYEtiquetar(envio As EnviosAgencia, servicio As IAgenciaService, Optional yaEstaAqui As Boolean = False, Optional confirmarRutaAjena As Boolean = False) As Task(Of RespuestaAgencia) Implements IAgenciaConGestionRemota.InsertarYEtiquetar
         Try
-            Dim resultado As TramitarEnvioResultadoDto = Await servicio.TramitarEnvioRemoto(envio.Numero, yaEstaAqui).ConfigureAwait(False)
+            Dim resultado As TramitarEnvioResultadoDto = Await servicio.TramitarEnvioRemoto(envio.Numero, yaEstaAqui,
+                avisaRutaAjena:=AgenciaId = Constantes.Agencias.AGENCIA_REPARTO_PROPIO, confirmarRutaAjena:=confirmarRutaAjena).ConfigureAwait(False)
 
             ' La plataforma asigna el albarán (va a CodigoBarras) y los bultos.
             envio.CodigoBarras = resultado.Albaran
@@ -97,6 +98,9 @@ Public MustInherit Class AgenciaGestionadaPorApi
             Return RespuestaCorrecta(envio, $"Albarán {resultado.Albaran}, {resultado.Bultos} bulto(s)")
         Catch ex As EsperandoCajaException
             ' NestoAPI#870: no es un error de la agencia: quien imprime pregunta si la caja ya está aquí.
+            Throw
+        Catch ex As RepartoPropioRutaAjenaException
+            ' Sugerencia 1773: tampoco es un error: quien imprime pregunta si se sigue.
             Throw
         Catch ex As Exception
             Return RespuestaError(ex.Message)

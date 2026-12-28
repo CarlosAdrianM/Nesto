@@ -88,10 +88,15 @@ Public Class AgenciaService
 
     ''' <summary>NestoAPI#870: añade yaEstaAqui=true a la query de una ruta (con «?» o «&amp;» según lleve ya parámetros).</summary>
     Friend Shared Function ConYaEstaAqui(ruta As String, yaEstaAqui As Boolean) As String
-        If Not yaEstaAqui Then
+        Return ConParametro(ruta, "yaEstaAqui", yaEstaAqui)
+    End Function
+
+    ''' <summary>Añade nombre=true a la query de una ruta si <paramref name="valor"/>; si no, la deja igual.</summary>
+    Private Shared Function ConParametro(ruta As String, nombre As String, valor As Boolean) As String
+        If Not valor Then
             Return ruta
         End If
-        Return ruta & If(ruta.Contains("?"), "&", "?") & "yaEstaAqui=true"
+        Return ruta & If(ruta.Contains("?"), "&", "?") & nombre & "=true"
     End Function
 
     ''' <summary>PUT api/EnviosAgencias/{id}; con confirmación, ?confirmadoConLaAgencia=true&amp;confirmacionAgencia=... (NestoAPI#725).</summary>
@@ -988,11 +993,12 @@ Public Class AgenciaService
     End Function
 
 
-    Friend Shared Function RutaTramitarRemoto(numeroEnvio As Integer, yaEstaAqui As Boolean) As String
-        Return ConYaEstaAqui($"EnviosAgencias/{numeroEnvio}/Tramitar", yaEstaAqui)
+    Friend Shared Function RutaTramitarRemoto(numeroEnvio As Integer, yaEstaAqui As Boolean, Optional avisaRutaAjena As Boolean = False, Optional confirmarRutaAjena As Boolean = False) As String
+        Dim ruta As String = ConYaEstaAqui($"EnviosAgencias/{numeroEnvio}/Tramitar", yaEstaAqui)
+        Return ConParametro(ConParametro(ruta, "avisaRutaAjena", avisaRutaAjena), "confirmarRutaAjena", confirmarRutaAjena) ' Sugerencia 1773
     End Function
 
-    Public Async Function TramitarEnvioRemoto(numeroEnvio As Integer, Optional yaEstaAqui As Boolean = False) As Task(Of TramitarEnvioResultadoDto) Implements IAgenciaService.TramitarEnvioRemoto
+    Public Async Function TramitarEnvioRemoto(numeroEnvio As Integer, Optional yaEstaAqui As Boolean = False, Optional avisaRutaAjena As Boolean = False, Optional confirmarRutaAjena As Boolean = False) As Task(Of TramitarEnvioResultadoDto) Implements IAgenciaService.TramitarEnvioRemoto
         Using client As HttpClient = _clienteApiFactory.Crear()
 
             If Not Await _servicioAutenticacion.ConfigurarAutorizacion(client) Then
@@ -1001,7 +1007,7 @@ Public Class AgenciaService
 
             ' El cuerpo va vacío: el envío ya existe (lo identifica la ruta); el servidor lo tramita.
             Dim content As HttpContent = New StringContent(String.Empty, Encoding.UTF8, "application/json")
-            Dim response As HttpResponseMessage = Await client.PostAsync(RutaTramitarRemoto(numeroEnvio, yaEstaAqui), content)
+            Dim response As HttpResponseMessage = Await client.PostAsync(RutaTramitarRemoto(numeroEnvio, yaEstaAqui, avisaRutaAjena, confirmarRutaAjena), content)
             Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
 
             If Not response.IsSuccessStatusCode Then
@@ -1009,6 +1015,11 @@ Public Class AgenciaService
                 Dim esperandoCaja = EsperandoCajaException.DesdeRespuesta(CInt(response.StatusCode), cuerpo)
                 If esperandoCaja IsNot Nothing Then
                     Throw esperandoCaja
+                End If
+                ' Sugerencia 1773: Reparto propio con un pedido de otra ruta (no se ha tramitado nada)
+                Dim rutaAjena = RepartoPropioRutaAjenaException.DesdeRespuesta(CInt(response.StatusCode), cuerpo)
+                If rutaAjena IsNot Nothing Then
+                    Throw rutaAjena
                 End If
                 Throw New Exception(MensajeErrorTramitacion(CInt(response.StatusCode), cuerpo))
             End If
