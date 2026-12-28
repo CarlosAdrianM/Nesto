@@ -41,12 +41,7 @@ namespace Nesto.Modulos.Cliente
                 new(InscribirEventoModel.ORIGEN_NESTO, "Nesto (en la tienda o la oficina)"),
                 new(InscribirEventoModel.ORIGEN_TELEFONO, "Teléfono")
             };
-            FormasPago = new List<OpcionEvento>
-            {
-                new(MarcarPagoInscripcionModel.TARJETA, "Tarjeta (enlace de pago)"),
-                new(MarcarPagoInscripcionModel.TRANSFERENCIA, "Transferencia"),
-                new(MarcarPagoInscripcionModel.EFECTIVO, "Efectivo en la tienda")
-            };
+            FormasPago = MarcarPagoInscripcionModel.OpcionesVaAPagarCon();
             _origen = Origenes[0];
             _formaPago = FormasPago[0];
             InscribirCommand = new AsyncRelayCommand(InscribirAsync, PuedeInscribir);

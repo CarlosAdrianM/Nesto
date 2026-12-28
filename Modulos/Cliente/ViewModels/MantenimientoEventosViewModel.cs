@@ -74,6 +74,7 @@ namespace Nesto.Modulos.Cliente
             CrearProductoCursoCommand = new AsyncRelayCommand(CrearProductoCursoAsync, () => SePuedeEditar && _idEdicion > 0 && !TieneReferenciaForzada);
             InscribirCommand = new AsyncRelayCommand(InscribirAsync, () => Seleccionado?.Id > 0);
             AnularInscripcionCommand = new AsyncRelayCommand(AnularInscripcionAsync, () => SePuedeAnularSeleccionada);
+            CambiarFormaPagoCommand = new AsyncRelayCommand(CambiarFormaPagoAsync, () => SePuedeCambiarFormaPagoSeleccionada);
             ConfirmaAsistenciaCommand = new AsyncRelayCommand(() => ConfirmarAsistenciaAsync(AsistenciaConfirmadaModel.CONFIRMA),
                 () => TieneAcceso && InscripcionSeleccionada?.SePuedeConfirmarAsistencia == true);
             NoPodraIrCommand = new AsyncRelayCommand(() => ConfirmarAsistenciaAsync(AsistenciaConfirmadaModel.NO_PODRA_IR),
@@ -2493,6 +2494,8 @@ namespace Nesto.Modulos.Cliente
         private void NotificarComandosInscripcion()
         {
             AnularInscripcionCommand.NotifyCanExecuteChanged();
+            CambiarFormaPagoCommand.NotifyCanExecuteChanged();
+            OnPropertyChanged(nameof(SePuedeCambiarFormaPagoSeleccionada));
             ConfirmaAsistenciaCommand.NotifyCanExecuteChanged();
             NoPodraIrCommand.NotifyCanExecuteChanged();
             MarcarPagadaCommand.NotifyCanExecuteChanged();
@@ -2556,6 +2559,55 @@ namespace Nesto.Modulos.Cliente
                 {
                     _dialogService.ShowNotification(TextosAnularInscripcion.TITULO, TextosAnularInscripcion.Resultado(inscripcion, anulada, anularEnlace));
                 }
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowError(ex.Message);
+            }
+            finally
+            {
+                EstaOcupado = false;
+            }
+        }
+
+        // ---------------- Sugerencia 1777: cambiar la forma de pago de una inscripción sin pagar ----------------
+
+        /// <summary>Reservada y de pago; quien puede anularla (<see cref="SePuedeAnularSeleccionada"/>).</summary>
+        public bool SePuedeCambiarFormaPagoSeleccionada => InscripcionSeleccionada?.SePuedeCambiarFormaPago == true && SePuedeAnularSeleccionada;
+
+        public AsyncRelayCommand CambiarFormaPagoCommand { get; }
+
+        /// <summary>Pide la forma nueva, confirma diciendo lo que va a pasar con su enlace, llama a la API, recarga y enseña sus avisos.</summary>
+        public async Task CambiarFormaPagoAsync()
+        {
+            InscripcionEventoModel inscripcion = InscripcionSeleccionada;
+            if (!SePuedeCambiarFormaPagoSeleccionada)
+            {
+                return;
+            }
+            if (inscripcion.TieneEnlacePendiente && inscripcion.EnlaceCompartido)
+            {
+                _dialogService.ShowError(TextosCambiarFormaPago.Compartido(inscripcion));
+                return;
+            }
+            try
+            {
+                ResultadoDialogo resultado = await _dialogService.ShowDialogAsync(CambiarFormaPagoDialogViewModel.NOMBRE,
+                    new ParametrosDialogo { { CambiarFormaPagoDialogViewModel.PARAMETRO_INSCRIPCION, inscripcion } });
+                CambiarFormaPagoModel cambio = resultado?.Result == ResultadoBoton.OK
+                    ? resultado.Parameters.GetValue<CambiarFormaPagoModel>(CambiarFormaPagoDialogViewModel.PARAMETRO_CAMBIO)
+                    : null;
+                if (cambio == null
+                    || !_dialogService.ShowConfirmationAnswer(TextosCambiarFormaPago.TITULO, TextosCambiarFormaPago.Pregunta(inscripcion, cambio)))
+                {
+                    return;
+                }
+                EstaOcupado = true;
+                AvisoEnlace = null;
+                InscripcionEventoModel cambiada = await _servicio.CambiarFormaPago(inscripcion.Id, cambio);
+                Reemplazar(cambiada);
+                _dialogService.ShowNotification(TextosCambiarFormaPago.TITULO, TextosCambiarFormaPago.Resultado(cambiada));
+                await CargarInscripcionesAsync();
             }
             catch (Exception ex)
             {

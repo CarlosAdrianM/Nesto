@@ -361,6 +361,10 @@
                         <Button Content="Recargar" Command="{Binding RecargarInscripcionesCommand}" Margin="0,2,6,2" Padding="10,1"/>
                         <Button Content="Anular" Command="{Binding AnularInscripcionCommand}" Margin="0,2,6,2" Padding="10,1"
                                 ToolTip="Anula la inscripción sin pagar (o la gratuita) y libera la plaza"/>
+                        <!-- Sugerencia 1777: sin tener que anular y volver a inscribir -->
+                        <Button Content="Cambiar forma de pago…" Command="{Binding CambiarFormaPagoCommand}" Margin="0,2,6,2" Padding="10,1"
+                                Visibility="{Binding SePuedeCambiarFormaPagoSeleccionada, Converter={StaticResource BoolAVisibilidad}}"
+                                ToolTip="Cambia cómo va a pagar la señal una inscripción reservada sin pagar. Si tiene un enlace de pago pendiente, se anula"/>
                         <Button Content="Confirma asistencia" Command="{Binding ConfirmaAsistenciaCommand}" Margin="0,2,6,2" Padding="10,1"
                                 ToolTip="Apunta que el cliente le ha dicho que viene"/>
                         <Button Content="No podrá ir" Command="{Binding NoPodraIrCommand}" Margin="0,2,6,2" Padding="10,1"
@@ -392,6 +396,7 @@
                             <ContextMenu>
                                 <MenuItem Header="Copiar enlace de pago" Command="{Binding CopiarEnlaceCommand}"/>
                                 <MenuItem Header="Copiar datos de transferencia" Command="{Binding CopiarDatosTransferenciaCommand}"/>
+                                <MenuItem Header="Cambiar forma de pago…" Command="{Binding CambiarFormaPagoCommand}"/>
                             </ContextMenu>
                         </ListBox.ContextMenu>
                         <ListBox.ItemContainerStyle>

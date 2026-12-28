@@ -134,6 +134,13 @@ namespace Nesto.Modulos.Cliente
             return JsonConvert.DeserializeObject<InscripcionEventoModel>(body);
         }
 
+        public async Task<InscripcionEventoModel> CambiarFormaPago(int id, CambiarFormaPagoModel peticion)
+        {
+            string body = await Enviar(c => c.PutAsync($"Eventos/Inscripciones/{id}/FormaPago", Json(peticion)),
+                "No se pudo cambiar la forma de pago", mensajeTalCual: true);
+            return JsonConvert.DeserializeObject<InscripcionEventoModel>(body);
+        }
+
         public Task<List<InscripcionEventoModel>> PasarLista(int eventoId, IEnumerable<int> asistentes)
             => PasarLista(eventoId, asistentes, confirmar: false);
 

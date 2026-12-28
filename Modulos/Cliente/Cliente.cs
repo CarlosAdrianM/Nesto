@@ -34,6 +34,8 @@ namespace Nesto.Modulos.Cliente
             registro.RegistrarDialogo<AnunciarEventoDialog, AnunciarEventoDialogViewModel>(AnunciarEventoDialogViewModel.NOMBRE);
             // Carlos 02/12/26: el ensayo de «Pasar el curso a cupón con IVA»
             registro.RegistrarDialogo<CursoACuponDialog, CursoACuponDialogViewModel>(CursoACuponDialogViewModel.NOMBRE);
+            // Sugerencia 1777: cambiar la forma de pago de una inscripción sin pagar
+            registro.RegistrarDialogo<CambiarFormaPagoDialog, CambiarFormaPagoDialogViewModel>(CambiarFormaPagoDialogViewModel.NOMBRE);
             registro.RegistrarDialogo<NotificacionTelefonoView, NotificacionTelefonoViewModel>();
             // Nesto#546 (NestoAPI#693): pedidos con la fecha prometida en riesgo (la abre la cinta y el aviso de la campana)
             registro.Vista<PedidosPromesaRiesgoView>(NotificacionBuzon.VISTA_PEDIDOS_PROMESA_RIESGO);

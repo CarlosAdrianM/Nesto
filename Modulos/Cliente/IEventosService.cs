@@ -30,6 +30,11 @@ namespace Nesto.Modulos.Cliente
         /// </summary>
         Task<InscripcionEventoModel> AnularInscripcion(int id, bool anularEnlace);
         Task<InscripcionEventoModel> MarcarPagada(int id, MarcarPagoInscripcionModel peticion);
+        /// <summary>
+        /// Sugerencia 1777: PUT api/Eventos/Inscripciones/{id}/FormaPago. Cambia cómo va a pagar una inscripción sin pagar y anula su enlace
+        /// pendiente. Los 400 y 409 (ya pagada, enlace pagado o compartido) llegan con el mensaje de la API tal cual y nada cambia.
+        /// </summary>
+        Task<InscripcionEventoModel> CambiarFormaPago(int id, CambiarFormaPagoModel peticion);
         /// <summary>Las pagadas que vienen en <paramref name="asistentes"/> pasan a Asistió y el resto a No asistió.</summary>
         Task<List<InscripcionEventoModel>> PasarLista(int eventoId, IEnumerable<int> asistentes);
         /// <summary>

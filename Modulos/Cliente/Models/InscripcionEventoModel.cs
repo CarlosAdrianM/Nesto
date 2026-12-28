@@ -368,6 +368,10 @@ namespace Nesto.Modulos.Cliente.Models
         [JsonIgnore]
         public bool SePuedenCopiarDatosTransferencia => Id > 0 && EstaReservada && !EsGratuita;
 
+        /// <summary>Sugerencia 1777: solo una reservada (sin pagar) de un evento de pago. La API lo vuelve a comprobar.</summary>
+        [JsonIgnore]
+        public bool SePuedeCambiarFormaPago => Id > 0 && EstaReservada && !EsGratuita;
+
         /// <summary>Se anula como una Reservada; NestoAPI#690: también la Inscrita (gratuita).</summary>
         [JsonIgnore]
         public bool SePuedeAnular => Estado == RESERVADA || Estado == INSCRITA;
@@ -620,6 +624,14 @@ namespace Nesto.Modulos.Cliente.Models
 
         public static readonly IReadOnlyList<string> FORMAS_PAGO = new[] { TARJETA, TRANSFERENCIA, EFECTIVO };
 
+        /// <summary>Con qué va a pagar la señal: las opciones al inscribir y al cambiar la forma de pago (sugerencia 1777).</summary>
+        public static List<OpcionEvento> OpcionesVaAPagarCon() => new()
+        {
+            new(TARJETA, "Tarjeta (enlace de pago)"),
+            new(TRANSFERENCIA, "Transferencia"),
+            new(EFECTIVO, "Efectivo en la tienda")
+        };
+
         /// <summary>Tarjeta, Transferencia o Efectivo.</summary>
         public string FormaPago { get; set; }
         /// <summary>Si no viene, el importe de la señal del evento.</summary>
@@ -773,5 +785,57 @@ namespace Nesto.Modulos.Cliente.Models
                 ? "Se ha anulado la inscripción. " + Compartido(antes)
                 : $"Se ha anulado la inscripción. Su enlace de pago {Importe(antes)}sigue pendiente: el cliente podría pagarlo.";
         }
+    }
+
+    /// <summary>Sugerencia 1777: cuerpo de PUT api/Eventos/Inscripciones/{id}/FormaPago.</summary>
+    public class CambiarFormaPagoModel
+    {
+        /// <summary>Tarjeta, Transferencia o Efectivo.</summary>
+        public string FormaPago { get; set; }
+        /// <summary>Solo con Tarjeta: que la API genere el enlace de pago nuevo.</summary>
+        public bool GenerarEnlacePago { get; set; }
+        /// <summary>Opcional: a quién manda la API el enlace nuevo.</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string Correo { get; set; }
+    }
+
+    /// <summary>Sugerencia 1777: los textos de «Cambiar forma de pago». Puros, para los tests. Lo que se hace lo decide la API.</summary>
+    public static class TextosCambiarFormaPago
+    {
+        public const string TITULO = "Cambiar forma de pago";
+
+        /// <summary>«La inscripción pasará a transferencia y se anulará su enlace de pago de 120,00 € sin pagar. ¿Seguir?».</summary>
+        public static string Pregunta(InscripcionEventoModel inscripcion, CambiarFormaPagoModel cambio)
+        {
+            bool misma = EsLaMisma(inscripcion, cambio.FormaPago);
+            string pregunta = misma
+                ? $"La inscripción de {inscripcion.Nombre?.Trim()} seguirá en {cambio.FormaPago.ToLowerInvariant()}"
+                : $"La inscripción de {inscripcion.Nombre?.Trim()} pasará a {cambio.FormaPago.ToLowerInvariant()}";
+            if (!misma && inscripcion.TieneEnlacePendiente)
+            {
+                pregunta += $" y se anulará su enlace de pago {TextosAnularInscripcion.Importe(inscripcion)}sin pagar";
+            }
+            pregunta += ".";
+            if (cambio.GenerarEnlacePago)
+            {
+                pregunta += string.IsNullOrWhiteSpace(cambio.Correo)
+                    ? " Se generará un enlace de pago nuevo."
+                    : $" Se generará un enlace de pago nuevo y se mandará a {cambio.Correo.Trim()}.";
+            }
+            return pregunta + " ¿Seguir?";
+        }
+
+        public static string Compartido(InscripcionEventoModel inscripcion)
+        {
+            List<int> otras = inscripcion.EnlacePagoCompartidoCon ?? new List<int>();
+            return $"Esta inscripción se paga con un enlace compartido con {(otras.Count == 1 ? "la inscripción" : "las inscripciones")} " +
+                $"{string.Join(", ", otras)}: no se puede cambiar su forma de pago por separado.";
+        }
+
+        public static string Resultado(InscripcionEventoModel respuesta) =>
+            respuesta?.Avisos != null && respuesta.Avisos.Any() ? string.Join("\n", respuesta.Avisos) : "Se ha cambiado la forma de pago.";
+
+        public static bool EsLaMisma(InscripcionEventoModel inscripcion, string formaPago) =>
+            string.Equals(inscripcion?.FormaPago?.Trim(), formaPago?.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 }
