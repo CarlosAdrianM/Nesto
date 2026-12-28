@@ -71,6 +71,8 @@ namespace Nesto.Modulos.Cliente
         public CambiosPedidoModel Cambios { get; set; }
         /// <summary>17/12/26: solo en el GET de una pendiente de cambios que ya no se puede aplicar (el pedido ha cambiado, está en preparación…).</summary>
         public string TextoNoAplicable { get; set; }
+        /// <summary>Sugerencia 1775: el pedido ha cambiado desde que se pidió, pero se puede autorizar igualmente: qué han cambiado otros. Null si no.</summary>
+        public string TextoFusion { get; set; }
 
         public bool EstaPendiente => string.Equals(Estado?.Trim(), ESTADO_PENDIENTE, StringComparison.OrdinalIgnoreCase);
         public bool EsModificacion => PedidoExistente.HasValue && PedidoExistente.Value > 0;
@@ -122,6 +124,10 @@ namespace Nesto.Modulos.Cliente
         public int? Pedido { get; set; }
         /// <summary>17/12/26: true si eran cambios en un pedido que ya existía (Pedido = ese número); null con una API anterior.</summary>
         public bool? EraModificacion { get; set; }
+        /// <summary>Sugerencia 1775: el pedido había cambiado desde que se pidió y los cambios se han aplicado sobre el actual.</summary>
+        public bool Fusionada { get; set; }
+        /// <summary>Sugerencia 1775: con <see cref="Fusionada"/>, lo que habían cambiado otros.</summary>
+        public List<string> CambiosDeOtros { get; set; }
     }
 
     /// <summary>

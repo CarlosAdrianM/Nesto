@@ -168,6 +168,11 @@
                                 Visibility="{Binding HayTextoNoAplicable, Converter={StaticResource BoolAVisibilidad}}">
                             <TextBlock Text="{Binding TextoNoAplicable}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="DarkRed" />
                         </Border>
+                        <!-- Sugerencia 1775: ha cambiado desde que se pidió, pero no choca con lo solicitado -->
+                        <Border Margin="0,6,0,0" Padding="10,4" Background="#FFFFF4E5" BorderBrush="#FFE0A030" BorderThickness="1" CornerRadius="3"
+                                Visibility="{Binding HayTextoFusion, Converter={StaticResource BoolAVisibilidad}}">
+                            <TextBlock Text="{Binding TextoFusion}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#FF7A4800" />
+                        </Border>
                         <Border Margin="0,6,0,0" Padding="10,4" Background="#FFFFF4E5" BorderBrush="#FFE0A030" BorderThickness="1" CornerRadius="3"
                                 Visibility="{Binding Seleccionada.HayOtraPendiente, Converter={StaticResource BoolAVisibilidad}, FallbackValue=Collapsed}">
                             <TextBlock Text="{Binding Seleccionada.TextoOtraPendiente}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#FF7A4800" />

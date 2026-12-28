@@ -235,7 +235,7 @@ namespace Nesto.Modulos.Cliente
         public string Ayuda => PuedeAutorizar
             ? "Pedidos que no pasan la validación de ofertas y descuentos y cuyo autor pide autorización. Elija una para ver las líneas: " +
               "las marcadas son las que no pasan. «Autorizar y crear el pedido» lo crea tal cual; «Denegar» pide el motivo, que le llega a quien lo pidió. " +
-              "Si son cambios en un pedido que ya existe, se ve también qué cambia, y «Autorizar y aplicar los cambios» los guarda solo si el pedido no ha cambiado desde que se pidieron."
+              "Si son cambios en un pedido que ya existe, se ve también qué cambia, y «Autorizar y aplicar los cambios» los guarda si lo que hayan cambiado otros en el pedido desde que se pidieron no choca con ellos."
             : "Sus solicitudes de autorización de pedidos que no pasan la validación de ofertas y descuentos. Cuando contesten le avisaremos por la campana. " +
               "Mientras siga pendiente, puede anularla.";
 
@@ -262,6 +262,21 @@ namespace Nesto.Modulos.Cliente
             }
         }
         public bool HayTextoNoAplicable => !string.IsNullOrWhiteSpace(TextoNoAplicable);
+
+        private string _textoFusion;
+        /// <summary>Sugerencia 1775: el pedido ha cambiado desde que se pidió, pero no choca: se puede autorizar. Null si no ha cambiado.</summary>
+        public string TextoFusion
+        {
+            get => _textoFusion;
+            private set
+            {
+                if (SetProperty(ref _textoFusion, value))
+                {
+                    OnPropertyChanged(nameof(HayTextoFusion));
+                }
+            }
+        }
+        public bool HayTextoFusion => !string.IsNullOrWhiteSpace(TextoFusion);
         /// <summary>El texto del botón de autorizar según lo elegido.</summary>
         public string TextoBotonAutorizar => Seleccionada?.EsModificacion == true ? TITULO_AUTORIZAR_CAMBIOS : TITULO_AUTORIZAR;
 
@@ -311,6 +326,7 @@ namespace Nesto.Modulos.Cliente
                     Cambios.Clear();
                     ResumenCambios = value?.EsModificacion == true ? value.TextoQue + "." : null;
                     TextoNoAplicable = null;
+                    TextoFusion = null;
                     Comentario = value?.Solicitud.Comentario?.Trim();
                     AvisarComandos();
                     if (value != null)
@@ -493,6 +509,7 @@ namespace Nesto.Modulos.Cliente
             {
                 ResumenCambios = null;
                 TextoNoAplicable = null;
+                TextoFusion = null;
                 return;
             }
             CambiosPedidoModel cambios = detalle?.Cambios;
@@ -505,6 +522,7 @@ namespace Nesto.Modulos.Cliente
             }
             ResumenCambios = string.IsNullOrWhiteSpace(cambios?.Resumen) ? fila.TextoQue + "." : $"{fila.TextoQue}: {cambios.Resumen.Trim()}";
             TextoNoAplicable = string.IsNullOrWhiteSpace(detalle?.TextoNoAplicable) ? null : detalle.TextoNoAplicable.Trim();
+            TextoFusion = string.IsNullOrWhiteSpace(detalle?.TextoFusion) ? null : detalle.TextoFusion.Trim();
         }
 
         private async Task AutorizarAsync()
@@ -592,15 +610,16 @@ namespace Nesto.Modulos.Cliente
         }
 
         /// <summary>
-        /// 17/12/26: cambios en un pedido que ya existe. La API los aplica con el PUT de siempre solo si el pedido no ha cambiado desde
-        /// que se pidieron; si ha cambiado, lo dice (409) y la solicitud sigue pendiente (se puede denegar).
+        /// 17/12/26: cambios en un pedido que ya existe. La API los aplica con el PUT de siempre si el pedido no ha cambiado desde
+        /// que se pidieron o si lo que han cambiado otros no choca (sugerencia 1775: se dice qué era); si choca, lo dice (409) y la
+        /// solicitud sigue pendiente (se puede denegar).
         /// </summary>
         private async Task AutorizarCambiosAsync(FilaAutorizacionPedido fila)
         {
             int numero = fila.Solicitud.PedidoExistente.Value;
             string comentario = PedirTexto(TITULO_AUTORIZAR_CAMBIOS,
-                $"Se aplicarán al pedido {numero} de {fila.Cliente} los cambios que pidió {fila.Vendedor}, tal cual los ve abajo. Si el pedido ha " +
-                "cambiado desde entonces, no se aplicará nada. Si quiere, escriba un comentario (puede dejarlo en blanco).", false);
+                $"Se aplicarán al pedido {numero} de {fila.Cliente} los cambios que pidió {fila.Vendedor}, tal cual los ve abajo. Si otros han " +
+                "cambiado el pedido desde entonces y choca con esto, no se aplicará nada. Si quiere, escriba un comentario (puede dejarlo en blanco).", false);
             if (comentario == null)
             {
                 return;
@@ -625,11 +644,18 @@ namespace Nesto.Modulos.Cliente
                 return;
             }
             int pedido = resultado.Pedido.HasValue && resultado.Pedido.Value > 0 ? resultado.Pedido.Value : numero;
-            if (_dialogos.ShowConfirmationAnswer(TITULO_AUTORIZAR_CAMBIOS, $"Autorizada: los cambios ya están en el pedido {pedido}. ¿Desea abrirlo?"))
+            string hecho = resultado.Fusionada ? TextoFusionada(resultado.CambiosDeOtros) : $"Autorizada: los cambios ya están en el pedido {pedido}.";
+            if (_dialogos.ShowConfirmationAnswer(TITULO_AUTORIZAR_CAMBIOS, hecho + " ¿Desea abrirlo?"))
             {
                 _abridorPedidos?.Abrir(fila.Empresa, pedido);
             }
         }
+
+        /// <summary>Sugerencia 1775: lo que se dice al autorizar unos cambios en un pedido que otros habían cambiado mientras tanto.</summary>
+        internal static string TextoFusionada(IReadOnlyCollection<string> cambiosDeOtros)
+            => "Autorizado. El pedido había cambiado desde que se pidió" +
+               (cambiosDeOtros == null || cambiosDeOtros.Count == 0 ? "" : $" ({string.Join("; ", cambiosDeOtros)})") +
+               "; se han aplicado los cambios solicitados sobre el pedido actual.";
 
         private async Task DenegarAsync()
         {

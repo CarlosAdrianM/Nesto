@@ -6,6 +6,7 @@ using Nesto.Infrastructure.Contracts;
 using Nesto.Infrastructure.Shared;
 using Nesto.Models;
 using Nesto.Modulos.Cliente;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
@@ -188,6 +189,48 @@ namespace ClienteTests
             A.CallTo(() => servicio.Autorizar(12, "Vale", false, true)).MustHaveHappenedOnceExactly();
             A.CallTo(() => servicio.Autorizar(A<int>._, A<string>._)).MustNotHaveHappened();
             A.CallTo(() => abridor.Abrir("1", NUMERO)).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task Sugerencia1775_Detalle_ElPedidoHaCambiadoPeroSePuedeAutorizar()
+        {
+            const string TEXTO = "El pedido ha cambiado desde que se pidió (Cabecera: modo de servicio), pero no afecta a lo solicitado: se puede autorizar.";
+            AutorizacionPedidoModel detalle = Solicitud();
+            detalle.Pedido = Pedido();
+            detalle.TextoFusion = TEXTO;
+            A.CallTo(() => servicio.LeerUna(12)).Returns(detalle);
+            var vm = Crear();
+            await vm.CargarAsync();
+
+            vm.Seleccionada = vm.Solicitudes.Single();
+            await Task.Yield();
+
+            Assert.AreEqual(TEXTO, vm.TextoFusion);
+            Assert.IsTrue(vm.HayTextoFusion);
+            Assert.IsFalse(vm.HayTextoNoAplicable);
+
+            vm.Seleccionada = null;
+            Assert.IsFalse(vm.HayTextoFusion);
+        }
+
+        [TestMethod]
+        public async Task Sugerencia1775_Autorizar_Fusionada_DiceQueHabianCambiadoOtros()
+        {
+            var resultado = JsonConvert.DeserializeObject<ResultadoAutorizarPedido>("{\"Id\":12,\"Estado\":\"Autorizada\",\"Pedido\":" + NUMERO +
+                ",\"EraModificacion\":true,\"Fusionada\":true,\"CambiosDeOtros\":[\"Cabecera: ruta FW → AT\"]}");
+            A.CallTo(() => servicio.Autorizar(12, "", false, true)).Returns(resultado);
+            A.CallTo(() => dialogos.GetText(A<string>._, A<string>._)).Returns("");
+            var vm = Crear();
+            await vm.CargarAsync();
+            vm.Seleccionada = vm.Solicitudes.Single();
+
+            await vm.AutorizarCommand.ExecuteAsync(null);
+
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(AutorizacionesPedidoViewModel.TITULO_AUTORIZAR_CAMBIOS,
+                "Autorizado. El pedido había cambiado desde que se pidió (Cabecera: ruta FW → AT); se han aplicado los cambios solicitados sobre el pedido actual. ¿Desea abrirlo?"))
+                .MustHaveHappenedOnceExactly();
+            Assert.AreEqual("Autorizado. El pedido había cambiado desde que se pidió; se han aplicado los cambios solicitados sobre el pedido actual.",
+                AutorizacionesPedidoViewModel.TextoFusionada(null));
         }
 
         [TestMethod]
