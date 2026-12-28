@@ -217,32 +217,18 @@ Public Class ClienteComercialService
         End Using
     End Function
 
-    Public Async Function PedirAnulacionPendiente(empresa As String, cliente As String, contacto As String, motivo As String, comentario As String) As Task(Of RespuestaAnulacionPendiente) Implements IClienteComercialService.PedirAnulacionPendiente
-        Using client As HttpClient = _clienteApiFactory.Crear()
-            Dim cuerpo As String = JsonConvert.SerializeObject(New With {.Contacto = contacto?.Trim(), .Motivo = motivo, .Comentario = comentario})
-            Dim response As HttpResponseMessage = Await client.PostAsync($"Clientes/{Escapar(empresa)}/{Escapar(cliente)}/AnulacionPendiente",
-                New StringContent(cuerpo, Encoding.UTF8, "application/json"))
-            Await LanzarSiFalla(response)
-            Return JsonConvert.DeserializeObject(Of RespuestaAnulacionPendiente)(Await response.Content.ReadAsStringAsync())
-        End Using
+    Public Function PedirAnulacionPendiente(empresa As String, cliente As String, contacto As String, motivo As String, comentario As String) As Task(Of RespuestaAnulacionPendiente) Implements IClienteComercialService.PedirAnulacionPendiente
+        Return AnulacionCuandoNoDeba.PedirAsync(_clienteApiFactory, empresa, cliente, contacto, motivo, comentario)
     End Function
 
     Public Async Function CancelarAnulacionPendiente(empresa As String, cliente As String, id As Integer) As Task Implements IClienteComercialService.CancelarAnulacionPendiente
         Using client As HttpClient = _clienteApiFactory.Crear()
-            Await LanzarSiFalla(Await client.DeleteAsync($"Clientes/{Escapar(empresa)}/{Escapar(cliente)}/AnulacionPendiente/{id}"))
+            Await AnulacionCuandoNoDeba.LanzarSiFallaAsync(Await client.DeleteAsync($"Clientes/{Escapar(empresa)}/{Escapar(cliente)}/AnulacionPendiente/{id}"))
         End Using
     End Function
 
     Private Shared Function Escapar(valor As String) As String
         Return Uri.EscapeDataString(If(valor?.Trim(), String.Empty))
-    End Function
-
-    Private Shared Async Function LanzarSiFalla(response As HttpResponseMessage) As Task
-        If response.IsSuccessStatusCode Then
-            Return
-        End If
-        Dim respuesta As String = Await response.Content.ReadAsStringAsync()
-        Throw New Exception(If(String.IsNullOrWhiteSpace(respuesta), $"El servidor ha contestado {CInt(response.StatusCode)}.", HttpErrorHelper.ParsearErrorHttp(respuesta)))
     End Function
 End Class
 

@@ -1,16 +1,16 @@
 ﻿Imports CommunityToolkit.Mvvm.Input
-Imports Newtonsoft.Json.Linq
+Imports Nesto.Infrastructure.Shared
 
 ''' <summary>
 ''' Anular una ficha cuando deje de tener deuda (Carlos 28/12/26). Con deuda (o con productos sin servir) la API no deja anular; antes se
 ''' apuntaba en un papel. Ahora, si la API dice que se puede pedir (400 con Codigo CLIENTE_NO_ANULABLE y details.puedeAnularCuandoNoDeba),
 ''' se pregunta y se pide con POST Clientes/{empresa}/{cliente}/AnulacionPendiente: la anula sola el proceso de la noche. Mientras tanto la
-''' ficha sigue activa y se ve «Se anulará cuando deje de tener deuda…» con «Cancelar». Con una API anterior, todo como siempre.
+''' ficha sigue activa y se ve «Se anulará cuando deje de tener deuda…» con «Cancelar». Con una API anterior, todo como siempre. Lo común con
+''' «Quitar de mi listado» de los rapports (cuándo se ofrece, la pregunta y el POST), en <see cref="AnulacionCuandoNoDeba"/>.
 ''' </summary>
 Partial Public Class ClienteComercialViewModel
 
-    Public Const TITULO_ANULACION_PENDIENTE As String = "Anular cuando no tenga deuda"
-    Private Const CODIGO_NO_ANULABLE As String = "CLIENTE_NO_ANULABLE"
+    Public Const TITULO_ANULACION_PENDIENTE As String = AnulacionCuandoNoDeba.TITULO
 
     Private _anulacionPendiente As AnulacionPendienteCliente
     ''' <summary>La petición viva de la ficha que está en pantalla; Nothing si no hay.</summary>
@@ -70,20 +70,6 @@ Partial Public Class ClienteComercialViewModel
         End If
     End Function
 
-    ''' <summary>Si la respuesta de la API es que no se puede anular pero se puede pedir para cuando no deba.</summary>
-    Friend Shared Function OfreceAnulacionPendiente(status As Net.HttpStatusCode, cuerpo As String) As Boolean
-        If status <> Net.HttpStatusCode.BadRequest OrElse String.IsNullOrWhiteSpace(cuerpo) Then
-            Return False
-        End If
-        Try
-            Dim json As JObject = JObject.Parse(cuerpo)
-            Return String.Equals(json("Codigo")?.ToString(), CODIGO_NO_ANULABLE, StringComparison.OrdinalIgnoreCase) AndAlso
-                String.Equals(json("details")?("puedeAnularCuandoNoDeba")?.ToString(), Boolean.TrueString, StringComparison.OrdinalIgnoreCase)
-        Catch
-            Return False
-        End Try
-    End Function
-
     ''' <summary>
     ''' No se ha podido anular: se pregunta si se anula sola cuando no deba. Si dice que sí, se pide y el estado de la pantalla vuelve al
     ''' guardado (la ficha sigue activa); lo demás que hubiera cambiado se queda en pantalla sin guardar, y se dice.
@@ -91,8 +77,7 @@ Partial Public Class ClienteComercialViewModel
     Private Async Function OfrecerAnulacionPendienteAsync(motivoApi As String) As Task
         Dim numero As String = clienteServidor.cliente?.Trim()
         Dim clave As String = ClaveCliente(clienteActivo)
-        If Not dialogService.ShowConfirmationAnswer(TITULO_ANULACION_PENDIENTE,
-            $"No se puede anular ahora: {motivoApi?.Trim()}{Environment.NewLine}{Environment.NewLine}¿Quiere que se anule sola cuando deje de tener deuda?") Then
+        If Not dialogService.ShowConfirmationAnswer(TITULO_ANULACION_PENDIENTE, AnulacionCuandoNoDeba.TextoPregunta(motivoApi)) Then
             mensajeError = MensajeFichaComercialNoGuardada(numero, motivoApi)
             Return
         End If
@@ -107,7 +92,7 @@ Partial Public Class ClienteComercialViewModel
             Return
         End Try
 
-        Dim mensaje As String = If(respuesta?.Mensaje, "La ficha se anulará sola cuando deje de tener deuda. Mientras tanto sigue activa.")
+        Dim mensaje As String = If(respuesta?.Mensaje, AnulacionCuandoNoDeba.MENSAJE_PEDIDA)
         If ClaveCliente(clienteActivo) = clave Then
             clienteActivo.estado = _estadoCargado
             OnPropertyChanged(NameOf(clienteActivo))
@@ -150,11 +135,4 @@ Public Class AnulacionPendienteCliente
     Public Property FechaPeticion As Date
     ''' <summary>Lo que hoy impide anularla («Debe 50,00 € (1 apunte sin liquidar).»).</summary>
     Public Property QueLoImpide As String
-End Class
-
-''' <summary>POST Clientes/{empresa}/{cliente}/AnulacionPendiente.</summary>
-Public Class RespuestaAnulacionPendiente
-    Public Property Id As Integer
-    Public Property YaEstaba As Boolean
-    Public Property Mensaje As String
 End Class

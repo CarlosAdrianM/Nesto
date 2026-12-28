@@ -909,6 +909,11 @@ WPF control for customer selection with:
   anterior, sin la tabla o sin respuesta no se pinta nada y el error es el de siempre.
 - Código en `ClienteComercialViewModel.AnulacionPendiente.vb`; tests `ClienteComercialAnulacionPendienteTests`. Contrato y reglas en
   NestoAPI `docs/claude/clientes.md`.
+- «Quitar de mi listado» de los rapports con «pasar a nulo» hace la misma pregunta y el mismo POST: lo común está en
+  `Infrastructure/Shared/AnulacionCuandoNoDeba.cs`. `RapportService` lanza `ClienteNoAnulableException` y
+  `RapportViewModel.OfrecerAnulacionCuandoNoDebaAsync` pregunta: «Sí» lo pide para el contacto que la API iba a anular
+  (`details.contacto`; sin él, el del rapport) y desmarca la casilla; «No» la deja marcada. El rapport ya está guardado en los dos casos.
+  Con otros contactos la API no ha quitado ninguno y se dice. Tests `AnulacionCuandoNoDebaRapportTests`.
 
 ### Ficha comercial: «Modificar cliente…» junto a las personas de contacto (sugerencia 1687, Laura; OK de Carlos 15/12/26)
 - La lista de personas de la ficha (`Ventanas/ClienteComercial.xaml`, `dgrPersonasContacto`) SIGUE de solo lectura. El botón

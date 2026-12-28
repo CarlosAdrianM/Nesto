@@ -1,4 +1,5 @@
 ﻿Imports System.Collections.ObjectModel
+Imports Nesto.Infrastructure.Shared
 Imports Nesto.Modulos.Rapports.RapportsModel.SeguimientoClienteDTO
 
 Public Interface IRapportService
@@ -31,6 +32,9 @@ Public Interface IRapportService
     ' del PUT; la API los valida y lo hace todo o nada).
     Function QuitarDeMiListadoConOtrosContactos(rapport As SeguimientoClienteDTO, vendedorEstetica As String, vendedorPeluqueria As String,
                                                 motivoCambioEstado As String, comentarioCambioEstado As String, otrosContactos As List(Of String)) As Task(Of Boolean)
+    ' Carlos 28/12/26: las dos de arriba lanzan ClienteNoAnulableException si el rapport dice «pasar a nulo» y la ficha tiene deuda (o productos
+    ' sin servir) pero se puede pedir que se anule sola cuando no la tenga. Esta la pide (lanza con el mensaje de la API si no deja).
+    Function PedirAnulacionCuandoNoDeba(rapport As SeguimientoClienteDTO, contacto As String, motivoCambioEstado As String, comentarioCambioEstado As String) As Task(Of RespuestaAnulacionPendiente)
     ' Sugerencia 752: los otros contactos del cliente del rapport que lleva el vendedor del usuario (GET
     ' api/Clientes/DejarDeVisitar/OtrosContactos). Nothing si falla o la API publicada no lo tiene: se quita solo el del rapport.
     Function LeerOtrosContactosDejarDeVisitar(rapport As SeguimientoClienteDTO) As Task(Of List(Of OtroContactoDejarDeVisitar))

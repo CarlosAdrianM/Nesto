@@ -159,6 +159,31 @@ Public Class RapportViewModel
             $"Si responde «No», solo se quita el contacto {rapport.Contacto?.Trim()} del rapport."
     End Function
 
+    ''' <summary>
+    ''' Carlos 28/12/26: el rapport dice «pasar a nulo» y la ficha tiene deuda (o productos sin servir). La misma pregunta que en la ficha
+    ''' comercial (<see cref="AnulacionCuandoNoDeba"/>): con «Sí» se pide que se anule sola cuando no la tenga y se desmarca «Quitar de mi
+    ''' listado»; con «No» sigue marcado, por si cambia el rapport. Devuelve lo que se dice al terminar. Si pedirla falla, lanza.
+    ''' La petición es de UN contacto (el que la API iba a anular) y con otros contactos la API no ha quitado ninguno: se dice.
+    ''' </summary>
+    Private Async Function OfrecerAnulacionCuandoNoDebaAsync(noAnulable As ClienteNoAnulableException, motivo As MotivoCambioEstado, otrosContactos As List(Of String)) As Task(Of String)
+        If Not dialogService.ShowConfirmationAnswer(AnulacionCuandoNoDeba.TITULO, AnulacionCuandoNoDeba.TextoPregunta(noAnulable.Message)) Then
+            Return $"El cliente {rapport.Cliente?.Trim()} no se ha quitado de su listado: {noAnulable.Message}"
+        End If
+        Dim contacto As String = If(noAnulable.Contacto, rapport.Contacto?.Trim())
+        Dim respuesta As RespuestaAnulacionPendiente
+        Try
+            respuesta = Await servicio.PedirAnulacionCuandoNoDeba(rapport, contacto, motivo?.Motivo, motivo?.Comentario)
+        Catch ex As Exception
+            Throw New Exception($"El rapport se ha guardado, pero no se ha podido pedir que el cliente {rapport.Cliente?.Trim()} se anule cuando deje de tener deuda: {ex.Message}", ex)
+        End Try
+        QuitarDeMiListado = False
+        Dim texto As String = If(respuesta?.Mensaje, AnulacionCuandoNoDeba.MENSAJE_PEDIDA)
+        If otrosContactos IsNot Nothing AndAlso otrosContactos.Count > 0 Then
+            texto &= $" Solo se ha pedido para el contacto {contacto}: los demás siguen en su listado."
+        End If
+        Return texto
+    End Function
+
 #End Region
 
 #Region "Sugerencia 1610: el contacto de trabajo"
@@ -618,12 +643,22 @@ Public Class RapportViewModel
                 Dim motivo As MotivoCambioEstado = PedirMotivoDejarDeVisitar()
                 ' Sugerencia 752: si lleva más contactos de la ficha, se le pregunta; sin más contactos (o si falla), como siempre.
                 Dim otrosContactos As List(Of String) = Await PreguntarOtrosContactosAsync()
-                If otrosContactos Is Nothing OrElse otrosContactos.Count = 0 Then
-                    Await servicio.QuitarDeMiListado(rapport, VendedorEstetica, VendedorPeluqueria, motivo?.Motivo, motivo?.Comentario)
+                Dim noAnulable As ClienteNoAnulableException = Nothing
+                Try
+                    If otrosContactos Is Nothing OrElse otrosContactos.Count = 0 Then
+                        Await servicio.QuitarDeMiListado(rapport, VendedorEstetica, VendedorPeluqueria, motivo?.Motivo, motivo?.Comentario)
+                    Else
+                        Await servicio.QuitarDeMiListadoConOtrosContactos(rapport, VendedorEstetica, VendedorPeluqueria, motivo?.Motivo, motivo?.Comentario, otrosContactos)
+                    End If
+                Catch ex As ClienteNoAnulableException
+                    noAnulable = ex
+                End Try
+                If noAnulable Is Nothing Then
+                    QuitarDeMiListado = False
                 Else
-                    Await servicio.QuitarDeMiListadoConOtrosContactos(rapport, VendedorEstetica, VendedorPeluqueria, motivo?.Motivo, motivo?.Comentario, otrosContactos)
+                    ' Carlos 28/12/26: «pasar a nulo» con deuda: el rapport ya está guardado y la ficha, sin tocar
+                    texto += vbCrLf + Await OfrecerAnulacionCuandoNoDebaAsync(noAnulable, motivo, otrosContactos)
                 End If
-                QuitarDeMiListado = False
             End If
             _clienteContactoGuardado = ClaveClienteContacto(rapport)
             _messenger.Send(New RapportGuardadoMensaje(0))

@@ -1080,7 +1080,7 @@ Public Class ClienteComercialViewModel
         Return New ResultadoPutFichaComercial With {
             .Motivo = HttpErrorHelper.ParsearErrorHttp(cuerpo),
             .CamposEnConflicto = GuardadoFichaComercial.CamposEnConflicto(response.StatusCode, cuerpo),
-            .OfreceAnulacionPendiente = OfreceAnulacionPendiente(response.StatusCode, cuerpo)
+            .OfreceAnulacionPendiente = AnulacionCuandoNoDeba.SeOfrece(response.StatusCode, cuerpo)
         }
     End Function
 

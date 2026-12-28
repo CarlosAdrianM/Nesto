@@ -1,4 +1,5 @@
-﻿Imports Nesto.Infrastructure.Models
+﻿Imports Nesto.Infrastructure.Shared
+Imports Nesto.Infrastructure.Models
 Imports Nesto.Models
 Imports Nesto.Modulos.PedidoVenta
 

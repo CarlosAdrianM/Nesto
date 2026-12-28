@@ -487,17 +487,25 @@ Public Class RapportService
                 response = Await client.PutAsync("Clientes/DejarDeVisitar", content)
 
                 If Not response.IsSuccessStatusCode Then
-                    Dim respuestaError As String = response.Content.ReadAsStringAsync().Result
-                    Dim detallesError As JObject = JsonConvert.DeserializeObject(Of Object)(respuestaError)
+                    Dim respuestaError As String = Await response.Content.ReadAsStringAsync()
                     ' Carlos 21/11/24: Usar HttpErrorHelper para parsear errores del API
-                    Dim contenido As String = HttpErrorHelper.ParsearErrorHttp(detallesError)
+                    Dim contenido As String = HttpErrorHelper.ParsearErrorHttp(respuestaError)
+                    If AnulacionCuandoNoDeba.SeOfrece(response.StatusCode, respuestaError) Then
+                        Throw New ClienteNoAnulableException(contenido, AnulacionCuandoNoDeba.Contacto(respuestaError))
+                    End If
                     Throw New Exception("Se ha producido un error al quitar el cliente del listado" + vbCr + contenido)
                 End If
+            Catch ex As ClienteNoAnulableException
+                Throw
             Catch ex As Exception
                 Throw New Exception("Se ha producido un error al quitar el cliente del listado", ex)
             End Try
 
         End Using
+    End Function
+
+    Public Function PedirAnulacionCuandoNoDeba(rapport As SeguimientoClienteDTO, contacto As String, motivoCambioEstado As String, comentarioCambioEstado As String) As Task(Of RespuestaAnulacionPendiente) Implements IRapportService.PedirAnulacionCuandoNoDeba
+        Return AnulacionCuandoNoDeba.PedirAsync(_clienteApiFactory, rapport.Empresa, rapport.Cliente, contacto, motivoCambioEstado, comentarioCambioEstado)
     End Function
 
     Public Async Function CargarClientesProbabilidad(vendedor As String, tipoInteraccion As String, grupoSubgrupo As String) As Task(Of List(Of ClienteProbabilidadVenta)) Implements IRapportService.CargarClientesProbabilidad

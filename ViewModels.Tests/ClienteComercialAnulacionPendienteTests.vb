@@ -5,6 +5,7 @@ Imports System.Threading.Tasks
 Imports ControlesUsuario.Dialogs
 Imports FakeItEasy
 Imports Nesto.Infrastructure.Contracts
+Imports Nesto.Infrastructure.Shared
 Imports Nesto.Models
 Imports Nesto.Modulos.PedidoVenta
 Imports Nesto.Modulos.Rapports
