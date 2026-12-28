@@ -6,6 +6,7 @@ Imports Nesto.Models
 Imports Nesto.Models.Nesto.Models
 Imports Nesto.Modulos.PedidoVenta
 Imports Nesto.ViewModels
+Imports System.Collections.ObjectModel
 Imports System.Threading.Tasks
 
 ''' <summary>
@@ -83,5 +84,62 @@ Public Class AgenciasViewModelRutaAjenaTests
         Assert.AreSame(hecha, Await ViewModel().RegistrarPreguntando(_agencia, _envio))
 
         A.CallTo(Function() _dialogos.ShowConfirmationAnswer(A(Of String).Ignored, A(Of String).Ignored, True)).MustHaveHappenedTwiceExactly()
+    End Function
+
+    ' ---- el botón «Tramitar» (ConfirmarTramitacion) ----
+
+    Private Function AgenciaClasica() As IAgencia
+        Dim agencia = A.Fake(Of IAgencia)
+        A.CallTo(Function() agencia.LlamadaWebService(A(Of EnviosAgencia).Ignored, A(Of IAgenciaService).Ignored)).
+            ReturnsLazily(Function() Task.FromResult(New RespuestaAgencia With {.Exito = True}))
+        A.CallTo(Function() _servicio.CargarListaEnvios(A(Of Integer).Ignored)).Returns(New ObservableCollection(Of EnviosAgencia))
+        Return agencia
+    End Function
+
+    <TestMethod()>
+    Public Sub Sugerencia1773_ConfirmarTramitacion_LosAvisosEnLaQuery()
+        Assert.AreEqual("EnviosAgencias/252439/ConfirmarTramitacion?avisaRutaAjena=true", AgenciaService.RutaConfirmarTramitacion(ENVIO, False, True))
+        Assert.AreEqual("EnviosAgencias/252439/ConfirmarTramitacion?yaEstaAqui=true&avisaRutaAjena=true&confirmarRutaAjena=true",
+            AgenciaService.RutaConfirmarTramitacion(ENVIO, True, True, True))
+    End Sub
+
+    <TestMethod()>
+    Public Async Function Sugerencia1773_BotonTramitar_ConSi_RepiteConfirmando_TambienEnElBucle() As Task
+        For Each enBucle In {False, True}
+            Fake.ClearRecordedCalls(_servicio)
+            A.CallTo(Function() _servicio.TramitarEnvio(_envio, False, False)).Throws(New RepartoPropioRutaAjenaException(MENSAJE_API))
+            A.CallTo(Function() _servicio.TramitarEnvio(_envio, False, True)).Returns("Envío del pedido 933064 tramitado correctamente.")
+            A.CallTo(Function() _dialogos.ShowConfirmationAnswer("Reparto propio", MENSAJE_API, True)).Returns(True)
+            Dim vm = ViewModel()
+
+            Assert.IsNull(Await vm.TramitarUnEnvio(_envio, AgenciaClasica(), enBucle))
+
+            A.CallTo(Function() _servicio.TramitarEnvio(_envio, False, True)).MustHaveHappenedOnceExactly()
+            A.CallTo(Function() _servicio.CargarListaEnvios(A(Of Integer).Ignored)).MustHaveHappenedOnceExactly()
+        Next
+    End Function
+
+    <TestMethod()>
+    Public Async Function Sugerencia1773_BotonTramitar_ConNo_NoSeTramitaYLoDice() As Task
+        A.CallTo(Function() _servicio.TramitarEnvio(_envio, False, False)).Throws(New RepartoPropioRutaAjenaException(MENSAJE_API))
+        A.CallTo(Function() _dialogos.ShowConfirmationAnswer(A(Of String).Ignored, A(Of String).Ignored, A(Of Boolean).Ignored)).Returns(False)
+        Dim vm = ViewModel()
+
+        Dim unused = Await vm.TramitarUnEnvio(_envio, AgenciaClasica(), enBucle:=False)
+
+        A.CallTo(Function() _servicio.TramitarEnvio(_envio, A(Of Boolean).Ignored, True)).MustNotHaveHappened()
+        Assert.AreEqual("No se ha tramitado el envío 252439: la ruta del pedido 933064 no es del reparto propio.", vm.mensajeError)
+    End Function
+
+    <TestMethod()>
+    Public Async Function Sugerencia1773_BotonTramitar_ReenvioSinCajaYRutaAjena_LasDosPreguntas() As Task
+        A.CallTo(Function() _servicio.TramitarEnvio(_envio, False, False)).Throws(New EsperandoCajaException("La caja no ha vuelto.", 1, ENVIO))
+        A.CallTo(Function() _servicio.TramitarEnvio(_envio, True, False)).Throws(New RepartoPropioRutaAjenaException(MENSAJE_API))
+        A.CallTo(Function() _servicio.TramitarEnvio(_envio, True, True)).Returns("Tramitado correctamente.")
+        A.CallTo(Function() _dialogos.ShowConfirmationAnswer(A(Of String).Ignored, A(Of String).Ignored, A(Of Boolean).Ignored)).Returns(True)
+
+        Dim unused = Await ViewModel().TramitarUnEnvio(_envio, AgenciaClasica(), enBucle:=False)
+
+        A.CallTo(Function() _servicio.TramitarEnvio(_envio, True, True)).MustHaveHappenedOnceExactly()
     End Function
 End Class

@@ -71,7 +71,9 @@ Public Interface IAgenciaService
     Function CargarEnvioPorClienteYDireccion(cliente As String, contacto As String, direccion As String) As EnviosAgencia
     ' NestoAPI#870: con un reenvío cuya caja no ha vuelto lanza EsperandoCajaException (no lo convierte en texto); yaEstaAqui =
     ' repetir forzando (?yaEstaAqui=true). TramitarEnvioRemoto y LeerEtiquetaGls, igual.
-    Function TramitarEnvio(envio As EnviosAgencia, Optional yaEstaAqui As Boolean = False) As String
+    ' Sugerencia 1773: con un envío del reparto propio de un pedido de otra ruta lanza RepartoPropioRutaAjenaException (no se ha
+    ' tramitado nada); confirmarRutaAjena = repetir tras el Sí del usuario.
+    Function TramitarEnvio(envio As EnviosAgencia, Optional yaEstaAqui As Boolean = False, Optional confirmarRutaAjena As Boolean = False) As String
     ' Innovatrans (registrar al imprimir): tramita el envío contra la agencia en el servidor
     ' (POST api/EnviosAgencias/{id}/Tramitar) y devuelve el albarán + bultos + etiqueta ZPL.
     ' Sugerencia 1773: con avisaRutaAjena, un envío del reparto propio de un pedido de otra ruta lanza

@@ -884,19 +884,20 @@ Public Class AgenciaService
     ' tres envíos con reembolso verificados en la base de datos, así que el camino de Entity
     ' Framework llevaba diez días sin ejecutarse: se retira junto con la bandera.
 
-    Public Function TramitarEnvio(envio As EnviosAgencia, Optional yaEstaAqui As Boolean = False) As String Implements IAgenciaService.TramitarEnvio
-        Return TramitarEnvioPorApi(envio, yaEstaAqui)
+    Public Function TramitarEnvio(envio As EnviosAgencia, Optional yaEstaAqui As Boolean = False, Optional confirmarRutaAjena As Boolean = False) As String Implements IAgenciaService.TramitarEnvio
+        Return TramitarEnvioPorApi(envio, yaEstaAqui, confirmarRutaAjena)
     End Function
 
-    Friend Shared Function RutaConfirmarTramitacion(numeroEnvio As Integer, yaEstaAqui As Boolean) As String
-        Return ConYaEstaAqui($"EnviosAgencias/{numeroEnvio}/ConfirmarTramitacion", yaEstaAqui)
+    Friend Shared Function RutaConfirmarTramitacion(numeroEnvio As Integer, yaEstaAqui As Boolean, Optional avisaRutaAjena As Boolean = False, Optional confirmarRutaAjena As Boolean = False) As String
+        Dim ruta As String = ConYaEstaAqui($"EnviosAgencias/{numeroEnvio}/ConfirmarTramitacion", yaEstaAqui)
+        Return ConParametro(ConParametro(ruta, "avisaRutaAjena", avisaRutaAjena), "confirmarRutaAjena", confirmarRutaAjena) ' Sugerencia 1773
     End Function
 
     ''' <summary>
     ''' Cierra el envío en el servidor. Devuelve el mismo tipo de mensaje que el camino antiguo
     ''' porque el ViewModel decide por su contenido (busca la palabra "Error").
     ''' </summary>
-    Private Function TramitarEnvioPorApi(envio As EnviosAgencia, yaEstaAqui As Boolean) As String
+    Private Function TramitarEnvioPorApi(envio As EnviosAgencia, yaEstaAqui As Boolean, confirmarRutaAjena As Boolean) As String
         Try
             Return Task.Run(Async Function() As Task(Of String)
                                 Using client As HttpClient = _clienteApiFactory.Crear()
@@ -904,12 +905,17 @@ Public Class AgenciaService
                                         Throw New UnauthorizedAccessException("No se pudo configurar la autorización contra NestoAPI.")
                                     End If
                                     Dim response As HttpResponseMessage = Await client.PostAsync(
-                                        RutaConfirmarTramitacion(envio.Numero, yaEstaAqui), New StringContent(String.Empty, Encoding.UTF8, "application/json"))
+                                        RutaConfirmarTramitacion(envio.Numero, yaEstaAqui,
+                                            avisaRutaAjena:=envio.Agencia = Constantes.Agencias.AGENCIA_REPARTO_PROPIO, confirmarRutaAjena:=confirmarRutaAjena), New StringContent(String.Empty, Encoding.UTF8, "application/json"))
                                     Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
                                     If Not response.IsSuccessStatusCode Then
                                         Dim esperandoCaja = EsperandoCajaException.DesdeRespuesta(CInt(response.StatusCode), cuerpo)
                                         If esperandoCaja IsNot Nothing Then
                                             Throw esperandoCaja
+                                        End If
+                                        Dim rutaAjena = RepartoPropioRutaAjenaException.DesdeRespuesta(CInt(response.StatusCode), cuerpo)
+                                        If rutaAjena IsNot Nothing Then
+                                            Throw rutaAjena
                                         End If
                                         Throw New Exception(cuerpo)
                                     End If
@@ -924,6 +930,9 @@ Public Class AgenciaService
                             End Function).GetAwaiter().GetResult()
         Catch ex As EsperandoCajaException
             ' NestoAPI#870: no es un error (el envío no se ha tocado): quien tramita decide si la caja ya está aquí o lo salta.
+            Throw
+        Catch ex As RepartoPropioRutaAjenaException
+            ' Sugerencia 1773: tampoco: quien tramita pregunta si se sigue.
             Throw
         Catch ex As Exception
             ' Nesto#448: aqui la excepcion se convierte en TEXTO de retorno, asi que el Catch del

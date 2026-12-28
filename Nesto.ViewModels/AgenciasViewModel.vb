@@ -2521,7 +2521,8 @@ Partial Public Class AgenciasViewModel
     ''' Tramita UN envío (el botón Tramitar y cada vuelta de «Tramitar todos» de las agencias clásicas). NestoAPI#870: si la API lo
     ''' para porque es un reenvío cuya caja no ha vuelto (409 ESPERANDO_CAJA en ConfirmarTramitacion): suelto, se enseña su texto
     ''' y se ofrece «Ya está aquí, tramitar» (repite forzando); en el bucle (<paramref name="enBucle"/>) se salta sin preguntar y se
-    ''' devuelve la excepción para el resumen. Nothing si no se ha saltado.
+    ''' devuelve la excepción para el resumen. Nothing si no se ha saltado. Sugerencia 1773: por Reparto propio, un pedido de otra ruta
+    ''' se pregunta siempre (también en el bucle); con No, el envío se queda En curso, sin tramitar.
     ''' </summary>
     Friend Async Function TramitarUnEnvio(envioATramitar As EnviosAgencia, agencia As IAgencia, enBucle As Boolean) As Task(Of EsperandoCajaException)
         If envioATramitar Is Nothing OrElse envioATramitar.Estado >= Constantes.Agencias.ESTADO_TRAMITADO_ENVIO Then
@@ -2532,7 +2533,7 @@ Partial Public Class AgenciasViewModel
         End If
 
         Dim excepcionTramitacion As Exception = Nothing
-        Dim esperandoCaja As EsperandoCajaException = Nothing
+        Dim cerrarEnvio As Boolean = False
 
         ' Issue #135: Convertir sentinel de reembolso antes de enviar a la agencia
         If envioATramitar.Reembolso < 0 Then
@@ -2552,11 +2553,7 @@ Partial Public Class AgenciasViewModel
             Await _servicio.GuardarLlamadaAgencia(respuesta)
 
             If respuesta.Exito OrElse agencia.RespuestaYaTramitada(respuesta.TextoRespuestaError) Then
-                Try
-                    AplicarResultadoTramitacion(envioATramitar, _servicio.TramitarEnvio(envioATramitar))
-                Catch ex As EsperandoCajaException
-                    esperandoCaja = ex
-                End Try
+                cerrarEnvio = True
             Else
                 mensajeError = respuesta.TextoRespuestaError
             End If
@@ -2568,22 +2565,43 @@ Partial Public Class AgenciasViewModel
             excepcionTramitacion = ex
         End Try
 
-        If esperandoCaja IsNot Nothing Then
-            If enBucle Then
-                mensajeError = esperandoCaja.Message
-                Return esperandoCaja
-            End If
-            If ConfirmarYaEstaAqui(esperandoCaja, "tramitar", "tramitará el envío") Then
-                Try
-                    AplicarResultadoTramitacion(envioATramitar, _servicio.TramitarEnvio(envioATramitar, yaEstaAqui:=True))
-                Catch ex As Exception
-                    mensajeError = ex.Message
-                    excepcionTramitacion = ex
-                End Try
+        ' Cerrarlo en la API, preguntando lo que ella para sin haber tocado nada (como RegistrarPreguntando al imprimir)
+        Dim yaEstaAqui As Boolean = False
+        Dim confirmarRutaAjena As Boolean = False
+        Do While cerrarEnvio
+            Dim esperandoCaja As EsperandoCajaException = Nothing
+            Dim rutaAjena As RepartoPropioRutaAjenaException = Nothing
+            Try
+                AplicarResultadoTramitacion(envioATramitar, _servicio.TramitarEnvio(envioATramitar, yaEstaAqui, confirmarRutaAjena))
+            Catch ex As EsperandoCajaException When Not yaEstaAqui
+                esperandoCaja = ex
+            Catch ex As RepartoPropioRutaAjenaException When Not confirmarRutaAjena
+                rutaAjena = ex
+            Catch ex As Exception
+                mensajeError = ex.Message
+                excepcionTramitacion = ex
+            End Try
+
+            If esperandoCaja IsNot Nothing Then
+                If enBucle Then
+                    mensajeError = esperandoCaja.Message
+                    Return esperandoCaja
+                End If
+                yaEstaAqui = ConfirmarYaEstaAqui(esperandoCaja, "tramitar", "tramitará el envío")
+                cerrarEnvio = yaEstaAqui
+                If Not yaEstaAqui Then
+                    mensajeError = esperandoCaja.Message
+                End If
+            ElseIf rutaAjena IsNot Nothing Then
+                confirmarRutaAjena = _dialogService.ShowConfirmationAnswer(Constantes.Agencias.NOMBRE_AGENCIA_REPARTO_PROPIO, rutaAjena.Message, True)
+                cerrarEnvio = confirmarRutaAjena
+                If Not confirmarRutaAjena Then
+                    mensajeError = $"No se ha tramitado el envío {envioATramitar.Numero}: la ruta del pedido {envioATramitar.Pedido} no es del reparto propio."
+                End If
             Else
-                mensajeError = esperandoCaja.Message
+                cerrarEnvio = False
             End If
-        End If
+        Loop
 
         If excepcionTramitacion IsNot Nothing Then
             Await RegistrarErrorAgenciaEnElmah(excepcionTramitacion, "AgenciasViewModel.Tramitar")
