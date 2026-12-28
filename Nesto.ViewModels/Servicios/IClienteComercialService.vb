@@ -53,4 +53,16 @@ Public Interface IClienteComercialService
     ''' (403 sin permiso, 400...), lanza la excepción con su motivo.
     ''' </summary>
     Function PonerSuPedidoObligatorio(empresa As String, cliente As String, exige As Boolean) As Task
+    ''' <summary>
+    ''' Carlos 28/12/26: la petición viva de anular esa ficha cuando deje de tener deuda (GET Clientes/AnulacionesPendientes). Nothing si no
+    ''' hay, si la API no lo tiene o si no contesta bien.
+    ''' </summary>
+    Function LeerAnulacionPendiente(empresa As String, cliente As String, contacto As String) As Task(Of AnulacionPendienteCliente)
+    ''' <summary>
+    ''' Pide que la ficha se anule sola cuando deje de tener deuda (POST Clientes/{empresa}/{cliente}/AnulacionPendiente). Si la API lo
+    ''' rechaza, lanza la excepción con su motivo.
+    ''' </summary>
+    Function PedirAnulacionPendiente(empresa As String, cliente As String, contacto As String, motivo As String, comentario As String) As Task(Of RespuestaAnulacionPendiente)
+    ''' <summary>La cancela (DELETE …/AnulacionPendiente/{id}). Si la API lo rechaza, lanza la excepción con su motivo.</summary>
+    Function CancelarAnulacionPendiente(empresa As String, cliente As String, id As Integer) As Task
 End Interface

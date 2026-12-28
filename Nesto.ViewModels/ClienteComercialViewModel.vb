@@ -956,12 +956,14 @@ Public Class ClienteComercialViewModel
         Dim motivoNoGuardado As String = Nothing
         Dim motivoEstadoPeluqueria As String = Nothing
         Dim camposEnConflicto As List(Of String) = Nothing
+        Dim ofreceAnulacion As Boolean = False
         Dim primerPutHecho As Boolean = False
         Try
             Using client As HttpClient = _clienteApiFactory.Crear()
                 Dim primero As ResultadoPutFichaComercial = Await PonerFichaComercialAsync(client, peticion.Payload)
                 motivoNoGuardado = primero.Motivo
                 camposEnConflicto = primero.CamposEnConflicto
+                ofreceAnulacion = primero.OfreceAnulacionPendiente
                 primerPutHecho = motivoNoGuardado Is Nothing
                 ' Nesto#644 (6): una API anterior crea la fila de peluquería con el estado 0; con la fila ya creada, el elegido
                 If primerPutHecho AndAlso peticion.PayloadEstadoPeluqueria IsNot Nothing Then
@@ -981,6 +983,11 @@ Public Class ClienteComercialViewModel
         If camposEnConflicto IsNot Nothing Then
             ' Nesto#644 (5): otro usuario ha cambiado lo que este guardado cambia; la API no ha escrito nada
             Await OfrecerRecargarTrasConflictoAsync(motivoNoGuardado, camposEnConflicto)
+            Return
+        End If
+        If ofreceAnulacion Then
+            ' Carlos 28/12/26: tiene deuda (o productos sin servir); se ofrece que se anule sola cuando deje de tenerla
+            Await OfrecerAnulacionPendienteAsync(motivoNoGuardado)
             Return
         End If
         If motivoNoGuardado IsNot Nothing Then
@@ -1059,6 +1066,8 @@ Public Class ClienteComercialViewModel
         Public Property Motivo As String
         ''' <summary>Nesto#644 (5): con el 409 CLIENTE_CAMBIADO, los campos que chocan; si no, Nothing.</summary>
         Public Property CamposEnConflicto As List(Of String)
+        ''' <summary>Carlos 28/12/26: no se puede anular ahora, pero se puede pedir para cuando no deba.</summary>
+        Public Property OfreceAnulacionPendiente As Boolean
     End Class
 
     Private Shared Async Function PonerFichaComercialAsync(client As HttpClient, payload As Newtonsoft.Json.Linq.JObject) As Task(Of ResultadoPutFichaComercial)
@@ -1070,7 +1079,8 @@ Public Class ClienteComercialViewModel
         Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
         Return New ResultadoPutFichaComercial With {
             .Motivo = HttpErrorHelper.ParsearErrorHttp(cuerpo),
-            .CamposEnConflicto = GuardadoFichaComercial.CamposEnConflicto(response.StatusCode, cuerpo)
+            .CamposEnConflicto = GuardadoFichaComercial.CamposEnConflicto(response.StatusCode, cuerpo),
+            .OfreceAnulacionPendiente = OfreceAnulacionPendiente(response.StatusCode, cuerpo)
         }
     End Function
 
@@ -2349,6 +2359,7 @@ Public Class ClienteComercialViewModel
         ' Nesto#558: el estado con que llegó la ficha (el TextBox edita este mismo objeto, así que es la única
         ' ocasión de saber de qué estado se viene al guardar).
         _estadoCargado = value?.estado
+        CargaAnulacionPendiente = CargarAnulacionPendienteAsync() ' Carlos 28/12/26: sin esperar
 
         ' Nesto#644 (1 y 4): con OTRO cliente (o empresa o contacto) no queda nada de la reclamación ni del cobro del anterior
         Dim clave As String = ClaveCliente(value)

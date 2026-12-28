@@ -66,20 +66,38 @@
                 </Grid.RowDefinitions>
                 <!-- Nesto#644 (10 y 11): lo que no se ha podido cargar o guardar (antes mensajeError no se veía en esta ficha y un
                      error parecía «no tiene facturas», «no debe nada»…). Solo ocupa sitio cuando hay algo que decir. -->
-                <TextBlock Grid.Row="0" Text="{Binding mensajeError}" TextWrapping="Wrap" Foreground="DarkRed" Margin="3">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <Trigger Property="Text" Value="">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </Trigger>
-                                <Trigger Property="Text" Value="{x:Null}">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="{Binding mensajeError}" TextWrapping="Wrap" Foreground="DarkRed" Margin="3">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </Trigger>
+                                    <Trigger Property="Text" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <!-- Carlos 28/12/26: petición de anular la ficha cuando deje de tener deuda. Sin petición no ocupa sitio. -->
+                    <DockPanel Margin="3,0,3,3" HorizontalAlignment="Left">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TextoAnulacionPendiente}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
+                        <Button DockPanel.Dock="Right" Content="Cancelar" Margin="8,0,0,0" Padding="6,0" VerticalAlignment="Center"
+                                Command="{Binding CancelarAnulacionPendienteCommand}" ToolTip="La ficha dejará de anularse sola. Se le preguntará antes."/>
+                        <TextBlock Text="{Binding TextoAnulacionPendiente}" ToolTip="{Binding AnulacionPendiente.QueLoImpide}"
+                                   TextWrapping="Wrap" Foreground="DimGray" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </StackPanel>
                 <Grid Grid.Row="1">
                     <!-- Datos generales, personas de contacto y comentarios -->
                     <Grid.RowDefinitions>

@@ -900,6 +900,16 @@ WPF control for customer selection with:
   el detalle lo adopta (`AdoptarPedidoGuardadoSiLoHay`). Con una API que no lo devuelva, la pantalla se queda con lo que tenía.
 - Tests: PedidoVentaTests `ModoFacturacionAvisosTests`, PlantillaVentaTests `ModoFacturacionAvisosPlantillaTests`.
 
+### Ficha comercial: anular cuando deje de tener deuda (Carlos 28/12/26)
+- Al guardar una ficha en nulo con deuda (o productos sin servir), la API contesta 400 `CLIENTE_NO_ANULABLE` con
+  `details.puedeAnularCuandoNoDeba`: se pregunta «¿Quiere que se anule sola cuando deje de tener deuda?» y, con «Sí», `POST
+  Clientes/{empresa}/{cliente}/AnulacionPendiente` (con el motivo y el comentario del cambio de estado). El estado de la pantalla vuelve
+  al guardado: la ficha sigue activa hasta que la anula el proceso de la noche. Los demás cambios siguen en pantalla sin guardar y se dice.
+- Arriba de la ficha: «Se anulará cuando deje de tener deuda (pedido por X el dd/MM)» con «Cancelar» (`DELETE …/{id}`). Con una API
+  anterior, sin la tabla o sin respuesta no se pinta nada y el error es el de siempre.
+- Código en `ClienteComercialViewModel.AnulacionPendiente.vb`; tests `ClienteComercialAnulacionPendienteTests`. Contrato y reglas en
+  NestoAPI `docs/claude/clientes.md`.
+
 ### Ficha comercial: «Modificar cliente…» junto a las personas de contacto (sugerencia 1687, Laura; OK de Carlos 15/12/26)
 - La lista de personas de la ficha (`Ventanas/ClienteComercial.xaml`, `dgrPersonasContacto`) SIGUE de solo lectura. El botón
   «Modificar cliente…» (`ClienteComercialViewModel.ModificarClienteCommand`, en `ClienteComercialViewModel.ModificarCliente.vb`) abre
