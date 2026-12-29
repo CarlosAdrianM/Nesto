@@ -850,6 +850,8 @@ namespace Nesto.Tests
             "  RibbonGroup «Pedidos» [PedidoCompraViewModel]",
             "    RibbonButton «Pedidos» [PedidoCompraViewModel]",
             "    RibbonButton «Extracto Proveedor» [PedidoCompraViewModel]", // Nesto#668, después de la referencia de Prism
+            "  RibbonGroup «Facturas» [PedidoCompraViewModel]", // Nesto#660, después de la referencia de Prism
+            "    RibbonButton «Factura de proveedor» [PedidoCompraViewModel]", // Nesto#660, después de la referencia de Prism
             "  RibbonGroup «Mantenimientos» [GanavisionesMenuBarViewModel]",
             "    RibbonButton «Ganavisiones» [GanavisionesMenuBarViewModel]",
             "    RibbonButton «Ofertas y descuentos» [OfertasCombinadasMenuBarViewModel]",
@@ -924,6 +926,7 @@ namespace Nesto.Tests
             "DetallePedidoCompraView | DetallePedidoCompraView | DetallePedidoCompraViewModel",
             "ListaPedidosCompraView | ListaPedidosCompraView | ListaPedidosCompraViewModel",
             "ExtractoProveedorView | ExtractoProveedorView | ExtractoProveedorViewModel", // Nesto#668
+            "FacturaProveedorView | FacturaProveedorView | FacturaProveedorViewModel", // Nesto#660
             "CajasView | CajasView | CajasViewModel",
             "BancosView | BancosView | BancosViewModel",
             "MayorCuentaView | MayorCuentaView | MayorCuentaViewModel",

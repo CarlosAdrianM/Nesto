@@ -16,6 +16,10 @@
                 <!-- Nesto#668: los movimientos pendientes de un proveedor -->
                 <RibbonButton Label="Extracto Proveedor" LargeImageSource="Images/ExtractoProveedor.png" Command="{Binding AbrirExtractoProveedorCommand}"/>
             </RibbonGroup>
+            <!-- Nesto#660: contabilizar la factura de un proveedor en un paso. Solo sale a quien diga la API (de momento, Carlos). -->
+            <RibbonGroup x:Name="grpFacturaProveedor" Header="Facturas" Visibility="{Binding FacturaProveedorVisible}">
+                <RibbonButton Label="Factura de proveedor" LargeImageSource="Images/FacturaProveedor.png" Command="{Binding AbrirFacturaProveedorCommand}"/>
+            </RibbonGroup>
         </RibbonTab>
     </Ribbon>
 </UserControl>

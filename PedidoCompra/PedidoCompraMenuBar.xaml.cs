@@ -25,6 +25,7 @@ namespace Nesto.Modulos.PedidoCompra
             // Informática y ya no Almacén (PermisosPedidosCompra). El panel lateral copia la visibilidad de grpCompras.
             // Tramo 4: pasará a una propiedad del ViewModel.
             AplicarPermisos();
+            _ = viewModel?.CargarPermisoFacturaProveedorAsync(); // Nesto#660
         }
 
         public IConfiguracion Configuracion { get; private set; }

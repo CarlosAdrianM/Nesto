@@ -808,6 +808,25 @@ WPF control for customer selection with:
   `ExtractoProveedores?proveedor=` una API sin el endpoint devolvería la tabla entera. No publicar antes que la API que lo tenga.
 - Tests: PedidoCompraTests `ExtractoProveedorTests`.
 
+### «Factura de proveedor»: contabilizarla en un paso (Nesto#660, 29/12/26)
+- Módulo PedidoCompra, `FacturaProveedorView` / `FacturaProveedorViewModel` (reglas y textos puros en `Models/FacturaProveedor.cs`, llamadas en
+  `ServicioFacturaProveedor`). Sustituye a «Factura rápida» de Nesto viejo. Cinta Proveedores › «Facturas» y menú lateral Administración y
+  contabilidad › Pagos. Solo sale a quien diga `GET api/FacturasProveedor/PuedeUsar` (parámetro `Compras.UsarFacturaProveedor`, de momento
+  Carlos); lo pregunta la cinta. Los endpoints siguen con sus permisos.
+- Siempre empresa 1 (`POST api/PedidosCompra/CrearAlbaranYFactura`). Al elegir proveedor: `GET …/Nuevo?proveedor=&fecha=` y las líneas de cuenta
+  de su última factura SIN importe (reutiliza `ImputacionLineasCompraViewModel` y `LineaPedidoCompraWrapper` de #663). Las líneas sin importe no
+  se mandan. Si tiene pedidos sin facturar, se avisa: aquí se crearía otro.
+- «IVA incluido»: `ReglaImportesFactura.Bases` saca la base de lo escrito cuadrando por tipo. Hay totales imposibles (100,00 € al 21 %): se manda
+  lo escrito como `TotalEsperado` y lo avisa la comprobación. Con pronto pago en el plazo, la base escrita es la FINAL (se sube el precio).
+- «Comprobar» es obligatorio (la API no mira los avisos que bloquean al contabilizar de verdad) y cualquier cambio lo invalida; «Contabilizar» manda
+  la MISMA petición sin `Ensayo`. Con las compras cerradas ofrece la fecha propuesta sin mover el vencimiento.
+- Pago: banco + fecha del apunte, o «Liquidar con…» (`ISelectorMovimientoProveedor`, empresa 1); poner uno quita el otro.
+- PDF: `POST api/FacturasProveedor/Leer` rellena lo leído y vacía lo que no se lee (no se queda el dato de la factura anterior); las bases van a la
+  línea de su IVA solo si hay una. Se une DESPUÉS de crear la factura; si falla, la factura se queda y sale «Reintentar» (mientras la ventana esté
+  abierta; después, comprobar otra vez la misma factura con el PDF ofrece unírselo). Sin respuesta del servidor no se dice que no se ha creado.
+- Segunda fase: inmovilizado (no se propone), «Imprimir factura» y plantillas con nombre. No publicar antes que la API.
+- Tests: PedidoCompraTests `FacturaProveedorTests` (con `NESTO_CAPTURAS`=carpeta deja una imagen de la ventana).
+
 ### Pedido de compra: total con el IVA redondeado por tipo e «Insertar línea» sin selección (NestoAPI#933 y Nesto#664, 17/12/26)
 - `PedidoCompraDTO.Total` (C#) sobrescribe el de `PedidoBase` (ahora `Overridable`): bases agrupadas por tipo de IVA y de recargo, IVA y
   recargo redondeados POR TIPO (`ReglaIvaPorTipoCompra`, la misma regla que la API). Con un solo tipo, igual que antes.

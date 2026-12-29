@@ -83,6 +83,15 @@ namespace Nesto.Modulos.PedidoCompra.Models
     {
         public List<FacturaAnteriorCompra> Facturas { get; set; } = new List<FacturaAnteriorCompra>();
         public PropuestaFacturaCompra Propuesta { get; set; }
+        /// <summary>Nesto#660: los pedidos del proveedor con líneas sin facturar (la factura puede ser de uno de ellos).</summary>
+        public List<PedidoSinFacturarCompra> PedidosSinFacturar { get; set; } = new List<PedidoSinFacturarCompra>();
+    }
+
+    public class PedidoSinFacturarCompra
+    {
+        public int Pedido { get; set; }
+        public DateTime Fecha { get; set; }
+        public decimal Total { get; set; }
     }
 
     /// <summary>Nesto#663: no se han podido leer las facturas anteriores, con el mensaje de usted que hay que enseñar.</summary>

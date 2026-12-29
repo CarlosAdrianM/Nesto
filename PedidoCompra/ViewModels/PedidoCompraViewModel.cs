@@ -9,6 +9,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 
@@ -27,19 +28,56 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         private IResolutorNesto Resolutor { get; }
         
 
-        public PedidoCompraViewModel(IServicioNavegacion navegacion, IConfiguracion configuracion, IResolutorNesto resolutor)
+        public PedidoCompraViewModel(IServicioNavegacion navegacion, IConfiguracion configuracion, IResolutorNesto resolutor, IServicioFacturaProveedor servicioFacturaProveedor = null)
         {
             Navegacion = navegacion;
             Configuracion = configuracion;
             Resolutor = resolutor;
+            _servicioFacturaProveedor = servicioFacturaProveedor;
 
             AbrirModuloCommand = new RelayCommand(OnAbrirModulo);
             AbrirExtractoProveedorCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", ExtractoProveedorViewModel.VISTA)); // Nesto#668
+            AbrirFacturaProveedorCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", FacturaProveedorViewModel.VISTA), () => PuedeUsarFacturaProveedor); // Nesto#660
 
             Titulo = "Pedido Compra";
         }
 
         public string Titulo { get; private set; }
+
+        // Nesto#660: «Factura de proveedor». Lo decide la API (GET api/FacturasProveedor/PuedeUsar): de momento, solo Carlos. Lo pregunta la
+        // cinta, no el constructor: este ViewModel lo tiene también cada pestaña de pedidos.
+        private readonly IServicioFacturaProveedor _servicioFacturaProveedor;
+        public RelayCommand AbrirFacturaProveedorCommand { get; }
+
+        private bool _puedeUsarFacturaProveedor;
+        public bool PuedeUsarFacturaProveedor
+        {
+            get => _puedeUsarFacturaProveedor;
+            private set
+            {
+                if (SetProperty(ref _puedeUsarFacturaProveedor, value))
+                {
+                    OnPropertyChanged(nameof(FacturaProveedorVisible));
+                    AbrirFacturaProveedorCommand.NotifyCanExecuteChanged();
+                }
+            }
+        }
+
+        /// <summary>El grupo «Facturas» de la cinta (y, con él, su entrada del menú lateral).</summary>
+        public Visibility FacturaProveedorVisible => PuedeUsarFacturaProveedor ? Visibility.Visible : Visibility.Collapsed;
+
+        /// <summary>Sin red, con una API anterior o sin permiso: no sale, y sin avisos.</summary>
+        public async Task CargarPermisoFacturaProveedorAsync()
+        {
+            try
+            {
+                PuedeUsarFacturaProveedor = _servicioFacturaProveedor != null && await _servicioFacturaProveedor.PuedeUsar();
+            }
+            catch
+            {
+                PuedeUsarFacturaProveedor = false;
+            }
+        }
 
         public ICommand AbrirExtractoProveedorCommand { get; }
         public ICommand AbrirModuloCommand { get; private set; }

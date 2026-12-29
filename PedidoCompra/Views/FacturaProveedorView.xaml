@@ -1,0 +1,315 @@
+<UserControl x:Class="Nesto.Modulos.PedidoCompra.Views.FacturaProveedorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
+             xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
+             xmlns:behaviors="clr-namespace:ControlesUsuario.Behaviors;assembly=ControlesUsuario"
+             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             mc:Ignorable="d" d:DesignHeight="700" d:DesignWidth="1200"
+             Background="White" AllowDrop="True" PreviewDragOver="Vista_PreviewDragOver" PreviewDrop="Vista_PreviewDrop">
+    <!-- Nesto#660: contabilizar la factura de un proveedor en un paso. La lógica está en FacturaProveedorViewModel y Models/FacturaProveedor.cs;
+         aquí solo el arrastrar y soltar el PDF. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisible"/>
+        <Style x:Key="Rotulo" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="DarkSlateGray"/>
+        </Style>
+        <!-- Los textos que solo salen cuando hay algo que decir -->
+        <Style x:Key="SiHayTexto" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Derecha" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="Margin" Value="2,0"/>
+        </Style>
+        <Style x:Key="EdicionDerecha" TargetType="TextBox">
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+        <Style x:Key="Maximo50" TargetType="TextBox">
+            <Setter Property="MaxLength" Value="50"/>
+        </Style>
+    </UserControl.Resources>
+    <xctk:BusyIndicator IsBusy="{Binding EstaOcupado}" BusyContent="{Binding MensajeOcupado}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Vaciar" Command="{Binding LimpiarCommand}" ToolTip="Vacía la ventana para empezar otra factura" Padding="10,3" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Titulo, Mode=OneWay}" FontSize="20" FontWeight="Bold"/>
+                </DockPanel>
+
+                <!-- Las facturas ya creadas a las que les falta el PDF -->
+                <ItemsControl x:Name="PdfPendientes" ItemsSource="{Binding PdfPendientes}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="MistyRose" BorderBrush="Firebrick" BorderThickness="1" Padding="6,3" Margin="0,3">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Reintentar" Padding="10,2" CommandParameter="{Binding}"
+                                            Command="{Binding DataContext.ReintentarPdfCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                    <TextBlock Text="{Binding Texto, Mode=OneWay}" Foreground="Black" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Background="AliceBlue" BorderBrush="LightSteelBlue" BorderThickness="1" Padding="8,5" Margin="0,5">
+                    <StackPanel>
+                        <WrapPanel>
+                            <TextBlock Text="Arrastre aquí la factura en PDF o" Foreground="Black" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <Button Content="Elegir PDF…" Command="{Binding ElegirPdfCommand}" Padding="10,2" Margin="0,0,10,0"/>
+                            <TextBlock Text="{Binding NombrePdf, Mode=OneWay}" FontWeight="Bold" Foreground="Black" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button Content="Quitar" Command="{Binding QuitarPdfCommand}" Padding="10,2"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="MensajePdf" Text="{Binding MensajePdf, Mode=OneWay, TargetNullValue=''}" Style="{StaticResource SiHayTexto}" Foreground="DarkRed" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <WrapPanel>
+                    <controles:SelectorProveedor Empresa="1" Etiqueta="Proveedor:" Width="450" MaxHeight="200" Margin="0,0,12,4"
+                                                 Proveedor="{Binding Path=DataContext.Proveedor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                    <StackPanel Margin="0,0,12,4">
+                        <TextBlock Text="Nº de factura" Style="{StaticResource Rotulo}"/>
+                        <TextBox x:Name="txtNumero" Width="160" MaxLength="20" Text="{Binding NumeroFactura, UpdateSourceTrigger=LostFocus}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,4">
+                        <TextBlock Text="Fecha" Style="{StaticResource Rotulo}"/>
+                        <DatePicker Width="125" SelectedDate="{Binding Fecha}">
+                            <i:Interaction.Behaviors><behaviors:AtajosFechaBehavior/></i:Interaction.Behaviors>
+                        </DatePicker>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,4">
+                        <TextBlock Text="Delegación" Style="{StaticResource Rotulo}"/>
+                        <ComboBox x:Name="cmbDelegacion" Width="150" ItemsSource="{Binding Imputacion.Delegaciones}" DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Delegacion}"
+                                  ToolTip="Se pone en todas las líneas; en la rejilla se puede cambiar la de una sola"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,4">
+                        <TextBlock Text="% IRPF" Style="{StaticResource Rotulo}"/>
+                        <TextBox Width="60" TextAlignment="Right" Text="{Binding PorcentajeIrpf, StringFormat=0.##, UpdateSourceTrigger=LostFocus}" ToolTip="La retención de la factura (por ejemplo, 15); 0 si no lleva"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,4">
+                        <TextBlock Text="Total de la factura" Style="{StaticResource Rotulo}"/>
+                        <TextBox Width="110" TextAlignment="Right" Text="{Binding TotalFactura, StringFormat=N2, TargetNullValue='', UpdateSourceTrigger=LostFocus}"
+                                 ToolTip="Opcional: el total que pone la factura. Si no coincide con el calculado, se avisa."/>
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock Text="{Binding CondicionesPago, Mode=OneWay, TargetNullValue=''}" Style="{StaticResource SiHayTexto}" Foreground="DarkSlateGray"/>
+                <TextBlock Text="{Binding AvisoPedidos, Mode=OneWay, TargetNullValue=''}" Style="{StaticResource SiHayTexto}" Foreground="DarkRed" Margin="0,3"/>
+
+                <WrapPanel Margin="0,8,0,3">
+                    <CheckBox x:Name="chkIvaIncluido" Content="IVA incluido" IsChecked="{Binding IvaIncluido}" VerticalAlignment="Center" Margin="0,0,14,0"
+                              ToolTip="Escriba en cada línea el total con IVA: la base se calcula sola (tiques y facturas simplificadas)"/>
+                    <Button Content="Añadir línea" Command="{Binding AnadirLineaCommand}" Padding="10,2" Margin="0,0,6,0"/>
+                    <Button Content="Quitar línea" Command="{Binding QuitarLineaCommand}" Padding="10,2" Margin="0,0,6,0"/>
+                    <Button Content="Usar los datos de la última factura" Command="{Binding Imputacion.UsarPropuestaCommand}" Padding="10,2"
+                            ToolTip="Pone en la línea elegida el texto, el IVA, la delegación, el departamento y el centro de coste de la última factura del proveedor. El importe no se toca."/>
+                </WrapPanel>
+                <DataGrid x:Name="grdLineas" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding Imputacion.Linea}"
+                          AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="True" CanUserSortColumns="False" MinHeight="110" MaxHeight="320"
+                          SelectionUnit="FullRow" SelectionMode="Single" Background="White" HeadersVisibility="Column">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Cuenta" MinWidth="110" ClipboardContentBinding="{Binding Producto}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Producto}" ToolTip="{Binding DescripcionProducto}" Margin="2,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TieneAvisoCuenta}" Value="True">
+                                                        <Setter Property="Foreground" Value="Red"/>
+                                                        <Setter Property="FontWeight" Value="Bold"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <TextBox Text="{Binding Producto, UpdateSourceTrigger=LostFocus}" MaxLength="15">
+                                        <i:Interaction.Behaviors>
+                                            <behaviors:AutocompleteBehavior Empresa="1" TipoLineaActual="{Binding TipoLineaNumero, Mode=OneWay}" TipoLineaRequerido="2" TipoBusqueda="CuentaContable" SoloConFoco="True"/>
+                                        </i:Interaction.Behaviors>
+                                    </TextBox>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Nombre de la cuenta" Binding="{Binding DescripcionProducto, Mode=OneWay}" IsReadOnly="True" Width="200"/>
+                        <DataGridTextColumn Header="Texto" Binding="{Binding Texto, UpdateSourceTrigger=LostFocus}" Width="*" MinWidth="180" EditingElementStyle="{StaticResource Maximo50}"/>
+                        <DataGridTextColumn x:Name="colImporte" Binding="{Binding Importe, StringFormat=N2, TargetNullValue='', UpdateSourceTrigger=LostFocus}" MinWidth="110"
+                                            ElementStyle="{StaticResource Derecha}" EditingElementStyle="{StaticResource EdicionDerecha}">
+                            <DataGridTextColumn.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DataContext.CabeceraImporte, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                </DataTemplate>
+                            </DataGridTextColumn.HeaderTemplate>
+                        </DataGridTextColumn>
+                        <DataGridComboBoxColumn Header="IVA" MinWidth="100" SelectedValueBinding="{Binding CodigoIvaProducto, UpdateSourceTrigger=PropertyChanged}"
+                                                SelectedValuePath="Codigo" DisplayMemberPath="Texto">
+                            <DataGridComboBoxColumn.ElementStyle>
+                                <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Static DataGridComboBoxColumn.TextBlockComboBoxStyleKey}}">
+                                    <Setter Property="ItemsSource" Value="{Binding DataContext.Pedido.TiposIva, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                </Style>
+                            </DataGridComboBoxColumn.ElementStyle>
+                            <DataGridComboBoxColumn.EditingElementStyle>
+                                <Style TargetType="ComboBox">
+                                    <Setter Property="ItemsSource" Value="{Binding DataContext.Pedido.TiposIva, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                </Style>
+                            </DataGridComboBoxColumn.EditingElementStyle>
+                        </DataGridComboBoxColumn>
+                        <DataGridTemplateColumn Header="Delegación" MinWidth="80" ClipboardContentBinding="{Binding Delegacion}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate><TextBlock Text="{Binding Delegacion}" Margin="2,0"/></DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <ComboBox ItemsSource="{Binding DataContext.Imputacion.Delegaciones, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                              DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Delegacion, UpdateSourceTrigger=PropertyChanged}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+                        </DataGridTemplateColumn>
+                        <!-- La API no tiene lista de departamentos ni de centros de coste: los usados con este proveedor, y se puede escribir otro -->
+                        <DataGridTemplateColumn Header="Departamento" MinWidth="90" ClipboardContentBinding="{Binding Departamento}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate><TextBlock Text="{Binding Departamento}" Margin="2,0"/></DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <ComboBox IsEditable="True" ItemsSource="{Binding DataContext.Imputacion.Departamentos, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                              Text="{Binding Departamento, UpdateSourceTrigger=PropertyChanged}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Centro de coste" MinWidth="100" ClipboardContentBinding="{Binding CentroCoste}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate><TextBlock Text="{Binding CentroCoste}" Margin="2,0"/></DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <ComboBox IsEditable="True" ItemsSource="{Binding DataContext.Imputacion.CentrosCoste, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                              Text="{Binding CentroCoste, UpdateSourceTrigger=PropertyChanged}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Base" Binding="{Binding BaseImponible, Mode=OneWay, StringFormat=N2}" IsReadOnly="True" MinWidth="80" ElementStyle="{StaticResource Derecha}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="{Binding Imputacion.MensajePropuesta, Mode=OneWay, TargetNullValue=''}" Style="{StaticResource SiHayTexto}" Foreground="DarkSlateGray" Margin="0,3"/>
+
+                <Grid Margin="0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <WrapPanel>
+                            <CheckBox x:Name="chkBanco" Content="Pagada por banco" IsChecked="{Binding PagarPorBanco}" VerticalAlignment="Center" Margin="0,0,10,4"/>
+                            <WrapPanel Visibility="{Binding PagarPorBanco, Converter={StaticResource BoolAVisible}}">
+                                <controles:SelectorBanco x:Name="SelectorBanco" Width="220" VerticalAlignment="Center" Empresa="1" VisibilidadEtiqueta="Collapsed" Margin="0,0,10,4"
+                                                         Seleccionado="{Binding Path=DataContext.Banco, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                <TextBlock Text="Fecha del apunte" Style="{StaticResource Rotulo}" VerticalAlignment="Center" Margin="0,0,5,4"/>
+                                <DatePicker Width="125" SelectedDate="{Binding FechaApunte}" Margin="0,0,10,4">
+                                    <i:Interaction.Behaviors><behaviors:AtajosFechaBehavior/></i:Interaction.Behaviors>
+                                </DatePicker>
+                            </WrapPanel>
+                        </WrapPanel>
+                        <WrapPanel>
+                            <Button Content="Liquidar con…" Command="{Binding LiquidarConCommand}" Padding="10,2" Margin="0,0,8,0"
+                                    ToolTip="Si ya está pagada: elija el pago o el anticipo del extracto del proveedor. No se contabiliza otro pago."/>
+                            <TextBlock Text="{Binding TextoMovimiento, Mode=OneWay}" Foreground="Black" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
+                            <Button Content="Quitar" Command="{Binding QuitarMovimientoCommand}" Padding="10,2"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="20,0,0,0">
+                        <ItemsControl x:Name="TotalesPorIva" ItemsSource="{Binding Pedido.ImportesPorTipoIva}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Texto, Mode=OneTime}" Foreground="DarkSlateGray" HorizontalAlignment="Right"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Pedido.TextoIrpf, Mode=OneWay, FallbackValue=''}" Style="{StaticResource SiHayTexto}" Foreground="DarkSlateGray" HorizontalAlignment="Right"/>
+                        <TextBlock Text="{Binding Pedido.Total, StringFormat='Total: {0:C}', Mode=OneWay, FallbackValue=''}" FontSize="16" FontWeight="Bold" Foreground="Black" HorizontalAlignment="Right"/>
+                    </StackPanel>
+                </Grid>
+
+                <WrapPanel Margin="0,4">
+                    <Button Content="Comprobar" Command="{Binding ComprobarCommand}" Padding="16,5" Margin="0,0,8,0"
+                            ToolTip="Enseña el asiento, los vencimientos, el pago y los avisos sin escribir nada"/>
+                    <Button Content="Contabilizar" Command="{Binding ContabilizarCommand}" Padding="16,5" FontWeight="Bold"
+                            ToolTip="Crea la factura tal como se ha comprobado. Si cambia algo, hay que volver a comprobar."/>
+                </WrapPanel>
+
+                <!-- El resultado de la comprobación -->
+                <Border x:Name="Resultado" BorderBrush="LightGray" BorderThickness="1" Padding="8" Visibility="{Binding HayPrevisualizacion, Converter={StaticResource BoolAVisible}}">
+                    <StackPanel>
+                        <ItemsControl x:Name="Avisos" ItemsSource="{Binding Previsualizacion.Avisos}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock TextWrapping="Wrap" Margin="0,1">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{Binding Mensaje, StringFormat='Aviso: {0}'}"/>
+                                                <Setter Property="Foreground" Value="SaddleBrown"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Bloquea}" Value="True">
+                                                        <Setter Property="Text" Value="{Binding Mensaje, StringFormat='NO SE PUEDE: {0}'}"/>
+                                                        <Setter Property="Foreground" Value="Red"/>
+                                                        <Setter Property="FontWeight" Value="Bold"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding TextoLineasSinImporte, Mode=OneWay, TargetNullValue=''}" Style="{StaticResource SiHayTexto}" Foreground="SaddleBrown"/>
+                        <TextBlock Text="{Binding TextoPago, Mode=OneWay, TargetNullValue=''}" Style="{StaticResource SiHayTexto}" Foreground="Black" FontWeight="Bold" Margin="0,3"/>
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,20,0">
+                                <TextBlock Text="Asiento de la factura" Style="{StaticResource Rotulo}"/>
+                                <DataGrid x:Name="grdAsiento" ItemsSource="{Binding Previsualizacion.Asiento}" AutoGenerateColumns="False" IsReadOnly="True" Background="White" HeadersVisibility="Column" MaxHeight="220">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" MinWidth="80"/>
+                                        <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="260"/>
+                                        <DataGridTextColumn Header="Debe" Binding="{Binding Debe, StringFormat='#,##0.00;-#,##0.00; '}" MinWidth="80" ElementStyle="{StaticResource Derecha}"/>
+                                        <DataGridTextColumn Header="Haber" Binding="{Binding Haber, StringFormat='#,##0.00;-#,##0.00; '}" MinWidth="80" ElementStyle="{StaticResource Derecha}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,20,0">
+                                <TextBlock Text="Vencimientos" Style="{StaticResource Rotulo}"/>
+                                <DataGrid x:Name="grdVencimientos" ItemsSource="{Binding Previsualizacion.Vencimientos}" AutoGenerateColumns="False" IsReadOnly="True" Background="White" HeadersVisibility="Column" MaxHeight="220">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=dd/MM/yy}" MinWidth="70"/>
+                                        <DataGridTextColumn Header="Importe" Binding="{Binding Importe, StringFormat=N2}" MinWidth="80" ElementStyle="{StaticResource Derecha}"/>
+                                        <DataGridTextColumn Header="Forma de pago" Binding="{Binding FormaPago}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding HayAsientoPago, Converter={StaticResource BoolAVisible}}">
+                                <TextBlock Text="Asiento del pago" Style="{StaticResource Rotulo}"/>
+                                <DataGrid ItemsSource="{Binding Previsualizacion.Pago.Asiento}" AutoGenerateColumns="False" IsReadOnly="True" Background="White" HeadersVisibility="Column" MaxHeight="220">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" MinWidth="80"/>
+                                        <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="260"/>
+                                        <DataGridTextColumn Header="Debe" Binding="{Binding Debe, StringFormat='#,##0.00;-#,##0.00; '}" MinWidth="80" ElementStyle="{StaticResource Derecha}"/>
+                                        <DataGridTextColumn Header="Haber" Binding="{Binding Haber, StringFormat='#,##0.00;-#,##0.00; '}" MinWidth="80" ElementStyle="{StaticResource Derecha}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </xctk:BusyIndicator>
+</UserControl>

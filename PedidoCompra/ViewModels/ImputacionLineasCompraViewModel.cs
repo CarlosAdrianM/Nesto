@@ -239,7 +239,10 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             linea.AplicarPropuesta(datos, sobrescribir);
         }
 
-        private async Task<PropuestaFacturaCompra> LeerPropuesta()
+        private async Task<PropuestaFacturaCompra> LeerPropuesta() => (await LeerFacturasAnteriores())?.Propuesta;
+
+        /// <summary>Las facturas anteriores del proveedor del pedido (se leen una vez y sus códigos se ofrecen en las listas). Lanza si no se pueden leer.</summary>
+        internal async Task<FacturasAnterioresCompra> LeerFacturasAnteriores()
         {
             if (_pedido == null || _servicio == null)
             {
@@ -268,7 +271,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 }
                 MensajePropuesta = TextosImputacionCompra.Propuesta(facturas?.Propuesta);
             }
-            return facturas?.Propuesta;
+            return facturas;
         }
 
         private void OfrecerCodigosDe(LineaPedidoCompraWrapper linea)

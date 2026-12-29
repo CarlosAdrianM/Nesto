@@ -52,6 +52,33 @@ namespace Nesto.Modulos.PedidoCompra.Models
         public string FormaPago { get; set; }
     }
 
+    /// <summary>Un apunte del asiento previsto (ApunteAsientoPrevisualizacionDTO).</summary>
+    public class ApunteFacturaCompra
+    {
+        public string TipoCuenta { get; set; }
+        public string Cuenta { get; set; }
+        public string Concepto { get; set; }
+        public decimal Debe { get; set; }
+        public decimal Haber { get; set; }
+    }
+
+    /// <summary>El pago por banco o la liquidación de una factura de compra (PagoFacturaCompraDTO, NestoAPI#939).</summary>
+    public class PagoFacturaCompra
+    {
+        public const string LIQUIDACION = "Liquidacion";
+        /// <summary>«Banco» o «Liquidacion».</summary>
+        public string Tipo { get; set; }
+        public string NombreBanco { get; set; }
+        public DateTime? FechaApunte { get; set; }
+        public List<ApunteFacturaCompra> Asiento { get; set; } = new List<ApunteFacturaCompra>();
+        public int? AsientoPago { get; set; }
+        public string DocumentoMovimiento { get; set; }
+        public decimal Importe { get; set; }
+        /// <summary>Lo que se queda sin pagar de la factura (0 = pagada entera).</summary>
+        public decimal PendienteFactura { get; set; }
+        public string Mensaje { get; set; }
+    }
+
     /// <summary>PrevisualizacionFacturaCompraDTO (lo que se usa de ella).</summary>
     public class PrevisualizacionFacturaCompra
     {
@@ -68,6 +95,12 @@ namespace Nesto.Modulos.PedidoCompra.Models
         /// <summary>Si las compras de esa fecha están cerradas: la primera que se puede usar.</summary>
         public DateTime? FechaPropuesta { get; set; }
         public bool PuedeContabilizarse { get; set; }
+        /// <summary>Nesto#660: el asiento que se espera y el pago o la liquidación previstos (null si no se piden).</summary>
+        public List<ApunteFacturaCompra> Asiento { get; set; } = new List<ApunteFacturaCompra>();
+        public PagoFacturaCompra Pago { get; set; }
+        /// <summary>La fecha que propone la API si las compras de la pedida están cerradas (null si no hace falta).</summary>
+        [JsonIgnore]
+        public DateTime? FechaPropuestaPorCierre => Avisos?.Any(a => a?.Codigo == FacturaCompraApiException.CODIGO_FECHA) == true ? FechaPropuesta : null;
     }
 
     /// <summary>ResultadoFacturaCompraDTO.</summary>
@@ -90,8 +123,7 @@ namespace Nesto.Modulos.PedidoCompra.Models
 
         /// <summary>La fecha que propone la API si las compras de la pedida están cerradas (null si no hace falta).</summary>
         [JsonIgnore]
-        public DateTime? FechaPropuestaPorCierre =>
-            Previsualizacion?.Avisos?.Any(a => a?.Codigo == FacturaCompraApiException.CODIGO_FECHA) == true ? Previsualizacion.FechaPropuesta : null;
+        public DateTime? FechaPropuestaPorCierre => Previsualizacion?.FechaPropuestaPorCierre;
     }
 
     /// <summary>Un error de la API al crear la factura: el «message» de {error:{code, message, details}} tal cual, su código y la fecha propuesta.</summary>

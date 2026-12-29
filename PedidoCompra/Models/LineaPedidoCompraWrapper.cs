@@ -207,6 +207,30 @@ namespace Nesto.Modulos.PedidoCompra.Models
             set => PonerCodigo(Model.CentroCoste, value, v => Model.CentroCoste = v);
         }
 
+        // ---------- Nesto#660: la línea en la ventana «Factura de proveedor» ----------
+
+        private decimal? _importe;
+        /// <summary>Lo que se escribe en la factura: la base o, con «IVA incluido», el total. El precio lo pone la ventana (ReglaImportesFactura).</summary>
+        public decimal? Importe
+        {
+            get => _importe;
+            set => SetProperty(ref _importe, value);
+        }
+
+        /// <summary>Tanto por uno. Lo pone la cabecera de la factura en todas las líneas.</summary>
+        internal decimal PorcentajeIrpf
+        {
+            get => Model.PorcentajeIrpf;
+            set
+            {
+                if (Model.PorcentajeIrpf != value)
+                {
+                    Model.PorcentajeIrpf = value;
+                    OnPropertyChanged(nameof(Total));
+                }
+            }
+        }
+
         private void PonerCodigo(string actual, string nuevo, Action<string> poner, [System.Runtime.CompilerServices.CallerMemberName] string propiedad = null)
         {
             string codigo = ReglaImputacionCompra.Codigo(nuevo);

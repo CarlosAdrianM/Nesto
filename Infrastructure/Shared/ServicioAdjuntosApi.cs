@@ -100,8 +100,20 @@ namespace Nesto.Infrastructure.Shared
             {
                 return new List<T>();
             }
-            Validar(rutas);
+            string json = await Enviar(url, rutas, campos, accion).ConfigureAwait(false);
+            return JsonConvert.DeserializeObject<List<T>>(string.IsNullOrWhiteSpace(json) ? "[]" : json) ?? new List<T>();
+        }
 
+        /// <summary>POST multipart de UN fichero a una dirección que contesta con un objeto (no con la lista de los subidos).</summary>
+        public async Task<T> SubirUno<T>(string url, string ruta, string accion = "subir el adjunto")
+        {
+            string json = await Enviar(url, new List<string> { ruta }, null, accion).ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(json) ? default : JsonConvert.DeserializeObject<T>(json);
+        }
+
+        private async Task<string> Enviar(string url, List<string> rutas, IDictionary<string, string> campos, string accion)
+        {
+            Validar(rutas);
             using (var client = _clienteApiFactory.Crear())
             using (var contenido = new MultipartFormDataContent())
             {
@@ -123,8 +135,7 @@ namespace Nesto.Infrastructure.Shared
                 {
                     throw new InvalidOperationException(await MensajeDeError(response, accion).ConfigureAwait(false));
                 }
-                string json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                return JsonConvert.DeserializeObject<List<T>>(string.IsNullOrWhiteSpace(json) ? "[]" : json) ?? new List<T>();
+                return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             }
         }
 

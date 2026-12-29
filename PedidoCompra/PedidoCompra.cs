@@ -21,6 +21,10 @@ namespace Nesto.Modulos.PedidoCompra
             registro.Transitorio<IServicioExtractoProveedor, ServicioExtractoProveedor>();
             registro.RegistrarDialogo<ElegirMovimientoProveedorDialog, ElegirMovimientoProveedorDialogViewModel>(ElegirMovimientoProveedorDialogViewModel.NOMBRE);
             registro.Transitorio<ISelectorMovimientoProveedor, SelectorMovimientoProveedor>();
+            // Nesto#660: «Factura de proveedor» (quién la ve lo dice la API)
+            registro.Vista<FacturaProveedorView>(FacturaProveedorViewModel.VISTA);
+            registro.Transitorio<FacturaProveedorViewModel>();
+            registro.Transitorio<IServicioFacturaProveedor, ServicioFacturaProveedor>();
 
             // Nesto#490 (4C.5): lo que Unity construía sin registrar. PedidoCompraView y ListaPedidosCompraView también
             // se piden por su tipo (PedidoCompraViewModel y el maestro-detalle de PedidoCompraView).
