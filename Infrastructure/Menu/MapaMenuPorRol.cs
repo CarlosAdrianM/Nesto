@@ -189,6 +189,9 @@ namespace Nesto.Infrastructure.Menu
             (Clave("Informes", "Contabilidad", "Explotación por sedes"), new DestinoMenu(INFORMES, "Informes", 35, "Cuenta de explotación por sedes")),
             (Clave("Informes", "Vendedores Teléfono", "Rapport"), new DestinoMenu(INFORMES, "Informes", 40, "Informe de rapports")),
             (Clave("Informes", "Informes de Control", "Pedidos"), new DestinoMenu(INFORMES, "Informes", 50, "Control de pedidos")),
+            // Sugerencia 1795: los dos listados de la cartera («Fichas sin contactar» sigue además en Ventas, por los favoritos ya guardados)
+            (Clave("Informes", "Clientes", "Fichas sin contactar"), new DestinoMenu(INFORMES, "Clientes", 55)),
+            (Clave("Informes", "Clientes", "Informe completo de clientes"), new DestinoMenu(INFORMES, "Clientes", 56)),
             // Calidad (NestoAPI#914): el tablero de KPI con nota semanal; de momento solo con Calidad.VerTableroKpi = 1 (Carlos 30/11/26)
             (Clave("Informes", "Calidad", "Tablero de KPI"), new DestinoMenu(INFORMES, "Calidad", 60, "Tablero de KPI de calidad")),
             // No son botones: el estado que usan los informes de arriba (el panel los pinta en «Opciones de los informes»)

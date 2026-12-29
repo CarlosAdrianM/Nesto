@@ -19,6 +19,20 @@
                               ToolTipDescription="Le manda a su correo un Excel con las fichas de la cartera con las que cada vendedor no ha hablado en el último mes (las llamadas «no contactado» no cuentan como contacto). Son las que faltan en la cobertura de cartera del correo diario de rapports." />
             </RibbonGroup>
         </RibbonTab>
+        <!-- Sugerencia 1795: los dos listados de la cartera, juntos en Informes. «Fichas sin contactar» sigue además en Clientes: quien la tiene
+             en «Favoritos» del menú lateral la guarda por su sitio en la cinta y la perdería. -->
+        <RibbonTab x:Name="tabInformes"
+                            Header="Informes">
+            <RibbonGroup x:Name="grpInformesClientes"
+                                Header="Clientes">
+                <RibbonButton Label="Fichas sin contactar" LargeImageSource="Images/Rapport.png" Command="{Binding FichasSinContactarCommand}"
+                              ToolTipTitle="Fichas sin contactar"
+                              ToolTipDescription="Le manda a su correo un Excel con las fichas de la cartera con las que cada vendedor no ha hablado en el último mes (las llamadas «no contactado» no cuentan como contacto). Son las que faltan en la cobertura de cartera del correo diario de rapports." />
+                <RibbonButton Label="Informe completo de clientes" LargeImageSource="Images/Rapport.png" Command="{Binding InformeClientesCommand}"
+                              ToolTipTitle="Informe completo de clientes"
+                              ToolTipDescription="Le manda a su correo un Excel con una fila por cada contacto de la cartera: datos de la ficha, ventas por año y por familia, visitas, llamadas y pedidos del periodo que elija." />
+            </RibbonGroup>
+        </RibbonTab>
     </Ribbon>
     
 </UserControl>

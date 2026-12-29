@@ -22,6 +22,9 @@ Public Interface IRapportService
     ' usuario (como «Facturado en tienda») y devuelve a qué correo ha ido.
     ' Lanza con el mensaje de la API si no deja (403), si el usuario no tiene correo (400) o si falla.
     Function EnviarFichasSinContactarPorCorreo() As Task(Of String)
+    ' Sugerencia 1795: pide a la API el informe completo de clientes de ese periodo (los dos días incluidos). Lo prepara aparte y lo manda
+    ' al correo del usuario; devuelve el mensaje que hay que enseñar. Lanza con el mensaje de la API si no deja (403) o algo no vale (400).
+    Function PedirInformeClientesPorCorreo(desde As Date, hasta As Date) As Task(Of String)
     Function CargarListaEstados() As List(Of idShortDescripcion)
     Function CargarListaTipos() As List(Of idDescripcion)
     ' Nesto#558 (NestoAPI#716): motivo y comentario opcionales del cambio de estado (PUT Clientes/DejarDeVisitar); con

@@ -887,6 +887,15 @@ WPF control for customer selection with:
   como siempre, sin mensaje; la excepción (tiempo agotado incluido) va a ELMAH por `IServicioRegistroErrores`.
 - Tests: RapportsTests `ContactoDeTrabajoTests` (uno, varios, ninguno, nada, fallo, API anterior, rapport ya guardado, URL, JSON).
 
+### Informes: «Informe completo de clientes» y «Fichas sin contactar» (sugerencia 1795, Sancho, Carlos 28/12/26)
+- Reglas en NestoAPI `docs/claude/clientes.md`. En la pestaña «Informes», grupo «Clientes» (lo pone `RapportsMenuBar`), los dos botones.
+  «Fichas sin contactar» sigue ADEMÁS en Clientes › Rapports: los favoritos del menú lateral se guardan por la clave de la cinta
+  (pestaña › grupo › botón) y moverlo se los quitaría a quien ya lo tenga fijado.
+- El informe pregunta antes el periodo (`PeriodoInformeClientesDialog`, del 1 de enero a hoy) y llama a `POST
+  api/SeguimientosClientes/InformeClientes/Correo?desde=&hasta=` (202): se enseña el `Mensaje` de la API. El Excel llega por correo; Nesto
+  nunca lo abre ni lo descarga.
+- Tests: RapportsTests `InformeClientesTests`.
+
 ### Pedido: avisos del modo de facturación al guardar (gemela de NestoAPI#926, incidencia 1685, Carlos 15/12/26)
 - Regla y avisos en NestoAPI `docs/claude/pedidos-venta.md` (sección «NestoAPI#926»). El PUT puede traer `ModoFacturacionPorPlazos` (la
   API lo ha pasado a «Al completar el pedido» porque los plazos no son los de la ficha) y `ModoFacturacionNoGuardado` (tras guardar, el

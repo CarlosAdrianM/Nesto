@@ -1,0 +1,30 @@
+﻿<UserControl x:Class="PeriodoInformeClientesDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="460" Background="White">
+    <!-- Sugerencia 1795: el periodo del informe completo de clientes -->
+    <StackPanel Margin="20">
+        <TextBlock Text="Elija el periodo de la actividad comercial, las ventas por familia y los pedidos. Las ventas por año salen siempre completas."
+                   TextWrapping="Wrap" Margin="0,0,0,15"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Label Grid.Row="0" Content="_Desde:" Target="{Binding ElementName=dpDesde}" VerticalAlignment="Center"/>
+            <DatePicker x:Name="dpDesde" Grid.Row="0" Grid.Column="1" SelectedDate="{Binding FechaDesde}" Width="140" HorizontalAlignment="Left" Margin="8,4"/>
+            <Label Grid.Row="1" Content="_Hasta:" Target="{Binding ElementName=dpHasta}" VerticalAlignment="Center"/>
+            <DatePicker x:Name="dpHasta" Grid.Row="1" Grid.Column="1" SelectedDate="{Binding FechaHasta}" Width="140" HorizontalAlignment="Left" Margin="8,4"/>
+        </Grid>
+        <TextBlock Text="{Binding MensajeError}" Foreground="#B00020" TextWrapping="Wrap" MinHeight="20" Margin="0,8,0,0"/>
+        <TextBlock Text="El Excel le llegará por correo en unos minutos." TextWrapping="Wrap" Margin="0,4,0,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,0,0">
+            <Button Content="_Pedir informe" Command="{Binding PedirCommand}" Width="120" Height="32" Margin="0,0,10,0"/>
+            <Button Content="_Cancelar" Command="{Binding CancelarCommand}" IsCancel="True" Width="100" Height="32"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

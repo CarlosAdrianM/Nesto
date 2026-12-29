@@ -9,6 +9,7 @@ Public Class Rapports
         registro.Vista(Of ListaRapportsView)("ListaRapportsView")
         registro.Vista(Of RapportView)("RapportView")
         registro.RegistrarDialogo(Of CopiarSeguimientosView, CopiarSeguimientosViewModel)
+        registro.RegistrarDialogo(Of PeriodoInformeClientesDialog, PeriodoInformeClientesDialogViewModel) ' sugerencia 1795
 
         ' Nesto#490 (4C.5): lo que Unity construía sin registrar
         registro.Transitorio(Of RapportsMenuBar)()

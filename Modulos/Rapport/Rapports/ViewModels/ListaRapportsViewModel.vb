@@ -55,6 +55,7 @@ Public Class ListaRapportsViewModel
 
         cmdAbrirModulo = New RelayCommand(Of Object)(AddressOf OnAbrirModulo, AddressOf CanAbrirModulo)
         FichasSinContactarCommand = New AsyncRelayCommand(AddressOf DescargarFichasSinContactarAsync) ' sugerencia 1776
+        InformeClientesCommand = New RelayCommand(AddressOf OnInformeClientes) ' sugerencia 1795
         VerRapportsDeHoyCommand = New RelayCommand(AddressOf OnVerRapportsDeHoy)
         CambiarModoComparativaCommand = New RelayCommand(Of String)(Sub(valor) ModoComparativa = valor)
         CambiarAgruparPorCommand = New RelayCommand(Of String)(Sub(valor) AgruparPor = valor)
@@ -1005,6 +1006,31 @@ Public Class ListaRapportsViewModel
             _dialogService.ShowNotification("Fichas sin contactar", $"Le hemos mandado el Excel a {correo}. Llegará en un momento.")
         Catch ex As Exception
             _dialogService.ShowError("No se ha podido mandar la lista de fichas sin contactar: " & ex.Message)
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' Sugerencia 1795 (Sancho): el informe completo de clientes. Pregunta el periodo y se lo pide a la API, que lo prepara aparte y se lo
+    ''' manda por correo al usuario (en el escritorio remoto no se abre Excel). Qué cartera sale lo decide la API con el usuario.
+    ''' </summary>
+    Public ReadOnly Property InformeClientesCommand As RelayCommand
+
+    Private Sub OnInformeClientes()
+        _dialogService.ShowDialog("PeriodoInformeClientesDialog", New ParametrosDialogo(), Async Sub(result)
+                                                                                                If result?.Result = ResultadoBoton.OK Then
+                                                                                                    Await PedirInformeClientesAsync(
+                                                                                                        result.Parameters.GetValue(Of Date)(PeriodoInformeClientesDialogViewModel.DESDE),
+                                                                                                        result.Parameters.GetValue(Of Date)(PeriodoInformeClientesDialogViewModel.HASTA))
+                                                                                                End If
+                                                                                            End Sub)
+    End Sub
+
+    Public Async Function PedirInformeClientesAsync(desde As Date, hasta As Date) As Task
+        Try
+            Dim mensaje As String = Await servicio.PedirInformeClientesPorCorreo(desde, hasta)
+            _dialogService.ShowNotification("Informe completo de clientes", mensaje)
+        Catch ex As Exception
+            _dialogService.ShowError("No se ha podido pedir el informe completo de clientes: " & ex.Message)
         End Try
     End Function
 

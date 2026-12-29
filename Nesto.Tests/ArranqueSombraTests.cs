@@ -809,6 +809,9 @@ namespace Nesto.Tests
             "    RibbonCheckBox «Incluir Global» [MenuBarViewModel]",
             "  RibbonGroup «Fechas» [MenuBarViewModel]",
             "    StackPanel «» [MenuBarViewModel]",
+            "  RibbonGroup «Clientes» [ListaRapportsViewModel]", // Sugerencia 1795, después de la referencia de Prism
+            "    RibbonButton «Fichas sin contactar» [ListaRapportsViewModel]", // Sugerencia 1795
+            "    RibbonButton «Informe completo de clientes» [ListaRapportsViewModel]", // Sugerencia 1795
             "  RibbonGroup «Calidad» [CajasMenuBarViewModel]", // NestoAPI#914, después de la referencia de Prism
             "    RibbonButton «Tablero de KPI» [CajasMenuBarViewModel]", // NestoAPI#914, después de la referencia de Prism
             "RibbonTab «Productos» [InventarioViewModel]",
@@ -978,11 +981,13 @@ namespace Nesto.Tests
             "PagoAPlazosDialog | PagoAPlazosDialog | PagoAPlazosDialogViewModel", // Nesto#640 (pago a plazos de un pedido)
             "FacturarLoServidoDialog | FacturarLoServidoDialog | FacturarLoServidoDialogViewModel", // Carlos 01/12/26 (facturar lo servido)
             "CopiarSeguimientosView | CopiarSeguimientosView | CopiarSeguimientosViewModel",
+            "PeriodoInformeClientesDialog | PeriodoInformeClientesDialog | PeriodoInformeClientesDialogViewModel", // Sugerencia 1795
             "ElegirEventoDialog | ElegirEventoDialog | ElegirEventoDialogViewModel",
             "DesliquidarDialog | DesliquidarDialog | DesliquidarDialogViewModel", // Sugerencia 1714 (Desliquidar en el Extracto de Cliente)
             "InscribirEventoDialog | InscribirEventoDialog | InscribirEventoDialogViewModel",
             "AnunciarEventoDialog | AnunciarEventoDialog | AnunciarEventoDialogViewModel",
             "CursoACuponDialog | CursoACuponDialog | CursoACuponDialogViewModel", // Carlos 02/12/26 (pasar el curso a cupón con IVA)
+            "CambiarFormaPagoDialog | CambiarFormaPagoDialog | CambiarFormaPagoDialogViewModel", // Sugerencia 1777 (cambiar la forma de pago de una inscripción)
             "NotificacionTelefonoView | NotificacionTelefonoView | NotificacionTelefonoViewModel",
             "NotaCobroDialog | NotaCobroDialog | NotaCobroDialogViewModel", // NestoAPI#786 (nota de cobro)
             "CambioFiscalPedidosDialog | CambioFiscalPedidosDialog | CambioFiscalPedidosDialogViewModel", // NestoAPI#876 (cambio de forma fiscal)

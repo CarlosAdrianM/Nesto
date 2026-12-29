@@ -215,6 +215,23 @@ Public Class RapportService
         End Using
     End Function
 
+    ' Sugerencia 1795
+    Friend Shared Function UrlInformeClientes(desde As Date, hasta As Date) As String
+        Dim cultura = Globalization.CultureInfo.InvariantCulture
+        Return $"SeguimientosClientes/InformeClientes/Correo?desde={desde.ToString("yyyy-MM-dd", cultura)}&hasta={hasta.ToString("yyyy-MM-dd", cultura)}"
+    End Function
+
+    Public Async Function PedirInformeClientesPorCorreo(desde As Date, hasta As Date) As Task(Of String) Implements IRapportService.PedirInformeClientesPorCorreo
+        Using client = _clienteApiFactory.Crear()
+            Dim response = Await client.PostAsync(UrlInformeClientes(desde, hasta), New StringContent("", Encoding.UTF8, "application/json"))
+            Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
+            If Not response.IsSuccessStatusCode Then
+                Throw New Exception(HttpErrorHelper.ParsearErrorHttp(cuerpo))
+            End If
+            Return JObject.Parse(cuerpo).Value(Of String)("Mensaje")
+        End Using
+    End Function
+
     Public Async Function PuedeVerRapportsTodosLosVendedores() As Task(Of Boolean?) Implements IRapportService.PuedeVerRapportsTodosLosVendedores
         Try
             Using client = _clienteApiFactory.Crear()
