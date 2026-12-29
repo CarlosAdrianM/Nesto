@@ -56,6 +56,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             OcultarCambiosNoGuardadosCommand = new RelayCommand(() => CambiosNoGuardados = null);
             // Carlos 10/12/26: sección «Adjuntos» (documentos de proveedor); sin el servicio (tests viejos), oculta
             Documentos = new DocumentosPedidoCompraViewModel(servicioDocumentos, dialogService);
+            Imputacion = new ImputacionLineasCompraViewModel(servicio, dialogService);
             // Carlos 11/12/26: el permiso de «Crear albarán» se pregunta una vez (el servicio guarda la respuesta para la sesión)
             _ = CargarPermisoCrearAlbaran();
             _ = CargarPermisoCrearFactura();
@@ -135,6 +136,9 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         /// <summary>Sección «Adjuntos» del pedido: solo visible si la API deja ver algún ámbito.</summary>
         public DocumentosPedidoCompraViewModel Documentos { get; }
 
+        /// <summary>Nesto#663: la imputación (delegación, forma de venta, departamento y centro de coste) de la línea de cuenta elegida.</summary>
+        public ImputacionLineasCompraViewModel Imputacion { get; }
+
         /// <summary>Carga los adjuntos del pedido que se enseña (nunca lanza; mismo pedido, no vuelve a preguntar).</summary>
         internal Task CargarDocumentos() => Documentos.Cargar(Pedido?.Model?.Empresa, Pedido?.Id ?? 0);
 
@@ -160,7 +164,13 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         public LineaPedidoCompraWrapper LineaSeleccionada
         {
             get => _lineaSeleccionada;
-            set => SetProperty(ref _lineaSeleccionada, value);
+            set
+            {
+                if (SetProperty(ref _lineaSeleccionada, value))
+                {
+                    Imputacion.Linea = value;
+                }
+            }
         }
 
         private bool _mostrarLineasCantidadCero;
@@ -175,6 +185,9 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             get => _pedido;
             set {
                 DejarDeVigilarCambios(_pedido);
+                // Nesto#663: antes de avisar a la rejilla, que al recibir las líneas nuevas ya elige una
+                LineaSeleccionada = null;
+                Imputacion.EstablecerPedido(value);
                 SetProperty(ref _pedido, value);
                 _huellaGuardada = TextosAlbaranCompra.HuellaLineas(value?.Model?.Lineas);
                 _huellaCabeceraGuardada = TextosGuardarPedidoCompra.HuellaCabecera(value?.Model);
@@ -341,6 +354,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 EstaOcupado = true;
                 PedidoCompraDTO recargado = await Servicio.CargarPedido(empresa, numeroPedido);
+                ReglaImputacionCompra.ConservarGuardada(Pedido.Model, recargado, acabaDeGuardarse: false);
                 Pedido = new PedidoCompraWrapper(recargado, Servicio);
             }
             catch (Exception ex)
@@ -458,6 +472,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 EstaOcupado = true;
                 PedidoCompraDTO recargado = await Servicio.CargarPedido(empresa, numeroPedido);
+                ReglaImputacionCompra.ConservarGuardada(Pedido.Model, recargado, acabaDeGuardarse: false);
                 Pedido = new PedidoCompraWrapper(recargado, Servicio);
             }
             catch (Exception ex)
@@ -553,7 +568,8 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         public ICommand CargarProductoCommand { get; private set; }
         private void OnCargarProducto(LineaPedidoCompraWrapper linea)
         {
-            if (linea == null || string.IsNullOrWhiteSpace(linea.Producto))
+            // Nesto#663: una línea de cuenta o de texto no tiene ficha de producto que abrir
+            if (linea == null || string.IsNullOrWhiteSpace(linea.Producto) || linea.EsDeCuenta || linea.TipoLinea == Constantes.LineasPedido.TiposLinea.LINEA_TEXTO)
             {
                 return;
             }
@@ -699,7 +715,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             // que el siguiente «Guardar cambios» no dé un 409 falso
             if (ReferenceEquals(pedido, Pedido) && !string.IsNullOrWhiteSpace(pedido.Model.Version))
             {
-                _ = await RecargarAsync(pedido.Model.Empresa, pedido.Id, "El pedido se ha enviado, pero no se ha podido recargar");
+                _ = await RecargarAsync(pedido.Model.Empresa, pedido.Id, "El pedido se ha enviado, pero no se ha podido recargar", pedido.Model);
             }
             ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
             ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
@@ -783,7 +799,13 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 DialogService.ShowError(TextosGuardarPedidoCompra.SIN_VERSION);
                 return;
             }
-            if (!DialogService.ShowConfirmationAnswer(TextosGuardarPedidoCompra.TITULO, $"Se van a guardar los cambios del pedido {Pedido.Id}. ¿Desea continuar?"))
+            // Nesto#663: si hay líneas de cuenta cuya imputación no da la API, se dice cómo van a quedar y el «No» es lo que sale por defecto
+            string aviso = TextosImputacionCompra.AvisoAlGuardar(Pedido.Model);
+            string pregunta = $"Se van a guardar los cambios del pedido {Pedido.Id}. ¿Desea continuar?";
+            bool continuar = aviso == string.Empty
+                ? DialogService.ShowConfirmationAnswer(TextosGuardarPedidoCompra.TITULO, pregunta)
+                : DialogService.ShowConfirmationAnswer(TextosGuardarPedidoCompra.TITULO, $"{aviso}\n\n{pregunta}", porDefectoNo: true);
+            if (!continuar)
             {
                 return;
             }
@@ -815,7 +837,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
 
             CambiosNoGuardados = null;
             DialogService.ShowNotification(TextosGuardarPedidoCompra.TITULO, TextosGuardarPedidoCompra.Guardado(numeroPedido, resultado));
-            if (!await RecargarAsync(empresa, numeroPedido, "Los cambios se han guardado, pero no se ha podido recargar el pedido"))
+            if (!await RecargarAsync(empresa, numeroPedido, "Los cambios se han guardado, pero no se ha podido recargar el pedido", Pedido.Model, acabaDeGuardarse: true))
             {
                 // Sin recargar, al menos la versión nueva y lo guardado como punto de partida
                 Pedido.Model.Version = resultado?.Version;
@@ -837,6 +859,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 PedidoCompraDTO recargado = await Servicio.CargarPedido(Pedido.Model.Empresa, Pedido.Id);
                 if (recargado != null && recargado.Id == Pedido.Id && recargado.Lineas != null && recargado.Lineas.Any())
                 {
+                    ReglaImputacionCompra.ConservarGuardada(Pedido.Model, recargado, acabaDeGuardarse: true);
                     Pedido = new PedidoCompraWrapper(recargado, Servicio);
                 }
             }
@@ -861,7 +884,8 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         }
 
         /// <summary>Vuelve a leer el pedido (con su versión nueva); false si falla (y lo dice).</summary>
-        private async Task<bool> RecargarAsync(string empresa, int numeroPedido, string textoError)
+        /// <remarks>Con <paramref name="anterior"/>, la imputación que ya se sabía de sus líneas de cuenta no se pierde (Nesto#663).</remarks>
+        private async Task<bool> RecargarAsync(string empresa, int numeroPedido, string textoError, PedidoCompraDTO anterior = null, bool acabaDeGuardarse = false)
         {
             try
             {
@@ -872,6 +896,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                     DialogService.ShowError($"{textoError}.");
                     return false;
                 }
+                ReglaImputacionCompra.ConservarGuardada(anterior, recargado, acabaDeGuardarse);
                 Pedido = new PedidoCompraWrapper(recargado, Servicio);
                 return true;
             }

@@ -336,7 +336,12 @@ namespace Nesto.Modulos.PedidoCompra.Models
                     l.PrecioUnitario.ToString(CultureInfo.InvariantCulture),
                     l.DescuentoLinea.ToString(CultureInfo.InvariantCulture),
                     l.AplicarDescuento ? "1" : "0",
-                    l.CodigoIvaProducto?.Trim()));
+                    l.CodigoIvaProducto?.Trim(),
+                    // Nesto#663: también lo que se elige en las líneas de cuenta (sin ello no se podría guardar un cambio de departamento)
+                    l.Delegacion?.Trim(),
+                    l.FormaVenta?.Trim(),
+                    l.Departamento?.Trim(),
+                    l.CentroCoste?.Trim()));
                 _ = sb.Append('\n');
             }
             return sb.ToString();

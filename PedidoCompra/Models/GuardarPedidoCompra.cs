@@ -189,6 +189,14 @@ namespace Nesto.Modulos.PedidoCompra.Models
                     continue;
                 }
                 var cambios = new List<string>();
+                void Codigo(string que, string de, string a2)
+                {
+                    if ((de ?? string.Empty).Trim() != (a2 ?? string.Empty).Trim())
+                    {
+                        cambios.Add($"{que} «{a2?.Trim()}»");
+                    }
+                }
+                Codigo("tipo", NombreTipo(a.TipoLinea), NombreTipo(l.TipoLinea));
                 if ((a.Producto ?? string.Empty).Trim() != (l.Producto ?? string.Empty).Trim()) cambios.Add($"producto {a.Producto?.Trim()} → {l.Producto?.Trim()}");
                 if ((a.Texto ?? string.Empty).Trim() != (l.Texto ?? string.Empty).Trim()) cambios.Add($"texto «{l.Texto?.Trim()}»");
                 if (a.Cantidad != l.Cantidad) cambios.Add($"cantidad {a.Cantidad} → {l.Cantidad}");
@@ -198,6 +206,10 @@ namespace Nesto.Modulos.PedidoCompra.Models
                 if (a.FechaRecepcion.Date != l.FechaRecepcion.Date) cambios.Add($"recepción {Fecha(a.FechaRecepcion)} → {Fecha(l.FechaRecepcion)}");
                 if ((a.CodigoIvaProducto ?? string.Empty).Trim() != (l.CodigoIvaProducto ?? string.Empty).Trim()) cambios.Add($"IVA {a.CodigoIvaProducto?.Trim()} → {l.CodigoIvaProducto?.Trim()}");
                 if (a.AplicarDescuento != l.AplicarDescuento) cambios.Add(l.AplicarDescuento ? "aplicar descuentos" : "sin aplicar descuentos");
+                Codigo("delegación", a.Delegacion, l.Delegacion);
+                Codigo("forma de venta", a.FormaVenta, l.FormaVenta);
+                Codigo("departamento", a.Departamento, l.Departamento);
+                Codigo("centro de coste", a.CentroCoste, l.CentroCoste);
                 if (cambios.Any())
                 {
                     frases.Add($"Línea {l.Id} ({Nombre(l)}): {string.Join(", ", cambios)}");
@@ -230,9 +242,17 @@ namespace Nesto.Modulos.PedidoCompra.Models
             return texto;
         }
 
+        private static string NombreTipo(string tipo) =>
+            TiposLineaPedidoCompra.Lista.FirstOrDefault(t => t.Codigo == tipo?.Trim())?.Texto ?? tipo;
+        /// <summary>Nesto#663: lo elegido en una línea de cuenta nueva, para poder repetirla tras el 409.</summary>
+        private static string Imputacion(LineaPedidoCompraDTO l)
+        {
+            string codigos = string.Join(" / ", new[] { l.Delegacion, l.FormaVenta, l.Departamento, l.CentroCoste }.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()));
+            return codigos == string.Empty ? string.Empty : $" ({codigos})";
+        }
         private static string Fecha(DateTime fecha) => fecha == DateTime.MinValue ? string.Empty : fecha.ToString("dd/MM/yy", CultureInfo.InvariantCulture);
         private static string Nombre(LineaPedidoCompraDTO l) => !string.IsNullOrWhiteSpace(l.Producto) ? l.Producto.Trim() : (l.Texto?.Trim() ?? string.Empty);
         private static string Linea(LineaPedidoCompraDTO l, CultureInfo es) =>
-            $"{Nombre(l)}{(string.IsNullOrWhiteSpace(l.Producto) || string.IsNullOrWhiteSpace(l.Texto) ? string.Empty : $" {l.Texto.Trim()}")}, {l.Cantidad} a {l.PrecioUnitario.ToString("C", es)}";
+            $"{Nombre(l)}{(string.IsNullOrWhiteSpace(l.Producto) || string.IsNullOrWhiteSpace(l.Texto) ? string.Empty : $" {l.Texto.Trim()}")}, {l.Cantidad} a {l.PrecioUnitario.ToString("C", es)}{Imputacion(l)}";
     }
 }

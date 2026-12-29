@@ -8,6 +8,9 @@
              xmlns:xcad="http://schemas.xceed.com/wpf/xaml/avalondock"
              xmlns:local="clr-namespace:Nesto.Modulos.PedidoCompra.Views"
              xmlns:cu="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
+             xmlns:behaviors="clr-namespace:ControlesUsuario.Behaviors;assembly=ControlesUsuario"
+             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:modelos="clr-namespace:Nesto.Modulos.PedidoCompra.Models"
              d:DataContext="{d:DesignInstance Type=viewmodels:DetallePedidoCompraViewModel}"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
@@ -19,6 +22,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -108,6 +112,10 @@
                             <DataTrigger Binding="{Binding Path=Producto}" Value="">
                                 <Setter Property="Visibility" Value="Visible"/>
                             </DataTrigger>
+                            <!-- Nesto#663: las líneas de texto van siempre a 0 unidades; sin esto, la recién añadida desaparecía -->
+                            <DataTrigger Binding="{Binding Path=TipoLinea}" Value="0">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
                             <DataTrigger Value="True">
                                 <DataTrigger.Binding>
                                     <MultiBinding Converter="{StaticResource conv}" >
@@ -128,8 +136,42 @@
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" IsReadOnly="True"/>
                     <DataGridTextColumn Header="Estado de Producto" Binding="{Binding EstadoProducto}" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Tipo de Línea" Binding="{Binding TipoLinea, UpdateSourceTrigger=LostFocus}"/>
-                    <DataGridTextColumn Header="Producto" Binding="{Binding Producto, UpdateSourceTrigger=LostFocus}"/>
+                    <!-- Nesto#663: el tipo por su nombre -->
+                    <DataGridComboBoxColumn Header="Tipo de Línea" MinWidth="110" ItemsSource="{x:Static modelos:TiposLineaPedidoCompra.Lista}"
+                                            SelectedValueBinding="{Binding TipoLinea, UpdateSourceTrigger=PropertyChanged}"
+                                            SelectedValuePath="Codigo" DisplayMemberPath="Texto"/>
+                    <!-- Nesto#663: buscador de cuentas (por número o por nombre) en las líneas de cuenta y de productos en las de producto. El
+                         nombre, el IVA y el aviso de «no existe o está anulada» los pone la línea al escribir la cuenta. -->
+                    <DataGridTemplateColumn Header="Producto o cuenta" MinWidth="110" SortMemberPath="Producto" ClipboardContentBinding="{Binding Producto}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Producto}" ToolTip="{Binding DescripcionProducto}" Margin="2,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding TieneAvisoCuenta}" Value="True">
+                                                    <Setter Property="Foreground" Value="Red"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                        <DataGridTemplateColumn.CellEditingTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding Producto, UpdateSourceTrigger=LostFocus}" MaxLength="15">
+                                    <i:Interaction.Behaviors>
+                                        <behaviors:AutocompleteBehavior Empresa="{Binding DataContext.Pedido.Model.Empresa, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        TipoLineaActual="{Binding TipoLineaNumero, Mode=OneWay}" TipoLineaRequerido="1" TipoBusqueda="Producto" SoloConFoco="True"/>
+                                        <behaviors:AutocompleteBehavior Empresa="{Binding DataContext.Pedido.Model.Empresa, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        TipoLineaActual="{Binding TipoLineaNumero, Mode=OneWay}" TipoLineaRequerido="2" TipoBusqueda="CuentaContable" SoloConFoco="True"/>
+                                    </i:Interaction.Behaviors>
+                                </TextBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellEditingTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Texto" Binding="{Binding Texto, UpdateSourceTrigger=LostFocus}"/>
                     <DataGridTextColumn Header="Fecha Recepción" Binding="{Binding FechaRecepcion, StringFormat=d, UpdateSourceTrigger=LostFocus}"/>
                     <DataGridTextColumn Header="Cantidad" Binding="{Binding Cantidad, UpdateSourceTrigger=LostFocus}">
@@ -213,7 +255,20 @@
                             </Style>
                         </DataGridTextColumn.CellStyle>
                     </DataGridTextColumn>
-                    <DataGridTextColumn Header="Código IVA" Binding="{Binding CodigoIvaProducto, UpdateSourceTrigger=LostFocus}"/>
+                    <!-- Nesto#663: el IVA en una lista con su porcentaje (los del proveedor) -->
+                    <DataGridComboBoxColumn Header="IVA" MinWidth="90" SelectedValueBinding="{Binding CodigoIvaProducto, UpdateSourceTrigger=PropertyChanged}"
+                                            SelectedValuePath="Codigo" DisplayMemberPath="Texto">
+                        <DataGridComboBoxColumn.ElementStyle>
+                            <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Static DataGridComboBoxColumn.TextBlockComboBoxStyleKey}}">
+                                <Setter Property="ItemsSource" Value="{Binding DataContext.Pedido.TiposIva, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                            </Style>
+                        </DataGridComboBoxColumn.ElementStyle>
+                        <DataGridComboBoxColumn.EditingElementStyle>
+                            <Style TargetType="ComboBox">
+                                <Setter Property="ItemsSource" Value="{Binding DataContext.Pedido.TiposIva, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                            </Style>
+                        </DataGridComboBoxColumn.EditingElementStyle>
+                    </DataGridComboBoxColumn>
                     <DataGridTextColumn Header="Porcentaje IVA" Binding="{Binding PorcentajeIva, StringFormat=p}" IsReadOnly="True">
                         <DataGridTextColumn.CellStyle>
                             <Style TargetType="DataGridCell" BasedOn="{StaticResource CeldaLinea}">
@@ -231,7 +286,46 @@
                 </DataGrid.Columns>
             </DataGrid>
         </xctk:BusyIndicator>
-        <Grid Grid.Row="2" Grid.Column="0">
+        <!-- Nesto#663: la imputación de la línea de cuenta elegida, con la propuesta de la última factura del proveedor. Fuera de la rejilla,
+             que ya es muy ancha. La forma de venta no usa SelectorFormaVenta: al pasar a una línea que no la tiene, ese selector le pone la
+             de la línea anterior. -->
+        <Border x:Name="ImputacionLinea" Grid.Row="2" Grid.ColumnSpan="2" DataContext="{Binding Imputacion}" Background="White" BorderBrush="LightGray" BorderThickness="1"
+                Margin="0,3" Padding="6,3" Visibility="{Binding Visible, Converter={StaticResource BoolAVisibilidad}}">
+            <StackPanel>
+                <TextBlock Margin="0,0,0,3">
+                    <Run Text="Línea de cuenta" FontWeight="Bold"/>
+                    <Run Text="{Binding Linea.Producto, Mode=OneWay}" FontWeight="Bold"/>
+                    <Run Text="{Binding Linea.NombreCuenta, Mode=OneWay}"/>
+                    <Run Text="{Binding Linea.AvisoCuenta, Mode=OneWay}" Foreground="DarkRed"/>
+                </TextBlock>
+                <WrapPanel IsEnabled="{Binding Linea.EsModificable, FallbackValue=False}">
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Delegación" Foreground="DarkSlateGray"/>
+                        <ComboBox x:Name="ComboDelegacion" Width="150" ItemsSource="{Binding Delegaciones}" DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Linea.Delegacion}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Forma de venta" Foreground="DarkSlateGray"/>
+                        <ComboBox x:Name="ComboFormaVenta" Width="200" ItemsSource="{Binding FormasVenta}" DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Linea.FormaVenta}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Departamento" Foreground="DarkSlateGray"/>
+                        <ComboBox x:Name="ComboDepartamento" Width="100" IsEditable="True" ItemsSource="{Binding Departamentos}" Text="{Binding Linea.Departamento, UpdateSourceTrigger=PropertyChanged}"
+                                  ToolTip="Elija uno de los que ya se usan o escriba el código (como mucho 3 caracteres)"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Centro de coste" Foreground="DarkSlateGray"/>
+                        <ComboBox x:Name="ComboCentroCoste" Width="100" IsEditable="True" ItemsSource="{Binding CentrosCoste}" Text="{Binding Linea.CentroCoste, UpdateSourceTrigger=PropertyChanged}"
+                                  ToolTip="Elija uno de los que ya se usan o escriba el código (como mucho 3 caracteres)"/>
+                    </StackPanel>
+                    <Button Content="Usar los datos de la última factura" VerticalAlignment="Bottom" Padding="8,2" Command="{Binding UsarPropuestaCommand}"
+                            ToolTip="Pone en esta línea el texto, el IVA, la delegación, la forma de venta, el departamento y el centro de coste de la última factura del proveedor, aunque ya tuviera otros. El importe no se toca."/>
+                </WrapPanel>
+                <ScrollViewer MaxHeight="60" VerticalScrollBarVisibility="Auto" Margin="0,3,0,0">
+                    <TextBlock Text="{Binding MensajePropuesta}" TextWrapping="Wrap" Foreground="DarkSlateGray"/>
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+        <Grid Grid.Row="3" Grid.Column="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition/>
@@ -247,7 +341,7 @@
                     ToolTip="Guarda el pedido: si es nuevo, lo crea; si ya existe, guarda los cambios de la cabecera y de las líneas que no tienen albarán">Guardar pedido</Button>
         </Grid>
         <!-- UniformGrid: si «Crear albarán» o «Crear factura» no se ven, los demás ocupan todo el ancho -->
-        <UniformGrid Grid.Row="3" Grid.Column="0" Rows="1">
+        <UniformGrid Grid.Row="4" Grid.Column="0" Rows="1">
             <UniformGrid.Resources>
                 <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
             </UniformGrid.Resources>
@@ -261,7 +355,7 @@
             <Button Command="{Binding CrearFacturaCommand}" Visibility="{Binding PuedeCrearFactura, Converter={StaticResource BooleanToVisibilityConverter}}"
                     ToolTip="Crea y contabiliza la factura del proveedor de las líneas con albarán. Antes enseña las bases, el IVA, el total y los vencimientos.">Crear factura</Button>
         </UniformGrid>        
-        <Grid Grid.Row="4" Grid.Column="0">
+        <Grid Grid.Row="5" Grid.Column="0">
             <Grid.Resources>
                 <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
             </Grid.Resources>
@@ -272,6 +366,18 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <!-- Nesto#663: el total por tipo de IVA, agrupado y redondeado como la factura -->
+            <ItemsControl x:Name="TotalesPorIva" Grid.Row="1" Grid.ColumnSpan="5" ItemsSource="{Binding Pedido.ImportesPorTipoIva}" Margin="3,0,3,3" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Texto, Mode=OneTime}" Foreground="DarkSlateGray" HorizontalAlignment="Right"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <TextBlock Grid.Column="0" HorizontalAlignment="Right" Margin="3">Base Imponible</TextBlock>
             <TextBox Grid.Column="1" Text="{Binding Pedido.BaseImponible, StringFormat=c, Mode=OneWay}" IsReadOnly="True" Margin="3"></TextBox>
             <!-- NestoAPI#510: el pronto pago del plazo, que ya va restado en la base y en el total (como en venta). -->
@@ -294,7 +400,7 @@
             <TextBlock Grid.Column="3" Margin="3">Total</TextBlock>
             <TextBox Grid.Column="4" Text="{Binding Pedido.Total, StringFormat=c, Mode=OneWay}" IsReadOnly="True" Margin="3"></TextBox>
         </Grid>
-        <StackPanel Grid.Column="1" Grid.Row="2" Grid.RowSpan="3" Margin="3">
+        <StackPanel Grid.Column="1" Grid.Row="3" Grid.RowSpan="3" Margin="3">
             <TextBox Text="{Binding Pedido.Comentarios, UpdateSourceTrigger=PropertyChanged}" Background="LightYellow" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"></TextBox>
             <!-- Carlos 10/12/26: documentos de proveedor del pedido. Solo si la API deja ver algún ámbito; todo pasa por la API. -->
             <Border DataContext="{Binding Documentos}" Background="White" BorderBrush="LightGray" BorderThickness="1" Margin="0,3,0,0" Padding="3">

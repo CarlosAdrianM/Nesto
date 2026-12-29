@@ -777,6 +777,26 @@ WPF control for customer selection with:
 - «Enviar pedido» con cambios sin guardar ya no envía (el PDF sale de lo guardado) y tras enviar se recarga el pedido (cambian la ruta del
   PDF y las fechas de recepción, y con ellas la versión). Tests: PedidoCompraTests `GuardarCambiosPedidoCompraTests`.
 
+### Pedido de compra: elegir la cuenta, el IVA y la imputación de cada línea (Nesto#663, 29/12/26)
+- Rejilla: tipo de línea por su nombre (`TiposLineaPedidoCompra`), «Producto o cuenta» con el buscador común (`AutocompleteBehavior`: cuentas
+  en el tipo 2, productos en el 1), IVA en una lista con su porcentaje (`PedidoCompraWrapper.TiposIva`: los `ParametrosIva` del proveedor más
+  los códigos que ya lleven las líneas). Las líneas de texto ya no desaparecen por ir a 0 unidades. Debajo de los totales, el total por tipo
+  de IVA (`ReglaIvaPorTipoCompra.PorTipo`, del que sale también el total).
+- La cuenta la completa la LÍNEA (`LineaPedidoCompraWrapper`), no `CuentaContableBehavior` (la buscaría dos veces): «629.1» → 62900001, su
+  nombre al texto (si estaba vacío o era el de la cuenta anterior), su IVA si no tenía, y en rojo si «no existe o está anulada» (la API no
+  distingue una cosa de la otra). Avisa, no impide guardar. Al abrir un pedido se comprueban las cuentas de las líneas que aún se pueden cambiar.
+- Recuadro bajo la rejilla con delegación, forma de venta, departamento y centro de coste de la línea de cuenta elegida
+  (`ImputacionLineasCompraViewModel`). Departamento y centro de coste se escriben o se eligen entre los usados con ese proveedor: la API no
+  tiene lista de ninguno. Las listas solo crecen (quitar el código elegido lo borraría de la línea) y NO se usa `SelectorFormaVenta` (al pasar
+  a una línea sin forma de venta le pone la de la anterior).
+- Propuesta de la última factura (`GET …/Proveedores/{proveedor}/FacturasAnteriores`, `ReglaImputacionCompra.Para`): al elegir la cuenta
+  rellena solo lo vacío; «Usar los datos de la última factura» lo cambia todo menos el importe. Con dos valores distintos no elige ninguno.
+  Se lee una vez por proveedor y solo entonces, no al abrir el pedido (su SQL está sin medir). Sin permiso (403), se dice en el recuadro.
+- OJO: el GET del pedido (29/12/26) NO devuelve esos cuatro campos y el PUT …/Cambios sí los escribe (vacío = ALG y VAR, y sin departamento ni
+  centro de coste). Mientras no se arregle en la API: al guardar un pedido con líneas de cuenta sin delegación conocida se avisa de cómo van a
+  quedar, con «No» por defecto (`TextosImputacionCompra.AvisoAlGuardar`), y lo recién guardado se conserva al releer
+  (`ReglaImputacionCompra.ConservarGuardada`; lo que mande la API gana). Tests: `ImputacionLineasCompraTests`.
+
 ### Pedido de compra: total con el IVA redondeado por tipo e «Insertar línea» sin selección (NestoAPI#933 y Nesto#664, 17/12/26)
 - `PedidoCompraDTO.Total` (C#) sobrescribe el de `PedidoBase` (ahora `Overridable`): bases agrupadas por tipo de IVA y de recargo, IVA y
   recargo redondeados POR TIPO (`ReglaIvaPorTipoCompra`, la misma regla que la API). Con un solo tipo, igual que antes.

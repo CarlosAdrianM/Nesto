@@ -463,6 +463,34 @@ namespace Nesto.Modulos.PedidoCompra
             return leido;
         }
 
+        // Nesto#663: los servicios comunes de ControlesUsuario, con la misma fábrica
+        public Task<ControlesUsuario.Models.CuentaContableDTO> BuscarCuenta(string empresa, string cuenta) =>
+            new ControlesUsuario.Services.ServicioCuentaContable(configuracion, _clienteApiFactory).BuscarCuenta(empresa?.Trim(), cuenta);
+
+        public async Task<List<ControlesUsuario.Models.FormaVentaItem>> CargarFormasVenta(string empresa) =>
+            _clienteApiFactory == null
+                ? new List<ControlesUsuario.Models.FormaVentaItem>()
+                : (await new ControlesUsuario.Services.ServicioFormaVenta(configuracion, _clienteApiFactory).ObtenerFormasVenta(empresa?.Trim())).ToList();
+
+        public async Task<FacturasAnterioresCompra> LeerFacturasAnteriores(string empresa, string proveedor)
+        {
+            using (HttpClient client = CrearHttpClient())
+            {
+                client.BaseAddress = new Uri(configuracion.servidorAPI);
+                if (!await _servicioAutenticacion.ConfigurarAutorizacion(client))
+                {
+                    throw new UnauthorizedAccessException("No se pudo configurar la autorización");
+                }
+                HttpResponseMessage response = await client.GetAsync(TextosImputacionCompra.Url(empresa, proveedor));
+                string json = response.Content == null ? null : await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new FacturasAnterioresCompraException(TextosImputacionCompra.MensajeError(response.StatusCode, json));
+                }
+                return JsonConvert.DeserializeObject<FacturasAnterioresCompra>(json);
+            }
+        }
+
         public async Task<int> CrearPedido(PedidoCompraDTO pedido)
         {
             int respuesta;

@@ -72,16 +72,19 @@ namespace Nesto.Modulos.PedidoCompra.Models
 
         private void LineaOnPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(BaseImponible))
+            // Vacío = ha cambiado la línea entera (al cargar un producto)
+            bool todo = string.IsNullOrEmpty(e.PropertyName);
+            if (todo || e.PropertyName == nameof(BaseImponible))
             {
                 OnPropertyChanged(nameof(BaseImponible));
             }
-            if (e.PropertyName == nameof(Total))
+            if (todo || e.PropertyName == nameof(Total))
             {
                 OnPropertyChanged(nameof(Total));
                 OnPropertyChanged(nameof(ImporteIrpf));
                 OnPropertyChanged(nameof(TieneIrpf));
                 OnPropertyChanged(nameof(TextoIrpf));
+                OnPropertyChanged(nameof(ImportesPorTipoIva));
             }
         }
 
@@ -154,6 +157,18 @@ namespace Nesto.Modulos.PedidoCompra.Models
             poner(nuevo);
             OnPropertyChanged(propiedad);
         }
+
+        // ---------- Nesto#663: la cuenta, el IVA y la imputación de cada línea ----------
+
+        private List<OpcionCompra> _tiposIva;
+        /// <summary>El IVA en una lista con su porcentaje (los del proveedor, más los que ya lleven las líneas).</summary>
+        public List<OpcionCompra> TiposIva => _tiposIva ??= ReglaImputacionCompra.TiposIva(Model?.ParametrosIva, Model?.Lineas?.Where(l => l != null).Select(l => l.CodigoIvaProducto));
+
+        /// <summary>El total de cada tipo de IVA, como los agrupa la factura.</summary>
+        public List<ImporteTipoIvaCompra> ImportesPorTipoIva => ReglaIvaPorTipoCompra.PorTipo(Model?.Lineas).Where(t => t.BaseImponible != 0).ToList();
+
+        /// <summary>Lo que hay que hacer cuando en una línea se elige una cuenta que existe (completarla con la última factura del proveedor).</summary>
+        internal Func<LineaPedidoCompraWrapper, System.Threading.Tasks.Task> AlElegirCuenta { get; set; }
 
         public decimal BaseImponible => Model != null ? Model.BaseImponible : 0;
         public decimal Total => Model != null ? Model.Total : 0;

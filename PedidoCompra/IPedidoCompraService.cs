@@ -52,5 +52,15 @@ namespace Nesto.Modulos.PedidoCompra
         /// por sesión; null si no se sabe (fallo o API anterior). Nunca lanza.
         /// </summary>
         Task<bool?> PuedeCrearFactura();
+        /// <summary>Nesto#663: una cuenta del plan (el servicio común de cuentas contables); null si no existe, está anulada o no se ha podido leer.</summary>
+        Task<ControlesUsuario.Models.CuentaContableDTO> BuscarCuenta(string empresa, string cuenta);
+        /// <summary>Nesto#663: las formas de venta (el servicio común).</summary>
+        Task<List<ControlesUsuario.Models.FormaVentaItem>> CargarFormasVenta(string empresa);
+        /// <summary>
+        /// Nesto#663 (NestoAPI#931): las últimas facturas del proveedor y la propuesta sacada de la última (cuenta, texto, IVA, delegación,
+        /// forma de venta, departamento y centro de coste). Solo lectura.
+        /// </summary>
+        /// <exception cref="FacturasAnterioresCompraException">403 (sin permiso) u otro error, con el mensaje que hay que enseñar.</exception>
+        Task<FacturasAnterioresCompra> LeerFacturasAnteriores(string empresa, string proveedor);
     }
 }
