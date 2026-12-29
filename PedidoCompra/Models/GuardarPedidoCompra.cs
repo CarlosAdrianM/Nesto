@@ -145,6 +145,28 @@ namespace Nesto.Modulos.PedidoCompra.Models
             pedido == null ? null : JsonConvert.DeserializeObject<PedidoCompraDTO>(JsonConvert.SerializeObject(pedido));
 
         /// <summary>
+        /// Lo que se manda a guardar. La API no toca el departamento ni el centro de coste que NO vienen (null): el que tenía la línea y se ha
+        /// borrado va como cadena vacía, que para ella es «quitarlo» (Nesto#663).
+        /// </summary>
+        public static PedidoCompraDTO ParaGuardar(PedidoCompraDTO cargado, PedidoCompraDTO actual)
+        {
+            PedidoCompraDTO peticion = Copia(actual);
+            foreach (LineaPedidoCompraDTO linea in (peticion?.Lineas ?? new List<LineaPedidoCompraDTO>()).Where(l => l != null && l.Id > 0))
+            {
+                LineaPedidoCompraDTO antes = cargado?.Lineas?.FirstOrDefault(l => l != null && l.Id == linea.Id);
+                if (string.IsNullOrWhiteSpace(linea.Departamento) && !string.IsNullOrWhiteSpace(antes?.Departamento))
+                {
+                    linea.Departamento = string.Empty;
+                }
+                if (string.IsNullOrWhiteSpace(linea.CentroCoste) && !string.IsNullOrWhiteSpace(antes?.CentroCoste))
+                {
+                    linea.CentroCoste = string.Empty;
+                }
+            }
+            return peticion;
+        }
+
+        /// <summary>
         /// Lo que el usuario había cambiado respecto al pedido cargado, en frases (para no perderlo de vista al recargar tras el 409):
         /// cabecera, líneas nuevas, quitadas y cambiadas. Vacío si no hay nada.
         /// </summary>

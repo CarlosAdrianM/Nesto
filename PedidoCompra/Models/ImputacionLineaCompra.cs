@@ -200,54 +200,6 @@ namespace Nesto.Modulos.PedidoCompra.Models
             return valores.Count == 1 && valores[0] != string.Empty ? valores[0] : null;
         }
 
-        private static bool SinImputacion(LineaPedidoCompraDTO l) =>
-            string.IsNullOrWhiteSpace(l.Delegacion) && string.IsNullOrWhiteSpace(l.FormaVenta)
-            && string.IsNullOrWhiteSpace(l.Departamento) && string.IsNullOrWhiteSpace(l.CentroCoste);
-
-        /// <summary>
-        /// Las líneas de cuenta ya guardadas de las que no se sabe la delegación: el GET del pedido (29/12/26) no manda ninguno de los cuatro
-        /// datos, y el PUT …/Cambios los escribe con lo que recibe (vacío = ALG y VAR, y sin departamento ni centro de coste).
-        /// </summary>
-        public static List<LineaPedidoCompraDTO> SinImputacionConocida(PedidoCompraDTO pedido) =>
-            (pedido?.Lineas ?? new List<LineaPedidoCompraDTO>())
-                .Where(l => l != null && l.Id > 0 && EsDeCuenta(l.TipoLinea) && string.IsNullOrWhiteSpace(l.Delegacion)
-                    && TextosGuardarPedidoCompra.MotivoLineaNoModificable(l.Estado) == null)
-                .ToList();
-
-        /// <summary>
-        /// Tras guardar y releer el pedido, pone en las líneas de cuenta que vienen sin imputación la que se acaba de guardar (si no, se vería
-        /// vacía y el siguiente guardado la borraría). Por su número de línea; las recién creadas, por orden entre las iguales. Lo que mande
-        /// la API gana siempre. Con <paramref name="acabaDeGuardarse"/>, las que iban vacías ya se sabe cómo han quedado: ALG y VAR.
-        /// </summary>
-        public static void ConservarGuardada(PedidoCompraDTO guardado, PedidoCompraDTO releido, bool acabaDeGuardarse)
-        {
-            List<LineaPedidoCompraDTO> origen = (guardado?.Lineas ?? new List<LineaPedidoCompraDTO>())
-                .Where(l => l != null && EsDeCuenta(l.TipoLinea)).ToList();
-            foreach (LineaPedidoCompraDTO destino in (releido?.Lineas ?? new List<LineaPedidoCompraDTO>()).Where(l => l != null && EsDeCuenta(l.TipoLinea)))
-            {
-                LineaPedidoCompraDTO igual = origen.FirstOrDefault(o => o.Id > 0 && o.Id == destino.Id)
-                    ?? origen.FirstOrDefault(o => o.Id <= 0 && o.Producto?.Trim() == destino.Producto?.Trim() && TextoGuardado(o) == TextoGuardado(destino)
-                        && o.Cantidad == destino.Cantidad && o.PrecioUnitario == destino.PrecioUnitario);
-                if (igual == null)
-                {
-                    continue;
-                }
-                _ = origen.Remove(igual);
-                bool seHaEscrito = acabaDeGuardarse && TextosGuardarPedidoCompra.MotivoLineaNoModificable(destino.Estado) == null;
-                if (!SinImputacion(destino) || (SinImputacion(igual) && !seHaEscrito))
-                {
-                    continue;
-                }
-                // La API pone ALG y VAR si no se le dice otra cosa (ToCabPedidoCmp)
-                destino.Delegacion = igual.Delegacion ?? Constantes.Empresas.DELEGACION_DEFECTO;
-                destino.FormaVenta = igual.FormaVenta ?? Constantes.Empresas.FORMA_VENTA_DEFECTO;
-                destino.Departamento = igual.Departamento;
-                destino.CentroCoste = igual.CentroCoste;
-            }
-        }
-
-        private static string TextoGuardado(LineaPedidoCompraDTO l) => Recortar(l.Texto) ?? string.Empty;
-
         /// <summary>El texto como cabe en la línea (50 caracteres).</summary>
         public static string Recortar(string texto)
         {
@@ -308,21 +260,6 @@ namespace Nesto.Modulos.PedidoCompra.Models
             return string.IsNullOrWhiteSpace(cuenta) && cuentas.Any()
                 ? $"La última factura lleva varias líneas ({string.Join(", ", cuentas)}): escriba la cuenta de esta línea y vuelva a pulsar."
                 : string.IsNullOrWhiteSpace(propuesta?.Mensaje) ? SIN_PROPUESTA : propuesta.Mensaje.Trim();
-        }
-
-        /// <summary>El aviso que se añade a la pregunta de guardar; vacío si se sabe la imputación de todas las líneas de cuenta.</summary>
-        public static string AvisoAlGuardar(PedidoCompraDTO pedido)
-        {
-            List<LineaPedidoCompraDTO> lineas = ReglaImputacionCompra.SinImputacionConocida(pedido);
-            if (!lineas.Any())
-            {
-                return string.Empty;
-            }
-            return "OJO: el servidor no dice la delegación, la forma de venta, el departamento ni el centro de coste que tenían estas líneas de cuenta. "
-                + "Si guarda sin rellenarlos, quedarán así:\n"
-                + string.Join("\n", lineas.Select(l => $"· {l.Producto?.Trim()} {l.Texto?.Trim()}: delegación {Constantes.Empresas.DELEGACION_DEFECTO}, "
-                    + $"forma de venta {l.FormaVenta?.Trim() ?? Constantes.Empresas.FORMA_VENTA_DEFECTO}, departamento {l.Departamento?.Trim() ?? "vacío"}, "
-                    + $"centro de coste {l.CentroCoste?.Trim() ?? "vacío"}."));
         }
     }
 }

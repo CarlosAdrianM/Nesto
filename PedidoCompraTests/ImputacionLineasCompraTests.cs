@@ -448,67 +448,40 @@ namespace PedidoCompraTests
             StringAssert.Contains(TextosGuardarPedidoCompra.ResumenCambios(copia, original), "departamento «MKT»");
         }
 
-        /// <summary>El GET del pedido no manda la imputación y el PUT la escribe: sin avisar, guardar un comentario borraría el departamento.</summary>
+        /// <summary>El GET ya da la imputación y el PUT no toca la que no va: guardar un comentario se pregunta como siempre, sin avisos.</summary>
         [TestMethod]
-        public async Task Guardar_ConLineasDeCuentaSinImputacionConocida_DiceComoVanAQuedar_ConNoPorDefecto()
+        public async Task Guardar_ConLineasDeCuenta_PreguntaComoSiempre()
         {
-            string pregunta = null;
-            A.CallTo(() => _dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, true)).ReturnsLazily((string _, string m, bool _) => { pregunta = m; return false; });
-            DetallePedidoCompraViewModel vm = Vm(Pedido(NUMERO, Linea(1, "62900001"), Linea(2, "62500000", estado: 2), Linea(3, "39322", PRODUCTO)));
+            DetallePedidoCompraViewModel vm = Vm(Pedido(NUMERO, Linea(1, "62900001")));
             vm.Pedido.Comentarios = "Llamar antes";
 
             await vm.GuardarCambiosAsync();
 
-            StringAssert.Contains(pregunta, "62900001");
-            StringAssert.Contains(pregunta, "departamento vacío");
-            Assert.IsFalse(pregunta.Contains("62500000"), "La que tiene albarán no la toca la API");
-            Assert.IsFalse(pregunta.Contains("39322"));
-            A.CallTo(() => _servicio.GuardarCambios(A<string>._, A<int>._, A<PeticionGuardarPedidoCompra>._)).MustNotHaveHappened();
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, A<bool>._)).MustNotHaveHappened();
+            A.CallTo(() => _servicio.GuardarCambios("1", NUMERO, A<PeticionGuardarPedidoCompra>._)).MustHaveHappenedOnceExactly();
         }
 
+        /// <summary>Para la API, null es «no lo toques»: borrar el departamento tiene que ir como cadena vacía o volvería a salir.</summary>
         [TestMethod]
-        public async Task Guardar_YReleer_LaImputacionGuardadaNoSePierde()
+        public async Task Guardar_ElDepartamentoQueSeBorra_VaVacio_YElQueNoSeSabia_NoVa()
         {
             PeticionGuardarPedidoCompra enviada = null;
             A.CallTo(() => _servicio.GuardarCambios(A<string>._, A<int>._, A<PeticionGuardarPedidoCompra>._))
                 .Invokes((string _, int _, PeticionGuardarPedidoCompra p) => enviada = p).Returns(new ResultadoGuardarPedidoCompra { Version = "v2" });
-            A.CallTo(() => _servicio.CargarPedido("1", NUMERO)).ReturnsLazily(() => Pedido(NUMERO, Linea(1, "62900001"), Linea(2, "62500000")));
-            DetallePedidoCompraViewModel vm = Vm(Pedido(NUMERO, Linea(1, "62900001"), Linea(2, "62500000")));
-            vm.Pedido.Lineas[0].Departamento = "MKT";
-            vm.Pedido.Lineas[0].Delegacion = "REI";
+            LineaPedidoCompraDTO conCentro = Linea(1, "62900001", departamento: "MKT", delegacion: "REI");
+            conCentro.CentroCoste = "PU";
+            DetallePedidoCompraViewModel vm = Vm(Pedido(NUMERO, conCentro, Linea(2, "62500000")));
+            vm.Pedido.Lineas[0].Departamento = "";
+            vm.Pedido.Lineas[0].CentroCoste = "";
 
             await vm.GuardarCambiosAsync();
 
-            Assert.AreEqual("REI", enviada.Pedido.Lineas.First().Delegacion);
-            Assert.AreEqual("MKT", vm.Pedido.Lineas[0].Departamento);
-            Assert.AreEqual("REI", vm.Pedido.Lineas[0].Delegacion);
-            Assert.AreEqual("VAR", vm.Pedido.Lineas[0].FormaVenta, "La API pone VAR si va vacía");
-            Assert.AreEqual("ALG", vm.Pedido.Lineas[1].Delegacion, "Se guardó vacía: ya se sabe cómo ha quedado");
-            Assert.IsFalse(vm.HayCambiosPendientes);
-            Assert.AreEqual(string.Empty, TextosImputacionCompra.AvisoAlGuardar(vm.Pedido.Model));
-        }
-
-        [TestMethod]
-        public void CrearElPedido_YReleerlo_CadaLineaConLaSuya()
-        {
-            var nuevo = Pedido(0, Linea(cuenta: "62900001", departamento: "MKT", precio: 10M), Linea(cuenta: "62900001", departamento: "ADM", precio: 20M));
-            DetallePedidoCompraViewModel vm = Vm(nuevo);
-            A.CallTo(() => _servicio.CrearPedido(A<PedidoCompraDTO>._)).Returns(NUMERO);
-            A.CallTo(() => _servicio.CargarPedido("1", NUMERO)).Returns(Pedido(NUMERO, Linea(7, "62900001", precio: 20M), Linea(8, "62900001", precio: 10M)));
-
-            vm.GuardarPedidoCommand.Execute(null);
-
-            Assert.AreEqual("7:ADM|8:MKT", string.Join("|", vm.Pedido.Lineas.Select(l => $"{l.Id}:{l.Departamento}")));
-            Assert.IsFalse(vm.HayCambiosPendientes);
-        }
-
-        [TestMethod]
-        public void Conservar_LoQueMandaLaApiGana()
-        {
-            PedidoCompraDTO releido = Pedido(NUMERO, Linea(1, "62900001", departamento: "DIR", delegacion: "ALC"));
-            ReglaImputacionCompra.ConservarGuardada(Pedido(NUMERO, Linea(1, "62900001", departamento: "MKT")), releido, acabaDeGuardarse: true);
-            Assert.AreEqual("DIR", releido.Lineas.First().Departamento);
-            Assert.AreEqual("ALC", releido.Lineas.First().Delegacion);
+            LineaPedidoCompraDTO primera = enviada.Pedido.Lineas.First();
+            Assert.AreEqual("", primera.Departamento);
+            Assert.AreEqual("", primera.CentroCoste);
+            Assert.AreEqual("REI", primera.Delegacion);
+            Assert.IsNull(enviada.Pedido.Lineas.Last().Departamento);
+            Assert.AreEqual("v1", enviada.Version);
         }
 
         // ---------- el servicio ----------

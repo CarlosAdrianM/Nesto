@@ -792,10 +792,10 @@ WPF control for customer selection with:
 - Propuesta de la última factura (`GET …/Proveedores/{proveedor}/FacturasAnteriores`, `ReglaImputacionCompra.Para`): al elegir la cuenta
   rellena solo lo vacío; «Usar los datos de la última factura» lo cambia todo menos el importe. Con dos valores distintos no elige ninguno.
   Se lee una vez por proveedor y solo entonces, no al abrir el pedido (su SQL está sin medir). Sin permiso (403), se dice en el recuadro.
-- OJO: el GET del pedido (29/12/26) NO devuelve esos cuatro campos y el PUT …/Cambios sí los escribe (vacío = ALG y VAR, y sin departamento ni
-  centro de coste). Mientras no se arregle en la API: al guardar un pedido con líneas de cuenta sin delegación conocida se avisa de cómo van a
-  quedar, con «No» por defecto (`TextosImputacionCompra.AvisoAlGuardar`), y lo recién guardado se conserva al releer
-  (`ReglaImputacionCompra.ConservarGuardada`; lo que mande la API gana). Tests: `ImputacionLineasCompraTests`.
+- El GET del pedido devuelve esos cuatro campos y el PUT …/Cambios no toca los que no van (null), así que el aviso provisional que salía al guardar
+  se quitó el mismo día. El departamento o centro de coste que se borra va como cadena vacía (`TextosGuardarPedidoCompra.ParaGuardar`), que para la
+  API es «quitarlo». No publicar antes que esa API: con la anterior, guardar dejaba las líneas en ALG/VAR y sin departamento.
+  Tests: `ImputacionLineasCompraTests`.
 
 ### Extracto de proveedor: movimientos pendientes y elegir uno («Liquidar con») (Nesto#668, 29/12/26)
 - Módulo PedidoCompra. Consulta: cinta Proveedores › Pedidos › «Extracto Proveedor» (la ven los mismos que «Pedidos») y menú lateral

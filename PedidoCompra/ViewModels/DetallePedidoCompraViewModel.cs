@@ -354,7 +354,6 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 EstaOcupado = true;
                 PedidoCompraDTO recargado = await Servicio.CargarPedido(empresa, numeroPedido);
-                ReglaImputacionCompra.ConservarGuardada(Pedido.Model, recargado, acabaDeGuardarse: false);
                 Pedido = new PedidoCompraWrapper(recargado, Servicio);
             }
             catch (Exception ex)
@@ -472,7 +471,6 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 EstaOcupado = true;
                 PedidoCompraDTO recargado = await Servicio.CargarPedido(empresa, numeroPedido);
-                ReglaImputacionCompra.ConservarGuardada(Pedido.Model, recargado, acabaDeGuardarse: false);
                 Pedido = new PedidoCompraWrapper(recargado, Servicio);
             }
             catch (Exception ex)
@@ -715,7 +713,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             // que el siguiente «Guardar cambios» no dé un 409 falso
             if (ReferenceEquals(pedido, Pedido) && !string.IsNullOrWhiteSpace(pedido.Model.Version))
             {
-                _ = await RecargarAsync(pedido.Model.Empresa, pedido.Id, "El pedido se ha enviado, pero no se ha podido recargar", pedido.Model);
+                _ = await RecargarAsync(pedido.Model.Empresa, pedido.Id, "El pedido se ha enviado, pero no se ha podido recargar");
             }
             ((IRelayCommand<PedidoCompraWrapper>)EnviarPedidoCommand).NotifyCanExecuteChanged();
             ((IRelayCommand)GuardarPedidoCommand).NotifyCanExecuteChanged();
@@ -799,13 +797,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 DialogService.ShowError(TextosGuardarPedidoCompra.SIN_VERSION);
                 return;
             }
-            // Nesto#663: si hay líneas de cuenta cuya imputación no da la API, se dice cómo van a quedar y el «No» es lo que sale por defecto
-            string aviso = TextosImputacionCompra.AvisoAlGuardar(Pedido.Model);
-            string pregunta = $"Se van a guardar los cambios del pedido {Pedido.Id}. ¿Desea continuar?";
-            bool continuar = aviso == string.Empty
-                ? DialogService.ShowConfirmationAnswer(TextosGuardarPedidoCompra.TITULO, pregunta)
-                : DialogService.ShowConfirmationAnswer(TextosGuardarPedidoCompra.TITULO, $"{aviso}\n\n{pregunta}", porDefectoNo: true);
-            if (!continuar)
+            if (!DialogService.ShowConfirmationAnswer(TextosGuardarPedidoCompra.TITULO, $"Se van a guardar los cambios del pedido {Pedido.Id}. ¿Desea continuar?"))
             {
                 return;
             }
@@ -816,7 +808,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             {
                 EstaOcupado = true;
                 AvisarCambios();
-                resultado = await Servicio.GuardarCambios(empresa, numeroPedido, new PeticionGuardarPedidoCompra { Pedido = Pedido.Model, Version = Pedido.Model.Version });
+                resultado = await Servicio.GuardarCambios(empresa, numeroPedido, new PeticionGuardarPedidoCompra { Pedido = TextosGuardarPedidoCompra.ParaGuardar(_pedidoCargado, Pedido.Model), Version = Pedido.Model.Version });
             }
             catch (GuardarPedidoCompraApiException ex) when (ex.HaCambiado)
             {
@@ -837,7 +829,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
 
             CambiosNoGuardados = null;
             DialogService.ShowNotification(TextosGuardarPedidoCompra.TITULO, TextosGuardarPedidoCompra.Guardado(numeroPedido, resultado));
-            if (!await RecargarAsync(empresa, numeroPedido, "Los cambios se han guardado, pero no se ha podido recargar el pedido", Pedido.Model, acabaDeGuardarse: true))
+            if (!await RecargarAsync(empresa, numeroPedido, "Los cambios se han guardado, pero no se ha podido recargar el pedido"))
             {
                 // Sin recargar, al menos la versión nueva y lo guardado como punto de partida
                 Pedido.Model.Version = resultado?.Version;
@@ -859,7 +851,6 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 PedidoCompraDTO recargado = await Servicio.CargarPedido(Pedido.Model.Empresa, Pedido.Id);
                 if (recargado != null && recargado.Id == Pedido.Id && recargado.Lineas != null && recargado.Lineas.Any())
                 {
-                    ReglaImputacionCompra.ConservarGuardada(Pedido.Model, recargado, acabaDeGuardarse: true);
                     Pedido = new PedidoCompraWrapper(recargado, Servicio);
                 }
             }
@@ -884,8 +875,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         }
 
         /// <summary>Vuelve a leer el pedido (con su versión nueva); false si falla (y lo dice).</summary>
-        /// <remarks>Con <paramref name="anterior"/>, la imputación que ya se sabía de sus líneas de cuenta no se pierde (Nesto#663).</remarks>
-        private async Task<bool> RecargarAsync(string empresa, int numeroPedido, string textoError, PedidoCompraDTO anterior = null, bool acabaDeGuardarse = false)
+        private async Task<bool> RecargarAsync(string empresa, int numeroPedido, string textoError)
         {
             try
             {
@@ -896,7 +886,6 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                     DialogService.ShowError($"{textoError}.");
                     return false;
                 }
-                ReglaImputacionCompra.ConservarGuardada(anterior, recargado, acabaDeGuardarse);
                 Pedido = new PedidoCompraWrapper(recargado, Servicio);
                 return true;
             }
