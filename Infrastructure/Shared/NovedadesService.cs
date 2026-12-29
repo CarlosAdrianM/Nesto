@@ -138,7 +138,10 @@ namespace Nesto.Infrastructure.Shared
             return JsonConvert.DeserializeObject<NovedadUsuario>(json);
         }
 
-        public async Task<NovedadUsuario> SugerirPrivada(string texto, IReadOnlyList<byte[]> capturasPng)
+        public Task<NovedadUsuario> SugerirPrivada(string texto, IReadOnlyList<byte[]> capturasPng)
+            => SugerirPrivadaConInvitados(texto, capturasPng, null);
+
+        public async Task<NovedadUsuario> SugerirPrivadaConInvitados(string texto, IReadOnlyList<byte[]> capturasPng, IReadOnlyList<string> invitados)
         {
             // Nesto#532 (NestoAPI#650): el mismo POST con "Privada": true
             List<string> capturas = CapturasEnBase64(capturasPng);
@@ -149,10 +152,38 @@ namespace Nesto.Infrastructure.Shared
                 ImagenTipo = capturas == null ? null : "image/png",
                 ImagenesBase64 = capturas,
                 VersionCliente = VersionNesto(),
-                Privada = true
+                Privada = true,
+                Invitados = invitados // NestoAPI#936
             };
             string json = await Enviar(HttpMethod.Post, "Novedades/Sugerencias", cuerpo, "enviar la sugerencia").ConfigureAwait(false);
             return JsonConvert.DeserializeObject<NovedadUsuario>(json);
+        }
+
+        public async Task<List<Mencionable>> LeerInvitables(string ambito)
+        {
+            string url = "Novedades/Invitables" + (string.IsNullOrWhiteSpace(ambito) ? string.Empty : $"?ambito={Uri.EscapeDataString(ambito.Trim())}");
+            using (var client = _clienteApiFactory.Crear())
+            {
+                HttpResponseMessage response = await client.GetAsync(url).ConfigureAwait(false);
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    // Una API anterior a NestoAPI#936: todavía no se puede invitar
+                    return new List<Mencionable>();
+                }
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new InvalidOperationException(await MensajeDeError(response, "leer a quién puede invitar").ConfigureAwait(false));
+                }
+                string json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                return JsonConvert.DeserializeObject<List<Mencionable>>(json ?? "[]") ?? new List<Mencionable>();
+            }
+        }
+
+        public async Task<List<Mencionable>> CambiarInvitados(int novedadId, IReadOnlyList<string> claves)
+        {
+            string json = await Enviar(HttpMethod.Put, $"Novedades/{novedadId}/Invitados", new { Invitados = claves ?? new List<string>() },
+                "cambiar los invitados").ConfigureAwait(false);
+            return JsonConvert.DeserializeObject<List<Mencionable>>(json ?? "[]") ?? new List<Mencionable>();
         }
 
         public async Task<NovedadUsuario> AvisarAlgoNoFunciona(string texto, IReadOnlyList<byte[]> capturasPng, string pantalla)

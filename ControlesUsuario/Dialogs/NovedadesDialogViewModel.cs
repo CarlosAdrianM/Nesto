@@ -72,6 +72,7 @@ namespace ControlesUsuario.Dialogs
             // Nesto#491: una sola petición de mencionables por ventana, compartida por todos los cuadros.
             _mencionables = new ListaMencionables(servicio);
             MencionesSugerencia = new AutocompletadoMenciones(_mencionables);
+            InvitadosSugerencia = new SelectorInvitadosNovedades(servicio);
             // Sugerencia 551: los perfiles del usuario llegan de la API al abrir (CargarMisPerfiles).
             _perfiles = new ContextoPerfilesNovedades();
             Title = "Novedades de Nesto";
@@ -607,6 +608,7 @@ namespace ControlesUsuario.Dialogs
                     OnPropertyChanged(nameof(TextoAyudaFormulario));
                     OnPropertyChanged(nameof(TextoBotonEnviarFormulario));
                     OnPropertyChanged(nameof(PuedeSerPrivada));
+                    OnPropertyChanged(nameof(EligiendoInvitados));
                 }
                 ListaDeIncidencias = value;
             }
@@ -627,6 +629,8 @@ namespace ControlesUsuario.Dialogs
             "menos prioridad. ¿Quiere enviarla como privada?";
         internal const string MENSAJE_PRIVADA_ENVIADA =
             "¡Gracias! Su sugerencia privada ya está en la lista: solo la vemos usted y nosotros.";
+        internal const string MENSAJE_PRIVADA_ENVIADA_CON_INVITADOS =
+            "¡Gracias! Su sugerencia privada ya está en la lista: solo la vemos usted, sus invitados y nosotros. A los invitados les ha llegado un aviso.";
         internal const string MENSAJE_PRIVADA_NO_ADMITIDA =
             "Su sugerencia se ha enviado, pero como pública: el servidor todavía no admite sugerencias privadas.";
         internal const string MENSAJE_PRIVADA_DESMARCADA =
@@ -637,7 +641,31 @@ namespace ControlesUsuario.Dialogs
 
         private bool _sugerenciaPrivada;
         /// <summary>La casilla «Privada» del cuadro (desmarcada por defecto).</summary>
-        public bool SugerenciaPrivada { get => _sugerenciaPrivada; set => SetProperty(ref _sugerenciaPrivada, value); }
+        public bool SugerenciaPrivada
+        {
+            get => _sugerenciaPrivada;
+            set
+            {
+                if (SetProperty(ref _sugerenciaPrivada, value))
+                {
+                    OnPropertyChanged(nameof(EligiendoInvitados));
+                    if (value)
+                    {
+                        _ = InvitadosSugerencia.Cargar(); // nunca lanza
+                    }
+                }
+            }
+        }
+
+        /// <summary>NestoAPI#936: a quién más se enseña la privada que se está escribiendo.</summary>
+        public SelectorInvitadosNovedades InvitadosSugerencia { get; }
+        /// <summary>El selector solo sale con la casilla «Privada» marcada.</summary>
+        public bool EligiendoInvitados => SugerenciaPrivada && PuedeSerPrivada;
+
+        /// <summary>NestoAPI#936: el aviso de siempre y, si hay invitados, quiénes la van a ver también.</summary>
+        internal static string AvisoSugerenciaPrivada(string invitados)
+            => string.IsNullOrEmpty(invitados) ? AVISO_SUGERENCIA_PRIVADA
+                : AVISO_SUGERENCIA_PRIVADA.Replace("solo las vemos usted y nosotros", $"solo las vemos usted, nosotros y los invitados ({invitados})");
 
         private string _textoSugerencia;
         public string TextoSugerencia
@@ -741,7 +769,8 @@ namespace ControlesUsuario.Dialogs
                 return;
             }
             bool privada = SugerenciaPrivada && PuedeSerPrivada;
-            if (privada && !_preguntar(AVISO_SUGERENCIA_PRIVADA))
+            List<string> invitados = privada ? InvitadosSugerencia.Claves : new List<string>();
+            if (privada && !_preguntar(AvisoSugerenciaPrivada(InvitadosSugerencia.NombresElegidos)))
             {
                 // Nesto#532: con «No» no se envía nada; se le deja lista para enviarla como pública
                 SugerenciaPrivada = false;
@@ -757,11 +786,14 @@ namespace ControlesUsuario.Dialogs
                 NovedadUsuario creada = incidencia
                     ? await _servicio.AvisarAlgoNoFunciona(TextoSugerencia.Trim(), capturas, _pantalla)
                     : privada
-                        ? await _servicio.SugerirPrivada(TextoSugerencia.Trim(), capturas)
+                        ? (invitados.Count > 0
+                            ? await _servicio.SugerirPrivadaConInvitados(TextoSugerencia.Trim(), capturas, invitados)
+                            : await _servicio.SugerirPrivada(TextoSugerencia.Trim(), capturas))
                         : await _servicio.Sugerir(TextoSugerencia.Trim(), capturas);
                 TextoSugerencia = null;
                 CapturasSugerencia.Vaciar();
                 SugerenciaPrivada = false;
+                InvitadosSugerencia.Vaciar();
                 FormularioSugerenciaAbierto = false;
                 ListaDeIncidencias = incidencia;
                 if (!EnSugerencias || !_sugerenciasCargadas)
@@ -787,7 +819,8 @@ namespace ControlesUsuario.Dialogs
                     ? "¡Gracias por avisar! Lo revisaremos y le diremos en qué versión queda arreglado."
                     : privada
                         // Nesto#532: una API que aún no conoce las privadas ignora la casilla y la crea pública
-                        ? (creada.Privada ? MENSAJE_PRIVADA_ENVIADA : MENSAJE_PRIVADA_NO_ADMITIDA)
+                        ? (!creada.Privada ? MENSAJE_PRIVADA_NO_ADMITIDA
+                            : creada.Invitados?.Count > 0 ? MENSAJE_PRIVADA_ENVIADA_CON_INVITADOS : MENSAJE_PRIVADA_ENVIADA)
                         : "¡Gracias! Tu sugerencia ya está en la lista: los demás pueden votarla y comentarla.";
             }
             catch (Exception ex)

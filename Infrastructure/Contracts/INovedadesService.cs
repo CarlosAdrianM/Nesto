@@ -68,6 +68,14 @@ namespace Nesto.Infrastructure.Contracts
         public bool Privada { get; set; }
 
         /// <summary>
+        /// NestoAPI#936: a quién se ha invitado a una privada (la ven y la comentan). null si no es privada o si la API
+        /// todavía no lo conoce.
+        /// </summary>
+        public List<Mencionable> Invitados { get; set; }
+        /// <summary>NestoAPI#936: el usuario puede cambiar los invitados (su autor y Dirección / Informática). Lo decide la API.</summary>
+        public bool PuedeCambiarInvitados { get; set; }
+
+        /// <summary>
         /// NestoAPI#711: la novedad tiene un vídeo corto (como mucho uno por versión). Se descarga solo al pulsar «Ver vídeo».
         /// false si no tiene o si la API todavía no lo conoce.
         /// </summary>
@@ -265,6 +273,18 @@ namespace Nesto.Infrastructure.Contracts
         /// Dirección / Informática). Lanza con el mensaje de la API (p. ej. si aún no admite privadas).
         /// </summary>
         Task<NovedadUsuario> SugerirPrivada(string texto, IReadOnlyList<byte[]> capturasPng);
+        /// <summary>
+        /// NestoAPI#936: como <see cref="SugerirPrivada"/>, invitando a otros usuarios (sus <see cref="Mencionable.Clave"/> de
+        /// <see cref="LeerInvitables"/>): también la ven, la comentan y les llegan sus avisos.
+        /// </summary>
+        Task<NovedadUsuario> SugerirPrivadaConInvitados(string texto, IReadOnlyList<byte[]> capturasPng, IReadOnlyList<string> invitados);
+        /// <summary>
+        /// NestoAPI#936: a quién puede invitar el usuario a una privada de ese ámbito (null = el de Nesto). Vacía si la API
+        /// todavía no admite invitados. Lanza si falla.
+        /// </summary>
+        Task<List<Mencionable>> LeerInvitables(string ambito);
+        /// <summary>NestoAPI#936: deja como invitados exactamente a <paramref name="claves"/> y devuelve los que quedan. Lanza si falla.</summary>
+        Task<List<Mencionable>> CambiarInvitados(int novedadId, IReadOnlyList<string> claves);
         /// <summary>
         /// NestoAPI#558: «Algo no funciona». Mismo formulario que <see cref="Sugerir"/>, pero la API lo guarda
         /// como incidencia y le añade el contexto (versión, <paramref name="pantalla"/> y errores de ELMAH).

@@ -102,6 +102,45 @@ namespace Infrastructure.Tests
             Assert.IsNull(JObject.Parse(handler.Peticiones[1].Cuerpo)["Privada"], "Sin casilla, como siempre");
         }
 
+        // NestoAPI#936: invitados a una privada.
+        [TestMethod]
+        public async Task SugerirPrivadaConInvitados_MandaSusClaves()
+        {
+            handler.Respuesta = "{\"Id\":62,\"Privada\":true,\"PuedeCambiarInvitados\":true,\"Invitados\":[{\"Nombre\":\"Laura\",\"Clave\":\"NUEVAVISION\\\\Laura\",\"Aplicacion\":\"Nesto\"}]}";
+
+            NovedadUsuario creada = await servicio.SugerirPrivadaConInvitados("Duplicar", null, new[] { "NUEVAVISION\\Laura" });
+
+            JObject cuerpo = JObject.Parse(handler.Peticiones[0].Cuerpo);
+            Assert.IsTrue((bool)cuerpo["Privada"]);
+            Assert.AreEqual("NUEVAVISION\\Laura", (string)cuerpo["Invitados"][0]);
+            Assert.AreEqual("Laura", creada.Invitados[0].Nombre);
+            Assert.IsTrue(creada.PuedeCambiarInvitados);
+        }
+
+        [TestMethod]
+        public async Task LeerInvitables_ConYSinAmbito_YVaciaConUnaApiAnterior()
+        {
+            handler.Respuesta = "[{\"Nombre\":\"Laura\",\"Clave\":\"Laura\",\"Aplicacion\":\"NestoApp\"}]";
+            Assert.AreEqual("Laura", (await servicio.LeerInvitables("NestoApp"))[0].Clave);
+            _ = await servicio.LeerInvitables(null);
+            handler.Codigo = HttpStatusCode.NotFound;
+            handler.Respuesta = "{}";
+
+            Assert.AreEqual(0, (await servicio.LeerInvitables(null)).Count);
+            Assert.AreEqual("/api/Novedades/Invitables?ambito=NestoApp", handler.Peticiones[0].Url);
+            Assert.AreEqual("/api/Novedades/Invitables", handler.Peticiones[1].Url);
+        }
+
+        [TestMethod]
+        public async Task CambiarInvitados_MandaLaListaCompleta_TambienVacia()
+        {
+            _ = await servicio.CambiarInvitados(70, new List<string>());
+
+            Assert.AreEqual(HttpMethod.Put, handler.Peticiones[0].Metodo);
+            Assert.AreEqual("/api/Novedades/70/Invitados", handler.Peticiones[0].Url);
+            Assert.AreEqual("{\"Invitados\":[]}", handler.Peticiones[0].Cuerpo);
+        }
+
         // NestoAPI#558: «Algo no funciona» es el mismo POST, marcado como incidencia y con la pantalla.
         [TestMethod]
         public async Task AvisarAlgoNoFunciona_MandaElMismoCuerpoConEsIncidenciaYPantalla()

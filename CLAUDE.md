@@ -1005,6 +1005,15 @@ WPF control for customer selection with:
   la selección ni se recarga la ficha.
 - Tests: ViewModels.Tests `ClienteComercialNulosTests`.
 
+### Novedades: invitados a una sugerencia privada (NestoAPI#936, 29/12/26)
+- `SelectorInvitadosNovedades` (`ControlesUsuario/Dialogs/NovedadesInvitados.cs`) es EL selector: bajo la casilla «Privada» del cuadro
+  de sugerir (`InvitadosSugerencia`) y en la propia sugerencia con «Invitados…» (`NovedadItem.SelectorInvitados`). Una sola plantilla XAML.
+- Quién puede cambiarlos lo decide la API (`PuedeCambiarInvitados`), no Nesto. Con una API anterior o sin su tabla no hay a quién invitar
+  (`LeerInvitables` vacía) y no se ve nada; sin invitados se manda lo de siempre (`SugerirPrivada`).
+- `CambiarInvitados` manda la lista COMPLETA: no se guarda hasta que los de ahora están marcados (si no, se quitarían todos). El invitado
+  que ya no es mencionable sigue saliendo para poder quitarlo.
+- Tests: ControlesUsuario.Tests `NovedadesInvitadosTests` (con captura `novedades-invitados.png` en %TEMP%).
+
 ### Plantilla de venta: «Ampliar en el presupuesto» (sugerencia 1693, Marta; decisión de Carlos 15/12/26)
 - Con «¿Crear como Presupuesto?» marcada, el desplegable de ampliar enseña SOLO presupuestos; sin marcar, SOLO pedidos. Nunca mezclados.
 - `IPlantillaVentaService.CargarListaPendientes(empresa, cliente, presupuestos)`: con presupuestos añade `&presupuestos=true` a

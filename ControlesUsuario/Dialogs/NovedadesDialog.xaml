@@ -23,6 +23,37 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolAVisible" />
         <local:BytesAImagenConverter x:Key="BytesAImagen" />
+        <!-- NestoAPI#936: el selector de invitados a una privada; el mismo al crearla y al cambiarlos después. Si la API aún no
+             admite invitados no hay usuarios y no se ve nada. -->
+        <DataTemplate DataType="{x:Type local:SelectorInvitadosNovedades}">
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="{Binding Aviso}" FontSize="11" Foreground="#B00020" TextWrapping="Wrap"
+                           Visibility="{Binding HayAviso, Converter={StaticResource BoolAVisible}}" />
+                <StackPanel Visibility="{Binding HayUsuarios, Converter={StaticResource BoolAVisible}}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="Invitar a (la verán y podrán comentarla):" FontSize="11" Foreground="#555555" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding Filtro, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0" ToolTip="Escriba para buscar un usuario" />
+                    </DockPanel>
+                    <Border BorderBrush="#DDDDDD" BorderThickness="1" Background="White" Margin="0,4,0,0" Padding="4">
+                        <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Visibles}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemWidth="150" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox Content="{Binding Nombre}" IsChecked="{Binding Invitado}" Margin="2" ToolTip="{Binding Nombre}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                    <TextBlock Text="{Binding TextoElegidos}" FontSize="11" Foreground="#555555" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
         <!-- NestoAPI#520: botón de voto sobrio; resaltado (fondo azul claro) cuando es el voto del usuario -->
         <Style x:Key="BotonVoto" TargetType="Button">
             <Setter Property="Padding" Value="6,1" />
@@ -161,10 +192,13 @@
                     <ItemsControl ItemsSource="{Binding CapturasSugerencia.Items}"
                                   ItemTemplate="{StaticResource PlantillaCapturaPegada}" ItemsPanel="{StaticResource PanelCapturas}"
                                   Visibility="{Binding TieneImagenSugerencia, Converter={StaticResource BoolAVisible}}" />
+                    <!-- NestoAPI#936: con «Privada» marcada, a quién más se enseña -->
+                    <ContentControl Content="{Binding InvitadosSugerencia}" Focusable="False"
+                                    Visibility="{Binding EligiendoInvitados, Converter={StaticResource BoolAVisible}}" />
                     <DockPanel Margin="0,6,0,0">
                         <!-- Nesto#532 (NestoAPI#650): desmarcada por defecto; al enviar se recomienda dejarla pública -->
                         <CheckBox DockPanel.Dock="Left" Content="Privada" IsChecked="{Binding SugerenciaPrivada}" VerticalAlignment="Center"
-                                  ToolTip="Solo la verían usted, Dirección e Informática. Le recomendamos dejarla pública."
+                                  ToolTip="Solo la verían usted, Dirección, Informática y a quien invite. Le recomendamos dejarla pública."
                                   Visibility="{Binding PuedeSerPrivada, Converter={StaticResource BoolAVisible}}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="Pegar imagen" Command="{Binding PegarImagenSugerenciaCommand}" Padding="8,2" Margin="0,0,6,0"
@@ -267,6 +301,16 @@
                                 <!-- Nesto#532 (NestoAPI#650): la privada, con su candado (solo la reciben su autor y Dirección / Informática) -->
                                 <TextBlock Text="{Binding TextoPrivada}" FontSize="11" Foreground="#8A5A00" Margin="0,2,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding EsPrivada, Converter={StaticResource BoolAVisible}}" />
+                                <!-- NestoAPI#936: su autor y Dirección / Informática cambian los invitados -->
+                                <StackPanel Visibility="{Binding PuedeCambiarInvitados, Converter={StaticResource BoolAVisible}}" Margin="0,2,0,0">
+                                    <Button Content="Invitados…" Command="{Binding CambiarInvitadosCommand}" HorizontalAlignment="Left" Padding="8,1" FontSize="11"
+                                            ToolTip="Elegir a quién más se le enseña esta sugerencia privada" />
+                                    <StackPanel Visibility="{Binding CambiandoInvitados, Converter={StaticResource BoolAVisible}}">
+                                        <ContentControl Content="{Binding SelectorInvitados}" Focusable="False" />
+                                        <Button Content="Guardar invitados" Command="{Binding GuardarInvitadosCommand}" HorizontalAlignment="Right" Padding="8,1" Margin="0,4,0,0"
+                                                Visibility="{Binding SelectorInvitados.HayUsuarios, Converter={StaticResource BoolAVisible}}" />
+                                    </StackPanel>
+                                </StackPanel>
                                 <Border BorderBrush="#C9D9EC" BorderThickness="3,0,0,0" Padding="6,0,0,0" Margin="0,4,0,0"
                                         Visibility="{Binding TieneTextoOriginal, Converter={StaticResource BoolAVisible}}">
                                     <TextBlock local:TextoConMenciones.Texto="{Binding TextoOriginal}" TextWrapping="Wrap" FontStyle="Italic" Foreground="#333333" />

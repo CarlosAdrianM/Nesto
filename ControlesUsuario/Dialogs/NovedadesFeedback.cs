@@ -567,7 +567,67 @@ namespace ControlesUsuario.Dialogs
 
         /// <summary>Solo la ven quien la envió y Dirección / Informática (la API no se la manda a nadie más).</summary>
         public bool EsPrivada => _novedad.Privada;
-        public string TextoPrivada => EsPrivada ? TEXTO_PRIVADA : null;
+        public string TextoPrivada => !EsPrivada ? null
+            : _novedad.Invitados == null || _novedad.Invitados.Count == 0 ? TEXTO_PRIVADA
+            : TEXTO_PRIVADA + ". Invitados: " + SelectorInvitadosNovedades.Nombres(_novedad.Invitados.Where(i => i != null).Select(i => i.Nombre));
+
+        // ---- NestoAPI#936: invitados a la privada ----
+
+        /// <summary>Su autor y Dirección / Informática (lo dice la API; con una anterior, nunca).</summary>
+        public bool PuedeCambiarInvitados => EsPrivada && _novedad.PuedeCambiarInvitados && _servicio != null;
+
+        private SelectorInvitadosNovedades _selectorInvitados;
+        public SelectorInvitadosNovedades SelectorInvitados => _selectorInvitados
+            ?? (_selectorInvitados = new SelectorInvitadosNovedades(_servicio, _novedad.Ambito));
+
+        private bool _invitadosMarcados;
+        private bool _cambiandoInvitados;
+        /// <summary>El selector de invitados está abierto en esta sugerencia.</summary>
+        public bool CambiandoInvitados { get => _cambiandoInvitados; private set => SetProperty(ref _cambiandoInvitados, value); }
+
+        private IAsyncRelayCommand _cambiarInvitadosCommand;
+        public IAsyncRelayCommand CambiarInvitadosCommand => _cambiarInvitadosCommand
+            ?? (_cambiarInvitadosCommand = new AsyncRelayCommand(AbrirOCerrarInvitados));
+
+        private IAsyncRelayCommand _guardarInvitadosCommand;
+        public IAsyncRelayCommand GuardarInvitadosCommand => _guardarInvitadosCommand
+            ?? (_guardarInvitadosCommand = new AsyncRelayCommand(GuardarInvitados));
+
+        /// <summary>Abre el selector con los de ahora marcados; si estaba abierto, lo cierra sin guardar.</summary>
+        internal async Task AbrirOCerrarInvitados()
+        {
+            if (CambiandoInvitados || !PuedeCambiarInvitados)
+            {
+                CambiandoInvitados = false;
+                return;
+            }
+            Mensaje = null;
+            _invitadosMarcados = false;
+            CambiandoInvitados = true;
+            await SelectorInvitados.Cargar(_novedad.Invitados ?? new List<Mencionable>());
+            _invitadosMarcados = SelectorInvitados.HayUsuarios;
+        }
+
+        internal async Task GuardarInvitados()
+        {
+            // Hasta que no están marcados los de ahora, guardar los quitaría a todos
+            if (!CambiandoInvitados || !_invitadosMarcados)
+            {
+                return;
+            }
+            Mensaje = null;
+            try
+            {
+                _novedad.Invitados = await _servicio.CambiarInvitados(Id, SelectorInvitados.Claves) ?? new List<Mencionable>();
+                CambiandoInvitados = false;
+                OnPropertyChanged(nameof(TextoPrivada));
+            }
+            catch (Exception ex)
+            {
+                Mensaje = ex.Message;
+            }
+        }
+
         /// <summary>Los botones de voto: en una privada no se enseñan (la API no admite «Me gusta»).</summary>
         public bool PuedeVotar => !EsPrivada;
 
