@@ -849,6 +849,7 @@ namespace Nesto.Tests
             "    RibbonButton «Remesa» [CarteraPagosViewModel]",
             "  RibbonGroup «Pedidos» [PedidoCompraViewModel]",
             "    RibbonButton «Pedidos» [PedidoCompraViewModel]",
+            "    RibbonButton «Extracto Proveedor» [PedidoCompraViewModel]", // Nesto#668, después de la referencia de Prism
             "  RibbonGroup «Mantenimientos» [GanavisionesMenuBarViewModel]",
             "    RibbonButton «Ganavisiones» [GanavisionesMenuBarViewModel]",
             "    RibbonButton «Ofertas y descuentos» [OfertasCombinadasMenuBarViewModel]",
@@ -920,6 +921,7 @@ namespace Nesto.Tests
             "PedidoCompraView | PedidoCompraView | PedidoCompraViewModel",
             "DetallePedidoCompraView | DetallePedidoCompraView | DetallePedidoCompraViewModel",
             "ListaPedidosCompraView | ListaPedidosCompraView | ListaPedidosCompraViewModel",
+            "ExtractoProveedorView | ExtractoProveedorView | ExtractoProveedorViewModel", // Nesto#668
             "CajasView | CajasView | CajasViewModel",
             "BancosView | BancosView | BancosViewModel",
             "MayorCuentaView | MayorCuentaView | MayorCuentaViewModel",
@@ -991,6 +993,7 @@ namespace Nesto.Tests
             "NotificacionTelefonoView | NotificacionTelefonoView | NotificacionTelefonoViewModel",
             "NotaCobroDialog | NotaCobroDialog | NotaCobroDialogViewModel", // NestoAPI#786 (nota de cobro)
             "CambioFiscalPedidosDialog | CambioFiscalPedidosDialog | CambioFiscalPedidosDialogViewModel", // NestoAPI#876 (cambio de forma fiscal)
+            "ElegirMovimientoProveedorDialog | ElegirMovimientoProveedorDialog | ElegirMovimientoProveedorDialogViewModel", // Nesto#668 («Liquidar con»)
             "ContabilizarHorasProyectoDialog | ContabilizarHorasProyectoDialog | ContabilizarHorasProyectoDialogViewModel", // Carlos 02/12/26 (horas de los cursos subvencionados)
             "ConcesionProyectoDialog | ConcesionProyectoDialog | ConcesionProyectoDialogViewModel", // Carlos 03/12/26 (concesión de los cursos subvencionados)
             "CosteProfesoraProyectoDialog | CosteProfesoraProyectoDialog | CosteProfesoraProyectoDialogViewModel", // Carlos 09/12/26 (coste de la profesora en nómina, NestoAPI#901 corte 2c)

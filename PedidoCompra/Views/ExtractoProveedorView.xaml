@@ -1,0 +1,18 @@
+<UserControl x:Class="Nesto.Modulos.PedidoCompra.Views.ExtractoProveedorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
+             xmlns:views="clr-namespace:Nesto.Modulos.PedidoCompra.Views"
+             Background="White">
+    <!-- Nesto#668: extracto de proveedor (movimientos pendientes), solo consulta -->
+    <DockPanel Margin="10">
+        <TextBlock DockPanel.Dock="Top" Text="Extracto de Proveedor" FontSize="20" FontWeight="Bold" Margin="0,0,0,10"/>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+            <!-- El selector tiene su propio DataContext: el enlace va al de la ventana. MaxHeight: la lista de una búsqueda no tapa la rejilla -->
+            <controles:SelectorProveedor Empresa="1" Etiqueta="Proveedor:" Width="450" MaxHeight="300"
+                                         Proveedor="{Binding Path=DataContext.Proveedor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+            <Button Content="Actualizar" Command="{Binding ActualizarCommand}" Margin="10,16,0,0" Padding="10,2" VerticalAlignment="Top"/>
+        </StackPanel>
+        <views:MovimientosProveedorPanel DataContext="{Binding Pendientes}"/>
+    </DockPanel>
+</UserControl>

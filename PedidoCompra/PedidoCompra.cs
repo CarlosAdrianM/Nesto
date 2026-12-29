@@ -1,4 +1,5 @@
-﻿using Nesto.Infrastructure.Contracts;
+﻿using ControlesUsuario.Dialogs;
+using Nesto.Infrastructure.Contracts;
 using Nesto.Modulos.PedidoCompra.ViewModels;
 using Nesto.Modulos.PedidoCompra.Views;
 
@@ -14,6 +15,12 @@ namespace Nesto.Modulos.PedidoCompra
             registro.Transitorio<IServicioDocumentosProveedor, ServicioDocumentosProveedor>();
             registro.Vista<DetallePedidoCompraView>("DetallePedidoCompraView");
             registro.Vista<ListaPedidosCompraView>("ListaPedidosCompraView");
+            // Nesto#668: extracto de proveedor (consulta) y elegir uno de sus movimientos desde otra ventana (ISelectorMovimientoProveedor)
+            registro.Vista<ExtractoProveedorView>(ExtractoProveedorViewModel.VISTA);
+            registro.Transitorio<ExtractoProveedorViewModel>();
+            registro.Transitorio<IServicioExtractoProveedor, ServicioExtractoProveedor>();
+            registro.RegistrarDialogo<ElegirMovimientoProveedorDialog, ElegirMovimientoProveedorDialogViewModel>(ElegirMovimientoProveedorDialogViewModel.NOMBRE);
+            registro.Transitorio<ISelectorMovimientoProveedor, SelectorMovimientoProveedor>();
 
             // Nesto#490 (4C.5): lo que Unity construía sin registrar. PedidoCompraView y ListaPedidosCompraView también
             // se piden por su tipo (PedidoCompraViewModel y el maestro-detalle de PedidoCompraView).

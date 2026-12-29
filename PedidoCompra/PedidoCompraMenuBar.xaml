@@ -13,6 +13,8 @@
             <RibbonGroup x:Name="grpCompras"
                                     Header="Pedidos" Visibility="Hidden">
                 <RibbonButton Name="btnComprasPedidos" Label="Pedidos" LargeImageSource="Images/PedidoCompra.png" Command="{Binding AbrirModuloCommand}"/>
+                <!-- Nesto#668: los movimientos pendientes de un proveedor -->
+                <RibbonButton Label="Extracto Proveedor" LargeImageSource="Images/ExtractoProveedor.png" Command="{Binding AbrirExtractoProveedorCommand}"/>
             </RibbonGroup>
         </RibbonTab>
     </Ribbon>

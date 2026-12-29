@@ -157,6 +157,7 @@ namespace Nesto.Infrastructure.Menu
             (Clave("Clientes", "Cartera", "Extracto Cliente"), new DestinoMenu(ADMINISTRACION, "Cobros", 20, "Extracto de cliente")),
             (Clave("Contabilidad", "Cobros", "Enlaces de pago"), new DestinoMenu(ADMINISTRACION, "Cobros", 30)),
             (Clave("Proveedores", "Cartera Pagos", "Remesa"), new DestinoMenu(ADMINISTRACION, "Pagos", 40, "Remesa de pagos")),
+            (Clave("Proveedores", "Pedidos", "Extracto Proveedor"), new DestinoMenu(ADMINISTRACION, "Pagos", 45, "Extracto de proveedor")), // Nesto#668
             (Clave("Contabilidad", "Cajas", "Cajas"), new DestinoMenu(ADMINISTRACION, "Contabilidad", 50)),
             (Clave("Contabilidad", "Cajas", "Bancos"), new DestinoMenu(ADMINISTRACION, "Contabilidad", 60)),
             (Clave("Contabilidad", "Cajas", "Mayor Cuenta"), new DestinoMenu(ADMINISTRACION, "Contabilidad", 70, "Mayor de una cuenta")),

@@ -797,6 +797,17 @@ WPF control for customer selection with:
   quedar, con «No» por defecto (`TextosImputacionCompra.AvisoAlGuardar`), y lo recién guardado se conserva al releer
   (`ReglaImputacionCompra.ConservarGuardada`; lo que mande la API gana). Tests: `ImputacionLineasCompraTests`.
 
+### Extracto de proveedor: movimientos pendientes y elegir uno («Liquidar con») (Nesto#668, 29/12/26)
+- Módulo PedidoCompra. Consulta: cinta Proveedores › Pedidos › «Extracto Proveedor» (la ven los mismos que «Pedidos») y menú lateral
+  Administración y contabilidad › Pagos › «Extracto de proveedor»; `ExtractoProveedorView`, admite el parámetro de navegación `proveedor`.
+- Elegir un movimiento desde otra ventana: `ISelectorMovimientoProveedor` (Infrastructure/Contracts) por constructor y
+  `await selector.Elegir(proveedor, empresa)`: el `MovimientoExtractoProveedor` elegido (`Id` = nº de orden, con su `Empresa`) o null.
+- La lista (`MovimientosProveedorViewModel` y `MovimientosProveedorPanel`) es la misma en la ventana y en el diálogo. Hermana de la de
+  Extracto de cliente, que no se ha tocado: allí casi todo es liquidar, señales, fichas equivalentes y facturas en PDF.
+- Contrato: `GET api/ExtractoProveedores/Pendientes?proveedor=&empresa=` (empresa opcional). La ruta es propia a propósito: con
+  `ExtractoProveedores?proveedor=` una API sin el endpoint devolvería la tabla entera. No publicar antes que la API que lo tenga.
+- Tests: PedidoCompraTests `ExtractoProveedorTests`.
+
 ### Pedido de compra: total con el IVA redondeado por tipo e «Insertar línea» sin selección (NestoAPI#933 y Nesto#664, 17/12/26)
 - `PedidoCompraDTO.Total` (C#) sobrescribe el de `PedidoBase` (ahora `Overridable`): bases agrupadas por tipo de IVA y de recargo, IVA y
   recargo redondeados POR TIPO (`ReglaIvaPorTipoCompra`, la misma regla que la API). Con un solo tipo, igual que antes.

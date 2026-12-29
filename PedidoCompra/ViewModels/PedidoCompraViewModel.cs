@@ -34,12 +34,14 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             Resolutor = resolutor;
 
             AbrirModuloCommand = new RelayCommand(OnAbrirModulo);
+            AbrirExtractoProveedorCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", ExtractoProveedorViewModel.VISTA)); // Nesto#668
 
             Titulo = "Pedido Compra";
         }
 
         public string Titulo { get; private set; }
 
+        public ICommand AbrirExtractoProveedorCommand { get; }
         public ICommand AbrirModuloCommand { get; private set; }
         private void OnAbrirModulo()
         {
