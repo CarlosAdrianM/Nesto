@@ -65,6 +65,8 @@ namespace Nesto.Modulos.Buscador.Views
                     e.Handled = true;
                     break;
                 case Key.Enter:
+                    // 29/12/26: el soltar de este Intro no le llega a la pantalla que se abre (saltaba al campo siguiente)
+                    ControlesUsuario.Behaviors.SoltarIntro.Tragar(this);
                     _ = vm.Ejecutar();
                     e.Handled = true;
                     break;

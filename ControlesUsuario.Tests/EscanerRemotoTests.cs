@@ -260,6 +260,53 @@ namespace ControlesUsuario.Tests
         }
 
         /// <summary>Una ventana de verdad (fuera de la pantalla y sin activarla) con un cuadro marcado (con el foco) y otro sin marcar.</summary>
+        // 29/12/26: el Intro que abre una pantalla desde un buscador (menú lateral y barra de Ctrl+K) no llega al soltarse a la pantalla nueva
+        [TestMethod]
+        public void SoltarIntro_TragaSoloElPrimerSoltarDeIntro()
+        {
+            EnVentana((ventana, marcado, normal) =>
+            {
+                var teclasArriba = new List<Key>();
+                marcado.KeyUp += (s, e) => teclasArriba.Add(e.Key);
+                PresentationSource fuente = PresentationSource.FromVisual(marcado);
+                Action<Key> suelta = tecla =>
+                {
+                    var previa = new KeyEventArgs(Keyboard.PrimaryDevice, fuente, Environment.TickCount, tecla) { RoutedEvent = Keyboard.PreviewKeyUpEvent };
+                    marcado.RaiseEvent(previa);
+                    if (!previa.Handled)
+                    {
+                        marcado.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, fuente, Environment.TickCount, tecla) { RoutedEvent = Keyboard.KeyUpEvent });
+                    }
+                };
+
+                SoltarIntro.Tragar(marcado);
+                suelta(Key.A);
+                suelta(Key.Enter);
+                suelta(Key.Enter);
+
+                CollectionAssert.AreEqual(new[] { Key.A, Key.Enter }, teclasArriba, "Otra tecla pasa, el primer Intro se traga y el siguiente ya pasa");
+            });
+        }
+
+        [TestMethod]
+        public void SoltarIntro_PasadoElTope_YaNoLoTraga_YSinVentanaNoFalla()
+        {
+            EnVentana((ventana, marcado, normal) =>
+            {
+                PresentationSource fuente = PresentationSource.FromVisual(marcado);
+                DateTime ahora = new DateTime(2026, 12, 29, 10, 0, 0, DateTimeKind.Utc);
+
+                SoltarIntro.Tragar(marcado, () => ahora);
+                ahora = ahora.AddSeconds(SoltarIntro.SEGUNDOS_TOPE + 1);
+                var previa = new KeyEventArgs(Keyboard.PrimaryDevice, fuente, Environment.TickCount, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyUpEvent };
+                marcado.RaiseEvent(previa);
+
+                Assert.IsFalse(previa.Handled, "Se cambió de ventana con la tecla pulsada: ese soltar ya es de otra cosa");
+                SoltarIntro.Tragar(null);
+                SoltarIntro.Tragar(new TextBox());
+            });
+        }
+
         private static void EnVentana(Action<Window, TextBox, TextBox> prueba)
         {
             EjecutarEnSTA(() =>

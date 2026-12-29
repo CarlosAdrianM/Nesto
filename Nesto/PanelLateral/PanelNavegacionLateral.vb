@@ -693,28 +693,12 @@ Public NotInheritable Class PanelNavegacionLateral
 
     ' Se recuerda de dónde venía el foco (también si se ha entrado con el ratón), para devolverlo con Esc
     ''' <summary>
-    ''' El Intro de la búsqueda abre la pantalla al PULSAR; al SOLTAR, el foco ya está en la pantalla nueva y ese KeyUp le
-    ''' llegaba a su primer control (los que saltan al siguiente o buscan con Intro al soltar: filtros, selectores, la ficha
-    ''' de producto…), así que el foco acababa en el control de después (Carlos 17/11/26). Se traga ese único KeyUp en la
-    ''' ventana; con un tope de tiempo por si el soltar no llega nunca (se cambió de ventana con la tecla pulsada).
+    ''' El Intro de la búsqueda abre la pantalla al PULSAR y su soltar le llegaba al primer control de la pantalla nueva
+    ''' (Carlos 17/11/26): se traga ese único KeyUp. EL sitio único es <see cref="ControlesUsuario.Behaviors.SoltarIntro"/>
+    ''' (lo usa también la barra de Ctrl+K, 29/12/26).
     ''' </summary>
     Private Sub TragarElSoltarDeEsteIntro()
-        Try
-            Dim ventana = Window.GetWindow(Me)
-            If ventana Is Nothing Then Return
-            Dim pulsado = DateTime.UtcNow
-            Dim manejador As KeyEventHandler = Nothing
-            manejador = Sub(s, e)
-                            If e.Key <> Key.Enter Then Return
-                            RemoveHandler ventana.PreviewKeyUp, manejador
-                            If (DateTime.UtcNow - pulsado).TotalSeconds <= 3 Then
-                                e.Handled = True
-                            End If
-                        End Sub
-            AddHandler ventana.PreviewKeyUp, manejador
-        Catch ex As Exception
-            _conmutador.Registrar(ex, BuscadorMenu.CONTEXTO_ERRORES & ": tragar el soltar del Intro")
-        End Try
+        ControlesUsuario.Behaviors.SoltarIntro.Tragar(Me)
     End Sub
 
     Private Sub AlEntrarEnLaBusqueda(sender As Object, e As KeyboardFocusChangedEventArgs)
