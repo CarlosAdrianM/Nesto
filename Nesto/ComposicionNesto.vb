@@ -313,6 +313,8 @@ Public NotInheritable Class ComposicionNesto
         ' Carlos 04/02/26: Issue #281 - Registrar servicio de búsqueda para AutocompleteBehavior
         registro.Transitorio(Of ServicioBusquedaProductos)()
         registro.Transitorio(Of ServicioBusquedaCuentas)()
+        registro.Transitorio(Of ServicioBusquedaClientes)() ' Nesto#669
+        registro.Transitorio(Of ServicioBusquedaProveedores)() ' Nesto#669
 
         registro.RegistrarDialogo(Of ConfirmationDialog, ConfirmationDialogViewModel)
         registro.RegistrarDialogo(Of NotificationDialog, NotificationDialogViewModel)

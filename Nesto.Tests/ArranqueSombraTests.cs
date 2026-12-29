@@ -866,6 +866,8 @@ namespace Nesto.Tests
             "    RibbonButton «Inmovilizados» [CajasMenuBarViewModel]", // 25/11/26, después de la referencia de Prism
             "  RibbonGroup «Proyectos» [CajasMenuBarViewModel]", // NestoAPI#901, después de la referencia de Prism
             "    RibbonButton «Proyectos» [CajasMenuBarViewModel]", // NestoAPI#901, después de la referencia de Prism
+            "  RibbonGroup «Diario» [CajasMenuBarViewModel]", // Nesto#669, después de la referencia de Prism
+            "    RibbonButton «Diario» [CajasMenuBarViewModel]", // Nesto#669, después de la referencia de Prism
         };
 
         private static readonly string[] VistasConPrism =
@@ -930,6 +932,7 @@ namespace Nesto.Tests
             "InmovilizadosView | InmovilizadosView | InmovilizadosViewModel", // 25/11/26, después de la referencia de Prism
             "ProyectosView | ProyectosView | ProyectosViewModel", // NestoAPI#901, después de la referencia de Prism
             "TableroKpiView | TableroKpiView | TableroKpiViewModel", // NestoAPI#914, después de la referencia de Prism
+            "DiarioContableView | DiarioContableView | DiarioContableViewModel", // Nesto#669, después de la referencia de Prism
             "GanavisionesView | GanavisionesView | GanavisionesViewModel",
             "OfertasCombinadasView | OfertasCombinadasView | OfertasCombinadasViewModel",
             "AsesorView | AsesorView | AsesorViewModel", // Buscador asesor (18/12/26), después de la referencia de Prism
@@ -997,6 +1000,8 @@ namespace Nesto.Tests
             "ContabilizarHorasProyectoDialog | ContabilizarHorasProyectoDialog | ContabilizarHorasProyectoDialogViewModel", // Carlos 02/12/26 (horas de los cursos subvencionados)
             "ConcesionProyectoDialog | ConcesionProyectoDialog | ConcesionProyectoDialogViewModel", // Carlos 03/12/26 (concesión de los cursos subvencionados)
             "CosteProfesoraProyectoDialog | CosteProfesoraProyectoDialog | CosteProfesoraProyectoDialogViewModel", // Carlos 09/12/26 (coste de la profesora en nómina, NestoAPI#901 corte 2c)
+            "PegarLineasDiarioDialog | PegarLineasDiarioDialog | PegarLineasDiarioDialogViewModel", // Nesto#669 (diario)
+            "RepetirAsientoDialog | RepetirAsientoDialog | RepetirAsientoDialogViewModel", // Nesto#669 (diario)
             "CobroCajaDialog | CobroCajaDialog | CobroCajaDialogViewModel", // Nesto#645 (cobro en caja de la factura)
         };
 

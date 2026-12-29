@@ -1,0 +1,286 @@
+<UserControl x:Class="Nesto.Modulos.Cajas.Views.DiarioContableView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
+             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:behaviors="clr-namespace:ControlesUsuario.Behaviors;assembly=ControlesUsuario"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="1300"
+             Background="White" PreviewKeyDown="Vista_PreviewKeyDown">
+
+    <!-- Nesto#669: asientos manuales. El SortMemberPath de cada columna es la clave de su CampoDiario (no se ordena por columnas): con él se
+         muestran, se copian y se pegan. Las teclas y el portapapeles, en el code-behind; las reglas, en Models. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolAVisible"/>
+        <Style x:Key="TextoImporte" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="Margin" Value="2,0"/>
+        </Style>
+        <Style x:Key="EdicionImporte" TargetType="TextBox">
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+        <Style x:Key="CeldaSoloLectura" TargetType="DataGridCell">
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Foreground" Value="DimGray"/>
+        </Style>
+        <Style x:Key="Maximo3" TargetType="TextBox">
+            <Setter Property="MaxLength" Value="3"/>
+        </Style>
+        <Style x:Key="Maximo10" TargetType="TextBox">
+            <Setter Property="MaxLength" Value="10"/>
+        </Style>
+        <Style x:Key="Maximo20" TargetType="TextBox">
+            <Setter Property="MaxLength" Value="20"/>
+        </Style>
+        <Style x:Key="Maximo50" TargetType="TextBox">
+            <Setter Property="MaxLength" Value="50"/>
+        </Style>
+    </UserControl.Resources>
+    <xctk:BusyIndicator IsBusy="{Binding EstaOcupado}" BusyContent="{Binding MensajeOcupado}">
+        <Grid Margin="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <WrapPanel Grid.Row="0" Margin="0,0,0,4">
+                <TextBlock Text="Diario" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,4"/>
+                <ComboBox x:Name="cmbDiario" ItemsSource="{Binding Diarios}" SelectedItem="{Binding Diario}" DisplayMemberPath="Texto" Width="300"
+                          VerticalContentAlignment="Center" Margin="0,0,12,4"/>
+                <Button Content="Actualizar" Command="{Binding ActualizarCommand}" ToolTip="Vuelve a leer el diario (F5)" Padding="10,3" Margin="0,0,6,4"/>
+                <Button Content="Cuadrar" Command="{Binding CuadrarCommand}" ToolTip="Rellena el debe o el haber de la línea con lo que le falta a su asiento (F9)" Padding="10,3" Margin="0,0,6,4"/>
+                <Button Content="Repetir asiento…" Command="{Binding RepetirCommand}" ToolTip="Copia el asiento de la línea varias veces, cada tantos meses o días" Padding="10,3" Margin="0,0,6,4"/>
+                <Button x:Name="btnCopiar" Content="Copiar líneas" Click="btnCopiar_Click" ToolTip="Copia enteras las líneas elegidas, con sus cabeceras, para pegarlas en Excel o en otro sitio del diario (Ctrl+Mayús+C)" Padding="10,3" Margin="0,0,6,4"/>
+                <Button Content="Pegar" Command="{Binding PegarCommand}" ToolTip="Pega las líneas copiadas del diario o de Excel, con una vista previa (Ctrl+V)" Padding="10,3" Margin="0,0,6,4"/>
+                <Button x:Name="btnBorrar" Content="Borrar líneas" Click="btnBorrar_Click" ToolTip="Borra las líneas elegidas (Supr con la línea entera elegida)" Padding="10,3" Margin="0,0,6,4"/>
+                <ToggleButton x:Name="btnColumnas" Content="Columnas ▾" ToolTip="Elija qué columnas quiere ver" Padding="10,3" Margin="0,0,6,4"/>
+                <Popup PlacementTarget="{Binding ElementName=btnColumnas}" Placement="Bottom" StaysOpen="False"
+                       IsOpen="{Binding IsChecked, ElementName=btnColumnas, Mode=TwoWay}">
+                    <Border Background="White" BorderBrush="Gray" BorderThickness="1" Padding="8">
+                        <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Columnas}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox Content="{Binding Cabecera}" IsChecked="{Binding Visible}" Margin="0,2"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                </Popup>
+                <Button Content="Comprobar" Command="{Binding ComprobarCommand}" ToolTip="Mira si el diario se puede contabilizar y marca en cada línea lo que lo impide. No contabiliza nada" Padding="10,3" Margin="0,0,6,4"/>
+                <Button Content="Contabilizar" Command="{Binding ContabilizarCommand}" ToolTip="Comprueba el diario y, si está bien, lo contabiliza" Padding="10,3" Margin="0,0,6,4" FontWeight="Bold"/>
+            </WrapPanel>
+
+            <StackPanel Grid.Row="1" Margin="0,0,0,4">
+                <TextBlock Text="{Binding Diario.Aviso}" TextWrapping="Wrap" Foreground="DarkGoldenrod"/>
+                <TextBlock Text="{Binding Resultado}" TextWrapping="Wrap" FontWeight="Bold">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="Red"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ResultadoCorrecto}" Value="True">
+                                    <Setter Property="Foreground" Value="DarkGreen"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Resultado}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+
+            <DataGrid Grid.Row="2" x:Name="grdLineas" ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" Background="White"
+                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Extended"
+                      SelectionUnit="CellOrRowHeader" ClipboardCopyMode="None" RowHeaderWidth="24" GridLinesVisibility="All"
+                      HorizontalGridLinesBrush="LightGray" VerticalGridLinesBrush="LightGray"
+                      CurrentCellChanged="grdLineas_CurrentCellChanged" CellEditEnding="grdLineas_CellEditEnding" PreviewKeyDown="grdLineas_PreviewKeyDown"
+                      PreviewMouseDoubleClick="grdLineas_PreviewMouseDoubleClick" IsKeyboardFocusWithinChanged="grdLineas_IsKeyboardFocusWithinChanged">
+                <DataGrid.RowHeaderStyle>
+                    <Style TargetType="DataGridRowHeader">
+                        <Setter Property="Content" Value="{Binding Estado}"/>
+                        <Setter Property="ToolTip" Value="{Binding Mensaje}"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                    </Style>
+                </DataGrid.RowHeaderStyle>
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Setter Property="ToolTip" Value="{Binding Mensaje}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding TieneAvisos}" Value="True">
+                                <Setter Property="Background" Value="LightYellow"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding TieneErrores}" Value="True">
+                                <Setter Property="Background" Value="MistyRose"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding EsBlanco}" Value="True">
+                                <Setter Property="Foreground" Value="DarkGray"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Asiento" SortMemberPath="Asiento" Width="55" Binding="{Binding AsientoTexto, UpdateSourceTrigger=LostFocus}" ElementStyle="{StaticResource TextoImporte}" EditingElementStyle="{StaticResource EdicionImporte}"/>
+                    <DataGridTemplateColumn Header="Fecha" SortMemberPath="Fecha" Width="80">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding FechaTexto}" Margin="2,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                        <DataGridTemplateColumn.CellEditingTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding FechaTexto, UpdateSourceTrigger=LostFocus}" ToolTip="{x:Static behaviors:AtajosFecha.AYUDA}">
+                                    <i:Interaction.Behaviors>
+                                        <behaviors:AtajosFechaBehavior/>
+                                    </i:Interaction.Behaviors>
+                                </TextBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellEditingTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Tipo de cuenta" SortMemberPath="TipoCuenta" Width="90" Binding="{Binding TipoCuentaTexto, UpdateSourceTrigger=LostFocus}"/>
+                    <DataGridTemplateColumn Header="Cuenta" SortMemberPath="Cuenta" Width="85">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Cuenta}" ToolTip="{Binding NombreCuenta}" Margin="2,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                        <DataGridTemplateColumn.CellEditingTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding Cuenta, UpdateSourceTrigger=LostFocus}">
+                                    <i:Interaction.Behaviors>
+                                        <behaviors:AutocompleteBehavior Empresa="{Binding DataContext.Empresa, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        TipoLineaActual="{Binding TipoCuentaNumero, Mode=OneWay}" TipoLineaRequerido="1" TipoBusqueda="CuentaContable" MinChars="2" SoloConFoco="True"/>
+                                        <behaviors:AutocompleteBehavior Empresa="{Binding DataContext.Empresa, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        TipoLineaActual="{Binding TipoCuentaNumero, Mode=OneWay}" TipoLineaRequerido="2" TipoBusqueda="Cliente" MinChars="3" SoloConFoco="True"/>
+                                        <behaviors:AutocompleteBehavior Empresa="{Binding DataContext.Empresa, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        TipoLineaActual="{Binding TipoCuentaNumero, Mode=OneWay}" TipoLineaRequerido="3" TipoBusqueda="Proveedor" MinChars="3" SoloConFoco="True"/>
+                                    </i:Interaction.Behaviors>
+                                </TextBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellEditingTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Nombre" SortMemberPath="Nombre" Width="180" IsReadOnly="True" Binding="{Binding NombreCuenta, Mode=OneWay}" CellStyle="{StaticResource CeldaSoloLectura}"/>
+                    <DataGridTextColumn Header="Contacto" SortMemberPath="Contacto" Width="60" Binding="{Binding Contacto, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Concepto" SortMemberPath="Concepto" Width="240" Binding="{Binding Concepto, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo50}"/>
+                    <DataGridTextColumn Header="Debe" SortMemberPath="Debe" Width="90" Binding="{Binding DebeTexto, UpdateSourceTrigger=LostFocus}" ElementStyle="{StaticResource TextoImporte}" EditingElementStyle="{StaticResource EdicionImporte}"/>
+                    <DataGridTextColumn Header="Haber" SortMemberPath="Haber" Width="90" Binding="{Binding HaberTexto, UpdateSourceTrigger=LostFocus}" ElementStyle="{StaticResource TextoImporte}" EditingElementStyle="{StaticResource EdicionImporte}"/>
+                    <DataGridTextColumn Header="Documento" SortMemberPath="Documento" Width="85" Binding="{Binding Documento, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo10}"/>
+                    <DataGridTemplateColumn Header="Contrapartida" SortMemberPath="Contrapartida" Width="90">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Contrapartida}" ToolTip="{Binding NombreContrapartida}" Margin="2,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                        <DataGridTemplateColumn.CellEditingTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding Contrapartida, UpdateSourceTrigger=LostFocus}">
+                                    <i:Interaction.Behaviors>
+                                        <behaviors:AutocompleteBehavior Empresa="{Binding DataContext.Empresa, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        SiempreActivo="True" TipoBusqueda="CuentaContable" SoloConFoco="True"/>
+                                    </i:Interaction.Behaviors>
+                                </TextBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellEditingTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Delegación" SortMemberPath="Delegacion" Width="75" Binding="{Binding Delegacion, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Departamento" SortMemberPath="Departamento" Width="85" Binding="{Binding Departamento, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Centro de coste" SortMemberPath="CentroCoste" Width="95" Binding="{Binding CentroCoste, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Tipo de apunte" SortMemberPath="TipoApunte" Width="90" Binding="{Binding TipoApunte, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Forma de venta" SortMemberPath="FormaVenta" Width="95" Binding="{Binding FormaVenta, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Forma de pago" SortMemberPath="FormaPago" Width="90" Binding="{Binding FormaPago, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTemplateColumn Header="Vencimiento" SortMemberPath="FechaVencimiento" Width="80">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding FechaVencimientoTexto}" Margin="2,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                        <DataGridTemplateColumn.CellEditingTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding FechaVencimientoTexto, UpdateSourceTrigger=LostFocus}" ToolTip="{x:Static behaviors:AtajosFecha.AYUDA}">
+                                    <i:Interaction.Behaviors>
+                                        <behaviors:AtajosFechaBehavior/>
+                                    </i:Interaction.Behaviors>
+                                </TextBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellEditingTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Efecto" SortMemberPath="Efecto" Width="55" Binding="{Binding Efecto, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Liquida el movimiento" SortMemberPath="Liquidado" Width="130" Binding="{Binding LiquidadoTexto, UpdateSourceTrigger=LostFocus}" ElementStyle="{StaticResource TextoImporte}" EditingElementStyle="{StaticResource EdicionImporte}"/>
+                    <DataGridCheckBoxColumn Header="Caja liquidada" SortMemberPath="CajaLiquidada" Width="90" Binding="{Binding CajaLiquidada, UpdateSourceTrigger=PropertyChanged}"/>
+                    <DataGridTextColumn Header="Documento del proveedor" SortMemberPath="DocumentoProveedor" Width="140" Binding="{Binding DocumentoProveedor, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo20}"/>
+                    <DataGridTemplateColumn Header="Fecha del proveedor" SortMemberPath="FechaProveedor" Width="115">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding FechaProveedorTexto}" Margin="2,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                        <DataGridTemplateColumn.CellEditingTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding FechaProveedorTexto, UpdateSourceTrigger=LostFocus}" ToolTip="{x:Static behaviors:AtajosFecha.AYUDA}">
+                                    <i:Interaction.Behaviors>
+                                        <behaviors:AtajosFechaBehavior/>
+                                    </i:Interaction.Behaviors>
+                                </TextBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellEditingTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="IVA cliente o proveedor" SortMemberPath="IvaClienteProveedor" Width="135" Binding="{Binding IvaClienteProveedor, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="IVA producto" SortMemberPath="IvaProducto" Width="80" Binding="{Binding IvaProducto, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Vendedor" SortMemberPath="Vendedor" Width="65" Binding="{Binding Vendedor, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="CCC" SortMemberPath="Ccc" Width="45" Binding="{Binding Ccc, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Ruta" SortMemberPath="Ruta" Width="45" Binding="{Binding Ruta, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Tipo de ruta" SortMemberPath="TipoRuta" Width="75" Binding="{Binding TipoRuta, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Origen" SortMemberPath="Origen" Width="55" Binding="{Binding Origen, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Remesa" SortMemberPath="Remesa" Width="75" Binding="{Binding Remesa, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo10}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Grid.Row="3" Text="{Binding LineaActual.Mensaje}" TextWrapping="Wrap" Foreground="Red" Margin="0,4,0,0"/>
+            <WrapPanel Grid.Row="4" Margin="0,6,0,0">
+                <TextBlock Text="{Binding NumeroLineas}" Margin="0,0,30,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,30,0">
+                    <TextBlock Text="{Binding TituloAsiento}" FontWeight="Bold" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding AsientoDebe, StringFormat='Debe {0:N2}', ConverterCulture=es-ES}" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding AsientoHaber, StringFormat='Haber {0:N2}', ConverterCulture=es-ES}" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding AsientoDescuadre, StringFormat='Descuadre {0:N2}', ConverterCulture=es-ES}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="DarkGreen"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding AsientoDescuadrado}" Value="True">
+                                        <Setter Property="Foreground" Value="Red"/>
+                                        <Setter Property="FontWeight" Value="Bold"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,30,0">
+                    <TextBlock Text="Diario" FontWeight="Bold" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding TotalDebe, StringFormat='Debe {0:N2}', ConverterCulture=es-ES}" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding TotalHaber, StringFormat='Haber {0:N2}', ConverterCulture=es-ES}" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding Descuadre, StringFormat='Descuadre {0:N2}', ConverterCulture=es-ES}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="DarkGreen"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DiarioDescuadrado}" Value="True">
+                                        <Setter Property="Foreground" Value="Red"/>
+                                        <Setter Property="FontWeight" Value="Bold"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </WrapPanel>
+        </Grid>
+    </xctk:BusyIndicator>
+</UserControl>

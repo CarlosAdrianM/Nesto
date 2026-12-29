@@ -56,7 +56,13 @@ namespace ControlesUsuario.Behaviors
             /// <summary>
             /// Buscar cuentas contables por prefijo o nombre.
             /// </summary>
-            CuentaContable = 2
+            CuentaContable = 2,
+
+            /// <summary>Nesto#669: buscar clientes por nombre (con un número no se sugiere nada).</summary>
+            Cliente = 3,
+
+            /// <summary>Nesto#669: buscar proveedores por nombre (con un número no se sugiere nada).</summary>
+            Proveedor = 4
         }
 
         #endregion
@@ -596,6 +602,12 @@ namespace ControlesUsuario.Behaviors
 
                     case TipoBusquedaEnum.CuentaContable:
                         return Contenedor.Actual.Resolver<ServicioBusquedaCuentas>();
+
+                    case TipoBusquedaEnum.Cliente:
+                        return Contenedor.Actual.Resolver<ServicioBusquedaClientes>();
+
+                    case TipoBusquedaEnum.Proveedor:
+                        return Contenedor.Actual.Resolver<ServicioBusquedaProveedores>();
 
                     default:
                         return null;

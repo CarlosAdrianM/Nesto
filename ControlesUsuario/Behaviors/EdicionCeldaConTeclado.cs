@@ -11,7 +11,7 @@ namespace ControlesUsuario.Behaviors
 {
     /// <summary>
     /// Carlos 29/09/26: editar con el teclado las celdas de un DataGrid cuya plantilla de edición lleva un
-    /// TextBox con <see cref="AutocompleteBehavior"/> o <see cref="CuentaContableBehavior"/> (columna Cuenta de
+    /// TextBox con <see cref="AutocompleteBehavior"/>, <see cref="CuentaContableBehavior"/> o <see cref="AtajosFechaBehavior"/> (columna Cuenta de
     /// los prepagos, Producto de las líneas...).
     ///
     /// WPF solo empieza a editar al escribir en las DataGridTextColumn: en una DataGridTemplateColumn llegar con
@@ -147,7 +147,7 @@ namespace ControlesUsuario.Behaviors
         private static bool TieneTextBoxConBehavior(DependencyObject nodo)
         {
             if (nodo is TextBox textBox && Interaction.GetBehaviors(textBox)
-                .Any(b => b is AutocompleteBehavior || b is CuentaContableBehavior))
+                .Any(b => b is AutocompleteBehavior || b is CuentaContableBehavior || b is AtajosFechaBehavior))
             {
                 return true;
             }

@@ -12,6 +12,26 @@ namespace ControlesUsuario.Services
     {
         private const int INTENTOS = 3;
 
+        public string Leer()
+        {
+            for (int intento = 1; intento <= INTENTOS; intento++)
+            {
+                try
+                {
+                    return Clipboard.ContainsText() ? Clipboard.GetText() : null;
+                }
+                catch (Exception) when (intento < INTENTOS)
+                {
+                    Thread.Sleep(50);
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+            return null;
+        }
+
         public bool Copiar(string texto)
         {
             if (string.IsNullOrEmpty(texto))

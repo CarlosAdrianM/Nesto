@@ -1,0 +1,78 @@
+<UserControl x:Class="Nesto.Modulos.Cajas.Views.PegarLineasDiarioDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dialogos="clr-namespace:ControlesUsuario.Dialogs;assembly=ControlesUsuario"
+             Background="White">
+    <dialogos:DialogoNesto.EstiloVentana>
+        <Style TargetType="Window">
+            <Setter Property="SizeToContent" Value="Manual"/>
+            <Setter Property="ResizeMode" Value="CanResize"/>
+            <Setter Property="Width" Value="1240"/>
+            <Setter Property="Height" Value="600"/>
+            <Setter Property="MinWidth" Value="800"/>
+            <Setter Property="MinHeight" Value="400"/>
+        </Style>
+    </dialogos:DialogoNesto.EstiloVentana>
+    <UserControl.Resources>
+        <Style x:Key="TextoImporte" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" Text="{Binding Resumen}" TextWrapping="Wrap" FontWeight="Bold" Margin="0,0,0,4">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HayErrores}" Value="True">
+                            <Setter Property="Foreground" Value="Red"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Grid.Row="1" Text="{Binding Avisos}" TextWrapping="Wrap" Foreground="DarkGoldenrod" Margin="0,0,0,4"/>
+        <DataGrid Grid.Row="2" ItemsSource="{Binding Filas}" AutoGenerateColumns="False" IsReadOnly="True" Background="White" CanUserSortColumns="False">
+            <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding TieneErrores}" Value="True">
+                            <Setter Property="Background" Value="MistyRose"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.RowStyle>
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Qué está mal" Binding="{Binding TextoErrores, Mode=OneWay}" Width="230" Foreground="Red">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="Fila" Binding="{Binding Fila, Mode=OneWay}" Width="45"/>
+                <DataGridTextColumn Header="Asiento" Binding="{Binding Linea.AsientoTexto, Mode=OneWay}" Width="55"/>
+                <DataGridTextColumn Header="Fecha" Binding="{Binding Linea.FechaTexto, Mode=OneWay}" Width="80"/>
+                <DataGridTextColumn Header="Tipo" Binding="{Binding Linea.TipoCuentaTexto, Mode=OneWay}" Width="85"/>
+                <DataGridTextColumn Header="Cuenta" Binding="{Binding Linea.Cuenta, Mode=OneWay}" Width="85"/>
+                <DataGridTextColumn Header="Nombre" Binding="{Binding Linea.NombreCuenta, Mode=OneWay}" Width="170"/>
+                <DataGridTextColumn Header="Contacto" Binding="{Binding Linea.Contacto, Mode=OneWay}" Width="60"/>
+                <DataGridTextColumn Header="Concepto" Binding="{Binding Linea.Concepto, Mode=OneWay}" Width="210"/>
+                <DataGridTextColumn Header="Debe" Binding="{Binding Linea.DebeTexto, Mode=OneWay}" Width="85" ElementStyle="{StaticResource TextoImporte}"/>
+                <DataGridTextColumn Header="Haber" Binding="{Binding Linea.HaberTexto, Mode=OneWay}" Width="85" ElementStyle="{StaticResource TextoImporte}"/>
+                <DataGridTextColumn Header="Documento" Binding="{Binding Linea.Documento, Mode=OneWay}" Width="80"/>
+                <DataGridTextColumn Header="Contrapartida" Binding="{Binding Linea.Contrapartida, Mode=OneWay}" Width="85"/>
+                <DataGridTextColumn Header="Delegación" Binding="{Binding Linea.Delegacion, Mode=OneWay}" Width="70"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="Pegar" Command="{Binding PegarCommand}" IsDefault="True" MinWidth="90" Padding="12,4" Margin="0,0,8,0"/>
+            <Button Content="Cancelar" Command="{Binding CancelarCommand}" IsCancel="True" MinWidth="90" Padding="12,4"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

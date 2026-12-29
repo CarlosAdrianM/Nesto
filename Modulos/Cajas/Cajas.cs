@@ -21,6 +21,9 @@ namespace Nesto.Modulos.Cajas
         /// <summary>Calidad: tablero de KPI (NestoAPI#914). De momento solo con el parámetro Calidad.VerTableroKpi = 1.</summary>
         public const string TABLERO_KPI_VIEW = "TableroKpiView";
 
+        /// <summary>Diario: asientos manuales (Nesto#669). Solo sale si la API dice que puede usarlo.</summary>
+        public const string DIARIO_CONTABLE_VIEW = "DiarioContableView";
+
         public void Registrar(IRegistroNesto registro)
         {
             registro.Vista<CajasView>("CajasView");
@@ -50,6 +53,14 @@ namespace Nesto.Modulos.Cajas
             // Calidad: tablero de KPI (NestoAPI#914), solo lectura
             registro.Vista<TableroKpiView>(TABLERO_KPI_VIEW);
             registro.Transitorio<Interfaces.ITableroKpiService, Services.TableroKpiService>();
+            // Nesto#669: diario de asientos manuales
+            registro.Vista<DiarioContableView>(DIARIO_CONTABLE_VIEW);
+            registro.Transitorio<Interfaces.IDiarioContableService, Services.DiarioContableService>();
+            registro.Transitorio<ControlesUsuario.Services.IServicioPortapapeles, ControlesUsuario.Services.ServicioPortapapeles>();
+            registro.RegistrarDialogo<PegarLineasDiarioDialog, ViewModels.PegarLineasDiarioDialogViewModel>(ViewModels.PegarLineasDiarioDialogViewModel.NOMBRE);
+            registro.Transitorio<ViewModels.PegarLineasDiarioDialogViewModel>();
+            registro.RegistrarDialogo<RepetirAsientoDialog, ViewModels.RepetirAsientoDialogViewModel>(ViewModels.RepetirAsientoDialogViewModel.NOMBRE);
+            registro.Transitorio<ViewModels.RepetirAsientoDialogViewModel>();
             // Nesto#645: cobro en caja de la factura recién creada en la tienda (lo abre el detalle del pedido)
             registro.RegistrarDialogo<CobroCajaDialog, ViewModels.CobroCajaDialogViewModel>(ViewModels.CobroCajaDialogViewModel.NOMBRE);
             registro.Transitorio<ViewModels.CobroCajaDialogViewModel>();
@@ -66,6 +77,7 @@ namespace Nesto.Modulos.Cajas
             registro.Transitorio<ViewModels.InmovilizadosViewModel>();
             registro.Transitorio<ViewModels.ProyectosViewModel>();
             registro.Transitorio<ViewModels.TableroKpiViewModel>();
+            registro.Transitorio<ViewModels.DiarioContableViewModel>();
         }
 
         public void Inicializar(IResolutorNesto resolutor)

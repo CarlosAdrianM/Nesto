@@ -276,6 +276,8 @@ namespace Nesto.Tests
                 typeof(ControlesUsuario.ViewModels.SelectorProveedorViewModel),
                 typeof(ControlesUsuario.Services.ServicioBusquedaProductos),
                 typeof(ControlesUsuario.Services.ServicioBusquedaCuentas),
+                typeof(ControlesUsuario.Services.ServicioBusquedaClientes), // Nesto#669
+                typeof(ControlesUsuario.Services.ServicioBusquedaProveedores), // Nesto#669
                 typeof(ControlesUsuario.Notificaciones.CampanaNotificacionesViewModel),
             };
 

@@ -8,5 +8,8 @@ namespace ControlesUsuario.Services
     {
         /// <summary>Copia el texto. Devuelve false si Windows no deja (el portapapeles lo tiene otro programa); nunca lanza.</summary>
         bool Copiar(string texto);
+
+        /// <summary>El texto del portapapeles (Nesto#669: pegar líneas en el diario). Null si no hay texto o Windows no deja; nunca lanza.</summary>
+        string Leer() => null;
     }
 }

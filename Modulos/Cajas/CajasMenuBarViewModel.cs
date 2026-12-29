@@ -1,6 +1,7 @@
 ﻿using Nesto.Infrastructure.Contracts;
 using Nesto.Infrastructure.Shared;
 using CommunityToolkit.Mvvm.Input;
+using Nesto.Modulos.Cajas.Interfaces;
 using Nesto.Modulos.Cajas.Models;
 using System.Threading.Tasks;
 using System.Windows;
@@ -12,7 +13,7 @@ namespace Nesto.Modulos.Cajas
     {
         private IServicioNavegacion Navegacion { get; }
         private IConfiguracion Configuracion { get; }
-        public CajasMenuBarViewModel(IServicioNavegacion navegacion, IConfiguracion configuracion)
+        public CajasMenuBarViewModel(IServicioNavegacion navegacion, IConfiguracion configuracion, IDiarioContableService? servicioDiario = null)
         {
             Navegacion = navegacion;
             Configuracion = configuracion;
@@ -26,6 +27,8 @@ namespace Nesto.Modulos.Cajas
             AbrirProyectosCommand = new RelayCommand(OnAbrirProyectos, CanAbrirProyectos);
             AbrirTableroKpiCommand = new RelayCommand(OnAbrirTableroKpi, () => PuedeVerTableroKpi);
             CargaPermisoTableroKpi = CargarPermisoTableroKpiAsync();
+            AbrirDiarioCommand = new RelayCommand(() => Navegacion.RequestNavigate("MainRegion", Cajas.DIARIO_CONTABLE_VIEW), () => PuedeUsarDiario);
+            CargaPermisoDiario = CargarPermisoDiarioAsync(servicioDiario);
         }
 
         public ICommand AbrirModuloCajasCommand { get; private set; }
@@ -148,6 +151,41 @@ namespace Nesto.Modulos.Cajas
             catch
             {
                 PuedeVerTableroKpi = false; // sin el parámetro o sin red: no sale, y sin avisos
+            }
+        }
+
+        // Nesto#669: el diario de asientos manuales. Lo decide la API (GET api/DiarioContable/PuedeUsar): de momento, solo Carlos.
+        public ICommand AbrirDiarioCommand { get; private set; }
+
+        /// <summary>La pregunta a la API que se lanza al crear el menú (para los tests).</summary>
+        internal Task CargaPermisoDiario { get; }
+
+        private bool _puedeUsarDiario;
+        public bool PuedeUsarDiario
+        {
+            get => _puedeUsarDiario;
+            private set
+            {
+                if (SetProperty(ref _puedeUsarDiario, value))
+                {
+                    OnPropertyChanged(nameof(DiarioVisible));
+                    (AbrirDiarioCommand as RelayCommand)?.NotifyCanExecuteChanged();
+                }
+            }
+        }
+
+        /// <summary>El grupo «Diario» de la cinta (y, con él, su entrada del menú lateral).</summary>
+        public Visibility DiarioVisible => PuedeUsarDiario ? Visibility.Visible : Visibility.Collapsed;
+
+        private async Task CargarPermisoDiarioAsync(IDiarioContableService? servicio)
+        {
+            try
+            {
+                PuedeUsarDiario = servicio != null && await servicio.PuedeUsar();
+            }
+            catch
+            {
+                PuedeUsarDiario = false; // sin red o con una API anterior: no sale, y sin avisos
             }
         }
 
