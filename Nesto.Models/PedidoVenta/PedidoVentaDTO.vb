@@ -175,6 +175,19 @@ Public Class PedidoVentaDTO
     ''' </summary>
     <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
     Public Property ConfirmarCobroSuperaTotal As Boolean?
+    ''' <summary>
+    ''' Incidencia 1790 (Carlos 29/12/26, NestoAPI ReglaCambioEntregaNota): True = la API pregunta con 409 NOTA_ENVIO_SIN_PORTES si una nota
+    ''' de entrega pasa a enviarse sin llegar al mínimo de portes. Lo pone <see cref="PortesNotaEnvioException.GuardarPreguntando"/> solo
+    ''' durante la llamada; solo viaja si tiene valor; no cuenta como cambio sin guardar.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property AvisaPortesNota As Boolean?
+    ''' <summary>
+    ''' Incidencia 1790: el código de la opción elegida en esa pregunta («FacturaSoloPortes»). Vale solo para ese guardado; solo viaja si
+    ''' tiene valor; no cuenta como cambio sin guardar.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property PortesNota As String
     ''' <summary>NestoAPI#538: el último PUT ha borrado el pedido (PedidoBorrado = true en la respuesta). Lo pone el servicio; no viaja.</summary>
     <Newtonsoft.Json.JsonIgnore>
     Public Property PedidoBorradoEnServidor As Boolean

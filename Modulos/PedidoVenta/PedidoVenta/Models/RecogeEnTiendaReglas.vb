@@ -21,6 +21,11 @@ Public NotInheritable Class RecogeEnTiendaReglas
     Public Const AYUDA_FIJA As String = "Los pedidos de este almacén se recogen siempre en la tienda."
     Public Const AYUDA_BLOQUEADA As String = "No se puede cambiar «Recoge en tienda»: el pedido ya tiene picking, albarán o factura."
 
+    Public Const AYUDA_NOTA As String = "Desmárquela para enviar al cliente lo que falta por entregar: sale todo junto desde el almacén de las " &
+        "líneas, por la ruta de su ficha. Si no llega al mínimo, al guardar se le preguntará por los portes."
+    Public Const AYUDA_FIJA_NOTA As String = "Lo de este almacén se recoge siempre en la tienda. Para enviarlo al cliente, cambie antes el almacén " &
+        "de las líneas (por ejemplo, a Algete) y desmarque esta casilla."
+
     Private Shared Function Limpio(valor As String) As String
         Return If(valor, String.Empty).Trim().ToUpperInvariant()
     End Function
@@ -77,6 +82,17 @@ Public NotInheritable Class RecogeEnTiendaReglas
             Return Nothing
         End If
         Return marcado
+    End Function
+
+    ''' <summary>
+    ''' Incidencia 1790: las líneas de una nota de entrega por entregar. Las ya entregadas (−2) no cambian de almacén ni de entrega, así que no
+    ''' cuentan ni impiden cambiar las demás. En un pedido que no es nota, todas.
+    ''' </summary>
+    Public Shared Function PorEntregar(lineas As IEnumerable(Of LineaPedidoVentaDTO), esNota As Boolean) As IEnumerable(Of LineaPedidoVentaDTO)
+        If lineas Is Nothing OrElse Not esNota Then
+            Return lineas
+        End If
+        Return lineas.Where(Function(l) l IsNot Nothing AndAlso l.estado <> -2).ToList()
     End Function
 
     ''' <summary>

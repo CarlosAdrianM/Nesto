@@ -137,6 +137,7 @@ Public Module GuardadoPedidoConAvisos
             pedido.ConfirmarRepetidos = Nothing ' 11/12/26: y por los productos repetidos
             RestoAlContadoException.OlvidarAceptacion(pedido) ' 15/12/26: y por el resto al contado
             pedido.ConfirmarCobroSuperaTotal = Nothing ' 22/12/26: y por lo cobrado que sobra
+            pedido.PortesNota = Nothing ' incidencia 1790: y por los portes de la nota de entrega que pasa a enviarse
         End If
         Return Await AmpliacionEnPreparacionPreguntando.GuardarPreguntando(pedido,
             Function() FechaEntregaLejanaException.GuardarPreguntando(pedido,

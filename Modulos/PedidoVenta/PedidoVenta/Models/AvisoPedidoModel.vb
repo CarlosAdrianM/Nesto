@@ -41,6 +41,8 @@ Public Class AvisoPedidoModel
     Public Const TIPO_ABONO_PRODUCTO_FUERA_DE_FACTURA As String = "ABONO_PRODUCTO_FUERA_DE_FACTURA"
     ''' <summary>Nesto#629 (NestoAPI#722): al aplazar, la fecha se ha cambiado también en la agencia (Datos.Envio, Agencia, FechaNueva).</summary>
     Public Const TIPO_FECHA_CAMBIADA_EN_AGENCIA As String = "FechaCambiadaEnAgencia"
+    ''' <summary>Incidencia 1790: ha cambiado cómo se entrega una nota de entrega (almacén, ruta, fecha y, si lo hay, el pedido de sus portes).</summary>
+    Public Const TIPO_CAMBIO_ENTREGA_NOTA As String = "CambioEntregaNota"
     ''' <summary>
     ''' 19/11/26 (caso 33895): una línea es el curso de un evento vendido a mano en un pedido normal (no bloquea). El mensaje dice
     ''' que se inscriba a la clienta y se cobre la señal en Cajas.

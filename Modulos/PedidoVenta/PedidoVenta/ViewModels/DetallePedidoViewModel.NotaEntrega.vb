@@ -335,6 +335,9 @@ Partial Public Class DetallePedidoViewModel
         OnPropertyChanged(NameOf(PuedeEntregarNotaAhora)) ' sugerencia 1608
         EntregarNotaAhoraCommand?.NotifyCanExecuteChanged()
         NotificarPagarTodo() ' Novedad 1564
+        OnPropertyChanged(NameOf(RecogeEnTiendaVisible)) ' Incidencia 1790: en las notas de recogida no
+        OnPropertyChanged(NameOf(PuedeCambiarRecogeEnTienda))
+        OnPropertyChanged(NameOf(PuedeEditarSelectorAlmacen))
         NotificarCambioAnularRecogida() ' Carlos 20/11/26
         If Not EsNotaRecogida AndAlso _mostrarSelectorFacturaOriginal Then
             MostrarSelectorFacturaOriginal = False

@@ -269,6 +269,8 @@ Public Class PedidoVentaService
                 Throw ' 15/12/26: el ViewModel pregunta si acepta el resto al contado y reintenta
             Catch ex As CobroSuperaTotalException
                 Throw ' 22/12/26: el ViewModel pregunta si guarda aunque sobre lo cobrado y reintenta
+            Catch ex As PortesNotaEnvioException
+                Throw ' Incidencia 1790: el ViewModel pregunta qué hacer con los portes de la nota y reintenta
             Catch ex As FechaEntregaAgenciaRechazadaException
                 Throw ' Nesto#629: el mensaje de la API ya dice que no se ha guardado el pedido
             Catch ex As PedidoYaEnAgenciaException
@@ -656,6 +658,9 @@ Public Class PedidoVentaService
         ElseIf errorCode = CobroSuperaTotalException.CODIGO_ERROR Then
             ' 22/12/26 (NestoAPI ReglaCobroSuperaTotal): con el cambio sobra parte de lo cobrado; se pregunta y se repite confirmando.
             Return CobroSuperaTotalException.DesdeRespuesta(detallesError, contenido)
+        ElseIf errorCode = PortesNotaEnvioException.CODIGO_ERROR Then
+            ' Incidencia 1790 (NestoAPI ReglaCambioEntregaNota): la nota pasa a enviarse sin llegar al mínimo; se pregunta y se repite con la opción.
+            Return PortesNotaEnvioException.DesdeRespuesta(detallesError, contenido)
         ElseIf errorCode = FechaEntregaAgenciaRechazadaException.CODIGO_RECHAZA OrElse errorCode = FechaEntregaAgenciaRechazadaException.CODIGO_NO_RESPONDE Then
             ' Nesto#629 (NestoAPI#722): la agencia rechaza la fecha nueva o no contesta; el pedido no se ha guardado.
             Return FechaEntregaAgenciaRechazadaException.DesdeRespuesta(detallesError, contenido)

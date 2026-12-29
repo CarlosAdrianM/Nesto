@@ -775,10 +775,13 @@ Public Class DetallePedidoViewModel
         End Get
     End Property
 
-    ''' <summary>Nesto#503: solo al modificar un pedido (no nota de entrega) de Algete, Alcobendas o Reina.</summary>
+    ''' <summary>
+    ''' Nesto#503: solo al modificar un pedido de Algete, Alcobendas o Reina. Incidencia 1790 (29/12/26): también en una nota de entrega con
+    ''' algo por entregar (no en las de recogida): la API ya admite cambiar cómo se entrega.
+    ''' </summary>
     Public ReadOnly Property RecogeEnTiendaVisible As Boolean
         Get
-            Return pedido?.Model IsNot Nothing AndAlso pedido.numero > 0 AndAlso Not pedido.Model.notaEntrega AndAlso
+            Return pedido?.Model IsNot Nothing AndAlso pedido.numero > 0 AndAlso Not EsNotaRecogida AndAlso
                 RecogeEnTiendaReglas.AlmacenPermiteRecoger(AlmacenRecogeEnTienda)
         End Get
     End Property
@@ -787,19 +790,19 @@ Public Class DetallePedidoViewModel
     Public ReadOnly Property PuedeCambiarRecogeEnTienda As Boolean
         Get
             Return RecogeEnTiendaVisible AndAlso Not RecogeEnTiendaReglas.AlmacenObligaARecoger(AlmacenRecogeEnTienda) AndAlso
-                RecogeEnTiendaReglas.SePuedeCambiar(pedido.Model.Lineas)
+                RecogeEnTiendaReglas.SePuedeCambiar(RecogeEnTiendaReglas.PorEntregar(pedido.Model.Lineas, EsNotaEntrega))
         End Get
     End Property
 
     Public ReadOnly Property AyudaRecogeEnTienda As String
         Get
             If RecogeEnTiendaReglas.AlmacenObligaARecoger(AlmacenRecogeEnTienda) Then
-                Return RecogeEnTiendaReglas.AYUDA_FIJA
+                Return If(EsNotaEntrega, RecogeEnTiendaReglas.AYUDA_FIJA_NOTA, RecogeEnTiendaReglas.AYUDA_FIJA)
             End If
             If Not PuedeCambiarRecogeEnTienda Then
                 Return RecogeEnTiendaReglas.AYUDA_BLOQUEADA
             End If
-            Return RecogeEnTiendaReglas.AYUDA & " Se aplica al guardar el pedido."
+            Return If(EsNotaEntrega, RecogeEnTiendaReglas.AYUDA_NOTA, RecogeEnTiendaReglas.AYUDA & " Se aplica al guardar el pedido.")
         End Get
     End Property
 
@@ -856,7 +859,8 @@ Public Class DetallePedidoViewModel
     ''' </summary>
     Friend Sub DeshacerRecogeEnTiendaSiLoRechaza(mensaje As String)
         Dim modelo = pedido?.Model
-        If modelo Is Nothing OrElse Not modelo.RecogeEnTiendaTocado OrElse
+        ' Incidencia 1790: en una nota no se deshace: el usuario corrige lo demás y, si la casilla volviera sola, se guardaría «Recoge en Algete»
+        If modelo Is Nothing OrElse Not modelo.RecogeEnTiendaTocado OrElse modelo.notaEntrega OrElse
             If(mensaje, String.Empty).IndexOf("Recoge en tienda", StringComparison.OrdinalIgnoreCase) < 0 Then
             Return
         End If
@@ -1171,7 +1175,10 @@ Public Class DetallePedidoViewModel
     ''' </summary>
     Public ReadOnly Property PuedeEditarSelectorAlmacen As Boolean
         Get
-            Return PuedeCambiarseAlmacen(pedido?.Model?.Lineas, EsSerieCursos)
+            If EsNotaRecogida Then
+                Return False ' Incidencia 1790: la API solo cambia el almacén de las notas de entrega
+            End If
+            Return PuedeCambiarseAlmacen(RecogeEnTiendaReglas.PorEntregar(pedido?.Model?.Lineas, EsNotaEntrega), EsSerieCursos AndAlso Not EsNotaEntrega)
         End Get
     End Property
 
@@ -1197,7 +1204,7 @@ Public Class DetallePedidoViewModel
         If IsNothing(lineas) Then
             Return
         End If
-        Dim editables = lineas.Where(Function(l) Not l.estaAlbaraneada).ToList()
+        Dim editables = RecogeEnTiendaReglas.PorEntregar(lineas, EsNotaEntrega).Where(Function(l) Not l.estaAlbaraneada).ToList()
         Dim almacenesActuales = editables.Where(Function(l) Not String.IsNullOrWhiteSpace(l.almacen)) _
             .Select(Function(l) l.almacen.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
         Dim productos = editables.Where(Function(l) l.tipoLinea = 1 AndAlso Not String.IsNullOrWhiteSpace(l.Producto) AndAlso
@@ -1255,7 +1262,7 @@ Public Class DetallePedidoViewModel
             Return
         End If
 
-        For Each linea In pedido.Model.Lineas
+        For Each linea In RecogeEnTiendaReglas.PorEntregar(pedido.Model.Lineas, EsNotaEntrega)
             ' Solo modificar líneas que no estén albaraneadas ni facturadas
             If Not linea.estaAlbaraneada Then
                 linea.almacen = almacen
@@ -1284,7 +1291,9 @@ Public Class DetallePedidoViewModel
         End If
 
         ' Obtener todos los almacenes distintos de TODAS las líneas (no nulos ni vacíos)
-        Dim almacenesDistintos = pedido.Model.Lineas _
+        ' (en una nota de entrega, solo las que faltan por entregar: las entregadas se quedan en el almacén del que salieron)
+        Dim porEntregar = RecogeEnTiendaReglas.PorEntregar(pedido.Model.Lineas, EsNotaEntrega)
+        Dim almacenesDistintos = If(porEntregar.Any(), porEntregar, pedido.Model.Lineas) _
             .Where(Function(l) Not String.IsNullOrWhiteSpace(l.almacen)) _
             .Select(Function(l) l.almacen.Trim()) _
             .Distinct() _
@@ -2718,6 +2727,10 @@ Public Class DetallePedidoViewModel
         AvisoPedidoModel.MostrarCursosVendidosAMano(avisos, Sub(titulo, mensaje) dialogService.ShowNotification(titulo, mensaje))
         ' NestoAPI#926 (incidencia 1685): la API ha cambiado el modo de facturación por los plazos, o no ha quedado el que se pidió
         AvisoPedidoModel.MostrarModoFacturacion(avisos, dialogService)
+        ' Incidencia 1790: cómo queda la entrega de la nota y, si lo hay, el pedido de sus portes
+        For Each aviso In avisos.Where(Function(a) a?.Tipo = AvisoPedidoModel.TIPO_CAMBIO_ENTREGA_NOTA)
+            dialogService.ShowNotification("Entrega de la nota", aviso.Mensaje)
+        Next
         ' Nesto#588 (NestoAPI#764): va por nuestra ruta y el cliente cierra justo su día de reparto
         For Each aviso In avisos.Where(Function(a) a?.Tipo = "ClienteCierraDiaReparto")
             dialogService.ShowNotification("Día de reparto", aviso.Mensaje)
@@ -2871,7 +2884,7 @@ Public Class DetallePedidoViewModel
             Else
                 ' Nesto#420: procesar también aquí los avisos del guardado (este camino se usa
                 ' al guardar cambios pendientes antes de crear albarán/factura).
-                Dim avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana,
+                Dim avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido.Model, Function() ModificarPreguntandoPortesNotaAsync(), AddressOf PreguntarFechaEntregaLejana,
                                                                                            AddressOf ElegirAmpliacionEnPreparacion, preguntarPorDefectoNo:=AddressOf PreguntarPorDefectoNo) ' NestoAPI#712, Nesto#567, caso 931007 y cobro de más (22/12/26)
                 If pedido.Model.PedidoBorradoEnServidor Then
                     pedidoBorradoAlGuardar = True ' NestoAPI#538: se ha quedado sin líneas y ha dicho que se borre
@@ -3405,6 +3418,7 @@ Public Class DetallePedidoViewModel
         Dim recogeEnTiendaTocado As Boolean = pedido.Model.RecogeEnTiendaTocado ' Nesto#503: tras guardar se vuelve a leer
         pedido.Model.ConfirmarFechaEntregaLejana = False ' NestoAPI#712: cada guardado vuelve a preguntar si hace falta
         RestoAlContadoException.OlvidarAceptacion(pedido.Model) ' 15/12/26: la aceptación vale solo para este guardado
+        Dim cambioEntregaNota As Boolean = False
         Dim quitoDescuentoSoloEnStock As Boolean = False ' NestoAPI#889
         Dim adoptadoTrasGuardar As Boolean = False
         Dim falloTrasCrear As Exception = Nothing ' novedad 1453
@@ -3485,7 +3499,7 @@ Public Class DetallePedidoViewModel
             Else
                 Dim avisosModificacion As List(Of AvisoPedidoModel) = Nothing
                 Try
-                    avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarFechaEntregaLejana,
+                    avisosModificacion = Await GuardadoPedidoConAvisos.GuardarPreguntando(pedido.Model, Function() ModificarPreguntandoPortesNotaAsync(), AddressOf PreguntarFechaEntregaLejana,
                                                                                           AddressOf ElegirAmpliacionEnPreparacion, preguntarPorDefectoNo:=AddressOf PreguntarPorDefectoNo) ' NestoAPI#712, Nesto#567, caso 931007 y cobro de más (22/12/26)
                 Catch ex As ValidationException
                     crearModificarEx = ex
@@ -3514,7 +3528,7 @@ Public Class DetallePedidoViewModel
                             Function() PedidoSinLineasException.GuardarPreguntando(pedido.Model,
                                 Function() RestoAlContadoException.GuardarPreguntando(pedido.Model,
                                     Function() ProductosRepetidosException.GuardarPreguntando(pedido.Model,
-                                        Function() CobroSuperaTotalException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf PreguntarPorDefectoNo),
+                                        Function() CobroSuperaTotalException.GuardarPreguntando(pedido.Model, Function() ModificarPreguntandoPortesNotaAsync(), AddressOf PreguntarPorDefectoNo),
                                         AddressOf PreguntarFechaEntregaLejana),
                                     AddressOf PreguntarFechaEntregaLejana),
                                 AddressOf PreguntarFechaEntregaLejana),
@@ -3535,6 +3549,7 @@ Public Class DetallePedidoViewModel
                 adoptadoTrasGuardar = AdoptarPedidoGuardadoSiLoHay() ' Nesto#642 (ampliación): el pedido tal como ha quedado
                 AnotarVersionTrasGuardar(versionAntesDeGuardar, inicioGuardado) ' Nesto#658
                 messenger.Send(New PedidoModificadoMensaje(pedido.Model))
+                cambioEntregaNota = avisosModificacion IsNot Nothing AndAlso avisosModificacion.Any(Function(a) a?.Tipo = AvisoPedidoModel.TIPO_CAMBIO_ENTREGA_NOTA)
                 ' Nesto#420: avisos operativos del servidor (p. ej. reembolso del envío sin ajustar)
                 Await ProcesarAvisosModificacion(avisosModificacion)
                 pedidoNuevoAmpliacion = AmpliacionPedidoEnPreparacion.PedidoNuevo(avisosModificacion) ' caso 931007
@@ -3579,6 +3594,9 @@ Public Class DetallePedidoViewModel
             dialogService.ShowError(ex.Message)
         Catch ex As CobroSuperaTotalException
             ' 22/12/26: cobro de más que la API no deja confirmar: su mensaje tal cual; no se ha guardado nada.
+            dialogService.ShowError(ex.Message)
+        Catch ex As PortesNotaEnvioException
+            ' Incidencia 1790: a la nota le corresponden portes y la API no ofrece cómo cobrarlos: su mensaje tal cual; no se ha guardado nada.
             dialogService.ShowError(ex.Message)
         Catch ex As PedidoAjenoException
             ' Permisos de los pedidos (02/12/26): 403 PEDIDO_AJENO (solo con el control encendido; en sombra no llega). Su mensaje de
@@ -3632,7 +3650,8 @@ Public Class DetallePedidoViewModel
         ' Nesto#503: la API ha cambiado la ruta y ha quitado o puesto los portes y la comisión: se vuelve a leer el pedido
         ' (la carga ya pide la fecha de entrega, el cheque y el cupón)
         ' NestoAPI#889: con «QuitarDescuento» la API ha partido líneas; si no ha devuelto el pedido tal como ha quedado, se relee
-        If guardado AndAlso (recogeEnTiendaTocado OrElse (quitoDescuentoSoloEnStock AndAlso Not adoptadoTrasGuardar)) AndAlso pedido IsNot Nothing AndAlso pedido.numero > 0 Then
+        ' Incidencia 1790: al cambiar la entrega de una nota la API cambia ruta, fechas, modo y comentarios
+        If guardado AndAlso (recogeEnTiendaTocado OrElse cambioEntregaNota OrElse (quitoDescuentoSoloEnStock AndAlso Not adoptadoTrasGuardar)) AndAlso pedido IsNot Nothing AndAlso pedido.numero > 0 Then
             Await CargarPedidoAsync(New ResumenPedido With {.empresa = pedido.empresa, .numero = pedido.numero})
             Return
         End If
@@ -3738,6 +3757,31 @@ Public Class DetallePedidoViewModel
     ''' <summary>22/12/26: las preguntas con consecuencias (lo cobrado que sobra con el cambio), con «No» como botón por defecto.</summary>
     Private Function PreguntarPorDefectoNo(titulo As String, mensaje As String) As Task(Of Boolean)
         Return Task.FromResult(dialogService.ShowConfirmationAnswer(titulo, mensaje, True))
+    End Function
+
+    ''' <summary>El PUT, con la pregunta de los portes si es una nota de entrega que pasa a enviarse (incidencia 1790).</summary>
+    Private Function ModificarPreguntandoPortesNotaAsync() As Task(Of List(Of AvisoPedidoModel))
+        Return PortesNotaEnvioException.GuardarPreguntando(pedido.Model, Function() servicio.modificarPedido(pedido.Model), AddressOf ElegirPortesNota)
+    End Function
+
+    ''' <summary>El código de la opción elegida de las que manda la API (como mucho, las dos primeras), o Nothing si cancela.</summary>
+    Friend Function ElegirPortesNota(aviso As PortesNotaEnvioException) As String
+        Const CANCELAR As String = "Cancelar"
+        Dim boton As Func(Of PortesNotaEnvioException.Opcion, String) =
+            Function(o) If(o.Codigo = PortesNotaEnvioException.OPCION_FACTURA_SOLO_PORTES, "Factura solo de los portes", If(o.Texto, o.Codigo))
+        If aviso.Opciones.Count > 1 Then
+            Select Case ConfirmacionConBotones.PreguntarTres(dialogService, PortesNotaEnvioException.TITULO, aviso.Pregunta(),
+                                                             boton(aviso.Opciones(0)), boton(aviso.Opciones(1)), CANCELAR)
+                Case ResultadoBoton.OK
+                    Return aviso.Opciones(0).Codigo
+                Case ResultadoBoton.No
+                    Return aviso.Opciones(1).Codigo
+                Case Else
+                    Return Nothing
+            End Select
+        End If
+        Return If(ConfirmacionConBotones.Preguntar(dialogService, PortesNotaEnvioException.TITULO, aviso.Pregunta(), boton(aviso.Opciones(0)),
+                                                   CANCELAR, porDefectoNo:=True), aviso.Opciones(0).Codigo, Nothing)
     End Function
 
     ''' <summary>
