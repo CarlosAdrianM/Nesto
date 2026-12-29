@@ -82,6 +82,8 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public const string MODO_RETO = "reto";
         public const string MODO_MARCADOR = "marcador";
         public const string MODO_VALIDAR = "validar";
+        /// <summary>La carta «Duda técnica» de las formadoras (29/12/26).</summary>
+        public const string MODO_DUDA = "duda";
         public const string VISTA_GESTION = "GestionAsesorView";
         /// <summary>La pestaña «Vídeos» del módulo de Producto (lista, vídeo elegido y su protocolo), por nombre.</summary>
         public const string VISTA_VIDEOS = "VideosView";
@@ -107,6 +109,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private SugerenciaInicio _seleccionada;
         private RetoAsesorModel _reto;
         private int? _validacionesPendientes;
+        private int _dudasPendientes;
         private string _error;
 
         public InicioAsesorViewModel(IServicioAsesor servicio, EstadoAsesor estado, IServicioNavegacion navegacion,
@@ -124,6 +127,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             _abridor = abridor;
             AbrirRetoCommand = new RelayCommand(AbrirReto, () => HayReto);
             AbrirValidarCommand = new RelayCommand(AbrirValidar, () => HayValidaciones);
+            AbrirDudaCommand = new RelayCommand(AbrirDuda, () => HayDudas);
             AbrirMarcadorCommand = new RelayCommand(AbrirMarcador);
             EjecutarCommand = new RelayCommand<SugerenciaInicio>(s => Ejecutar(s));
             Estado.PropertyChanged += OnEstadoCambiado;
@@ -209,6 +213,13 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public IRelayCommand AbrirValidarCommand { get; }
 
+        /// <summary>Es formadora y tiene dudas técnicas por contestar: la carta sale antes que las demás.</summary>
+        public bool HayDudas => _dudasPendientes > 0;
+
+        public string TextoDudas => ReglasDudaTecnica.TextoPendientes(_dudasPendientes);
+
+        public IRelayCommand AbrirDudaCommand { get; }
+
         public ICommand AbrirMarcadorCommand { get; }
 
         /// <summary>Lee el reto de hoy y el marcador (al enseñarse la pantalla principal). Nunca lanza: si falla, no se enseñan.</summary>
@@ -252,6 +263,22 @@ namespace Nesto.Modulos.Buscador.ViewModels
                     validaciones = null;
                 }
             }
+            SoyFormadoraModel formadora = null;
+            if (Estado.JuegoDisponible)
+            {
+                try
+                {
+                    formadora = await _servicio.SoyFormadora();
+                }
+                catch (Exception)
+                {
+                    formadora = null;
+                }
+            }
+            _dudasPendientes = formadora?.EsFormadora == true ? formadora.Pendientes : 0;
+            OnPropertyChanged(nameof(HayDudas));
+            OnPropertyChanged(nameof(TextoDudas));
+            AbrirDudaCommand.NotifyCanExecuteChanged();
             _validacionesPendientes = validaciones;
             OnPropertyChanged(nameof(HayValidaciones));
             OnPropertyChanged(nameof(TextoValidaciones));
@@ -268,6 +295,9 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         private void AbrirValidar()
             => Navegar(VISTA_ASESOR, new ParametrosNavegacion { { PARAMETRO_MODO, MODO_VALIDAR } });
+
+        private void AbrirDuda()
+            => Navegar(VISTA_ASESOR, new ParametrosNavegacion { { PARAMETRO_MODO, MODO_DUDA } });
 
         private void AbrirMarcador()
             => Navegar(VISTA_ASESOR, new ParametrosNavegacion { { PARAMETRO_MODO, MODO_MARCADOR } });

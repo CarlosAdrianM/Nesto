@@ -45,6 +45,13 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private string _textoSinValidacion;
         private bool _cargandoValidacion;
         private int? _validacionesPendientes;
+        private bool _enDuda;
+        private DudaTecnicaViewModel _duda;
+        private string _textoSinDuda;
+        private bool _cargandoDuda;
+        private int _dudasPendientes;
+        /// <summary>«Ahora no»: las que ha dejado para luego mientras tenga la pestaña abierta.</summary>
+        private readonly System.Collections.Generic.HashSet<int> _dudasAplazadas = new System.Collections.Generic.HashSet<int>();
 
         /// <summary>El que usa el contenedor.</summary>
         public AsesorViewModel(IServicioAsesor servicio, EstadoAsesor estado, IServicioNavegacion navegacion,
@@ -73,7 +80,10 @@ namespace Nesto.Modulos.Buscador.ViewModels
             CerrarMarcadorCommand = new RelayCommand(() => MostrarMarcador = false);
             OtroRetoCommand = new AsyncRelayCommand(() => CargarRetoAsync(otro: true));
             HacerMiPreguntaCommand = new RelayCommand(NuevaPregunta);
-            ValidarCommand = new AsyncRelayCommand(() => CargarValidacionAsync(otra: false));
+            ValidarCommand = new AsyncRelayCommand(ValidarAsync);
+            DudaCommand = new AsyncRelayCommand(AbrirDudaAsync);
+            AplazarDudaCommand = new AsyncRelayCommand(AplazarDudaAsync);
+            SiguienteDudaCommand = new AsyncRelayCommand(SeguirTrasLaDudaAsync);
             OtraValidacionCommand = new AsyncRelayCommand(() => CargarValidacionAsync(otra: true));
             AbrirGestionCommand = new RelayCommand(AbrirGestion, () => Estado.EsGestor);
 
@@ -88,7 +98,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public ObservableCollection<TurnoAsesorViewModel> Turnos { get; } = new ObservableCollection<TurnoAsesorViewModel>();
 
-        public bool SinTurnos => Turnos.Count == 0 && !EnReto && !EnValidacion;
+        public bool SinTurnos => Turnos.Count == 0 && !EnReto && !EnValidacion && !EnDuda;
 
         public Guid? Charla => _charla;
 
@@ -122,7 +132,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public bool PuedePreguntar => !_esperando && !string.IsNullOrWhiteSpace(_textoPregunta);
 
         /// <summary>El texto de ayuda de la caja de abajo: seguir la charla o empezar una.</summary>
-        public string AyudaCaja => _charla.HasValue && !EnReto && !EnValidacion ? "Responda o siga preguntando…" : "Pregunte lo que quiera…";
+        public string AyudaCaja => _charla.HasValue && !EnReto && !EnValidacion && !EnDuda ? "Responda o siga preguntando…" : "Pregunte lo que quiera…";
 
         public ICommand PreguntarCommand { get; }
         public ICommand NuevaPreguntaCommand { get; }
@@ -155,7 +165,11 @@ namespace Nesto.Modulos.Buscador.ViewModels
             }
             else if (modo == InicioAsesorViewModel.MODO_VALIDAR)
             {
-                _ = CargarValidacionAsync(otra: false);
+                _ = ValidarAsync();
+            }
+            else if (modo == InicioAsesorViewModel.MODO_DUDA)
+            {
+                _ = AbrirDudaAsync();
             }
             else if (modo == InicioAsesorViewModel.MODO_MARCADOR)
             {
@@ -226,7 +240,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             {
                 return;
             }
-            if (EnReto || EnValidacion)
+            if (EnReto || EnValidacion || EnDuda)
             {
                 // Escribir con un reto (o una propuesta por validar) en pantalla es hacer su propia pregunta
                 NuevaPregunta();
@@ -610,6 +624,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 Turnos.Clear();
                 EnReto = false;
                 TextoSinReto = null;
+                SalirDeDuda();
                 EnValidacion = true;
                 if (validacion == null)
                 {
@@ -628,6 +643,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 _charla = null;
                 Turnos.Clear();
                 EnReto = false;
+                SalirDeDuda();
                 EnValidacion = true;
                 Validacion = null;
                 TextoSinValidacion = ex.GestionSinTablas || ex.Estado == 404 || ex.Estado == 501
@@ -645,6 +661,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         private void SalirDeValidacion()
         {
+            SalirDeDuda();
             EnValidacion = false;
             Validacion = null;
             TextoSinValidacion = null;
@@ -660,6 +677,184 @@ namespace Nesto.Modulos.Buscador.ViewModels
             catch (Exception)
             {
                 ValidacionesPendientes = null;
+            }
+        }
+
+        #endregion
+
+        #region Duda técnica (formadoras, Carlos 29/12/26)
+
+        /// <summary>En pantalla, la carta «Duda técnica» (en lugar de la conversación).</summary>
+        public bool EnDuda
+        {
+            get => _enDuda;
+            private set
+            {
+                if (SetProperty(ref _enDuda, value))
+                {
+                    OnPropertyChanged(nameof(SinTurnos));
+                    OnPropertyChanged(nameof(AyudaCaja));
+                }
+            }
+        }
+
+        public DudaTecnicaViewModel Duda
+        {
+            get => _duda;
+            private set
+            {
+                if (SetProperty(ref _duda, value))
+                {
+                    OnPropertyChanged(nameof(HayDuda));
+                }
+            }
+        }
+
+        public bool HayDuda => _duda != null;
+
+        public string TextoSinDuda
+        {
+            get => _textoSinDuda;
+            private set => SetProperty(ref _textoSinDuda, value);
+        }
+
+        public bool CargandoDuda
+        {
+            get => _cargandoDuda;
+            private set => SetProperty(ref _cargandoDuda, value);
+        }
+
+        /// <summary>0 si no es formadora o no tiene ninguna.</summary>
+        public int DudasPendientes
+        {
+            get => _dudasPendientes;
+            private set
+            {
+                if (SetProperty(ref _dudasPendientes, value))
+                {
+                    OnPropertyChanged(nameof(HayDudasPendientes));
+                    OnPropertyChanged(nameof(TextoBotonDuda));
+                }
+            }
+        }
+
+        public bool HayDudasPendientes => _dudasPendientes > 0;
+        public string TextoBotonDuda => $"{ReglasDudaTecnica.TITULO} ({_dudasPendientes})";
+
+        public ICommand DudaCommand { get; }
+        /// <summary>«Ahora no»: no está segura; la duda sigue pendiente y pasa a lo siguiente.</summary>
+        public ICommand AplazarDudaCommand { get; }
+        public ICommand SiguienteDudaCommand { get; }
+
+        /// <summary>El botón «Validar»: las dudas técnicas de una formadora salen antes que las demás cartas.</summary>
+        public async Task ValidarAsync()
+        {
+            await ContarDudasAsync();
+            if (!HayDudasPendientes || !await CargarDudaAsync())
+            {
+                await CargarValidacionAsync(otra: false);
+            }
+        }
+
+        /// <summary>Pedida expresamente: también las que había dejado para luego.</summary>
+        private async Task AbrirDudaAsync()
+        {
+            _dudasAplazadas.Clear();
+            if (!await CargarDudaAsync())
+            {
+                MostrarSinDudas(ReglasDudaTecnica.TEXTO_SIN_DUDAS);
+            }
+        }
+
+        private async Task AplazarDudaAsync()
+        {
+            if (Duda != null)
+            {
+                _ = _dudasAplazadas.Add(Duda.Modelo.Id);
+            }
+            await SeguirTrasLaDudaAsync();
+        }
+
+        /// <summary>La siguiente duda y, si no quedan, las afirmaciones por validar.</summary>
+        private async Task SeguirTrasLaDudaAsync()
+        {
+            if (!await CargarDudaAsync())
+            {
+                await CargarValidacionAsync(otra: false);
+            }
+        }
+
+        /// <summary>
+        /// Pone en pantalla la primera duda que no haya dejado para luego. False si no hay ninguna (o no se pueden leer): la pantalla se
+        /// queda como estaba. Nunca lanza.
+        /// </summary>
+        public async Task<bool> CargarDudaAsync()
+        {
+            if (_esperando || _cargandoDuda)
+            {
+                return true;
+            }
+            CargandoDuda = true;
+            try
+            {
+                var dudas = await _servicio.DudasPendientes() ?? new System.Collections.Generic.List<DudaTecnicaModel>();
+                DudasPendientes = dudas.Count;
+                DudaTecnicaModel siguiente = dudas.FirstOrDefault(d => d != null && !_dudasAplazadas.Contains(d.Id));
+                if (siguiente == null)
+                {
+                    return false;
+                }
+                EntrarEnDuda();
+                Duda = new DudaTecnicaViewModel(siguiente, _servicio, Estado);
+                return true;
+            }
+            catch (AsesorApiException)
+            {
+                DudasPendientes = 0; // sin las tablas, sin permiso o sin conexión: lo de siempre
+                return false;
+            }
+            finally
+            {
+                CargandoDuda = false;
+            }
+        }
+
+        private void EntrarEnDuda()
+        {
+            _charla = null;
+            Turnos.Clear();
+            EnReto = false;
+            TextoSinReto = null;
+            SalirDeValidacion();
+            EnDuda = true;
+            OnPropertyChanged(nameof(Charla));
+            OnPropertyChanged(nameof(SinTurnos));
+        }
+
+        private void MostrarSinDudas(string texto)
+        {
+            EntrarEnDuda();
+            TextoSinDuda = texto;
+        }
+
+        private void SalirDeDuda()
+        {
+            EnDuda = false;
+            Duda = null;
+            TextoSinDuda = null;
+        }
+
+        /// <summary>El contador del botón «Duda técnica». Nunca lanza; quien no es formadora, 0.</summary>
+        public async Task ContarDudasAsync()
+        {
+            try
+            {
+                SoyFormadoraModel soy = await _servicio.SoyFormadora();
+                DudasPendientes = soy?.EsFormadora == true ? soy.Pendientes : 0;
+            }
+            catch (Exception)
+            {
+                DudasPendientes = 0;
             }
         }
 
@@ -733,6 +928,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 if (Estado.JuegoDisponible)
                 {
                     await ContarValidacionesAsync();
+                    await ContarDudasAsync();
                 }
             }
             catch (Exception)
@@ -748,7 +944,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             {
                 MarcadorAsesorModel marcador = await _servicio.Marcador();
                 Estado.Actualizar(marcador);
-                Marcador = new MarcadorAsesorViewModel(marcador);
+                Marcador = new MarcadorAsesorViewModel(marcador, await _servicio.MisApuntes());
             }
             catch (AsesorApiException ex)
             {

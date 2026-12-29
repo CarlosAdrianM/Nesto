@@ -135,6 +135,31 @@
             <StackPanel Margin="0,26,0,0">
                 <TextBlock Text="{Binding Error}" Foreground="{StaticResource Asesor.Rojo}" TextWrapping="Wrap" Margin="12,0,12,12"
                            Visibility="{Binding Error, Converter={StaticResource TextoAVisible}}"/>
+                <!-- Duda técnica (Carlos 29/12/26): solo formadoras, antes que las demás y distinta a propósito -->
+                <Border x:Name="DudaTecnica" Background="{StaticResource Asesor.AvisoFondo}" CornerRadius="12" Padding="18,14" Cursor="Hand" Margin="0,0,0,10"
+                        BorderBrush="{StaticResource Asesor.AvisoBorde}" BorderThickness="2"
+                        Visibility="{Binding HayDudas, Converter={StaticResource BoolAVisible}}">
+                    <Border.InputBindings>
+                        <MouseBinding MouseAction="LeftClick" Command="{Binding AbrirDudaCommand}"/>
+                    </Border.InputBindings>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7BA;" FontSize="22" VerticalAlignment="Center" Margin="0,0,14,0"
+                                   Foreground="{StaticResource Asesor.AvisoBorde}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="DUDA TÉCNICA" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Asesor.AvisoTexto}"/>
+                            <TextBlock Text="{Binding TextoDudas}" FontSize="15" FontWeight="SemiBold" Margin="0,3,0,0" TextWrapping="Wrap"
+                                       Foreground="{StaticResource Asesor.AvisoTexto}"/>
+                        </StackPanel>
+                        <Button Grid.Column="2" Style="{StaticResource Asesor.Enlace}" Content="Contestar  ›" FontSize="13.5" FontWeight="SemiBold"
+                                VerticalAlignment="Center" Margin="18,0,0,0" Padding="4,2" Command="{Binding AbrirDudaCommand}"
+                                Foreground="{StaticResource Asesor.AvisoTexto}" AutomationProperties.Name="Contestar la duda técnica"/>
+                    </Grid>
+                </Border>
                 <Border x:Name="Reto" Background="{StaticResource Asesor.FondoSuave}" CornerRadius="12" Padding="18,14" Cursor="Hand"
                         BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="1"
                         Visibility="{Binding HayReto, Converter={StaticResource BoolAVisible}}">

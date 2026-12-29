@@ -449,6 +449,36 @@ namespace Nesto.Modulos.Buscador.Tests
         };
 
         [TestMethod]
+        public void Captura_DudaTecnica_PantallaPrincipalCartaYPuntosNegativos()
+        {
+            EnSta(() =>
+            {
+                foreach ((string nombre, int ancho, int altoInicio, int alto) in TAMANOS)
+                {
+                    (AsesorViewModel vm, IServicioAsesor servicio) = Pestana();
+                    A.CallTo(() => servicio.SoyFormadora()).Returns(new SoyFormadoraModel { EsFormadora = true, Pendientes = 1 });
+                    A.CallTo(() => servicio.DudasPendientes()).Returns(new List<DudaTecnicaModel> { DudaTecnicaTests.Ejemplo(decide: true) });
+                    A.CallTo(() => servicio.MisApuntes()).Returns(new List<ApuntePuntosModel>
+                    {
+                        new ApuntePuntosModel { Fecha = new DateTime(2026, 12, 29), Texto = "Una formadora decide que un criterio que usted aportó no es correcto", Puntos = -2,
+                            Motivo = "Una formadora (X) ha revisado su criterio «uno» y ha decidido que lo correcto es «dos». Se le restan 2 puntos." },
+                        new ApuntePuntosModel { Fecha = new DateTime(2026, 12, 28), Texto = "Valorar el reto (la pregunta de un compañero)", Puntos = 3 }
+                    });
+                    var inicio = new InicioAsesorViewModel(servicio, new EstadoAsesor(servicio), A.Fake<IServicioNavegacion>(), () => CatalogoMenu.Construir(new List<ElementoMenuBase>(), null),
+                        A.Fake<IServicioBusquedaAutocomplete>(), null, (ms, ct) => Task.CompletedTask);
+                    inicio.CargarJuegoAsync().GetAwaiter().GetResult();
+                    Assert.IsTrue(inicio.HayDudas);
+                    Capturar(PantallaPrincipal(new InicioAsesorView(inicio)), ancho, altoInicio, $"duda_principal_{nombre}.png");
+
+                    vm.ValidarAsync().GetAwaiter().GetResult();
+                    vm.Duda.ElegirAsync(RespuestasDuda.NO_ES_CONTRADICCION).GetAwaiter().GetResult();
+                    vm.AbrirMarcadorAsync().GetAwaiter().GetResult();
+                    Capturar(new AsesorView(vm), ancho, alto + 350, $"duda_carta_{nombre}.png");
+                }
+            });
+        }
+
+        [TestMethod]
         public void Captura_Validar_PantallaPrincipalYCarta()
         {
             EnSta(() =>

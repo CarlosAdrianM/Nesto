@@ -21,6 +21,14 @@
                 <Setter Property="MinWidth" Value="130"/>
                 <Setter Property="Margin" Value="0,0,10,0"/>
             </Style>
+            <Style x:Key="BotonDuda" TargetType="Button" BasedOn="{StaticResource Asesor.Boton}">
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Padding" Value="14,9"/>
+                <Setter Property="Margin" Value="0,0,10,8"/>
+                <Setter Property="BorderBrush" Value="{StaticResource Asesor.AvisoBorde}"/>
+                <Setter Property="Foreground" Value="{StaticResource Asesor.AvisoTexto}"/>
+            </Style>
             <Style x:Key="ChipProducto" TargetType="Border">
                 <Setter Property="CornerRadius" Value="12"/>
                 <Setter Property="Padding" Value="10,3"/>
@@ -35,6 +43,40 @@
             </Style>
 
             <!-- Una opción de la respuesta: foto, nombre, referencia, precio, disponible y, sobre todo, el «por qué» -->
+            <!-- Una versión de la duda técnica: qué dice, por qué, seguridad, cita y de dónde sale -->
+            <DataTemplate x:Key="VersionDuda" DataType="{x:Type vm:VersionDudaViewModel}">
+                <Border Background="White" CornerRadius="10" BorderThickness="1" BorderBrush="{StaticResource Asesor.BordeCaja}" Padding="16,14">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Cabecera}" Style="{StaticResource Asesor.Etiqueta}" Foreground="{StaticResource Asesor.AvisoTexto}"/>
+                        <TextBlock x:Name="Sentido" Text="{Binding Sentido}" FontWeight="SemiBold" Margin="0,8,0,0" Foreground="{StaticResource Asesor.Verde}"/>
+                        <TextBlock Text="{Binding Que}" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold" Margin="0,2,0,0" Foreground="{StaticResource Asesor.Texto}"/>
+                        <TextBlock Text="{Binding Producto}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                   Visibility="{Binding Producto, Converter={StaticResource TextoAVisible}}"/>
+                        <TextBlock Text="{Binding Para, StringFormat='Para: {0}'}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                   Visibility="{Binding Para, Converter={StaticResource TextoAVisible}}"/>
+                        <TextBlock Text="{Binding Porque, StringFormat='Por qué: {0}'}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource Asesor.Texto}"
+                                   Visibility="{Binding Porque, Converter={StaticResource TextoAVisible}}"/>
+                        <TextBlock Text="{Binding Condiciones, StringFormat='Cuándo: {0}'}" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource Asesor.Texto}"
+                                   Visibility="{Binding Condiciones, Converter={StaticResource TextoAVisible}}"/>
+                        <TextBlock Text="{Binding Seguridad, StringFormat='Seguridad: {0}'}" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Rojo}"
+                                   Visibility="{Binding Seguridad, Converter={StaticResource TextoAVisible}}"/>
+                        <TextBlock Text="{Binding Cita, StringFormat='«{0}»'}" TextWrapping="Wrap" FontStyle="Italic" Margin="0,8,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                   Visibility="{Binding Cita, Converter={StaticResource TextoAVisible}}"/>
+                        <Border Margin="0,12,0,0" Padding="10,6" CornerRadius="6" Background="{StaticResource Asesor.FondoSuave}"
+                                Visibility="{Binding Fuente, Converter={StaticResource TextoAVisible}}">
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Asesor.Texto}">
+                                <Run Text="De dónde sale: " FontWeight="SemiBold"/><Run Text="{Binding Fuente, Mode=OneWay}"/>
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding EsEvitar}" Value="True">
+                        <Setter TargetName="Sentido" Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+
             <DataTemplate x:Key="TarjetaOpcion" DataType="{x:Type vm:TarjetaOpcionViewModel}">
                 <Border x:Name="Tarjeta" Width="280" Margin="0,0,14,14" Background="White" CornerRadius="10" BorderThickness="1"
                         BorderBrush="{StaticResource Asesor.Borde}" AllowDrop="True"
@@ -574,6 +616,10 @@
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE734;" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"
                                    Foreground="{StaticResource Asesor.Puntos}"/>
                         <TextBlock Text="{Binding Estado.TextoMarcador}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource Asesor.Texto}"/>
+                        <Button Style="{StaticResource Asesor.Boton}" Content="{Binding TextoBotonDuda}" Margin="10,0,0,0" Command="{Binding DudaCommand}"
+                                Background="{StaticResource Asesor.AvisoFondo}" BorderBrush="{StaticResource Asesor.AvisoBorde}" FontWeight="SemiBold"
+                                Visibility="{Binding HayDudasPendientes, Converter={StaticResource BoolAVisible}}"
+                                ToolTip="Dos criterios del asesor se contradicen y necesitan la respuesta de una formadora"/>
                         <Button Style="{StaticResource Asesor.Boton}" Content="{Binding TextoBotonValidar}" Margin="10,0,0,0" Command="{Binding ValidarCommand}"
                                 ToolTip="Diga si está de acuerdo con afirmaciones sobre las respuestas del asesor: con suficientes «sí», el asesor las usa"/>
                         <Button Style="{StaticResource Asesor.Boton}" Content="Clasificación" Margin="8,0,0,0" Command="{Binding AlternarMarcadorCommand}"/>
@@ -658,6 +704,124 @@
                                    Visibility="{Binding TextoSinReto, Converter={StaticResource TextoAVisible}}"/>
                         <ProgressBar IsIndeterminate="True" Height="3" Width="200" HorizontalAlignment="Left" Margin="0,12,0,0" BorderThickness="0"
                                      Visibility="{Binding CargandoReto, Converter={StaticResource BoolAVisible}}"/>
+                    </StackPanel>
+
+                    <!-- Duda técnica (Carlos 29/12/26): solo formadoras; distinta a propósito de «Validar», porque puede anular un criterio -->
+                    <StackPanel Margin="0,0,0,20" Visibility="{Binding EnDuda, Converter={StaticResource BoolAVisible}}">
+                        <TextBlock Text="{Binding TextoSinDuda}" TextWrapping="Wrap" FontSize="14"
+                                   Visibility="{Binding TextoSinDuda, Converter={StaticResource TextoAVisible}}"/>
+                        <Border Padding="22,18" CornerRadius="12" BorderThickness="2" BorderBrush="{StaticResource Asesor.AvisoBorde}"
+                                Background="#FFFBF0" DataContext="{Binding Duda}"
+                                Visibility="{Binding DataContext.HayDuda, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolAVisible}}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7BA;" FontSize="22" VerticalAlignment="Center" Margin="0,0,10,0"
+                                               Foreground="{StaticResource Asesor.AvisoBorde}"/>
+                                    <TextBlock Text="Duda técnica" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Asesor.AvisoTexto}"/>
+                                </StackPanel>
+                                <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="8" Background="{StaticResource Asesor.AvisoFondo}"
+                                        BorderThickness="1" BorderBrush="{StaticResource Asesor.AvisoBorde}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding TextoAviso}" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Asesor.AvisoTexto}"/>
+                                        <TextBlock Text="{Binding TextoDecide}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Asesor.AvisoTexto}"
+                                                   Visibility="{Binding TextoDecide, Converter={StaticResource TextoAVisible}}"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="{Binding Pregunta}" TextWrapping="Wrap" FontSize="17" FontWeight="SemiBold" Margin="0,16,0,12"
+                                           Foreground="{StaticResource Asesor.Texto}"/>
+                                <UniformGrid Rows="1">
+                                    <ContentControl Content="{Binding Primera}" ContentTemplate="{StaticResource VersionDuda}" Margin="0,0,6,0" Focusable="False"
+                                                    VerticalContentAlignment="Stretch"/>
+                                    <ContentControl Content="{Binding Segunda}" ContentTemplate="{StaticResource VersionDuda}" Margin="6,0,0,0" Focusable="False"
+                                                    VerticalContentAlignment="Stretch" Visibility="{Binding DosCriterios, Converter={StaticResource BoolAVisible}}"/>
+                                </UniformGrid>
+
+                                <StackPanel Margin="0,14,0,0" Visibility="{Binding HayRespuestasAnteriores, Converter={StaticResource BoolAVisible}}">
+                                    <TextBlock Text="LO QUE HAN CONTESTADO" Style="{StaticResource Asesor.Etiqueta}"/>
+                                    <ItemsControl ItemsSource="{Binding RespuestasAnteriores}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Mode=OneWay}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Asesor.Texto}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <TextBlock Margin="0,14,0,8" Text="{Binding TextoPuntosPosibles}" Foreground="{StaticResource Asesor.Puntos}"
+                                           Visibility="{Binding TextoPuntosPosibles, Converter={StaticResource TextoAVisible}}"/>
+                                <WrapPanel>
+                                    <Button Style="{StaticResource BotonDuda}" Content="{Binding TextoValePrimera}" Command="{Binding ValePrimeraCommand}"/>
+                                    <Button Style="{StaticResource BotonDuda}" Content="{Binding TextoValeSegunda}" Command="{Binding ValeSegundaCommand}"
+                                            Visibility="{Binding DosCriterios, Converter={StaticResource BoolAVisible}}"/>
+                                    <Button Content="{Binding TextoNinguna}" Command="{Binding NingunaCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BotonDuda}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding EligioNinguna}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource Asesor.AvisoFondo}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="{Binding TextoNoEsContradiccion}" Command="{Binding NoEsContradiccionCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BotonDuda}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding EligioNoEsContradiccion}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource Asesor.AvisoFondo}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <TextBlock Style="{StaticResource Asesor.PuntosAnimados}" VerticalAlignment="Center" Margin="4,0,0,8"
+                                               Text="{Binding PuntosAnimados, NotifyOnTargetUpdated=True}"/>
+                                </WrapPanel>
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding PideExplicacion, Converter={StaticResource BoolAVisible}}">
+                                    <TextBlock Text="{Binding AyudaExplicacion}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Texto}"/>
+                                    <TextBox Style="{StaticResource Asesor.Caja}" Margin="0,6,0,8" MinHeight="80" MaxHeight="200" MaxLength="2000" AcceptsReturn="True"
+                                             TextWrapping="Wrap" VerticalContentAlignment="Top" Tag="Obligatorio" SpellCheck.IsEnabled="True" Language="es-ES"
+                                             Text="{Binding Explicacion, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Explicación de su respuesta"/>
+                                    <Button Style="{StaticResource Asesor.BotonPrincipal}" HorizontalAlignment="Left" Padding="16,7" Content="{Binding TextoEnviar}"
+                                            Command="{Binding EnviarCommand}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource Asesor.Rojo}"
+                                           Visibility="{Binding Error, Converter={StaticResource TextoAVisible}}"/>
+                                <TextBlock Text="{Binding TextoResultado}" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Asesor.Puntos}" Visibility="{Binding TextoResultado, Converter={StaticResource TextoAVisible}}"/>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                            <Button Content="Siguiente" Command="{Binding SiguienteDudaCommand}" Padding="16,6">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource Asesor.BotonPrincipal}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Setter Property="Margin" Value="0,0,10,0"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Duda.Contestada}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="Ahora no" Command="{Binding AplazarDudaCommand}" Padding="16,6"
+                                    ToolTip="No estoy segura: la duda sigue pendiente para contestarla más tarde">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource Asesor.Boton}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Setter Property="Margin" Value="0,0,10,0"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Duda.Contestada}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Style="{StaticResource Asesor.Boton}" Content="Hacer mi propia pregunta" Command="{Binding HacerMiPreguntaCommand}" Padding="16,6"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <!-- Validar una propuesta (CAMBIO DE CARLOS 18/12/26) -->
@@ -869,6 +1033,38 @@
                             <TextBlock Text="{Binding Puestos}" Foreground="{StaticResource Asesor.Texto}" Margin="0,2,0,0"/>
                             <TextBlock Text="{Binding Colaboracion}" Foreground="{StaticResource Asesor.TextoSecundario}" Margin="0,2,0,0"/>
 
+                            <!-- Sus últimos apuntes: los negativos en rojo y con su motivo (Carlos 29/12/26) -->
+                            <StackPanel Visibility="{Binding HayApuntes, Converter={StaticResource BoolAVisible}}">
+                                <TextBlock Text="SUS ÚLTIMOS PUNTOS" Style="{StaticResource Asesor.Etiqueta}" Margin="0,18,0,6"/>
+                                <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsControl ItemsSource="{Binding Apuntes}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:ApuntePuntosViewModel}">
+                                                <Grid Margin="8,0,8,7">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Margin="0,0,10,0">
+                                                        <TextBlock x:Name="Texto" Text="{Binding Texto}" TextWrapping="Wrap" FontSize="12.5"/>
+                                                        <TextBlock Text="{Binding Motivo}" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0" Foreground="{StaticResource Asesor.Texto}"
+                                                                   Visibility="{Binding Motivo, Converter={StaticResource TextoAVisible}}"/>
+                                                        <TextBlock Text="{Binding Fecha}" FontSize="11" Foreground="{StaticResource Asesor.TextoApagado}"/>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="Puntos" Grid.Column="1" Text="{Binding Puntos}" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Puntos}"/>
+                                                </Grid>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding EsNegativo}" Value="True">
+                                                        <Setter TargetName="Puntos" Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                                                        <Setter TargetName="Texto" Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </StackPanel>
+
                             <TextBlock Text="ESTA SEMANA" Style="{StaticResource Asesor.Etiqueta}" Margin="0,18,0,6"/>
                             <TextBlock Text="Todavía nadie ha sumado puntos esta semana." FontSize="12" Foreground="{StaticResource Asesor.TextoSecundario}"
                                        Visibility="{Binding SemanaVacia, Converter={StaticResource BoolAVisible}}"/>
@@ -922,7 +1118,7 @@
                             </ItemsControl>
 
                             <TextBlock Text="QUÉ DA PUNTOS" Style="{StaticResource Asesor.Etiqueta}" Margin="0,18,0,6"/>
-                            <ItemsControl ItemsSource="{Binding Conceptos}">
+                            <ItemsControl ItemsSource="{Binding QueDaPuntos}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Grid Margin="8,0,8,6">
@@ -931,9 +1127,14 @@
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding Texto}" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,10,0"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding Puntos, StringFormat='+{0}'}" FontWeight="SemiBold"
+                                            <TextBlock x:Name="Puntos" Grid.Column="1" Text="{Binding Puntos}" FontWeight="SemiBold"
                                                        Foreground="{StaticResource Asesor.Puntos}"/>
                                         </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding EsNegativo}" Value="True">
+                                                <Setter TargetName="Puntos" Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

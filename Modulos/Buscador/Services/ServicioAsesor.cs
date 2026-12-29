@@ -31,6 +31,9 @@ namespace Nesto.Modulos.Buscador.Services
         public const string CODIGO_PROPUESTA_YA_DECIDIDA_ASI = "PROPUESTA_YA_DECIDIDA_ASI";
         /// <summary>El modelo ha fallado al redactar.</summary>
         public const string CODIGO_IA_NO_DISPONIBLE = "BUSCADOR_ASESOR_IA_NO_DISPONIBLE";
+        /// <summary>Falta el script de las dudas técnicas para formadoras.</summary>
+        public const string CODIGO_DUDAS_SIN_TABLAS = "BUSCADOR_ASESOR_DUDAS_SIN_TABLAS";
+        public const string CODIGO_DUDA_YA_CONTESTADA = "DUDA_YA_CONTESTADA";
 
         public AsesorApiException(int estado, string codigo, string mensajeApi, Exception interna = null)
             : base(Models.ReglasPantallaAsesor.MensajeError(estado, codigo, mensajeApi), interna)
@@ -96,6 +99,17 @@ namespace Nesto.Modulos.Buscador.Services
 
         /// <summary>Llegó la respuesta y no votó el trivial. Nunca lanza.</summary>
         Task SaltarTrivial(int propuesta);
+
+        /// <summary>Si es formadora y cuántas dudas técnicas tiene (29/12/26). Cualquier error = null (no se enseña la carta).</summary>
+        Task<SoyFormadoraModel> SoyFormadora();
+
+        /// <summary>Las dudas técnicas que esperan su respuesta (403 si no es formadora).</summary>
+        Task<List<DudaTecnicaModel>> DudasPendientes();
+
+        Task<ResultadoRespuestaDudaModel> ContestarDuda(int duda, PeticionRespuestaDudaModel respuesta);
+
+        /// <summary>Sus últimos apuntes del libro de puntos, con los negativos y su motivo. Cualquier error = null (no se enseñan).</summary>
+        Task<List<ApuntePuntosModel>> MisApuntes();
     }
 
     public partial class ServicioAsesor : IServicioAsesor, IServicioGestionAsesor
@@ -204,6 +218,38 @@ namespace Nesto.Modulos.Buscador.Services
                 ValidacionesPendientesModel cuantas = await Enviar<ValidacionesPendientesModel>(HttpMethod.Get,
                     $"{RUTA}/Validaciones/Pendientes/Cuantas", null).ConfigureAwait(false);
                 return cuantas?.Cuantas;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public static string RutaRespuestaDuda(int duda) => $"{RUTA}/Dudas/{duda}/Respuesta";
+
+        public async Task<SoyFormadoraModel> SoyFormadora()
+        {
+            try
+            {
+                return await Enviar<SoyFormadoraModel>(HttpMethod.Get, $"{RUTA}/Dudas/SoyFormadora", null).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public async Task<List<DudaTecnicaModel>> DudasPendientes()
+            => await Enviar<List<DudaTecnicaModel>>(HttpMethod.Get, $"{RUTA}/Dudas/Pendientes", null).ConfigureAwait(false) ?? new List<DudaTecnicaModel>();
+
+        public Task<ResultadoRespuestaDudaModel> ContestarDuda(int duda, PeticionRespuestaDudaModel respuesta)
+            => Enviar<ResultadoRespuestaDudaModel>(HttpMethod.Post, RutaRespuestaDuda(duda), JsonConvert.SerializeObject(respuesta));
+
+        public async Task<List<ApuntePuntosModel>> MisApuntes()
+        {
+            try
+            {
+                return await Enviar<List<ApuntePuntosModel>>(HttpMethod.Get, $"{RUTA}/Puntos/Mios", null).ConfigureAwait(false);
             }
             catch (Exception)
             {
