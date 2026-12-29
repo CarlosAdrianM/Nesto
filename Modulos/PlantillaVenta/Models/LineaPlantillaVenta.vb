@@ -638,10 +638,7 @@ Public Class LineaPlantillaVenta
     End Property
     Public ReadOnly Property textoStocksPorAlmacen As String
         Get
-            If stocks Is Nothing OrElse stocks.Count = 0 Then
-                Return String.Empty
-            End If
-            Return String.Join(" | ", stocks.Select(Function(s) $"{s.almacen}:{s.cantidadDisponible}"))
+            Return StockAlmacenDTO.TextoPorAlmacen(stocks)
         End Get
     End Property
     Public ReadOnly Property stockTotalTodosAlmacenes As Integer

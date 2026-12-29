@@ -859,6 +859,82 @@ namespace PlantillaVentaTests
             Assert.AreEqual(string.Empty, regalo.textoStocksPorAlmacen);
         }
 
+        #region NestoAPI#938 - lo que hay en el almacén y lo que viene de camino
+
+        private static LineaRegalo RegaloCon(params StockAlmacenDTO[] stocks) => new LineaRegalo { producto = "PROD1", stocks = stocks.ToList() };
+
+        private static StockAlmacenDTO Stock(string almacen, int enAlmacen, int deCamino, int fisico) => new StockAlmacenDTO
+        {
+            almacen = almacen, stock = fisico, cantidadDisponible = enAlmacen + deCamino, disponibleEnAlmacen = enAlmacen, disponibleDeCamino = deCamino
+        };
+
+        [TestMethod]
+        public void LineaRegalo_SoloEnElAlmacen_ComoSiempre()
+        {
+            LineaRegalo regalo = RegaloCon(Stock("ALG", 1, 0, 1), Stock("REI", 0, 0, 0));
+
+            Assert.AreEqual("ALG:1 | REI:0", regalo.textoStocksPorAlmacen);
+            Assert.AreEqual("1 und. disponible", regalo.textoUnidadesDisponibles);
+            Assert.AreEqual(Brushes.Green, regalo.colorStock);
+        }
+
+        [TestMethod]
+        public void LineaRegalo_SoloDeCamino_NoDiceSinStock()
+        {
+            // Novedad 1734: ninguna sede la tiene en la estantería, pero viene en la reposición y se puede elegir
+            LineaRegalo regalo = RegaloCon(Stock("ALG", 0, 1, 0), Stock("REI", 0, 0, 0), Stock("ALC", 0, 0, 0));
+            regalo.cantidad = 1;
+
+            Assert.AreEqual("ALG: 0 (+1 de camino) | REI:0 | ALC:0", regalo.textoStocksPorAlmacen);
+            Assert.AreEqual("1 und. de camino", regalo.textoUnidadesDisponibles);
+            Assert.AreEqual(Brushes.Green, regalo.colorStock);
+            Assert.AreEqual(Brushes.Green, regalo.colorEstado);
+
+            regalo.cantidad = 2;
+            Assert.AreEqual("Solo 1 und. de camino", regalo.textoUnidadesDisponibles);
+            Assert.AreEqual(Brushes.Orange, regalo.colorStock);
+        }
+
+        [TestMethod]
+        public void LineaRegalo_ParteEnElAlmacenYParteDeCamino_DiceLasDos()
+        {
+            LineaRegalo regalo = RegaloCon(Stock("ALG", 2, 1, 2), Stock("REI", 1, 0, 1));
+
+            Assert.AreEqual("ALG: 2 (+1 de camino) | REI:1", regalo.textoStocksPorAlmacen);
+            Assert.AreEqual("4 und. disponibles (1 de camino)", regalo.textoUnidadesDisponibles);
+            Assert.AreEqual(4, regalo.DisponibleTotal);
+        }
+
+        [TestMethod]
+        public void LineaRegalo_ConUnaApiAnterior_SinLosCampos_CuentaElDisponible()
+        {
+            var stocks = Newtonsoft.Json.JsonConvert.DeserializeObject<List<StockAlmacenDTO>>("[{\"almacen\":\"ALG\",\"stock\":6,\"cantidadDisponible\":3}]");
+            LineaRegalo regalo = RegaloCon(stocks.Single());
+
+            Assert.IsNull(stocks[0].disponibleDeCamino);
+            Assert.AreEqual("ALG:3", regalo.textoStocksPorAlmacen);
+            Assert.AreEqual("3 und. disponibles", regalo.textoUnidadesDisponibles);
+        }
+
+        [TestMethod]
+        public void LineaRegalo_ConStockPeroTodoReservado_DiceSinStock()
+        {
+            LineaRegalo regalo = RegaloCon(Stock("ALG", 0, 0, 6));
+
+            Assert.AreEqual("Sin stock", regalo.textoUnidadesDisponibles);
+            Assert.AreEqual(Brushes.Red, regalo.colorStock);
+        }
+
+        [TestMethod]
+        public void LineaPlantillaVenta_SinLosCampos_ElTextoDeSiempre()
+        {
+            var linea = new LineaPlantillaVenta { stocks = new List<StockAlmacenDTO> { new StockAlmacenDTO { almacen = "ALG", stock = 6, cantidadDisponible = 5 } } };
+
+            Assert.AreEqual("ALG:5", linea.textoStocksPorAlmacen);
+        }
+
+        #endregion
+
         [TestMethod]
         public void LineaRegalo_Bloqueado_NoSePuedeSeleccionar()
         {

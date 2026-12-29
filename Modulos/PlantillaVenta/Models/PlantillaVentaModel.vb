@@ -88,6 +88,27 @@ Public Class StockAlmacenDTO
     Public Property almacen As String
     Public Property stock As Integer
     Public Property cantidadDisponible As Integer
+    ''' <summary>
+    ''' NestoAPI#938: de <see cref="cantidadDisponible"/>, lo que ya está en el almacén. Solo viene en la lista de Ganavisiones;
+    ''' Nothing en la plantilla normal y con una API anterior.
+    ''' </summary>
+    Public Property disponibleEnAlmacen As Integer?
+    ''' <summary>NestoAPI#938: de <see cref="cantidadDisponible"/>, lo que tiene que llegar en una reposición (Nothing: no se sabe).</summary>
+    Public Property disponibleDeCamino As Integer?
+
+    ''' <summary>
+    ''' «ALG:1 | REI:0» y, si parte viene en una reposición, «ALG: 0 (+1 de camino)». El mismo texto en los productos y en los regalos.
+    ''' </summary>
+    Friend Shared Function TextoPorAlmacen(stocks As IEnumerable(Of StockAlmacenDTO)) As String
+        If stocks Is Nothing Then Return String.Empty
+        Return String.Join(" | ", stocks.Select(
+            Function(s)
+                Dim deCamino As Integer = s.disponibleDeCamino.GetValueOrDefault()
+                Return If(deCamino > 0,
+                    $"{s.almacen}: {s.cantidadDisponible - deCamino} (+{deCamino} de camino)",
+                    $"{s.almacen}:{s.cantidadDisponible}")
+            End Function))
+    End Function
 End Class
 
 ''' <summary>
@@ -239,10 +260,22 @@ Public Class LineaRegalo
         End Get
     End Property
 
-    Public ReadOnly Property StockTotal As Integer
+    ''' <summary>
+    ''' Lo que se puede ofrecer entre todos los almacenes, venga o no de camino (el DisponibleTotal con el que la API decide si el
+    ''' regalo sale). NestoAPI#938: antes se miraba el stock físico y un regalo con su unidad de camino decía «Sin stock» en rojo.
+    ''' </summary>
+    Public ReadOnly Property DisponibleTotal As Integer
         Get
             If stocks Is Nothing Then Return 0
-            Return stocks.Sum(Function(s) s.stock)
+            Return stocks.Sum(Function(s) s.cantidadDisponible)
+        End Get
+    End Property
+
+    ''' <summary>NestoAPI#938: de <see cref="DisponibleTotal"/>, lo que tiene que llegar en una reposición.</summary>
+    Private ReadOnly Property DeCaminoTotal As Integer
+        Get
+            If stocks Is Nothing Then Return 0
+            Return stocks.Sum(Function(s) s.disponibleDeCamino.GetValueOrDefault())
         End Get
     End Property
 
@@ -300,7 +333,7 @@ Public Class LineaRegalo
         Get
             If bloqueado Then
                 Return Brushes.Red
-            ElseIf StockTotal > 0 Then
+            ElseIf DisponibleTotal > 0 Then
                 Return Brushes.Green
             Else
                 Return Brushes.Gray
@@ -354,19 +387,17 @@ Public Class LineaRegalo
     End Property
 
     ''' <summary>
-    ''' Texto de unidades disponibles basado en stock total.
+    ''' Texto de unidades disponibles (no del stock físico), diciendo cuántas vienen de camino.
     ''' </summary>
     Public ReadOnly Property textoUnidadesDisponibles As String
         Get
-            If StockTotal = 0 Then
-                Return "Sin stock"
-            ElseIf StockTotal < cantidad Then
-                Return $"Solo {StockTotal} und. disponibles"
-            ElseIf StockTotal = 1 Then
-                Return "1 und. disponible"
-            Else
-                Return $"{StockTotal} und. disponibles"
-            End If
+            Dim disponible As Integer = DisponibleTotal
+            If disponible <= 0 Then Return "Sin stock"
+            Dim solo As String = If(disponible < cantidad, "Solo ", String.Empty)
+            Dim deCamino As Integer = DeCaminoTotal
+            If deCamino >= disponible Then Return $"{solo}{disponible} und. de camino"
+            Dim texto As String = $"{solo}{disponible} und. {If(disponible = 1, "disponible", "disponibles")}"
+            Return If(deCamino > 0, $"{texto} ({deCamino} de camino)", texto)
         End Get
     End Property
 
@@ -375,9 +406,9 @@ Public Class LineaRegalo
     ''' </summary>
     Public ReadOnly Property colorStock As Brush
         Get
-            If StockTotal = 0 Then
+            If DisponibleTotal <= 0 Then
                 Return Brushes.Red
-            ElseIf StockTotal < cantidad Then
+            ElseIf DisponibleTotal < cantidad Then
                 Return Brushes.Orange
             Else
                 Return Brushes.Green
@@ -390,10 +421,7 @@ Public Class LineaRegalo
     ''' </summary>
     Public ReadOnly Property textoStocksPorAlmacen As String
         Get
-            If stocks Is Nothing OrElse stocks.Count = 0 Then
-                Return String.Empty
-            End If
-            Return String.Join(" | ", stocks.Select(Function(s) $"{s.almacen}:{s.cantidadDisponible}"))
+            Return StockAlmacenDTO.TextoPorAlmacen(stocks)
         End Get
     End Property
 

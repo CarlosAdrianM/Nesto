@@ -1005,6 +1005,14 @@ WPF control for customer selection with:
   la selección ni se recarga la ficha.
 - Tests: ViewModels.Tests `ClienteComercialNulosTests`.
 
+### Plantilla de venta: Ganavisiones, lo que hay en el almacén y lo que viene de camino (NestoAPI#938, novedad 1734, 29/12/26)
+- `StockAlmacenDTO.disponibleEnAlmacen` / `disponibleDeCamino` (Integer?, suman `cantidadDisponible`): solo vienen en la lista de regalos;
+  Nothing en la plantilla normal y con una API anterior, que se pintan como siempre («ALG:1»). Con algo de camino, «ALG: 0 (+1 de camino)».
+  Una sola función para productos y regalos: `StockAlmacenDTO.TextoPorAlmacen`.
+- El regalo mira SIEMPRE el disponible (`LineaRegalo.DisponibleTotal`), no el stock físico: textos «1 und. de camino», «4 und. disponibles
+  (1 de camino)» y los colores. Lo que viene de camino sale en verde: se puede elegir. Con stock físico pero todo reservado, «Sin stock».
+- Tests: PlantillaVentaTests `GanavisionesTests` (región NestoAPI#938).
+
 ### Novedades: invitados a una sugerencia privada (NestoAPI#936, 29/12/26)
 - `SelectorInvitadosNovedades` (`ControlesUsuario/Dialogs/NovedadesInvitados.cs`) es EL selector: bajo la casilla «Privada» del cuadro
   de sugerir (`InvitadosSugerencia`) y en la propia sugerencia con «Invitados…» (`NovedadItem.SelectorInvitados`). Una sola plantilla XAML.
