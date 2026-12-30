@@ -1145,14 +1145,24 @@ WPF control for customer selection with:
 - Tests: Infrastructure.Tests `FavoritosMenuTests` (huella estable y sin choques en el mapa) y Nesto.Tests `PanelNavegacionLateralTests`
   (`Favoritos_…`, con captura `panel-lateral-favoritos.png` en %TEMP%). «Buscar pantalla» (Ctrl+K) no cambia.
 
+### Campana: una pregunta ya contestada no enseña botones (envío 252868, 30/12/26)
+- Al abrir el panel se lee en la API si está contestada (`IBuzonNotificacionesService.LeerEstadoSolicitud`; los tipos, en
+  `SolicitudesNotificacion`) y, con él abierto, lo dice `notificacionResuelta`: sale «Autorizada por X a las HH:mm». Si no se puede saber, salen
+  los botones como siempre. **Un tipo nuevo que pregunte algo** va en `SolicitudesNotificacion` y, si hace falta, en
+  `TextosSolicitudNotificacion`. El aviso de dato mal en la ficha no tiene dónde leerse en la API.
+
 ### Contabilidad › «Diario»: asientos manuales (Nesto#669, 29/12/26)
 - Sustituye al «Diario Contable» de Nesto viejo. En `Modulos/Cajas` (`DiarioContableView`), contra `api/DiarioContable`. El botón (cinta y
   menú lateral) solo sale si `GET …/PuedeUsar` da true: de momento solo Carlos (parámetro `Contabilidad.UsarDiario`, script en NestoAPI).
+- **Empresa** (30/12/26): se elige arriba, antes del diario (`SelectorEmpresa`, que ahora da también su lista en `Empresas`). Entra en la del
+  usuario; al cambiar se leen los diarios, las líneas y los códigos de la nueva y, si algo falla o no se quiere perder lo que no se ha podido
+  guardar, se queda en la de antes. Si no es la del usuario, el nombre sale en naranja; también lo dice la confirmación de «Contabilizar».
 - Abre en `DiarioPorDefecto` del usuario. Siempre hay una línea en blanco al final que hereda de la anterior (ni cuenta, ni contrapartida,
   ni importes) y no cuenta hasta que se escribe en ella. Cada línea se guarda al salir de ella, una petición a la vez por línea; si no se
   puede, se queda con ✗ y su motivo. Contabilizar: guarda, comprueba (ensayo), confirma y manda los números y versiones de lo que hay en
   pantalla; si el diario ha cambiado, el servidor no contabiliza y no se puede forzar.
-- Teclas: F9 cuadra el asiento; F5 actualiza; Ctrl+C la celda (o las líneas enteras, con cabeceras, si se eligen por la izquierda);
+- Teclas: Mayús+> (`TecladoRejilla.MayusMayorCopiaDeArriba`, también en la factura de proveedor y en el pedido de compra) trae a la celda lo
+  de la línea de encima y se queda escribiendo; F9 cuadra el asiento; F5 actualiza; Ctrl+C la celda (o las líneas enteras, con cabeceras, si se eligen por la izquierda);
   Ctrl+Mayús+C las líneas de las celdas elegidas; Ctrl+V una celda, o varias filas con vista previa; Supr vacía la celda o borra las líneas
   enteras; doble clic en una fecha, una fecha para todas. Importes con operaciones («100+21»).
 - Reglas puras en `Models`: `ReglasDiario` (cuadre, numeración, herencia, F9, repetir), `CamposDiario` (LA lista de columnas: rejilla,

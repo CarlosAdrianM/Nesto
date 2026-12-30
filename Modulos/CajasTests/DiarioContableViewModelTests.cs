@@ -39,12 +39,25 @@ namespace CajasTests
             private int _ultimo;
 
             public Task<bool> PuedeUsar() => Task.FromResult(true);
-            public Task<List<DiarioContableModel>> LeerDiarios(string empresa) => Task.FromResult(new List<DiarioContableModel>
+            /// <summary>Los diarios de las empresas que no tienen los mismos que la 1.</summary>
+            public Dictionary<string, List<DiarioContableModel>> DiariosDe { get; } = new Dictionary<string, List<DiarioContableModel>>();
+            public Exception? FalloAlLeerDiarios { get; set; }
+            public List<string> Contra { get; } = new List<string>();
+            public Task<List<DiarioContableModel>> LeerDiarios(string empresa)
             {
-                new DiarioContableModel { Numero = "_BANCO" }, new DiarioContableModel { Numero = "CAR", Descripcion = "Diario de Carlos" }
-            });
+                Contra.Add("diarios " + empresa);
+                return FalloAlLeerDiarios != null
+                    ? Task.FromException<List<DiarioContableModel>>(FalloAlLeerDiarios)
+                    : Task.FromResult(DiariosDe.TryGetValue(empresa, out List<DiarioContableModel>? suyos) ? suyos : new List<DiarioContableModel>
+                    {
+                        new DiarioContableModel { Numero = "_BANCO" }, new DiarioContableModel { Numero = "CAR", Descripcion = "Diario de Carlos" }
+                    });
+            }
             public Task<List<LineaDiarioModel>> LeerLineas(string empresa, string diario)
-                => Task.FromResult(Guardadas.Values.Where(l => l.Diario == diario).OrderBy(l => l.NumeroOrden).ToList());
+            {
+                Contra.Add($"líneas {empresa} {diario}");
+                return Task.FromResult(Guardadas.Values.Where(l => l.Empresa == empresa && l.Diario == diario).OrderBy(l => l.NumeroOrden).ToList());
+            }
             public async Task<LineaDiarioModel> Guardar(LineaDiarioModel linea)
             {
                 Enviadas.Add(linea);
@@ -64,11 +77,14 @@ namespace CajasTests
                 return Task.CompletedTask;
             }
             public Task<List<CuentaDiarioModel>> LeerCuentas(string empresa, IReadOnlyCollection<CuentaDiarioConsultaModel> cuentas)
-                => Task.FromResult(cuentas.Select(c => new CuentaDiarioModel
+            {
+                Contra.Add("cuentas " + empresa);
+                return Task.FromResult(cuentas.Select(c => new CuentaDiarioModel
                 {
                     TipoCuenta = c.TipoCuenta, Cuenta = c.Cuenta, Contacto = c.TipoCuenta == "1" ? null : c.Contacto ?? "0", Nombre = "Nombre de " + c.Cuenta,
                     Existe = c.Cuenta != "999", Mensaje = c.Cuenta == "999" ? "La cuenta 999 no existe." : null
                 }).ToList());
+            }
             public Task<ResultadoContabilizarDiarioModel> Contabilizar(PeticionContabilizarDiarioModel peticion)
             {
                 Peticiones.Add(peticion);
@@ -97,12 +113,12 @@ namespace CajasTests
             await _vm.CargarAsync();
         }
 
-        private DiarioContableViewModel CrearVm()
+        private DiarioContableViewModel CrearVm(IServicioCodigosMaestros? codigos = null)
         {
             IConfiguracion configuracion = A.Fake<IConfiguracion>();
             A.CallTo(() => configuracion.leerParametro(A<string>._, Parametros.Claves.EmpresaPorDefecto)).Returns("1  ");
             A.CallTo(() => configuracion.leerParametro(A<string>._, Parametros.Claves.DiarioPorDefecto)).Returns("CAR       ");
-            return new DiarioContableViewModel(_servicio, _dialogos, configuracion, _portapapeles);
+            return new DiarioContableViewModel(_servicio, _dialogos, configuracion, _portapapeles, codigos);
         }
 
         /// <summary>Escribe una línea en la que está en blanco, como el usuario, y se va a la siguiente.</summary>
@@ -505,7 +521,215 @@ namespace CajasTests
             A.CallTo(() => navegacion.RequestNavigate("MainRegion", Cajas.DIARIO_CONTABLE_VIEW)).MustHaveHappenedOnceExactly();
         }
 
+        // ---- la empresa
+
+        private static readonly List<ControlesUsuario.Models.Empresa> EMPRESAS = new List<ControlesUsuario.Models.Empresa>
+        {
+            new ControlesUsuario.Models.Empresa { empresa = "1", nombre = "NUEVA VISIÓN" }, new ControlesUsuario.Models.Empresa { empresa = "3", nombre = "OTRA SOCIEDAD " }
+        };
+
+        private Task ElegirEmpresa(string empresa)
+        {
+            _vm.EmpresaElegida = empresa;
+            return _vm.CambioEmpresa;
+        }
+
+        [TestMethod]
+        public async Task CambiarDeEmpresa_VuelveALeerTodo_YSeTrabajaContraLaNueva()
+        {
+            IServicioCodigosMaestros codigos = A.Fake<IServicioCodigosMaestros>();
+            _vm = CrearVm(codigos);
+            await _vm.CargarAsync();
+            _vm.Empresas = EMPRESAS;
+            _ = Escribir("62700000", "10", "");
+            Assert.AreEqual("empresa 1 (NUEVA VISIÓN)", _vm.TextoEmpresa);
+            Assert.IsFalse(_vm.EsOtraEmpresa);
+            _servicio.Contra.Clear();
+            var avisadas = new List<string?>();
+            _vm.PropertyChanged += (s, e) => avisadas.Add(e.PropertyName);
+
+            await ElegirEmpresa("3");
+
+            CollectionAssert.AreEqual(new[] { "diarios 3", "líneas 3 CAR" }, _servicio.Contra);
+            A.CallTo(() => codigos.CargarAsync("3", A<IEnumerable<string>>._)).MustHaveHappenedOnceExactly();
+            CollectionAssert.Contains(avisadas, nameof(_vm.Empresa), "De ella cuelgan las búsquedas de cada casilla");
+            Assert.AreEqual("3", _vm.Empresa);
+            Assert.AreEqual("empresa 3 (OTRA SOCIEDAD)", _vm.TextoEmpresa);
+            Assert.IsTrue(_vm.EsOtraEmpresa);
+            Assert.AreEqual("CAR", _vm.Diario!.Numero, "El mismo diario, si también lo tiene");
+            Assert.AreEqual(1, _vm.Lineas.Count, "Las de la empresa 1 no están");
+
+            _ = Escribir("57000000", "5", "");
+            _ = Escribir("62900000", "", "5");
+            Assert.IsTrue(_servicio.Contra.Contains("cuentas 3") && !_servicio.Contra.Contains("cuentas 1"));
+            Assert.IsTrue(_servicio.Enviadas.Skip(1).All(l => l.Empresa == "3") && _servicio.Enviadas.Count == 3);
+            await _vm.ContabilizarAsync();
+            Assert.AreEqual(2, _servicio.Peticiones.Count(p => p.Empresa == "3"), "El ensayo y la de verdad");
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer("Contabilizar", A<string>.That.Contains("en la empresa 3 (OTRA SOCIEDAD)"), A<bool>._)).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public async Task CambiarDeEmpresa_ConLineasQueNoSePuedenGuardar_PreguntaYRespetaElNo()
+        {
+            _vm.Empresas = EMPRESAS;
+            LineaDiarioItem linea = Escribir("", "10", ""); // sin cuenta no se puede guardar
+            _servicio.Contra.Clear();
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer("Líneas sin guardar", A<string>._, A<bool>._)).Returns(false);
+
+            await ElegirEmpresa("3");
+
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer("Líneas sin guardar",
+                "Tiene líneas sin guardar en la empresa 1 (NUEVA VISIÓN) (marcadas con ✗). ¿Quiere cambiar de empresa y perderlas?", A<bool>._)).MustHaveHappenedOnceExactly();
+            Assert.AreEqual("1", _vm.Empresa);
+            Assert.AreEqual("1", _vm.EmpresaElegida, "El selector vuelve a la de antes");
+            Assert.IsTrue(_vm.Lineas.Contains(linea));
+            Assert.AreEqual(0, _servicio.Contra.Count);
+
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer("Líneas sin guardar", A<string>._, A<bool>._)).Returns(true);
+            await ElegirEmpresa("3");
+            Assert.AreEqual("3", _vm.Empresa);
+            Assert.AreEqual(0, _servicio.Enviadas.Count);
+        }
+
+        [TestMethod]
+        public async Task CambiarDeEmpresa_ConUnGuardadoEnMarcha_EsperaAQueTermineEnLaSuya()
+        {
+            var guardando = new TaskCompletionSource<bool>();
+            _servicio.AntesDeGuardar = l => guardando.Task;
+            _ = Escribir("62700000", "10", "");
+
+            Task cambio = ElegirEmpresa("3");
+            await Task.Delay(50);
+            Assert.AreEqual("1", _vm.Empresa, "Aún se está guardando");
+            guardando.SetResult(true);
+            await cambio;
+
+            Assert.AreEqual("3", _vm.Empresa);
+            Assert.AreEqual("1", _servicio.Enviadas.Single().Empresa);
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, A<bool>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task CambiarDeEmpresa_SiFallaSeQuedaComoEstaba_YSinEseDiarioHayQueElegirUno()
+        {
+            _ = Escribir("62700000", "10", "");
+            _servicio.FalloAlLeerDiarios = new InvalidOperationException("No hay red");
+            await ElegirEmpresa("3");
+            Assert.AreEqual("1|1|CAR|2", $"{_vm.Empresa}|{_vm.EmpresaElegida}|{_vm.Diario!.Numero}|{_vm.Lineas.Count}");
+            A.CallTo(() => _dialogos.ShowError("No hay red")).MustHaveHappenedOnceExactly();
+
+            _servicio.FalloAlLeerDiarios = null;
+            _servicio.DiariosDe["3"] = new List<DiarioContableModel> { new DiarioContableModel { Numero = "OTRO" } };
+            await ElegirEmpresa("3");
+            Assert.AreEqual("3", _vm.Empresa);
+            Assert.IsNull(_vm.Diario);
+            Assert.AreEqual(0, _vm.Lineas.Count);
+            Assert.IsFalse(_vm.ContabilizarCommand.CanExecute(null));
+
+            _vm.Diario = _vm.Diarios.Single();
+            await _vm.CambioDiario;
+            _ = Escribir("62700000", "10", "");
+            Assert.AreEqual("3|OTRO", $"{_servicio.Enviadas.Last().Empresa}|{_servicio.Enviadas.Last().Diario}");
+        }
+
         // ---- la vista
+
+        /// <summary>El selector lee las empresas de la API.</summary>
+        private sealed class ApiDeEmpresas : HttpMessageHandler, IClienteApiFactory
+        {
+            public HttpClient Crear() => new HttpClient(this, false) { BaseAddress = new Uri("http://api.test/api/") };
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+                => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(request.RequestUri!.PathAndQuery == "/api/Empresas"
+                        ? "[{\"Número\":\"1  \",\"Nombre\":\"NUEVA VISIÓN\"},{\"Número\":\"3  \",\"Nombre\":\"OTRA SOCIEDAD\"}]" : "[]")
+                });
+        }
+
+        private static IResolutorNesto Resolutor()
+        {
+            IResolutorNesto resolutor = A.Fake<IResolutorNesto>();
+            A.CallTo(() => resolutor.Resolver<IClienteApiFactory>()).Returns(new ApiDeEmpresas());
+            return resolutor;
+        }
+
+        private static void Esperar(Func<bool> condicion)
+        {
+            var limite = System.Diagnostics.Stopwatch.StartNew();
+            do
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            } while (!condicion() && limite.ElapsedMilliseconds < 5000);
+        }
+
+        /// <summary>Con la ventana y el selector de verdad: el «no» lo devuelve a la empresa de antes, y con el teclado se va de la empresa al diario.</summary>
+        [TestMethod]
+        public void Vista_SelectorDeEmpresa() => EnSTA(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+            using IDisposable contenedor = Contenedor.Sustituir(Resolutor());
+            _vm = CrearVm();
+            _vm.CargarAsync().GetAwaiter().GetResult();
+            var vista = new DiarioContableView(_vm);
+            var ventana = new Window { Content = vista, Left = -5000, Top = -5000, Width = 1600, Height = 500, ShowActivated = false, ShowInTaskbar = false };
+            ventana.Show();
+            try
+            {
+                Esperar(() => _vm.Empresas != null);
+                Assert.AreEqual("empresa 1 (NUEVA VISIÓN)", _vm.TextoEmpresa);
+                ComboBox lista = Hijo<ComboBox>((DependencyObject)vista.FindName("selEmpresa"));
+                Assert.AreEqual("1", ((ControlesUsuario.Models.Empresa)lista.SelectedItem).empresa);
+
+                LineaDiarioItem linea = Escribir("", "10", "");
+                A.CallTo(() => _dialogos.ShowConfirmationAnswer("Líneas sin guardar", A<string>._, A<bool>._)).Returns(false);
+                _ = lista.Focus();
+                lista.SelectedIndex = 1;
+                Esperar(() => _vm.CambioEmpresa.IsCompleted && lista.SelectedIndex == 0);
+                Assert.AreEqual(0, lista.SelectedIndex, "Ha dicho que no");
+                Assert.AreEqual("1", _vm.Empresa);
+                Assert.IsTrue(_vm.Lineas.Contains(linea));
+
+                A.CallTo(() => _dialogos.ShowConfirmationAnswer("Líneas sin guardar", A<string>._, A<bool>._)).Returns(true);
+                lista.SelectedIndex = 1;
+                Esperar(() => _vm.Empresa == "3" && lista.IsKeyboardFocusWithin);
+                Assert.AreEqual("3", _vm.Empresa);
+                Assert.AreEqual(1, lista.SelectedIndex);
+                Assert.IsTrue(lista.IsKeyboardFocusWithin, "Después de leer, el foco sigue en la empresa");
+                Assert.IsTrue(lista.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.Next)));
+                Assert.AreSame(vista.FindName("cmbDiario"), System.Windows.Input.Keyboard.FocusedElement, "Tab: al diario");
+            }
+            finally
+            {
+                ventana.Close();
+            }
+        });
+
+        /// <summary>Carlos, 30/12/26: el concepto se abría cortado.</summary>
+        [TestMethod]
+        public void Vista_EnElConceptoCabenSus50Caracteres() => EnSTA(() =>
+        {
+            using IDisposable contenedor = Contenedor.Sustituir(Resolutor());
+            var vista = new DiarioContableView(CrearVm());
+            DataGrid rejilla = Rejilla(vista);
+            string concepto = "N/PAGO FACTURA NV2620252 DE LA CLIENTA MARIA LOPEZ".PadRight(50, 'X');
+            Assert.AreEqual(50, concepto.Length);
+            var texto = new System.Windows.Media.FormattedText(concepto, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                new System.Windows.Media.Typeface("Segoe UI"), 12, System.Windows.Media.Brushes.Black, 1);
+            Assert.IsTrue(rejilla.Columns.Single(c => c.SortMemberPath == "Concepto").Width.Value >= texto.Width + 8, $"El texto mide {texto.Width:0}");
+        });
+
+        private static T Hijo<T>(DependencyObject desde) where T : DependencyObject
+        {
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(desde); i++)
+            {
+                DependencyObject hijo = System.Windows.Media.VisualTreeHelper.GetChild(desde, i);
+                if ((hijo as T ?? Hijo<T>(hijo)) is T encontrado)
+                {
+                    return encontrado;
+                }
+            }
+            return null!;
+        }
 
         private static void EnSTA(Action accion)
         {
@@ -534,6 +758,7 @@ namespace CajasTests
         [TestMethod]
         public void Vista_CadaColumnaTieneSuCampo_EnElMismoOrden() => EnSTA(() =>
         {
+            using IDisposable contenedor = Contenedor.Sustituir(Resolutor());
             DataGrid rejilla = Rejilla(new DiarioContableView(CrearVm()));
             List<string> claves = rejilla.Columns.Select(c => c.SortMemberPath).Where(c => c != "Nombre").ToList();
             CollectionAssert.AreEqual(CamposDiario.Todos.Select(c => c.Clave).ToList(), claves);
@@ -551,6 +776,7 @@ namespace CajasTests
         [TestMethod]
         public void Vista_AlTerminarLaCelda_LoEscritoLlegaALaLinea() => EnSTA(() =>
         {
+            using IDisposable contenedor = Contenedor.Sustituir(Resolutor());
             DiarioContableViewModel vm = CrearVm();
             vm.CargarAsync().GetAwaiter().GetResult();
             var vista = new DiarioContableView(vm);
@@ -599,7 +825,7 @@ namespace CajasTests
         {
             IServicioCodigosMaestros codigos = A.Fake<IServicioCodigosMaestros>();
             A.CallTo(() => codigos.Catalogo(A<string>._)).Returns(ReglasDiarioTests.CODIGOS);
-            IResolutorNesto resolutor = A.Fake<IResolutorNesto>();
+            IResolutorNesto resolutor = Resolutor();
             A.CallTo(() => resolutor.Resolver<IServicioCodigosMaestros>()).Returns(codigos);
             using IDisposable contenedor = Contenedor.Sustituir(resolutor);
             DiarioContableViewModel vm = CrearVm();
@@ -648,6 +874,7 @@ namespace CajasTests
         [TestMethod]
         public void Vista_ElegirLaCuentaDeLaListaConIntro_AvanzaUnaSolaCasilla() => EnSTA(() =>
         {
+            using IDisposable contenedor = Contenedor.Sustituir(Resolutor());
             DiarioContableViewModel vm = CrearVm();
             vm.CargarAsync().GetAwaiter().GetResult();
             var vista = new DiarioContableView(vm);

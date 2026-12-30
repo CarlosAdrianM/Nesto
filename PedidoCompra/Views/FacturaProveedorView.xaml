@@ -110,7 +110,7 @@
                     <Button Content="Usar los datos de la última factura" Command="{Binding Imputacion.UsarPropuestaCommand}" Padding="10,2"
                             ToolTip="Pone en la línea elegida el texto, el IVA, la delegación, el departamento y el centro de coste de la última factura del proveedor. El importe no se toca."/>
                 </WrapPanel>
-                <DataGrid x:Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" behaviors:TecladoRejilla.ComandoLineaNueva="{Binding LineaSiguienteCommand}" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding Imputacion.Linea}"
+                <DataGrid x:Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" behaviors:TecladoRejilla.MayusMayorCopiaDeArriba="True" behaviors:TecladoRejilla.ComandoLineaNueva="{Binding LineaSiguienteCommand}" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding Imputacion.Linea}"
                           AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="True" CanUserSortColumns="False" MinHeight="110" MaxHeight="320"
                           SelectionUnit="FullRow" SelectionMode="Single" Background="White" HeadersVisibility="Column">
                     <DataGrid.Columns>

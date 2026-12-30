@@ -47,6 +47,87 @@ namespace ControlesUsuario.Tests
         public void Siguiente_SinColumnasEnLasQueEscribir_SeQueda()
             => Assert.IsNull(NavegacionCeldas.Siguiente(0, 0, new[] { new ColumnaCelda(true, true), new ColumnaCelda(false, false) }, 5));
 
+        // ---- Mayús+> trae lo de la línea de encima
+
+        [TestMethod]
+        public void FilaDeLaQueCopiar_LaDeEncimaDeLasQueSeVen_NiEnLaPrimeraNiDondeNoSeEscribe()
+        {
+            Assert.AreEqual(1, NavegacionCeldas.FilaDeLaQueCopiar(2, COLUMNAS[0], i => true));
+            Assert.AreEqual(0, NavegacionCeldas.FilaDeLaQueCopiar(2, COLUMNAS[0], i => i != 1), "La 1 está oculta");
+            Assert.IsNull(NavegacionCeldas.FilaDeLaQueCopiar(0, COLUMNAS[0], i => true), "La primera línea");
+            Assert.IsNull(NavegacionCeldas.FilaDeLaQueCopiar(2, COLUMNAS[1], i => true), "Oculta");
+            Assert.IsNull(NavegacionCeldas.FilaDeLaQueCopiar(2, COLUMNAS[2], i => true), "Solo lectura");
+        }
+
+        [TestMethod]
+        public void CopiarDeArriba_EscribeLoDeEncima_ConElCursorAlFinal_YSeGuardaAlSalir() => ConVentana(() =>
+        {
+            var filas = new ObservableCollection<Fila> { new Fila { A = "uno", Fija = "f", B = "b1" }, new Fila { A = "otra cosa", B = "b2" }, new Fila() };
+            return (Rejilla(filas), rejilla =>
+            {
+                Ir(rejilla, 1, 0);
+                Assert.IsTrue(TecladoRejilla.CopiarDeArriba(rejilla, Celda(rejilla)));
+                var caja = (TextBox)Celda(rejilla).Content;
+                Assert.AreEqual("uno|3|0", $"{caja.Text}|{caja.CaretIndex}|{caja.SelectionLength}");
+                Assert.AreEqual("otra cosa", filas[1].A, "Hasta salir de la celda se puede deshacer con Escape");
+                TecladoRejilla.Avanzar(rejilla, Celda(rejilla), false);
+                _ = rejilla.CommitEdit(DataGridEditingUnit.Row, true);
+                Assert.AreEqual("uno", filas[1].A);
+
+                Ir(rejilla, 2, 2); // en blanco y ya escribiendo
+                _ = rejilla.BeginEdit();
+                ((TextBox)Celda(rejilla).Content).Text = "a medias";
+                Assert.IsTrue(TecladoRejilla.CopiarDeArriba(rejilla, Celda(rejilla)));
+                Assert.AreEqual("b2", ((TextBox)Celda(rejilla).Content).Text);
+                _ = rejilla.CommitEdit(DataGridEditingUnit.Row, true);
+                Assert.AreEqual("b2", filas[2].B);
+
+                Ir(rejilla, 0, 0);
+                Assert.IsFalse(TecladoRejilla.CopiarDeArriba(rejilla, Celda(rejilla)), "La primera");
+                Ir(rejilla, 1, 1);
+                Assert.IsFalse(TecladoRejilla.CopiarDeArriba(rejilla, Celda(rejilla)), "Solo lectura");
+                Assert.IsNull(filas[1].Fija);
+            });
+        });
+
+        [TestMethod]
+        public void CopiarDeArriba_TambienUnaListaYUnaCasilla_YElImporteConSuFormato() => ConVentana(() =>
+        {
+            var filas = new ObservableCollection<Otra> { new Otra { Iva = "G21", Marca = true, Importe = 1234.5m }, new Otra { Iva = "R10" } };
+            var tabla = new DataGrid { AutoGenerateColumns = false, ItemsSource = filas, CanUserAddRows = false };
+            tabla.Columns.Add(new DataGridComboBoxColumn { SelectedValueBinding = new Binding("Iva"), SelectedValuePath = "Key", DisplayMemberPath = "Value",
+                ItemsSource = new Dictionary<string, string> { ["G21"] = "21 %", ["R10"] = "10 %" } });
+            tabla.Columns.Add(new DataGridCheckBoxColumn { Binding = new Binding("Marca") });
+            tabla.Columns.Add(new DataGridTextColumn { Binding = new Binding("Importe") { StringFormat = "N2", ConverterCulture = new System.Globalization.CultureInfo("es-ES") } });
+            return (tabla, rejilla =>
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    Ir(rejilla, 1, i);
+                    Assert.IsTrue(TecladoRejilla.CopiarDeArriba(rejilla, Celda(rejilla)));
+                    if (i == 2)
+                    {
+                        Assert.AreEqual("1.234,50", ((TextBox)Celda(rejilla).Content).Text);
+                    }
+                    _ = rejilla.CommitEdit(DataGridEditingUnit.Row, true);
+                }
+                Assert.AreEqual("G21|True|1234.5", FormattableString.Invariant($"{filas[1].Iva}|{filas[1].Marca}|{filas[1].Importe}").Replace("1234.50", "1234.5"));
+            });
+        });
+
+        private static void Ir(DataGrid rejilla, int fila, int columna)
+        {
+            rejilla.CurrentCell = new DataGridCellInfo(rejilla.Items[fila], rejilla.Columns[columna]);
+            rejilla.UpdateLayout();
+        }
+
+        public class Otra
+        {
+            public string Iva { get; set; }
+            public bool Marca { get; set; }
+            public decimal Importe { get; set; }
+        }
+
         // ---- la rejilla
 
         public class Fila

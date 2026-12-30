@@ -2,6 +2,7 @@
 using Nesto.Infrastructure.Contracts;
 using Newtonsoft.Json;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
@@ -127,8 +128,20 @@ namespace ControlesUsuario
         public static readonly DependencyProperty EtiquetaProperty =
             DependencyProperty.Register("Etiqueta", typeof(string),
               typeof(SelectorEmpresa),
-              new UIPropertyMetadata("Seleccione una empresa:"));
+              new UIPropertyMetadata("Seleccione una empresa:", (d, e) => ((SelectorEmpresa)d).OnPropertyChanged(nameof(visibilidad))));
 
+        /// <summary>
+        /// Nesto#669: la lista que ha leído el selector, para quien necesite el nombre de la empresa además de su número. Es solo de salida
+        /// (Mode=OneWayToSource).
+        /// </summary>
+        public IEnumerable<Empresa> Empresas
+        {
+            get { return (IEnumerable<Empresa>)GetValue(EmpresasProperty); }
+            set { SetValue(EmpresasProperty, value); }
+        }
+
+        public static readonly DependencyProperty EmpresasProperty =
+            DependencyProperty.Register("Empresas", typeof(IEnumerable<Empresa>), typeof(SelectorEmpresa));
 
         #endregion
 
@@ -162,6 +175,7 @@ namespace ControlesUsuario
             {
                 _listaEmpresas = value;
                 OnPropertyChanged("listaEmpresas");
+                SetCurrentValue(EmpresasProperty, value);
             }
         }
 
@@ -199,11 +213,12 @@ namespace ControlesUsuario
                     if (response.IsSuccessStatusCode)
                     {
                         string resultado = await response.Content.ReadAsStringAsync();
-                        listaEmpresas = JsonConvert.DeserializeObject<ObservableCollection<Empresa>>(resultado);
-                        foreach (Empresa empresa in listaEmpresas)
+                        ObservableCollection<Empresa> leidas = JsonConvert.DeserializeObject<ObservableCollection<Empresa>>(resultado);
+                        foreach (Empresa empresa in leidas)
                         {
                             empresa.empresa = empresa.empresa.Trim();
                         }
+                        listaEmpresas = leidas;
                         if (Seleccionada != null)
                         {
                             empresaSeleccionada = listaEmpresas.Where(l => l.empresa == Seleccionada.Trim()).SingleOrDefault();

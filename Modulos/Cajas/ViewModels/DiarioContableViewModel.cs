@@ -51,6 +51,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private bool _cargado;
         private bool _enBloque;
         private bool _poniendoCuenta;
+        private bool _cambiandoEmpresa;
         private string? _numeroCargado;
 
         public DiarioContableViewModel(IDiarioContableService servicio, IServicioDialogos dialogos, IConfiguracion configuracion, IServicioPortapapeles portapapeles,
@@ -88,7 +89,65 @@ namespace Nesto.Modulos.Cajas.ViewModels
         public ObservableCollection<LineaDiarioItem> Lineas { get; } = new ObservableCollection<LineaDiarioItem>();
         public List<ColumnaDiarioItem> Columnas { get; }
 
+        // ---- la empresa
+
+        /// <summary>La empresa en la que se está trabajando: lo que se lee, se busca, se guarda y se contabiliza es de ella.</summary>
         public string Empresa { get; private set; } = Constantes.Empresas.EMPRESA_DEFECTO;
+
+        /// <summary>Para el selector de empresas, que lee la lista de la API.</summary>
+        public IConfiguracion Configuracion => _configuracion;
+
+        private string _empresaElegida = Constantes.Empresas.EMPRESA_DEFECTO;
+        /// <summary>Lo que marca el selector. <see cref="Empresa"/> no cambia hasta que se ha leído la nueva; si no se cambia, el selector vuelve atrás.</summary>
+        public string? EmpresaElegida
+        {
+            get => _empresaElegida;
+            set
+            {
+                string? nueva = Limpio(value);
+                if (nueva == null || nueva == _empresaElegida)
+                {
+                    return;
+                }
+                _empresaElegida = nueva;
+                OnPropertyChanged(nameof(EmpresaElegida));
+                if (!_cambiandoEmpresa) // si no, al terminar el cambio en marcha el selector se pone como quede
+                {
+                    CambioEmpresa = CambiarEmpresaAsync(nueva);
+                }
+            }
+        }
+
+        private IEnumerable<Empresa>? _empresas;
+        /// <summary>La lista que ha leído el selector: de ella sale el nombre de la empresa.</summary>
+        public IEnumerable<Empresa>? Empresas
+        {
+            get => _empresas;
+            set
+            {
+                if (value != null && SetProperty(ref _empresas, value))
+                {
+                    OnPropertyChanged(nameof(TextoEmpresa));
+                }
+            }
+        }
+
+        /// <summary>«empresa 3 (Nombre)»; sin el nombre si aún no se sabe.</summary>
+        public string TextoEmpresa
+        {
+            get
+            {
+                string? nombre = Limpio(_empresas?.FirstOrDefault(e => Igual(e.empresa, Empresa))?.nombre);
+                return nombre == null ? $"empresa {Empresa}" : $"empresa {Empresa} ({nombre})";
+            }
+        }
+
+        private string _empresaPorDefecto = Constantes.Empresas.EMPRESA_DEFECTO;
+        /// <summary>No es la suya de siempre: la cabecera lo resalta para que no se contabilice en la que no es.</summary>
+        public bool EsOtraEmpresa => Empresa != _empresaPorDefecto;
+
+        /// <summary>El último cambio de empresa (para los tests).</summary>
+        internal Task CambioEmpresa { get; private set; } = Task.CompletedTask;
 
         private bool _estaOcupado;
         public bool EstaOcupado
@@ -202,17 +261,12 @@ namespace Nesto.Modulos.Cajas.ViewModels
         {
             await OcuparAsync("Leyendo los diarios…", async () =>
             {
-                Empresa = Limpio(await LeerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.EmpresaPorDefecto)) ?? Constantes.Empresas.EMPRESA_DEFECTO;
-                OnPropertyChanged(nameof(Empresa));
-                _ = LeerCodigosAsync(); // sin esperar: las casillas funcionan igual mientras llegan
+                _empresaPorDefecto = Limpio(await LeerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.EmpresaPorDefecto)) ?? Constantes.Empresas.EMPRESA_DEFECTO;
+                PonerEmpresa(_empresaPorDefecto);
                 string? porDefecto = Limpio(await LeerParametro(Empresa, Parametros.Claves.DiarioPorDefecto));
                 List<DiarioContableModel> diarios = await _servicio.LeerDiarios(Empresa);
-                Diarios.Clear();
-                foreach (DiarioContableModel diario in diarios)
-                {
-                    Diarios.Add(diario);
-                }
-                DiarioContableModel? suyo = Diarios.FirstOrDefault(d => string.Equals(d.Numero?.Trim(), porDefecto, StringComparison.OrdinalIgnoreCase));
+                PonerDiarios(diarios);
+                DiarioContableModel? suyo = Diarios.FirstOrDefault(d => Igual(d.Numero, porDefecto));
                 if (suyo != null)
                 {
                     _diario = suyo;
@@ -226,7 +280,66 @@ namespace Nesto.Modulos.Cajas.ViewModels
             }
         }
 
-        /// <summary>Los códigos de los campos enlazados, todos en una llamada (y solo la primera vez). Null si no hay de dónde leerlos.</summary>
+        private void PonerDiarios(List<DiarioContableModel> diarios)
+        {
+            Diarios.Clear();
+            foreach (DiarioContableModel diario in diarios)
+            {
+                Diarios.Add(diario);
+            }
+        }
+
+        private void PonerEmpresa(string empresa)
+        {
+            Empresa = _empresaElegida = empresa;
+            foreach (string nombre in new[] { nameof(Empresa), nameof(EmpresaElegida), nameof(TextoEmpresa), nameof(EsOtraEmpresa) })
+            {
+                OnPropertyChanged(nombre);
+            }
+            _ = LeerCodigosAsync(); // sin esperar: las casillas funcionan igual mientras llegan
+        }
+
+        /// <summary>
+        /// Cambia de empresa entera o no cambia: hasta que no se han leído los diarios y las líneas de la nueva, se sigue en la de antes. Se queda en
+        /// el mismo diario si la nueva también lo tiene y, si no, en el diario por defecto del usuario.
+        /// </summary>
+        private async Task CambiarEmpresaAsync(string nueva)
+        {
+            _cambiandoEmpresa = true;
+            try
+            {
+                await Task.Yield(); // fuera del enlace del selector: mientras escribe no admite que se le devuelva a la de antes
+                if (nueva == Empresa || EstaOcupado || !await PuedePerderLoPendienteAsync(
+                    $"Tiene líneas sin guardar en la {TextoEmpresa} (marcadas con ✗). ¿Quiere cambiar de empresa y perderlas?"))
+                {
+                    return;
+                }
+                await OcuparAsync("Cambiando de empresa…", async () =>
+                {
+                    List<DiarioContableModel> diarios = await _servicio.LeerDiarios(nueva);
+                    DiarioContableModel? diario = diarios.FirstOrDefault(d => Igual(d.Numero, _numeroCargado));
+                    if (diario == null)
+                    {
+                        string? porDefecto = Limpio(await LeerParametro(nueva, Parametros.Claves.DiarioPorDefecto));
+                        diario = diarios.FirstOrDefault(d => Igual(d.Numero, porDefecto));
+                    }
+                    List<LineaDiarioModel> lineas = diario == null ? new List<LineaDiarioModel>() : await _servicio.LeerLineas(nueva, diario.Numero);
+                    PonerLineas(diario, lineas); // antes que la empresa: ninguna línea de la de antes se puede guardar en la nueva
+                    PonerEmpresa(nueva);
+                    PonerDiarios(diarios);
+                    _diario = diario;
+                    OnPropertyChanged(nameof(Diario));
+                });
+            }
+            finally
+            {
+                _cambiandoEmpresa = false;
+                _empresaElegida = Empresa;
+                OnPropertyChanged(nameof(EmpresaElegida));
+            }
+        }
+
+        /// <summary>Los códigos de los campos enlazados, todos en una llamada (y solo la primera vez en cada empresa). Null si no hay de dónde leerlos.</summary>
         private Task<CatalogoCodigosMaestros?> LeerCodigosAsync()
             => _codigos == null ? Task.FromResult<CatalogoCodigosMaestros?>(null) : _codigos.CargarAsync(Empresa, CamposDiario.Enlazados)!;
 
@@ -277,20 +390,22 @@ namespace Nesto.Modulos.Cajas.ViewModels
         }
 
         /// <summary>Guarda lo pendiente y, si algo no se puede guardar, pregunta si se pierde.</summary>
-        private async Task<bool> PuedePerderLoPendienteAsync()
+        private async Task<bool> PuedePerderLoPendienteAsync(string? pregunta = null)
         {
             if (await GuardarTodoAsync())
             {
                 return true;
             }
             int cuantas = Escritas.Count(l => l.Modificada);
-            return _dialogos.ShowConfirmationAnswer("Líneas sin guardar",
+            return _dialogos.ShowConfirmationAnswer("Líneas sin guardar", pregunta ??
                 (cuantas == 1 ? "Hay 1 línea sin guardar" : $"Hay {cuantas} líneas sin guardar") + " (marcadas con ✗). Si continúa se pierde lo escrito en ellas. ¿Desea continuar?", true);
         }
 
-        private async Task LeerLineasAsync(DiarioContableModel diario)
+        private async Task LeerLineasAsync(DiarioContableModel diario) => PonerLineas(diario, await _servicio.LeerLineas(Empresa, diario.Numero));
+
+        /// <summary>Sin diario (la empresa no tiene el que se estaba usando), la rejilla se queda vacía hasta que se elija uno.</summary>
+        private void PonerLineas(DiarioContableModel? diario, List<LineaDiarioModel> lineas)
         {
-            List<LineaDiarioModel> lineas = await _servicio.LeerLineas(Empresa, diario.Numero);
             foreach (LineaDiarioItem linea in Lineas)
             {
                 linea.Cambiada -= Linea_Cambiada;
@@ -302,8 +417,13 @@ namespace Nesto.Modulos.Cajas.ViewModels
             {
                 Anadir(new LineaDiarioItem(modelo));
             }
-            _numeroCargado = diario.Numero;
+            _numeroCargado = diario?.Numero;
             Resultado = null;
+            if (diario == null)
+            {
+                AvisarTotales();
+                return;
+            }
             AsegurarLineaEnBlanco();
             foreach (LineaDiarioItem linea in Escritas)
             {
@@ -824,7 +944,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 return;
             }
             string avisos = Escritas.Any(l => l.Avisos != null) ? Environment.NewLine + "Hay avisos en las líneas marcadas con «!»." : string.Empty;
-            if (!_dialogos.ShowConfirmationAnswer("Contabilizar", $"¿Desea contabilizar el diario {Diario?.Texto}?{Environment.NewLine}{Resultado}{avisos}", true))
+            if (!_dialogos.ShowConfirmationAnswer("Contabilizar", $"¿Desea contabilizar el diario {Diario?.Texto} en la {TextoEmpresa}?{Environment.NewLine}{Resultado}{avisos}", true))
             {
                 return;
             }

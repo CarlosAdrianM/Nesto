@@ -82,7 +82,7 @@
             </StackPanel>
         </Border>
         <xctk:BusyIndicator Grid.Row="1" Grid.ColumnSpan="2" IsBusy="{Binding EstaOcupado}" BusyContent="Cargando...">
-            <DataGrid Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" behaviors:TecladoRejilla.RecuadroDeLaLinea="{Binding ElementName=ImputacionLinea}" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" IsSynchronizedWithCurrentItem="True">
+            <DataGrid Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" behaviors:TecladoRejilla.MayusMayorCopiaDeArriba="True" behaviors:TecladoRejilla.RecuadroDeLaLinea="{Binding ElementName=ImputacionLinea}" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" IsSynchronizedWithCurrentItem="True">
                 <DataGrid.Resources>
                     <local:LineaMaximaConverter x:Key="conv" /> 
                     <!-- Nesto#662: las líneas con albarán o factura no se editan (la API no las toca); en gris y con el porqué -->

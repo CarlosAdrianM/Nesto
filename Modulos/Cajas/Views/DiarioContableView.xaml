@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
              xmlns:behaviors="clr-namespace:ControlesUsuario.Behaviors;assembly=ControlesUsuario"
              mc:Ignorable="d"
              d:DesignHeight="600" d:DesignWidth="1300"
@@ -77,8 +78,8 @@
             <Setter Property="behaviors:CampoMaestro.Campo" Value="TipoRuta"/>
         </Style>
     </UserControl.Resources>
-    <xctk:BusyIndicator IsBusy="{Binding EstaOcupado}" BusyContent="{Binding MensajeOcupado}">
-        <Grid Margin="10">
+    <xctk:BusyIndicator x:Name="ocupado" IsBusy="{Binding EstaOcupado}" BusyContent="{Binding MensajeOcupado}">
+        <Grid Margin="10" GotKeyboardFocus="Contenido_GotKeyboardFocus">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -89,6 +90,12 @@
 
             <WrapPanel Grid.Row="0" Margin="0,0,0,4">
                 <TextBlock Text="{Binding Titulo, Mode=OneWay}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,4"/>
+                <!-- Un asiento es de una sola empresa: se elige aquí, no en cada línea -->
+                <TextBlock Text="Empresa" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                <controles:SelectorEmpresa x:Name="selEmpresa" Etiqueta="" Configuracion="{Binding Configuracion, Mode=OneWay}"
+                                           Seleccionada="{Binding EmpresaElegida, Mode=TwoWay}" Empresas="{Binding Empresas, Mode=OneWayToSource}"
+                                           Width="220" VerticalAlignment="Center" Margin="0,0,12,4"/>
+                <TextBlock Text="Diario" VerticalAlignment="Center" Margin="0,0,6,4"/>
                 <ComboBox x:Name="cmbDiario" ItemsSource="{Binding Diarios}" SelectedItem="{Binding Diario}" DisplayMemberPath="Texto" Width="300"
                           VerticalContentAlignment="Center" Margin="0,0,12,4"/>
                 <Button Content="Actualizar" Command="{Binding ActualizarCommand}" ToolTip="Vuelve a leer el diario (F5)" Padding="10,3" Margin="0,0,6,4"/>
@@ -117,6 +124,20 @@
             </WrapPanel>
 
             <StackPanel Grid.Row="1" Margin="0,0,0,4">
+                <!-- Siempre a la vista; en naranja si no es la empresa por defecto del usuario -->
+                <Border HorizontalAlignment="Left" CornerRadius="3" Padding="8,2" Margin="0,0,0,4">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="WhiteSmoke"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding EsOtraEmpresa}" Value="True">
+                                    <Setter Property="Background" Value="Orange"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock FontWeight="Bold" TextWrapping="Wrap"><Run Text="Está trabajando en la "/><Run Text="{Binding TextoEmpresa, Mode=OneWay}"/></TextBlock>
+                </Border>
                 <TextBlock Text="{Binding Diario.Aviso}" TextWrapping="Wrap" Foreground="DarkGoldenrod"/>
                 <TextBlock Text="{Binding Resultado}" TextWrapping="Wrap" FontWeight="Bold">
                     <TextBlock.Style>
@@ -137,7 +158,7 @@
 
             <DataGrid Grid.Row="2" x:Name="grdLineas" ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" Background="White"
                       CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Extended"
-                      behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True"
+                      behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" behaviors:TecladoRejilla.MayusMayorCopiaDeArriba="True"
                       SelectionUnit="CellOrRowHeader" ClipboardCopyMode="None" RowHeaderWidth="24" GridLinesVisibility="All"
                       HorizontalGridLinesBrush="LightGray" VerticalGridLinesBrush="LightGray"
                       CurrentCellChanged="grdLineas_CurrentCellChanged" CellEditEnding="grdLineas_CellEditEnding" PreviewKeyDown="grdLineas_PreviewKeyDown"
@@ -207,7 +228,7 @@
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Nombre" SortMemberPath="Nombre" Width="180" IsReadOnly="True" Binding="{Binding NombreCuenta, Mode=OneWay}" CellStyle="{StaticResource CeldaSoloLectura}"/>
                     <DataGridTextColumn Header="Contacto" SortMemberPath="Contacto" Width="60" Binding="{Binding Contacto, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="Concepto" SortMemberPath="Concepto" Width="240" Binding="{Binding Concepto, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo50}"/>
+                    <DataGridTextColumn Header="Concepto" SortMemberPath="Concepto" Width="390" Binding="{Binding Concepto, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo50}"/>
                     <DataGridTextColumn Header="Debe" SortMemberPath="Debe" Width="90" Binding="{Binding DebeTexto, UpdateSourceTrigger=LostFocus}" ElementStyle="{StaticResource TextoImporte}" EditingElementStyle="{StaticResource EdicionImporte}"/>
                     <DataGridTextColumn Header="Haber" SortMemberPath="Haber" Width="90" Binding="{Binding HaberTexto, UpdateSourceTrigger=LostFocus}" ElementStyle="{StaticResource TextoImporte}" EditingElementStyle="{StaticResource EdicionImporte}"/>
                     <DataGridTextColumn Header="Documento" SortMemberPath="Documento" Width="85" Binding="{Binding Documento, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo10}"/>

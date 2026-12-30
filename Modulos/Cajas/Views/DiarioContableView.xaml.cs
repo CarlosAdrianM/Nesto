@@ -72,6 +72,17 @@ namespace Nesto.Modulos.Cajas.Views
             }
         }
 
+        /// <summary>
+        /// Mientras se lee, todo se deshabilita y se pierde el foco: si estaba en la empresa o en el diario vuelve ahí, para seguir con el teclado.
+        /// </summary>
+        private void Contenido_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            var foco = e.NewFocus as DependencyObject;
+            ocupado.FocusAfterBusy = Ancestro<ComboBox>(foco) is ComboBox lista && (ReferenceEquals(lista, cmbDiario) || Ancestro<ControlesUsuario.SelectorEmpresa>(lista) != null)
+                ? lista
+                : null;
+        }
+
         // ---- en qué celda está
 
         private void grdLineas_CurrentCellChanged(object sender, EventArgs e)

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -38,6 +40,18 @@ namespace ControlesUsuario.Behaviors
         public static ICommand GetComandoLineaNueva(DependencyObject d) => (ICommand)d.GetValue(ComandoLineaNuevaProperty);
         public static void SetComandoLineaNueva(DependencyObject d, ICommand valor) => d.SetValue(ComandoLineaNuevaProperty, valor);
 
+        /// <summary>
+        /// Con Mayús+&gt; (la tecla «&lt;» y «&gt;», a la izquierda de la Z), como en Nesto viejo: trae a la celda lo que hay en la misma columna de la línea de
+        /// encima y se queda escribiendo, con el cursor al final. Como si se hubiera tecleado: se guarda al salir de la celda y Escape lo deshace.
+        /// </summary>
+        public static readonly DependencyProperty MayusMayorCopiaDeArribaProperty =
+            DependencyProperty.RegisterAttached("MayusMayorCopiaDeArriba", typeof(bool), typeof(TecladoRejilla), new PropertyMetadata(false));
+        public static bool GetMayusMayorCopiaDeArriba(DependencyObject d) => (bool)d.GetValue(MayusMayorCopiaDeArribaProperty);
+        public static void SetMayusMayorCopiaDeArriba(DependencyObject d, bool valor) => d.SetValue(MayusMayorCopiaDeArribaProperty, valor);
+
+        /// <summary>Solo para leer lo que daría el enlace de una casilla en otra línea.</summary>
+        private static readonly DependencyProperty LeidoProperty = DependencyProperty.RegisterAttached("Leido", typeof(object), typeof(TecladoRejilla));
+
         /// <summary>En el recuadro: de qué rejilla es.</summary>
         private static readonly DependencyProperty RejillaProperty = DependencyProperty.RegisterAttached("Rejilla", typeof(DataGrid), typeof(TecladoRejilla));
 
@@ -48,6 +62,7 @@ namespace ControlesUsuario.Behaviors
         {
             // También los ya atendidos: un ComboBox con la lista abierta se queda el Intro para elegir, y ahí también hay que avanzar
             EventManager.RegisterClassHandler(typeof(DataGridCell), UIElement.KeyDownEvent, new KeyEventHandler(AlPulsarEnLaCelda), true);
+            EventManager.RegisterClassHandler(typeof(DataGridCell), UIElement.PreviewKeyDownEvent, new KeyEventHandler(AntesDePulsarEnLaCelda));
             EventManager.RegisterClassHandler(typeof(DataGridCell), UIElement.PreviewTextInputEvent, new TextCompositionEventHandler(AlTeclearEnLaCelda));
         }
 
@@ -85,6 +100,17 @@ namespace ControlesUsuario.Behaviors
             {
                 e.Handled = true;
                 Avanzar(rejilla, celda, haciaAtras);
+            }
+        }
+
+        /// <summary>Antes que la casilla: si no, escribiría el «&gt;».</summary>
+        private static void AntesDePulsarEnLaCelda(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Oem102 && Keyboard.Modifiers == ModifierKeys.Shift && sender is DataGridCell celda
+                && Ancestro<DataGrid>(celda) is DataGrid rejilla && GetMayusMayorCopiaDeArriba(rejilla))
+            {
+                e.Handled = true;
+                _ = CopiarDeArriba(rejilla, celda);
             }
         }
 
@@ -171,6 +197,61 @@ namespace ControlesUsuario.Behaviors
                     Entrar(casilla);
                 }
             }
+        }
+
+        // ---- copiar de la línea de encima
+
+        /// <summary>False si no hay nada que copiar (la primera línea, una columna en la que no se escribe…).</summary>
+        internal static bool CopiarDeArriba(DataGrid rejilla, DataGridCell celda)
+        {
+            int fila = rejilla.Items.IndexOf(Ancestro<DataGridRow>(celda)?.Item);
+            var columna = new ColumnaCelda(celda.Column.Visibility == Visibility.Visible, EsDeSoloLectura(rejilla, celda.Column) || celda.IsReadOnly || !celda.IsEnabled);
+            // La que aún no tiene contenedor está fuera de la pantalla, no oculta
+            int? otra = NavegacionCeldas.FilaDeLaQueCopiar(fila, columna, i => (rejilla.ItemContainerGenerator.ContainerFromIndex(i) as DataGridRow)?.Visibility != Visibility.Collapsed);
+            if (otra == null)
+            {
+                return false;
+            }
+            object deArriba = rejilla.Items[otra.Value];
+            if (!celda.IsEditing)
+            {
+                rejilla.CurrentCell = new DataGridCellInfo(celda);
+                if (!rejilla.BeginEdit())
+                {
+                    return false;
+                }
+                rejilla.UpdateLayout();
+            }
+            DataGridCell actual = CeldaActual(rejilla) ?? celda; // la de «nueva línea» se convierte en otra al empezar a escribir
+            Control casilla = Casillas(actual).FirstOrDefault() ?? Descendiente<CheckBox>(actual);
+            DependencyProperty valor = new[] { TextBox.TextProperty, Selector.SelectedValueProperty, Selector.SelectedItemProperty, ComboBox.TextProperty,
+                ToggleButton.IsCheckedProperty, DatePicker.SelectedDateProperty }.FirstOrDefault(p => casilla?.GetBindingExpression(p) != null);
+            if (valor == null)
+            {
+                return false;
+            }
+            casilla.SetCurrentValue(valor, Leer(casilla.GetBindingExpression(valor).ParentBinding, deArriba, valor));
+            _ = casilla.Focus();
+            if ((casilla as TextBox ?? (casilla is ComboBox lista && lista.IsEditable ? Descendiente<TextBox>(lista) : null)) is TextBox caja)
+            {
+                caja.Select(caja.Text.Length, 0);
+            }
+            return true;
+        }
+
+        /// <summary>Lo que enseñaría esa casilla si fuera de la otra línea: con su mismo formato y convertidor.</summary>
+        private static object Leer(Binding enlace, object linea, DependencyProperty valor)
+        {
+            var enLaOtra = new Binding
+            {
+                Path = enlace.Path, Source = linea, Mode = BindingMode.OneWay, Converter = enlace.Converter, ConverterParameter = enlace.ConverterParameter,
+                ConverterCulture = enlace.ConverterCulture, StringFormat = enlace.StringFormat, TargetNullValue = enlace.TargetNullValue, FallbackValue = enlace.FallbackValue
+            };
+            bool esTexto = valor.PropertyType == typeof(string);
+            var lector = esTexto ? new TextBlock() : new FrameworkElement();
+            DependencyProperty donde = esTexto ? TextBlock.TextProperty : LeidoProperty;
+            _ = lector.SetBinding(donde, enLaOtra);
+            return lector.GetValue(donde);
         }
 
         // ---- moverse

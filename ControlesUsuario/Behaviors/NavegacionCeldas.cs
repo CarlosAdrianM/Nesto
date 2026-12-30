@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -37,6 +38,23 @@ namespace ControlesUsuario.Behaviors
             }
             int otra = haciaAtras ? fila - 1 : fila + 1;
             return otra < 0 || otra >= filas ? ((int, int)?)null : (otra, haciaAtras ? validas.Last() : validas.First());
+        }
+
+        /// <summary>De qué fila se copia con Mayús+&gt;: la de justo encima de las que se ven. Null si es la primera o en esa columna no se escribe.</summary>
+        public static int? FilaDeLaQueCopiar(int fila, ColumnaCelda columna, Func<int, bool> seVe)
+        {
+            if (!columna.SePuedeEscribir)
+            {
+                return null;
+            }
+            for (int otra = fila - 1; otra >= 0; otra--)
+            {
+                if (seVe(otra))
+                {
+                    return otra;
+                }
+            }
+            return null;
         }
     }
 }
