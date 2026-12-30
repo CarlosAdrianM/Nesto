@@ -34,7 +34,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
     }
 
     /// <summary>
-    /// Nesto#669: la ventana «Diario» (asientos manuales; sustituye al «Diario Contable» de Nesto viejo). Cada línea se guarda en el servidor
+    /// Nesto#669: la ventana «Diario contable» (asientos manuales; sustituye al «Diario Contable» de Nesto viejo). Cada línea se guarda en el servidor
     /// al salir de ella, de una en una. Siempre hay una línea en blanco al final, que hereda de la anterior.
     /// </summary>
     public class DiarioContableViewModel : ObservableObject, IReceptorNavegacion
@@ -72,7 +72,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             ContabilizarCommand = new AsyncRelayCommand(ContabilizarAsync, Libre);
         }
 
-        public string Titulo => "Diario";
+        public string Titulo => "Diario contable";
         public string AyudaFechas => AtajosFecha.AYUDA;
 
         public IAsyncRelayCommand ActualizarCommand { get; }

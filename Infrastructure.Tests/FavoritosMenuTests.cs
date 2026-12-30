@@ -60,6 +60,16 @@ namespace Nesto.Infrastructure.Tests
                 "Mismo texto «Pedidos», otra clave: otra huella");
         }
 
+        /// <summary>Nesto#669: «Diario» pasó a llamarse «Diario contable»; quien la tenía de favorita no la pierde.</summary>
+        [TestMethod]
+        public void Cargar_UnaEntradaQueHaCambiadoDeNombre_SigueSiendoFavorita()
+        {
+            var diario = new ElementoMenu(MapaMenuPorRol.Clave("Contabilidad", "Diario contable", "Diario contable")) { Titulo = "Diario contable", Comando = new MapaMenuPorRolTests.ComandoDePrueba() };
+            var favoritos = new FavoritosMenu(() => FavoritosMenu.Huella("Contabilidad › Diario › Diario"), v => { });
+            favoritos.Cargar(new[] { diario });
+            Assert.AreSame(diario, favoritos.Elementos.Single());
+        }
+
         [TestMethod]
         public void Huella_ValorConocido_NoCambiaEntreVersiones()
         {

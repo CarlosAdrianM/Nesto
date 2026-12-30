@@ -868,8 +868,8 @@ namespace Nesto.Tests
             "    RibbonButton «Inmovilizados» [CajasMenuBarViewModel]", // 25/11/26, después de la referencia de Prism
             "  RibbonGroup «Proyectos» [CajasMenuBarViewModel]", // NestoAPI#901, después de la referencia de Prism
             "    RibbonButton «Proyectos» [CajasMenuBarViewModel]", // NestoAPI#901, después de la referencia de Prism
-            "  RibbonGroup «Diario» [CajasMenuBarViewModel]", // Nesto#669, después de la referencia de Prism
-            "    RibbonButton «Diario» [CajasMenuBarViewModel]", // Nesto#669, después de la referencia de Prism
+            "  RibbonGroup «Diario contable» [CajasMenuBarViewModel]", // Nesto#669, después de la referencia de Prism
+            "    RibbonButton «Diario contable» [CajasMenuBarViewModel]", // Nesto#669, después de la referencia de Prism
         };
 
         private static readonly string[] VistasConPrism =

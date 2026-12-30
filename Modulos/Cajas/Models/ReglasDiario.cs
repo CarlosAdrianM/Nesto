@@ -16,7 +16,7 @@ namespace Nesto.Modulos.Cajas.Models
     }
 
     /// <summary>
-    /// Nesto#669: las reglas (puras) de la ventana «Diario»: cuándo cuadra un asiento, qué número lleva la línea siguiente, qué hereda de la
+    /// Nesto#669: las reglas (puras) de la ventana «Diario contable»: cuándo cuadra un asiento, qué número lleva la línea siguiente, qué hereda de la
     /// anterior, cuánto falta para cuadrar (F9) y cómo se repite un asiento.
     /// </summary>
     public static class ReglasDiario

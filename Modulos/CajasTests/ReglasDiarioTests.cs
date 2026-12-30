@@ -7,7 +7,7 @@ using System.Linq;
 
 namespace CajasTests
 {
-    /// <summary>Nesto#669: las reglas puras de la ventana «Diario».</summary>
+    /// <summary>Nesto#669: las reglas puras de la ventana «Diario contable».</summary>
     [TestClass]
     public class ReglasDiarioTests
     {

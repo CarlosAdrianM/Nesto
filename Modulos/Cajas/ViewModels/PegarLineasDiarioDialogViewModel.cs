@@ -18,7 +18,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
         public PegarLineasDiarioDialogViewModel()
         {
-            Title = "Pegar líneas en el diario";
+            Title = "Pegar líneas en el Diario contable";
             PegarCommand = new RelayCommand(() => RaiseRequestClose(ResultadoBoton.OK), () => _pegado.SePuedePegar);
             CancelarCommand = new RelayCommand(() => RaiseRequestClose(ResultadoBoton.Cancel));
         }

@@ -22,7 +22,7 @@ using System.Windows.Controls;
 
 namespace CajasTests
 {
-    /// <summary>Nesto#669: la ventana «Diario» (ViewModel, servicio, menú y vista).</summary>
+    /// <summary>Nesto#669: la ventana «Diario contable» (ViewModel, servicio, menú y vista).</summary>
     [TestClass]
     public class DiarioContableViewModelTests
     {

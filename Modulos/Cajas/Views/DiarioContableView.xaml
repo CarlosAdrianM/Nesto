@@ -88,7 +88,7 @@
             </Grid.RowDefinitions>
 
             <WrapPanel Grid.Row="0" Margin="0,0,0,4">
-                <TextBlock Text="Diario" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,4"/>
+                <TextBlock Text="{Binding Titulo, Mode=OneWay}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,4"/>
                 <ComboBox x:Name="cmbDiario" ItemsSource="{Binding Diarios}" SelectedItem="{Binding Diario}" DisplayMemberPath="Texto" Width="300"
                           VerticalContentAlignment="Center" Margin="0,0,12,4"/>
                 <Button Content="Actualizar" Command="{Binding ActualizarCommand}" ToolTip="Vuelve a leer el diario (F5)" Padding="10,3" Margin="0,0,6,4"/>

@@ -12,7 +12,7 @@ using System.Windows.Media;
 namespace Nesto.Modulos.Cajas.Views
 {
     /// <summary>
-    /// Nesto#669: la ventana «Diario». Aquí solo lo que es de la rejilla: en qué celda está, qué hay elegido, las teclas y qué columnas se ven.
+    /// Nesto#669: la ventana «Diario contable». Aquí solo lo que es de la rejilla: en qué celda está, qué hay elegido, las teclas y qué columnas se ven.
     /// </summary>
     public partial class DiarioContableView : UserControl
     {

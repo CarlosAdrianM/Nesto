@@ -31,7 +31,7 @@
             public const string ConciliacionBancariaFechaHasta = "ConciliacionBancariaFechaHasta";
             public const string DelegacionDefecto = "DelegaciónDefecto";
             public const string DiarioCaja = "DiarioCaja";
-            // Nesto#669: el diario en el que se abre la ventana «Diario» (el mismo parámetro que usa Nesto viejo)
+            // Nesto#669: el diario en el que se abre la ventana «Diario contable» (el mismo parámetro que usa Nesto viejo)
             public const string DiarioPorDefecto = "DiarioPorDefecto";
             public const string EmpresaPorDefecto = "EmpresaPorDefecto";
             // Sugerencia 1141: "1" = en Clientes › Eventos se ven también las inscripciones anuladas; cualquier otro valor,

@@ -174,7 +174,7 @@ namespace Nesto.Modulos.Cajas
             }
         }
 
-        /// <summary>El grupo «Diario» de la cinta (y, con él, su entrada del menú lateral).</summary>
+        /// <summary>El grupo «Diario contable» de la cinta (y, con él, su entrada del menú lateral).</summary>
         public Visibility DiarioVisible => PuedeUsarDiario ? Visibility.Visible : Visibility.Collapsed;
 
         private async Task CargarPermisoDiarioAsync(IDiarioContableService? servicio)

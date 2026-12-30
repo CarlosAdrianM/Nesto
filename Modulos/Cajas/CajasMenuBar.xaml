@@ -38,8 +38,8 @@
             </RibbonGroup>
             <!-- Nesto#669: asientos manuales. Solo para quien tiene el permiso en la API (sin él, ni aquí ni en el menú lateral) -->
             <RibbonGroup x:Name="grpDiario"
-                            Header="Diario" Visibility="{Binding DiarioVisible}">
-                <RibbonButton Label="Diario" LargeImageSource="Images/Diario.png"  Command="{Binding AbrirDiarioCommand}"
+                            Header="Diario contable" Visibility="{Binding DiarioVisible}">
+                <RibbonButton Label="Diario contable" LargeImageSource="Images/Diario.png"  Command="{Binding AbrirDiarioCommand}"
                               ToolTip="Escribir y contabilizar asientos a mano" />
             </RibbonGroup>
         </RibbonTab>

@@ -51,6 +51,12 @@ namespace Nesto.Infrastructure.Menu
 
         public static readonly string TEXTO_LLENO = $"Ya tiene {MAXIMO} favoritos: quite alguno para añadir otro.";
 
+        /// <summary>Entradas a las que se les ha cambiado el nombre (y, con él, la clave): quien las tenía de favoritas las conserva.</summary>
+        private static readonly Dictionary<string, string> RENOMBRADAS = new Dictionary<string, string>
+        {
+            [Huella(MapaMenuPorRol.Clave("Contabilidad", "Diario", "Diario"))] = Huella(MapaMenuPorRol.Clave("Contabilidad", "Diario contable", "Diario contable")) // Nesto#669
+        };
+
         private readonly Func<string> _leer;
         private readonly Action<string> _guardar;
         private readonly Action<Exception, string> _registrarError;
@@ -255,7 +261,7 @@ namespace Nesto.Infrastructure.Menu
             }
             try
             {
-                _huellas.AddRange(LeerValor(_leer()));
+                _huellas.AddRange(LeerValor(_leer()).Select(h => RENOMBRADAS.TryGetValue(h, out string nueva) ? nueva : h).Distinct());
                 Disponible = true;
             }
             catch (Exception ex)

@@ -12,10 +12,10 @@ using System.Threading.Tasks;
 
 namespace Nesto.Modulos.Cajas.Services
 {
-    /// <summary>Nesto#669: la ventana «Diario» contra api/DiarioContable (patrón ProyectosService).</summary>
+    /// <summary>Nesto#669: la ventana «Diario contable» contra api/DiarioContable (patrón ProyectosService).</summary>
     public class DiarioContableService : IDiarioContableService
     {
-        internal const string MENSAJE_SIN_PERMISO = "No tiene permiso para usar el diario.";
+        internal const string MENSAJE_SIN_PERMISO = "No tiene permiso para usar el Diario contable.";
         internal const string MENSAJE_SERVIDOR_ANTIGUO = "Esta opción necesita la versión nueva del servidor.";
 
         private readonly IConfiguracion _configuracion;
@@ -30,7 +30,7 @@ namespace Nesto.Modulos.Cajas.Services
         }
 
         public Task<bool> PuedeUsar()
-            => Enviar<bool>(HttpMethod.Get, "DiarioContable/PuedeUsar", null, "No se ha podido comprobar el permiso del diario.");
+            => Enviar<bool>(HttpMethod.Get, "DiarioContable/PuedeUsar", null, "No se ha podido comprobar el permiso del Diario contable.");
 
         public Task<List<DiarioContableModel>> LeerDiarios(string empresa)
             => Enviar<List<DiarioContableModel>>(HttpMethod.Get, $"DiarioContable/Diarios?empresa={Escapar(empresa)}", null, "No se han podido leer los diarios.");
