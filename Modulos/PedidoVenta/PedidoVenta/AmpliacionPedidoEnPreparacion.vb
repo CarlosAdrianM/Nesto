@@ -14,13 +14,27 @@ Public NotInheritable Class AmpliacionPedidoEnPreparacion
     Public Const TITULO As String = "El pedido ya está en preparación"
     Public Const TEXTO_PEDIDO_NUEVO As String = "Hacer un pedido nuevo con lo añadido"
     Public Const TEXTO_PEDIR_ALMACEN As String = "Pedir a Almacén que lo meta en el envío de hoy"
+    ''' <summary>30/12/26: el pedido está en la lista de hoy, ya cerrada, y aún no tiene picking (PICKING_DEL_DIA_CERRADO).</summary>
+    Public Const TITULO_PICKING_CERRADO As String = "El picking de hoy ya está cerrado"
+    Public Const TEXTO_AMPLIAR As String = "Añadirlo a este pedido"
+    Public Const TEXTO_CREAR_PEDIDO As String = "Crear un pedido nuevo"
     Public Const TEXTO_CANCELAR As String = "Cancelar"
     Public Const TITULO_PEDIDO_NUEVO As String = "Pedido nuevo con lo añadido"
 
-    ''' <summary>«PedidoNuevo», «PedirAlmacen» o Nothing (ha cancelado).</summary>
+    ''' <summary>«PedidoNuevo», «PedirAlmacen», «Ampliar» o Nothing (ha cancelado).</summary>
     Public Shared Function Elegir(dialogos As IServicioDialogos, rechazo As PedidoEnPreparacionException) As String
         If rechazo Is Nothing Then
             Return Nothing
+        End If
+        If rechazo.PuedeAmpliar Then
+            Select Case ConfirmacionConBotones.PreguntarTres(dialogos, TITULO_PICKING_CERRADO, rechazo.Message, TEXTO_AMPLIAR, TEXTO_CREAR_PEDIDO, TEXTO_CANCELAR)
+                Case ResultadoBoton.OK
+                    Return PedidoEnPreparacionException.OPCION_AMPLIAR
+                Case ResultadoBoton.No
+                    Return PedidoEnPreparacionException.OPCION_PEDIDO_NUEVO
+                Case Else
+                    Return Nothing
+            End Select
         End If
         If rechazo.PuedePedirAlmacen Then
             Select Case ConfirmacionConBotones.PreguntarTres(dialogos, TITULO, rechazo.Message, TEXTO_PEDIDO_NUEVO, TEXTO_PEDIR_ALMACEN, TEXTO_CANCELAR)

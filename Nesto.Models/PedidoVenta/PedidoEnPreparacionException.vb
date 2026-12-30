@@ -4,11 +4,15 @@ Imports Newtonsoft.Json.Linq
 ''' Caso 931007 (NestoAPI, Carlos 18/11/26): la API no guarda el pedido porque se le añaden productos cuando ya está EN PREPARACIÓN
 ''' (picking o albarán de hoy) y sale hoy. Código PEDIDO_EN_PREPARACION (409). Se elige: un pedido nuevo con lo añadido o, si la
 ''' agencia todavía no lo tiene, pedir a Almacén que lo meta en el envío de hoy. No se ha guardado nada.
+''' Carlos 30/12/26: también PICKING_DEL_DIA_CERRADO (el pedido está en la lista de hoy, ya cerrada, y aún no tiene picking): lo añadido no sale
+''' hoy; se elige añadirlo a este pedido («Ampliar») o un pedido nuevo.
 ''' </summary>
 Public Class PedidoEnPreparacionException
     Inherits Exception
 
     Public Const CODIGO_ERROR As String = "PEDIDO_EN_PREPARACION"
+    Public Const CODIGO_PICKING_CERRADO As String = "PICKING_DEL_DIA_CERRADO"
+    Public Const OPCION_AMPLIAR As String = "Ampliar"
     Public Const OPCION_PEDIDO_NUEVO As String = "PedidoNuevo"
     Public Const OPCION_PEDIR_ALMACEN As String = "PedirAlmacen"
 
@@ -26,6 +30,13 @@ Public Class PedidoEnPreparacionException
     Public ReadOnly Property AgenciaYaLoTiene As Boolean
     Public ReadOnly Property Opciones As List(Of String)
 
+    ''' <summary>El pedido todavía no tiene picking, pero la lista de hoy ya está cerrada: se puede añadir a él sabiendo que lo nuevo no sale hoy.</summary>
+    Public ReadOnly Property PuedeAmpliar As Boolean
+        Get
+            Return Opciones.Contains(OPCION_AMPLIAR)
+        End Get
+    End Property
+
     ''' <summary>La API ofrece pedírselo a Almacén (la agencia no tiene el envío y su etiqueta no lleva reembolso).</summary>
     Public ReadOnly Property PuedePedirAlmacen As Boolean
         Get
@@ -33,10 +44,11 @@ Public Class PedidoEnPreparacionException
         End Get
     End Property
 
-    ''' <summary>Si el error de la API es PEDIDO_EN_PREPARACION, la excepción con su mensaje y sus detalles; si no, Nothing.</summary>
+    ''' <summary>Si el error de la API es PEDIDO_EN_PREPARACION o PICKING_DEL_DIA_CERRADO, la excepción con su mensaje y sus detalles; si no, Nothing.</summary>
     Public Shared Function DesdeRespuesta(detallesError As JObject, mensajeLegible As String) As PedidoEnPreparacionException
         Dim errorObj As JObject = TryCast(detallesError?("error"), JObject)
-        If errorObj?("code")?.ToString() <> CODIGO_ERROR Then
+        Dim codigo As String = errorObj?("code")?.ToString()
+        If codigo <> CODIGO_ERROR AndAlso codigo <> CODIGO_PICKING_CERRADO Then
             Return Nothing
         End If
         Dim mensaje As String = errorObj("message")?.ToString()
@@ -57,7 +69,8 @@ Public Class PedidoEnPreparacionException
         If envioToken IsNot Nothing AndAlso envioToken.Type <> JTokenType.Null AndAlso Integer.TryParse(envioToken.ToString(), numeroEnvio) Then
             envio = numeroEnvio
         End If
-        Dim agencia As Boolean = detalles?("AgenciaYaLoTiene")?.Type = JTokenType.Boolean AndAlso detalles("AgenciaYaLoTiene").Value(Of Boolean)()
+        Dim agenciaToken As JToken = detalles?("AgenciaYaLoTiene")
+        Dim agencia As Boolean = agenciaToken IsNot Nothing AndAlso agenciaToken.Type = JTokenType.Boolean AndAlso agenciaToken.Value(Of Boolean)()
         Dim opciones As New List(Of String)
         Dim listaOpciones As JArray = TryCast(detalles?("Opciones"), JArray)
         If listaOpciones IsNot Nothing Then
@@ -86,21 +99,34 @@ End Class
 ''' precios, que va directo, la lleva. Sin <paramref name="elegir"/>, la excepción sigue su camino.
 ''' </summary>
 Public Module AmpliacionEnPreparacionPreguntando
+    ''' <summary>Dos: si dice «Ampliar» y mientras el pedido ha cogido picking, la API vuelve a preguntar con otras opciones.</summary>
+    Private Const MAXIMO_PREGUNTAS As Integer = 2
+
     Public Async Function GuardarPreguntando(Of T)(pedido As PedidoVentaDTO, guardar As Func(Of Task(Of T)),
                                                   elegir As Func(Of PedidoEnPreparacionException, String)) As Task(Of T)
         pedido.AmpliacionEnPreparacion = Nothing
-        Dim rechazo As PedidoEnPreparacionException = Nothing
-        Try
-            Return Await guardar()
-        Catch ex As PedidoEnPreparacionException When elegir IsNot Nothing
-            rechazo = ex ' en VB no se puede esperar el diálogo dentro del Catch
-        End Try
-        Dim opcion As String = elegir(rechazo)
-        If String.IsNullOrWhiteSpace(opcion) Then
-            Throw New GuardadoCanceladoPorAmpliacionException()
+        If elegir IsNot Nothing Then
+            pedido.AvisaPickingCerrado = True
         End If
-        pedido.AmpliacionEnPreparacion = opcion
-        Return Await guardar()
+        Try
+            Dim preguntas As Integer = 0
+            Do
+                Dim rechazo As PedidoEnPreparacionException = Nothing
+                Try
+                    Return Await guardar()
+                Catch ex As PedidoEnPreparacionException When elegir IsNot Nothing AndAlso preguntas < MAXIMO_PREGUNTAS
+                    rechazo = ex ' en VB no se puede esperar el diálogo dentro del Catch
+                End Try
+                Dim opcion As String = elegir(rechazo)
+                If String.IsNullOrWhiteSpace(opcion) Then
+                    Throw New GuardadoCanceladoPorAmpliacionException()
+                End If
+                pedido.AmpliacionEnPreparacion = opcion
+                preguntas += 1
+            Loop
+        Finally
+            pedido.AvisaPickingCerrado = Nothing
+        End Try
     End Function
 
     ''' <summary>El pedido nuevo que ha creado la API con lo añadido (aviso «AmpliacionEnPedidoNuevo», Datos.PedidoNuevo), o Nothing.</summary>

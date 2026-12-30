@@ -199,6 +199,13 @@ Public Class PedidoVentaDTO
     <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
     Public Property AmpliacionEnPreparacion As String
     ''' <summary>
+    ''' Carlos 30/12/26 (picking por tandas): True = la API avisa con 409 PICKING_DEL_DIA_CERRADO si se añade producto, pasadas las 11, a un pedido
+    ''' de la lista de hoy que aún no tiene picking. Lo pone <see cref="AmpliacionEnPreparacionPreguntando"/> solo durante la llamada; solo viaja si
+    ''' tiene valor; no cuenta como cambio sin guardar.
+    ''' </summary>
+    <Newtonsoft.Json.JsonProperty(NullValueHandling:=Newtonsoft.Json.NullValueHandling.Ignore)>
+    Public Property AvisaPickingCerrado As Boolean?
+    ''' <summary>
     ''' NestoAPI#889 (Black Friday 2026): qué hacer al guardar con lo que no hay en stock de una campaña «solo en stock»
     ''' («QuitarDescuento»: la API parte las líneas; «MantenerDescuento»: tal cual). Nothing = como hasta ahora. Lo pone la pregunta
     ''' de <see cref="AvisoCampanaSoloEnStock"/> antes de guardar y se vacía al terminar el guardado. Solo viaja si tiene valor;

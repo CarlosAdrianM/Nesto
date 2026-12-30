@@ -43,6 +43,8 @@ Public Interface IPedidoVentaService
     Function PuedeMarcarSaleHoy() As Task(Of Boolean)
     ''' <summary>30/12/26: POST api/Picking/{empresa}/{pedido}/SaleHoy. Devuelve el texto de la API; con error, lanza su mensaje.</summary>
     Function MarcarSaleHoy(empresa As String, pedido As Integer) As Task(Of String)
+    ''' <summary>30/12/26: GET api/Picking/{empresa}/{pedido}/SaleHoy: el aviso de que puede llevar portes (el cliente ya tiene hoy un envío), o vacío.</summary>
+    Function LeerAvisoSaleHoy(empresa As String, pedido As Integer) As Task(Of String)
     ''' <summary>NestoAPI#590: quita el picking de un pedido (POST api/Picking/{empresa}/{pedido}/QuitarPicking). Si el mozo ya ha
     ''' leído productos del pedido y no viene confirmado, devuelve las lecturas con NecesitaConfirmar (no se toca nada).</summary>
     Function QuitarPicking(empresa As String, pedido As Integer, confirmado As Boolean) As Task(Of ResultadoQuitarPicking)

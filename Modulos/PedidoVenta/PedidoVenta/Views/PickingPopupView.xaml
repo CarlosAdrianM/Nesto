@@ -24,6 +24,7 @@
                          ToolTip="Los siguientes pedidos del picking de hoy, por partes. La lista se cierra a las 11: lo que se mete después no entra, salvo con «Sale hoy (urgente)»."/>
             <RadioButton Content="Solo online (tienda online y Amazon)" IsChecked="{Binding esPickingSoloOnline, Mode=TwoWay}" GroupName="TipoPicking"
                          ToolTip="Solo los pedidos que son enteros de tienda online o de Amazon, según llegan."/>
+            <TextBlock Text="{Binding AvisoListaDia}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HayAvisoListaDia, Converter={StaticResource BoolToVis}}"/>
         </StackPanel>
         <Grid>
             <Grid.ColumnDefinitions>

@@ -670,7 +670,7 @@ Public Class PedidoVentaService
         ElseIf errorCode = PedidoCambiadoException.CODIGO_ERROR Then
             ' Nesto#642 (NestoAPI#873): alguien ha guardado el pedido desde que se abrió; no se ha guardado nada.
             Return PedidoCambiadoException.DesdeRespuesta(detallesError, contenido)
-        ElseIf errorCode = PedidoEnPreparacionException.CODIGO_ERROR Then
+        ElseIf errorCode = PedidoEnPreparacionException.CODIGO_ERROR OrElse errorCode = PedidoEnPreparacionException.CODIGO_PICKING_CERRADO Then
             ' Caso 931007: se ha añadido algo a un pedido en preparación; se elige pedido nuevo o pedírselo a Almacén y se repite.
             Return PedidoEnPreparacionException.DesdeRespuesta(detallesError, contenido)
         ElseIf errorCode = PedidoAjenoException.CODIGO_ERROR Then
@@ -912,6 +912,11 @@ Public Class PedidoVentaService
     Public Async Function MarcarSaleHoy(empresa As String, pedido As Integer) As Task(Of String) Implements IPedidoVentaService.MarcarSaleHoy
         Dim url As String = $"Picking/{Uri.EscapeDataString(If(empresa?.Trim(), Constantes.Empresas.EMPRESA_DEFECTO))}/{pedido}/SaleHoy"
         Return JObject.Parse(Await PedirPickingAsync(url, HttpMethod.Post))("Texto")?.ToString()
+    End Function
+
+    Public Async Function LeerAvisoSaleHoy(empresa As String, pedido As Integer) As Task(Of String) Implements IPedidoVentaService.LeerAvisoSaleHoy
+        Dim url As String = $"Picking/{Uri.EscapeDataString(If(empresa?.Trim(), Constantes.Empresas.EMPRESA_DEFECTO))}/{pedido}/SaleHoy"
+        Return JObject.Parse(Await PedirPickingAsync(url))("Aviso")?.ToString()
     End Function
 
     ''' <summary>El cuerpo de la respuesta; si no va bien, la excepción de siempre del picking (<see cref="LanzarErrorPicking"/>).</summary>

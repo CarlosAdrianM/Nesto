@@ -71,6 +71,8 @@ Public Class PickingPopupViewModel
                 OnPropertyChanged(NameOf(MostrarRutas))
                 OnPropertyChanged(NameOf(HayTandaPendiente))
                 OnPropertyChanged(NameOf(TextoSiguienteTanda))
+                OnPropertyChanged(NameOf(AvisoListaDia))
+                OnPropertyChanged(NameOf(HayAvisoListaDia))
             End If
         End Set
     End Property
@@ -90,13 +92,36 @@ Public Class PickingPopupViewModel
 
     Public ReadOnly Property HayTandaPendiente As Boolean
         Get
-            Return TandasEnMarcha AndAlso ListaDia.PedidosPendientes > 0
+            Return TandasEnMarcha AndAlso (ListaDia.PedidosPendientes > 0 OrElse ListaSinCrear)
+        End Get
+    End Property
+
+    ''' <summary>La lista de hoy no está hecha y tendría que estarlo: «Siguiente tanda» se ofrece igual, que es lo que vuelve a intentarlo.</summary>
+    Private ReadOnly Property ListaSinCrear As Boolean
+        Get
+            Return ListaDia IsNot Nothing AndAlso ListaDia.EstadoLista = ListaDiaPicking.ESTADO_SIN_CREAR
+        End Get
+    End Property
+
+    ''' <summary>Sin tandas que ofrecer (o sin lista), por qué: «No queda nada…», «todavía no está hecha…».</summary>
+    Public ReadOnly Property AvisoListaDia As String
+        Get
+            Return If(TandasEnMarcha AndAlso (ListaSinCrear OrElse Not HayTandaPendiente), ListaDia.TextoLista, Nothing)
+        End Get
+    End Property
+
+    Public ReadOnly Property HayAvisoListaDia As Boolean
+        Get
+            Return Not String.IsNullOrWhiteSpace(AvisoListaDia)
         End Get
     End Property
 
     Public ReadOnly Property TextoSiguienteTanda As String
         Get
             Dim quedan As Integer = If(ListaDia?.PedidosPendientes, 0)
+            If quedan = 0 AndAlso ListaSinCrear Then
+                Return "Siguiente tanda"
+            End If
             Return $"Siguiente tanda ({If(quedan = 1, "queda 1 pedido", $"quedan {quedan} pedidos")})"
         End Get
     End Property

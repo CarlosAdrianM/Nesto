@@ -194,6 +194,45 @@ namespace PedidoVentaTests
             Assert.AreEqual(1, recargas);
         }
 
+        [TestMethod]
+        public async Task SaleHoy_ConElAvisoDeLosPortes_LoEnsenaAlConfirmar_YSiNoSePuedeLeerPreguntaIgual()
+        {
+            var vm = Detalle(almacen: true, puede: true);
+            await vm.CargarPuedeMarcarSaleHoyAsync();
+            const string AVISO = "Si no cabe en el bulto del envío 252900, saldrá en un envío independiente y llevará portes.";
+            A.CallTo(() => _servicio.LeerAvisoSaleHoy("1", 934500)).Returns(AVISO).Once().Then.ThrowsAsync(new Exception("404"));
+
+            await vm.SaleHoyAsync();
+            await vm.SaleHoyAsync();
+
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer(DetallePedidoViewModel.TITULO_SALE_HOY, A<string>.That.EndsWith(AVISO))).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _dialogos.ShowConfirmationAnswer(DetallePedidoViewModel.TITULO_SALE_HOY, A<string>.That.EndsWith("se le pondrá la de hoy."))).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public void Abrir_SinLista_NoEsLoMismoQueListaTerminada()
+        {
+            A.CallTo(() => _servicio.LeerListaDiaPicking()).Returns(new ListaDiaPicking
+            {
+                Encendido = true, ModoPorDefecto = "SiguienteTanda", EstadoLista = "SinCrear", TextoLista = "La lista del picking de hoy no está hecha"
+            });
+            var vm = Popup();
+            vm.OnDialogOpened(Abrir());
+            Assert.IsTrue(vm.esPickingSiguienteTanda, "Pulsarlo es lo que vuelve a intentarlo");
+            Assert.AreEqual("Siguiente tanda", vm.TextoSiguienteTanda);
+            Assert.AreEqual("La lista del picking de hoy no está hecha", vm.AvisoListaDia);
+
+            A.CallTo(() => _servicio.LeerListaDiaPicking()).Returns(new ListaDiaPicking
+            {
+                Encendido = true, ModoPorDefecto = "SoloOnline", EstadoLista = "Terminada", TextoLista = "No queda nada del picking de hoy."
+            });
+            vm = Popup();
+            vm.OnDialogOpened(Abrir());
+            Assert.IsTrue(vm.esPickingSoloOnline);
+            Assert.IsFalse(vm.HayTandaPendiente);
+            Assert.AreEqual("No queda nada del picking de hoy.", vm.AvisoListaDia);
+        }
+
         // ---------- Avisos ----------
 
         [TestMethod]
@@ -241,8 +280,10 @@ namespace PedidoVentaTests
             Assert.IsTrue(await servicio.PuedeMarcarSaleHoy());
             http.Cuerpo = "{\"Texto\":\"Sale hoy\"}";
             Assert.AreEqual("Sale hoy", await servicio.MarcarSaleHoy("1  ", 9));
+            http.Cuerpo = "{\"Envio\":252900,\"Aviso\":\"Si no cabe\"}";
+            Assert.AreEqual("Si no cabe", await servicio.LeerAvisoSaleHoy("1  ", 9));
             CollectionAssert.AreEqual(new[] { "GET /api/Picking/ListaDia", "GET /api/Picking/SoloOnline", "GET /api/Picking/SiguienteTanda",
-                "GET /api/Picking/SaleHoy/PuedeMarcar", "POST /api/Picking/1/9/SaleHoy" }, http.Peticiones);
+                "GET /api/Picking/SaleHoy/PuedeMarcar", "POST /api/Picking/1/9/SaleHoy", "GET /api/Picking/1/9/SaleHoy" }, http.Peticiones);
 
             http.Codigo = HttpStatusCode.Forbidden;
             http.Cuerpo = "{\"Message\":\"Solo Almacén puede\"}";

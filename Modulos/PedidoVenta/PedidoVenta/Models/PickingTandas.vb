@@ -8,6 +8,12 @@ Public Class ListaDiaPicking
 
     Public Property Encendido As Boolean
     Public Property ModoPorDefecto As String
+    ''' <summary>La lista de hoy tendría que estar hecha y no se ha podido hacer: no es que no quede nada.</summary>
+    Public Const ESTADO_SIN_CREAR As String = "SinCrear"
+
+    ''' <summary>«NoToca», «SinCrear», «EnMarcha» o «Terminada». <see cref="TextoLista"/> lo dice en una frase.</summary>
+    Public Property EstadoLista As String
+    Public Property TextoLista As String
     Public Property PedidosPendientes As Integer
     Public Property UnidadesPendientes As Integer
     ''' <summary>Los pedidos que quedan por sacar, en su orden.</summary>

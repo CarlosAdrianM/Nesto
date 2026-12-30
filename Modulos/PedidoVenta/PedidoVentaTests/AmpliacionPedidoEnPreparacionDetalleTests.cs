@@ -126,6 +126,36 @@ namespace PedidoVentaTests
             Assert.IsNull(AmpliacionPedidoEnPreparacion.PedidoNuevo(null));
         }
 
+        // ---------- 30/12/26: el picking del día ya cerrado ----------
+
+        [TestMethod]
+        public async Task Guardar_PickingDelDiaCerrado_PreguntaConLasDosOpciones_YRepiteConLaElegida()
+        {
+            const string JSON = "{\"error\":{\"code\":\"PICKING_DEL_DIA_CERRADO\",\"message\":\"El picking de hoy ya está cerrado\",\"details\":{\"Opciones\":[\"Ampliar\",\"PedidoNuevo\"]}}}";
+            foreach ((ResultadoBoton boton, string opcion) in new[] { (ResultadoBoton.OK, "Ampliar"), (ResultadoBoton.No, "PedidoNuevo"), (ResultadoBoton.Cancel, null) })
+            {
+                IPedidoVentaService servicio = A.Fake<IPedidoVentaService>();
+                var enviados = new List<(bool? Avisa, string Opcion)>();
+                A.CallTo(() => servicio.modificarPedido(A<PedidoVentaDTO>._)).ReturnsLazily((PedidoVentaDTO p) =>
+                {
+                    enviados.Add((p.AvisaPickingCerrado, p.AmpliacionEnPreparacion));
+                    return enviados.Count == 1 ? throw PedidoVentaService.InterpretarRespuestaError(JSON) : Task.FromResult(new List<AvisoPedidoModel>());
+                });
+                IServicioDialogos dialogos = A.Fake<IServicioDialogos>();
+                List<ParametrosDialogo> preguntas = DialogoContesta(dialogos, boton);
+                DetallePedidoViewModel vm = Vm(servicio, dialogos);
+
+                await vm.ModificarPedidoAsync();
+
+                CollectionAssert.AreEqual(opcion == null ? new (bool?, string)[] { (true, null) } : new (bool?, string)[] { (true, null), (true, opcion) }, enviados);
+                A.CallTo(() => dialogos.ShowError(A<string>._)).MustNotHaveHappened();
+                Assert.IsNull(vm.pedido.Model.AvisaPickingCerrado, "Solo viaja durante el guardado");
+                Assert.AreEqual("El picking de hoy ya está cerrado", preguntas.Single().GetValue<string>("message"));
+                Assert.AreEqual("Añadirlo a este pedido", preguntas.Single().GetValue<string>(ConfirmationDialogViewModel.PARAMETRO_TEXTO_SI));
+                Assert.AreEqual("Crear un pedido nuevo", preguntas.Single().GetValue<string>(ConfirmationDialogViewModel.PARAMETRO_TEXTO_TERCERO));
+            }
+        }
+
         // ---------- El detalle del pedido ----------
 
         [TestMethod]

@@ -61,8 +61,20 @@ Partial Public Class DetallePedidoViewModel
         End If
         Dim empresa As String = pedido.empresa
         Dim numero As Integer = pedido.numero
+        Dim aviso As String = Nothing
+        _marcandoSaleHoy = True ' mientras se lee el aviso, que no se pueda pulsar otra vez
+        SaleHoyCommand?.NotifyCanExecuteChanged()
+        Try
+            aviso = Await servicio.LeerAvisoSaleHoy(empresa, numero)
+        Catch ex As Exception
+            aviso = Nothing ' solo informa: sin él se puede marcar igual
+        Finally
+            _marcandoSaleHoy = False
+            SaleHoyCommand?.NotifyCanExecuteChanged()
+        End Try
         If Not dialogService.ShowConfirmationAnswer(TITULO_SALE_HOY, $"¿Quiere que el pedido {numero} salga hoy?" & vbCrLf & vbCrLf &
-                "Irá en la siguiente tanda del picking. Si tenía fecha de entrega posterior, se le pondrá la de hoy.") Then
+                "Irá en la siguiente tanda del picking. Si tenía fecha de entrega posterior, se le pondrá la de hoy." &
+                If(String.IsNullOrWhiteSpace(aviso), String.Empty, vbCrLf & vbCrLf & aviso.Trim())) Then
             Return
         End If
         _marcandoSaleHoy = True
