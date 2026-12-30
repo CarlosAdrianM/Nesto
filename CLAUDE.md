@@ -663,6 +663,15 @@ WPF control for customer selection with:
   Sin factura, dudosa o con la API caída: excepción con el mensaje de usted (la enseña `OnContabilizarApunte`) y nada contabilizado.
 - Tests: CajasTests `ReglaPagoMetaTests` (también orden de reglas y regresión de `ReglaPaypal`/`ReglaPagoProveedor`).
 
+### Cuadre de banco: extracto del proveedor por la regla «Pago a proveedor» (Carlos 30/12/26)
+- `ExtractoProveedorCuadre` (Cajas/ViewModels, `BancosViewModel.ExtractoProveedor`) es EL panel, con dos disparadores: el apunte de
+  contabilidad seleccionado (las líneas de proveedor de SU ASIENTO, lo de siempre) y la regla que ha encontrado al proveedor del apunte del
+  banco (sus movimientos PENDIENTES, `IServicioExtractoProveedor.LeerPendientes`, el de «Extracto de proveedor»). Manda lo último
+  seleccionado; si no lleva a ningún proveedor, se ve lo otro. Mismo proveedor seguido = no se relee; tras contabilizar o recargar, sí.
+- La regla dice el proveedor con `IReglaIdentificaProveedor` (parámetro `out`: sin estado, puede haber dos evaluaciones a la vez). Hoy solo
+  `ReglaPagoProveedor`; otra regla que lo encuentre en `EsContabilizable` solo tiene que implementarla. Los fallos, en el propio panel.
+- El extracto de cliente pasa a su propia fila (antes compartía celda con el de proveedor). Tests: CajasTests `ExtractoProveedorCuadreTests`.
+
 ### Pedido que se queda sin líneas al modificarlo (gemela de NestoAPI#538, Carlos 11/12/26)
 - Contrato: el PUT api/PedidosVenta que deja el pedido sin ninguna línea (sin contar portes ni comisión de reembolso automáticos) da 409
   `PEDIDO_SIN_LINEAS` con `error.details = { puedeBorrarse, motivo }` y no guarda nada; repetido con `SiQuedaSinLineas = "Borrar"` la API lo

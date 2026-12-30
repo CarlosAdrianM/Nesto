@@ -260,7 +260,8 @@ namespace CajasTests
         #region Orden de las reglas y las que podrían pisarla
 
         private static BancosViewModel CrearViewModel(IBancosService bancosService) => new(bancosService, A.Fake<IContabilidadService>(),
-            A.Fake<IConfiguracion>(), A.Fake<IServicioDialogos>(), A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>());
+            A.Fake<IConfiguracion>(), A.Fake<IServicioDialogos>(), A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>(),
+            A.Fake<Nesto.Modulos.PedidoCompra.IServicioExtractoProveedor>(), A.Fake<ControlesUsuario.Services.ISelectorProveedorService>());
 
         [TestMethod]
         public void BancosViewModel_LaReglaDeMetaVaLaPrimera()

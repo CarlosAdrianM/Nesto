@@ -1,5 +1,6 @@
 ﻿using ControlesUsuario.Behaviors;
 using ControlesUsuario.Dialogs;
+using ControlesUsuario.Services;
 using Microsoft.Win32;
 using Nesto.Infrastructure.Contracts;
 using Nesto.Infrastructure.Shared;
@@ -43,7 +44,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
         private const string SIMBOLO_PUNTEO_CONCILIACION = "*";
 
-        public BancosViewModel(IBancosService bancosService, IContabilidadService contabilidadService, IConfiguracion configuracion, IServicioDialogos dialogService, IPedidoCompraService pedidoCompraService, IAbridorPedidos abridorPedidos, IRecursosHumanosService recursosHumanosService)
+        public BancosViewModel(IBancosService bancosService, IContabilidadService contabilidadService, IConfiguracion configuracion, IServicioDialogos dialogService, IPedidoCompraService pedidoCompraService, IAbridorPedidos abridorPedidos, IRecursosHumanosService recursosHumanosService,
+            IServicioExtractoProveedor servicioExtractoProveedor, ISelectorProveedorService servicioProveedores)
         {
             _bancosService = bancosService;
             _contabilidadService = contabilidadService;
@@ -52,6 +54,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             _pedidoCompraService = pedidoCompraService;
             _abridorPedidos = abridorPedidos;
             _recursosHumanosService = recursosHumanosService;
+            ExtractoProveedor = new ExtractoProveedorCuadre(bancosService, servicioExtractoProveedor, servicioProveedores);
 
             ApuntesContabilidad = [];
             ContenidoCuaderno43 = new ContenidoCuaderno43
@@ -178,6 +181,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             set
             {
                 _ = SetProperty(ref _apuntesBancoSeleccionados, value);
+                ExtractoProveedor.CambiarSeleccionBanco(); // Carlos 30/12/26: no se queda el del apunte anterior
                 ((IRelayCommand)RegularizarDiferenciaCommand).NotifyCanExecuteChanged();
                 ProgramarEvaluacionReglasContabilizacion(); // Nesto#498: en segundo plano, no en CanExecute
             }
@@ -191,7 +195,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             {
                 if (SetProperty(ref _apunteContabilidadSeleccionado, value))
                 {
-                    _ = CargarExtractoProveedorAsiento(value);
+                    ExtractoProveedor.SeleccionarAsiento(value?.Asiento);
                     _ = CargarExtractoClienteAsiento(value);
                     ((IRelayCommand)ContabilizarApunteCommand).NotifyCanExecuteChanged();
                 }
@@ -283,13 +287,9 @@ namespace Nesto.Modulos.Cajas.ViewModels
         public decimal DescuadrePunteo => SaldoPunteoApuntesBanco - SaldoPunteoApuntesContabilidad;
         public decimal DescuadreSaldoFinal => SaldoFinalBanco - SaldoFinalContabilidad;
         public decimal DescuadreSaldoInicial => SaldoInicialBanco - SaldoInicialContabilidad;
-        private List<ExtractoProveedorDTO> _extractosProveedorAsientoSeleccionado;
-        public List<ExtractoProveedorDTO>? ExtractosProveedorAsientoSeleccionado
-        {
-            get => _extractosProveedorAsientoSeleccionado;
-            set => SetProperty(ref _extractosProveedorAsientoSeleccionado, value);
-        }
-        private List<ExtractoClienteDTO> _extractosClienteAsientoSeleccionado;
+        /// <summary>El panel del extracto de proveedor: por el apunte de contabilidad seleccionado o por la regla del apunte del banco.</summary>
+        public ExtractoProveedorCuadre ExtractoProveedor { get; }
+        private List<ExtractoClienteDTO> _extractosClienteAsientoSeleccionado = []; // vacía, no null: con null la rejilla no se oculta
         public List<ExtractoClienteDTO>? ExtractosClienteAsientoSeleccionado
         {
             get => _extractosClienteAsientoSeleccionado;
@@ -730,7 +730,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             {
                 return;
             }
-            IReglaContabilizacion? regla = await Task.Run(() => BuscarReglaContabilizable(apuntesBanco, apuntesContabilidad, tragarErrores: true));
+            (IReglaContabilizacion? regla, ProveedorDeRegla? proveedor) = await Task.Run(() => BuscarReglaContabilizable(apuntesBanco, apuntesContabilidad, tragarErrores: true));
             if (version != _versionEvaluacionReglas)
             {
                 return; // La selección cambió mientras tanto: este resultado ya no vale
@@ -738,18 +738,22 @@ namespace Nesto.Modulos.Cajas.ViewModels
             _reglaContabilizableSeleccion = regla;
             TextoBotonContabilizar = regla?.Nombre ?? string.Empty;
             ((IRelayCommand)ContabilizarApunteCommand).NotifyCanExecuteChanged();
+            ExtractoProveedor.MostrarProveedorDeRegla(proveedor); // después del botón: no espera a que se lea
         }
 
         /// <summary>Solo trabajo: no toca el ViewModel, puede correr fuera del hilo de la UI.</summary>
-        private IReglaContabilizacion? BuscarReglaContabilizable(List<ApunteBancarioDTO>? apuntesBanco, List<ContabilidadDTO>? apuntesContabilidad, bool tragarErrores)
+        private (IReglaContabilizacion? Regla, ProveedorDeRegla? Proveedor) BuscarReglaContabilizable(List<ApunteBancarioDTO>? apuntesBanco, List<ContabilidadDTO>? apuntesContabilidad, bool tragarErrores)
         {
             foreach (IReglaContabilizacion regla in _reglasContabilizacion)
             {
                 try
                 {
-                    if (regla.EsContabilizable(apuntesBanco, apuntesContabilidad))
+                    ProveedorDeRegla? proveedor = null;
+                    if (regla is IReglaIdentificaProveedor reglaProveedor
+                        ? reglaProveedor.EsContabilizable(apuntesBanco, apuntesContabilidad, out proveedor)
+                        : regla.EsContabilizable(apuntesBanco, apuntesContabilidad))
                     {
-                        return regla;
+                        return (regla, proveedor);
                     }
                 }
                 catch (Exception ex) when (tragarErrores)
@@ -757,7 +761,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                     System.Diagnostics.Debug.WriteLine($"Error en regla {regla.Nombre}: {ex.Message}");
                 }
             }
-            return null;
+            return (null, null);
         }
 
         /// <summary>
@@ -808,7 +812,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 // Nesto#498: también fuera del hilo de la UI (las reglas llaman a la API de forma síncrona)
                 List<ApunteBancarioDTO>? apuntesBancoRegla = ApuntesBancoSeleccionados?.Select(a => a.Model).ToList();
                 List<ContabilidadDTO>? apuntesContabilidadRegla = ApuntesContabilidadSeleccionados?.Select(c => c.Model).ToList();
-                reglaContabilizable = await Task.Run(() => BuscarReglaContabilizable(apuntesBancoRegla, apuntesContabilidadRegla, tragarErrores: false));
+                (reglaContabilizable, _) = await Task.Run(() => BuscarReglaContabilizable(apuntesBancoRegla, apuntesContabilidadRegla, tragarErrores: false));
                 if (reglaContabilizable is null)
                 {
                     return;
@@ -881,6 +885,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                     }
                     textoMensajeFinal = $"Apunte contabilizado correctamente en asiento {asiento}";
                 }
+                ExtractoProveedor.OlvidarLeido(); // el pago puede haber saldado uno de sus movimientos
                 await CargarApuntesContabilidad(FechaDesde, FechaHasta);
                 FiltrarRegistros();
 
@@ -1337,6 +1342,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 }
             }
 
+            ExtractoProveedor.OlvidarLeido();
             Task carga = Task.WhenAll(
                 CargarApuntesBanco(fechaDesde, fechaHasta),
                 CargarApuntesContabilidad(fechaDesde, fechaHasta));
@@ -1395,20 +1401,11 @@ namespace Nesto.Modulos.Cajas.ViewModels
             }
 
         }
-        private async Task CargarExtractoProveedorAsiento(ContabilidadWrapper value)
-        {
-            if (value is null)
-            {
-                ExtractosProveedorAsientoSeleccionado = null;
-                return;
-            }
-            ExtractosProveedorAsientoSeleccionado = await _bancosService.LeerExtractoProveedorAsiento(Constantes.Empresas.EMPRESA_DEFECTO, value.Asiento);
-        }
         private async Task CargarExtractoClienteAsiento(ContabilidadWrapper value)
         {
             if (value is null)
             {
-                ExtractosClienteAsientoSeleccionado = null;
+                ExtractosClienteAsientoSeleccionado = [];
                 return;
             }
             ExtractosClienteAsientoSeleccionado = await _bancosService.LeerExtractoClienteAsiento(Constantes.Empresas.EMPRESA_DEFECTO, value.Asiento);

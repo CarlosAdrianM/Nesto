@@ -168,6 +168,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <DataGrid Name="dgrApuntesContabilidad" Grid.Row="0" ItemsSource="{Binding ApuntesContabilidadCollectionView}" SelectedItem="{Binding ApunteContabilidadSeleccionado}" AutoGenerateColumns="False" IsReadOnly="True">
                     <i:Interaction.Triggers>
@@ -205,11 +206,29 @@
                         <DataGridTextColumn Header="Usuario" Binding="{Binding Usuario}" />
                     </DataGrid.Columns>
                 </DataGrid>
-                <DataGrid Grid.Row="1" ItemsSource="{Binding ExtractosProveedorAsientoSeleccionado}" IsReadOnly="True" AutoGenerateColumns="False">
+                <!-- Extracto de proveedor (Carlos 30/12/26): el mismo panel por el apunte de contabilidad o por la regla del apunte del banco.
+                     MaxWidth: la columna es Auto y un texto largo la ensancharía -->
+                <StackPanel Grid.Row="1">
+                <StackPanel.Resources>
+                    <Style x:Key="textoExtractoProveedor" TargetType="TextBlock">
+                        <Setter Property="TextWrapping" Value="Wrap"/>
+                        <Setter Property="MaxWidth" Value="600"/>
+                        <Setter Property="HorizontalAlignment" Value="Left"/>
+                        <Setter Property="Margin" Value="4,4,4,2"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Resources>
+                <TextBlock Text="{Binding ExtractoProveedor.Cabecera}" FontWeight="Bold" Style="{StaticResource textoExtractoProveedor}"/>
+                <TextBlock Text="{Binding ExtractoProveedor.Aviso}" Foreground="DarkRed" Style="{StaticResource textoExtractoProveedor}"/>
+                <DataGrid ItemsSource="{Binding ExtractoProveedor.Movimientos}" IsReadOnly="True" AutoGenerateColumns="False" MaxHeight="200">
                     <DataGrid.Style>
                         <Style TargetType="DataGrid">
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding ExtractosProveedorAsientoSeleccionado.Count}" Value="0">
+                                <DataTrigger Binding="{Binding ExtractoProveedor.Movimientos.Count}" Value="0">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
                             </Style.Triggers>
@@ -224,7 +243,8 @@
                         <DataGridTextColumn Header="Pendiente" Binding="{Binding ImportePendiente, StringFormat=N2}" />
                     </DataGrid.Columns>
                 </DataGrid>
-                <DataGrid Grid.Row="1" ItemsSource="{Binding ExtractosClienteAsientoSeleccionado}" IsReadOnly="True" AutoGenerateColumns="False" MaxHeight="200">
+                </StackPanel>
+                <DataGrid Grid.Row="2" ItemsSource="{Binding ExtractosClienteAsientoSeleccionado}" IsReadOnly="True" AutoGenerateColumns="False" MaxHeight="200">
                     <DataGrid.Style>
                         <Style TargetType="DataGrid">
                             <Style.Triggers>

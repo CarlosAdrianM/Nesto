@@ -14,5 +14,8 @@ namespace Nesto.Modulos.Cajas.Models
         public string DocumentoProveedor { get; set; }
         public string Delegacion { get; set; }
         public string FormaVenta { get; set; }
+        // Carlos 30/12/26: la API ya los mandaba y la rejilla del cuadre los enlaza, pero aquí faltaban y las dos columnas salían vacías
+        public decimal Importe { get; set; }
+        public decimal ImportePendiente { get; set; }
     }
 }

@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using ControlesUsuario.Dialogs;
+using ControlesUsuario.Services;
 using FakeItEasy;
 using Nesto.Infrastructure.Contracts;
 using Nesto.Modulos.Cajas.Interfaces;
@@ -77,7 +78,7 @@ namespace CajasTests
             var _pedidoCompraService = A.Fake<IPedidoCompraService>();
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             // Selección válida (regla Stripe, comisión estándar exacta): sin candado el botón se activa
             decimal comision = Math.Round((39.95m * 0.015m) + 0.25m, 2, MidpointRounding.AwayFromZero);
@@ -110,7 +111,7 @@ namespace CajasTests
         public void RegularizarDiferencia_ElUltimoAvisoAlBotonLlegaConElDescuadreYaRecalculado()
         {
             var sut = new BancosViewModel(A.Fake<IBancosService>(), A.Fake<IContabilidadService>(), A.Fake<IConfiguracion>(),
-                A.Fake<IServicioDialogos>(), A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>());
+                A.Fake<IServicioDialogos>(), A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>(), A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
             bool? canEnElUltimoAviso = null;
             sut.RegularizarDiferenciaCommand.CanExecuteChanged += (s, e) => canEnElUltimoAviso = sut.RegularizarDiferenciaCommand.CanExecute(null);
 
@@ -132,7 +133,7 @@ namespace CajasTests
             var _pedidoCompraService = A.Fake<IPedidoCompraService>();
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
             
             sut.ContenidoCuaderno43 = new ContenidoCuaderno43()
             {
@@ -157,7 +158,7 @@ namespace CajasTests
             var _pedidoCompraService = A.Fake<IPedidoCompraService>();
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             sut.ContenidoCuaderno43 = new ContenidoCuaderno43()
             {
@@ -183,7 +184,7 @@ namespace CajasTests
             var _pedidoCompraService = A.Fake<IPedidoCompraService>();
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             IList<ApunteBancarioWrapper> apuntesBancoSeleccionados = new List<ApunteBancarioWrapper> {
                 new ApunteBancarioWrapper(
@@ -219,7 +220,7 @@ namespace CajasTests
             var _pedidoCompraService = A.Fake<IPedidoCompraService>();
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             IList<ApunteBancarioWrapper> apuntesBancoSeleccionados = new List<ApunteBancarioWrapper> {
                 new ApunteBancarioWrapper(
@@ -265,7 +266,7 @@ namespace CajasTests
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             A.CallTo(() => _bancosService.CrearPunteo(1, 2, 100, "*", null)).Returns(3);
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -310,7 +311,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(null, 2, 100, "*", 1)).Returns(4);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteContabilidad1 = new ContabilidadDTO()
             {
@@ -353,7 +354,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(null, 3, 150, "*", 2)).Returns(5);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteContabilidad1 = new ContabilidadDTO()
             {
@@ -402,7 +403,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(1, 3, 30, "*", null)).Returns(5);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -454,7 +455,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(1, 3, -30, "*", null)).Returns(5);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -506,7 +507,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(1, 3, 70, "*", null)).Returns(5);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -558,7 +559,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(1, 3, 11, "*", null)).Returns(5);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -611,7 +612,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(2, 4, 30, "*", null)).Returns(6);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -669,7 +670,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(1, 2, A<decimal>._, "*", null)).Returns(3);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             sut.ApuntesBanco = new ObservableCollection<ApunteBancarioWrapper>();
             sut.ApuntesContabilidad = new ObservableCollection<ContabilidadWrapper>();
@@ -695,7 +696,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(1, 2, A<decimal>._, "*", null)).Returns(3);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             sut.ApuntesBanco = new ObservableCollection<ApunteBancarioWrapper>();
             sut.ApuntesContabilidad = new ObservableCollection<ContabilidadWrapper>()
@@ -734,7 +735,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.CrearPunteo(2, 4, A<decimal>._, "*", null)).Returns(7);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -796,7 +797,7 @@ namespace CajasTests
             A.CallTo(() => _dialogService.ShowConfirmationAnswer(A<string>._, A<string>._)).Returns(true);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -843,7 +844,7 @@ namespace CajasTests
             A.CallTo(() => _dialogService.ShowConfirmationAnswer(A<string>._, A<string>._)).Returns(true);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -889,7 +890,7 @@ namespace CajasTests
             A.CallTo(() => _dialogService.ShowConfirmationAnswer(A<string>._, A<string>._)).Returns(true);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -943,7 +944,7 @@ namespace CajasTests
             A.CallTo(() => _dialogService.ShowConfirmationAnswer(A<string>._, A<string>._)).Returns(true);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -1004,7 +1005,7 @@ namespace CajasTests
             A.CallTo(() => _dialogService.ShowConfirmationAnswer(A<string>._, A<string>._)).Returns(true);
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var apunteBanco = new ApunteBancarioDTO()
             {
@@ -1053,7 +1054,7 @@ namespace CajasTests
             A.CallTo(() => _configuracion.UsuarioEnGrupo(Nesto.Infrastructure.Shared.Constantes.GruposSeguridad.ADMINISTRACION))
                 .Returns(true);
 
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             // Act
             bool resultado = sut.EsUsuarioAdministracion;
@@ -1076,7 +1077,7 @@ namespace CajasTests
             A.CallTo(() => _configuracion.UsuarioEnGrupo(Nesto.Infrastructure.Shared.Constantes.GruposSeguridad.ADMINISTRACION))
                 .Returns(false);
 
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             // Act
             bool resultado = sut.EsUsuarioAdministracion;
@@ -1103,7 +1104,7 @@ namespace CajasTests
             A.CallTo(() => _configuracion.UsuarioEnGrupo(Nesto.Infrastructure.Shared.Constantes.GruposSeguridad.ADMINISTRACION))
                 .Returns(false);
 
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             // Act
             bool canExecute = sut.DeshacerConciliacionAnteriorCommand.CanExecute(null);
@@ -1126,7 +1127,7 @@ namespace CajasTests
             A.CallTo(() => _configuracion.UsuarioEnGrupo(Nesto.Infrastructure.Shared.Constantes.GruposSeguridad.ADMINISTRACION))
                 .Returns(true);
 
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             // Act
             bool canExecute = sut.DeshacerConciliacionAnteriorCommand.CanExecute(null);
@@ -1163,7 +1164,7 @@ namespace CajasTests
                     new ConciliacionEliminadaDTO { Id = 1, ApunteContabilidadId = apunteContabilidadId, ImportePunteado = 100m }
                 }));
 
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             // Act
             sut.DeshacerConciliacionAnteriorCommand.Execute(null);
@@ -1195,7 +1196,7 @@ namespace CajasTests
             // Simular cancelación de confirmación
             A.CallTo(() => _dialogService.ShowConfirmationAnswer(A<string>._, A<string>._)).Returns(false);
 
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             // Act
             sut.DeshacerConciliacionAnteriorCommand.Execute(null);
@@ -1231,7 +1232,7 @@ namespace CajasTests
             A.CallTo(() => _bancosService.DeshacerConciliacionPorApunte(apunteContabilidadId))
                 .Returns(Task.FromResult(new List<ConciliacionEliminadaDTO>()));
 
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
             bool notificacionMostrada = false;
             A.CallTo(() => _dialogService.ShowNotification(A<string>._))
                 .Invokes(() => notificacionMostrada = true);
@@ -1262,7 +1263,7 @@ namespace CajasTests
             // Simular GetText con texto no numérico
             A.CallTo(() => _dialogService.GetText(A<string>._, A<string>._)).Returns("texto_no_valido");
 
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             // Act
             sut.DeshacerConciliacionAnteriorCommand.Execute(null);
@@ -1290,7 +1291,7 @@ namespace CajasTests
             // Simular cancelación del input
             A.CallTo(() => _dialogService.GetText(A<string>._, A<string>._)).Returns(null);
 
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             // Act
             sut.DeshacerConciliacionAnteriorCommand.Execute(null);
@@ -1315,7 +1316,7 @@ namespace CajasTests
             var _pedidoCompraService = A.Fake<IPedidoCompraService>();
             var _abridorPedidos = A.Fake<IAbridorPedidos>();
             var _recursosHumanosService = A.Fake<IRecursosHumanosService>();
-            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService);
+            var sut = new BancosViewModel(_bancosService, _contabilidadService, _configuracion, _dialogService, _pedidoCompraService, _abridorPedidos, _recursosHumanosService, A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             var bancoFake = A.Fake<IBancoConciliacion>();
             A.CallTo(() => bancoFake.Banco).Returns(new BancoDTO { Codigo = "TEST01" });
@@ -1339,7 +1340,7 @@ namespace CajasTests
             // la misma fecha hasta que el anterior (la carga colgaba del setter de FechaHasta, que solo carga si la fecha cambia).
             var _bancosService = A.Fake<IBancosService>();
             var sut = new BancosViewModel(_bancosService, A.Fake<IContabilidadService>(), A.Fake<IConfiguracion>(), A.Fake<IServicioDialogos>(),
-                A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>());
+                A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>(), A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
             var bancoA = A.Fake<IBancoConciliacion>();
             A.CallTo(() => bancoA.Banco).Returns(new BancoDTO { Codigo = "A" });
             var bancoB = A.Fake<IBancoConciliacion>();

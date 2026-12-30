@@ -1,3 +1,4 @@
+using ControlesUsuario.Services;
 using FakeItEasy;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Nesto.Infrastructure.Contracts;
@@ -49,7 +50,7 @@ namespace CajasTests
             A.CallTo(() => configuracion.leerParametro("1", Parametros.Claves.ConciliacionBancariaFechaHasta))
                 .Returns(Task.FromResult("{\"7\":\"30/09/26\"}"));
             var sut = new BancosViewModel(A.Fake<IBancosService>(), A.Fake<IContabilidadService>(), configuracion,
-                A.Fake<IServicioDialogos>(), A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>());
+                A.Fake<IServicioDialogos>(), A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>(), A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
 
             sut.AlLlegar(new ParametrosNavegacion());
             for (int i = 0; i < 100 && sut.BancoSeleccionado is null; i++)
@@ -68,7 +69,7 @@ namespace CajasTests
             // Nesto#490 (4C.5, tramo 3a): antes, PedidoVentaViewModel.CargarPedido con el IUnityContainer
             var abridor = A.Fake<IAbridorPedidos>();
             var sut = new BancosViewModel(A.Fake<IBancosService>(), A.Fake<IContabilidadService>(), A.Fake<IConfiguracion>(),
-                A.Fake<IServicioDialogos>(), A.Fake<IPedidoCompraService>(), abridor, A.Fake<IRecursosHumanosService>());
+                A.Fake<IServicioDialogos>(), A.Fake<IPedidoCompraService>(), abridor, A.Fake<IRecursosHumanosService>(), A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
             var banco = A.Fake<IBancoConciliacion>();
             A.CallTo(() => banco.Banco).Returns(new Nesto.Modulos.Cajas.Models.BancoDTO { Empresa = "3", Codigo = "9" });
             sut.BancoSeleccionado = banco;

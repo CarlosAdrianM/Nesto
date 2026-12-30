@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.Input;
+using ControlesUsuario.Services;
 using FakeItEasy;
 using Nesto.Infrastructure.Contracts;
 using Nesto.Modulos.Cajas.Interfaces;
@@ -74,7 +75,7 @@ namespace CajasTests
             A.CallTo(() => bancosService.CrearPunteo(A<int?>._, A<int?>._, A<decimal>._, A<string>._, A<int?>._)).Returns(1);
 
             var sut = new BancosViewModel(bancosService, contabilidadService, A.Fake<IConfiguracion>(), A.Fake<IServicioDialogos>(),
-                A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>());
+                A.Fake<IPedidoCompraService>(), A.Fake<IAbridorPedidos>(), A.Fake<IRecursosHumanosService>(), A.Fake<IServicioExtractoProveedor>(), A.Fake<ISelectorProveedorService>());
             var banco = A.Fake<IBancoConciliacion>();
             A.CallTo(() => banco.Banco).Returns(new BancoDTO { Codigo = "TEST01" });
             sut.ListaBancos = [banco];

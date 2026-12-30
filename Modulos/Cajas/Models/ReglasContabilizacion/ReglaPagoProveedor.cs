@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
 {
-    internal class ReglaPagoProveedor : IReglaContabilizacion
+    internal class ReglaPagoProveedor : IReglaIdentificaProveedor
     {
         private readonly IBancosService _bancosService;
 
@@ -151,7 +151,11 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
 
 
         public bool EsContabilizable(IEnumerable<ApunteBancarioDTO> apuntesBancarios, IEnumerable<ContabilidadDTO> apuntesContabilidad)
+            => EsContabilizable(apuntesBancarios, apuntesContabilidad, out _);
+
+        public bool EsContabilizable(IEnumerable<ApunteBancarioDTO> apuntesBancarios, IEnumerable<ContabilidadDTO> apuntesContabilidad, out ProveedorDeRegla? proveedorEncontrado)
         {
+            proveedorEncontrado = null;
             if (apuntesBancarios is null || !apuntesBancarios.Any())
             {
                 return false;
@@ -204,12 +208,18 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
                 return false;
             }
 
+            // La API busca al proveedor y su efecto pendiente solo en la empresa 1; si el efecto dice la suya, manda esa
+            string empresa = Constantes.Empresas.EMPRESA_DEFECTO;
             if (liquidacionObligatoria)
             {
                 ExtractoProveedorDTO pagoPendiente = Task.Run(async () => await _bancosService.PagoPendienteUnico(proveedor, apunteBancario.ImporteMovimiento)).GetAwaiter().GetResult();
                 if (pagoPendiente is null)
                 {
                     return false;
+                }
+                if (!string.IsNullOrWhiteSpace(pagoPendiente.Empresa))
+                {
+                    empresa = pagoPendiente.Empresa.Trim();
                 }
             }
             else
@@ -227,6 +237,7 @@ namespace Nesto.Modulos.Cajas.Models.ReglasContabilizacion
                 }
             }
 
+            proveedorEncontrado = new ProveedorDeRegla(empresa, proveedor.Trim());
             return true;
         }
 
