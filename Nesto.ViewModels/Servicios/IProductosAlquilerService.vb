@@ -10,4 +10,6 @@ Public Interface IProductosAlquilerService
     ' Novedad 1181: todos los alquileres de un cliente, de cualquier producto (solo consulta).
     Function LeerCabecerasAlquilerPorCliente(empresa As String, cliente As String) As Task(Of List(Of AlquilerModel))
     Function GuardarCabecerasAlquiler(empresa As String, producto As String, cabeceras As List(Of AlquilerModel)) As Task(Of List(Of AlquilerModel))
+    ' NestoAPI#913 (30/12/26): los avisos de los registros de un producto o de un cliente (uno de los dos), en una llamada.
+    Function LeerAvisosAparatos(producto As String, cliente As String) As Task(Of List(Of AvisosRegistroModel))
 End Interface

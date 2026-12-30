@@ -4,6 +4,7 @@ Imports System.ComponentModel
 Imports System.Windows
 Imports System.Windows.Input
 Imports System.Windows.Controls
+Imports System.Windows.Data
 Imports CommunityToolkit.Mvvm.ComponentModel
 Imports CommunityToolkit.Mvvm.Input
 Imports Nesto.Models.Nesto.Models
@@ -115,6 +116,8 @@ Public Class AlquileresViewModel
             SuscribirCambios(AlquileresCollection)
             _hayCambios = False
             mensajeError = ""
+            ' NestoAPI#913: la rejilla ya está; los avisos llegan después, sin esperarlos.
+            _cargaAvisos = CargarAvisosAsync(producto, Nothing)
         Catch ex As Exception
             mensajeError = If(ex.InnerException IsNot Nothing, ex.InnerException.Message, ex.Message)
         End Try
@@ -146,6 +149,7 @@ Public Class AlquileresViewModel
             End If
             AlquileresCollection = New ObservableCollection(Of AlquilerModel)(If(cabeceras, New List(Of AlquilerModel)))
             _hayCambios = False
+            _cargaAvisos = CargarAvisosAsync(Nothing, cliente)
             If AlquileresCollection.Count = 0 Then
                 AvisoBusquedaCliente = $"El cliente {cliente} no tiene ningún alquiler."
             Else
@@ -185,7 +189,58 @@ Public Class AlquileresViewModel
     End Sub
 
     Private Sub OnCabeceraPropertyChanged(sender As Object, e As PropertyChangedEventArgs)
-        _hayCambios = True
+        If AlquilerModel.EsCambioDelRegistro(e.PropertyName) Then
+            _hayCambios = True
+        End If
+    End Sub
+
+    ' NestoAPI#913 (30/12/26): los avisos de los registros de la rejilla (los tests esperan esta tarea).
+    Friend _cargaAvisos As Task = Task.CompletedTask
+
+    ''' <summary>
+    ''' Lee los avisos y los pone en sus filas. Nunca lanza ni toca la rejilla si falla (una API anterior, sin permiso): se dice en
+    ''' TextoAvisos. Si mientras tanto se ha cargado otra relación, no se usa.
+    ''' </summary>
+    Private Async Function CargarAvisosAsync(producto As String, cliente As String) As Task
+        Dim coleccion = AlquileresCollection
+        SoloConAviso = False
+        RegistrosConAviso = 0
+        TextoAvisos = ""
+        If coleccion Is Nothing OrElse coleccion.Count = 0 Then
+            Return
+        End If
+        Dim avisos As List(Of AvisosRegistroModel)
+        Try
+            avisos = Await _productosAlquilerService.LeerAvisosAparatos(producto, cliente)
+        Catch ex As Exception
+            If coleccion Is AlquileresCollection Then
+                TextoAvisos = "No se han podido leer los avisos de los aparatos."
+            End If
+            Return
+        End Try
+        If coleccion IsNot AlquileresCollection OrElse avisos Is Nothing Then
+            Return
+        End If
+        For Each fila In coleccion.Where(Function(a) a.Número <> 0)
+            fila.PonerAvisos(avisos.FirstOrDefault(Function(a) a.Registro = fila.Número AndAlso a.Empresa?.Trim() = fila.Empresa?.Trim()))
+        Next
+        RegistrosConAviso = coleccion.Where(Function(a) a.TieneAviso).Count()
+        TextoAvisos = If(RegistrosConAviso = 0, "", If(RegistrosConAviso = 1, "1 registro con aviso", $"{RegistrosConAviso} registros con aviso"))
+    End Function
+
+    ''' <summary>
+    ''' NestoAPI#913 (30/12/26): «Pasar a inmovilizado» ha enlazado ese registro: se pone el número en la fila sin marcarla como cambio (ya
+    ''' está guardado), para que un «Guardar Cambios» posterior no lo borre, y se vuelven a leer los avisos.
+    ''' </summary>
+    Public Sub PonerInmovilizadoEnRegistro(registro As Integer, inmovilizado As String)
+        Dim fila = AlquileresCollection?.FirstOrDefault(Function(a) a.Número = registro)
+        If fila Is Nothing Then
+            Return
+        End If
+        Dim habiaCambios As Boolean = _hayCambios
+        fila.Inmovilizado = inmovilizado
+        _hayCambios = habiaCambios
+        _cargaAvisos = CargarAvisosAsync(If(ModoPorCliente, Nothing, ProductoActual()), If(ModoPorCliente, ClienteBuscado, Nothing))
     End Sub
 
     Private _cargaCabeceras As Task = Task.CompletedTask
@@ -212,6 +267,7 @@ Public Class AlquileresViewModel
             ProductoSeleccionado = elegido
         End If
         Await _cargaCabeceras
+        SoloConAviso = False
         Dim fila As AlquilerModel = AlquileresCollection?.FirstOrDefault(
             Function(a) String.Equals(a.NumeroSerie?.Trim(), serie, StringComparison.OrdinalIgnoreCase))
         If fila Is Nothing Then
@@ -409,6 +465,53 @@ Public Class AlquileresViewModel
         End Set
     End Property
 
+    ' NestoAPI#913 (30/12/26): cuántos registros de la rejilla tienen algún aviso, y el filtro que se pone al pulsar el contador.
+    Private _registrosConAviso As Integer
+    Public Property RegistrosConAviso As Integer
+        Get
+            Return _registrosConAviso
+        End Get
+        Private Set(value As Integer)
+            If SetProperty(_registrosConAviso, value) Then
+                OnPropertyChanged(NameOf(HayAvisos))
+            End If
+        End Set
+    End Property
+
+    Public ReadOnly Property HayAvisos As Boolean
+        Get
+            Return RegistrosConAviso > 0
+        End Get
+    End Property
+
+    Private _textoAvisos As String
+    Public Property TextoAvisos As String
+        Get
+            Return _textoAvisos
+        End Get
+        Private Set(value As String)
+            SetProperty(_textoAvisos, value)
+        End Set
+    End Property
+
+    Private _soloConAviso As Boolean
+    ''' <summary>Solo se esconden filas en la rejilla: AlquileresCollection sigue entera (es lo que se guarda).</summary>
+    Public Property SoloConAviso As Boolean
+        Get
+            Return _soloConAviso
+        End Get
+        Set(value As Boolean)
+            If SetProperty(_soloConAviso, value) AndAlso AlquileresCollection IsNot Nothing Then
+                Dim vista As ICollectionView = CollectionViewSource.GetDefaultView(AlquileresCollection)
+                If value Then
+                    vista.Filter = Function(fila) DirectCast(fila, AlquilerModel).TieneAviso
+                Else
+                    vista.Filter = Nothing
+                End If
+            End If
+        End Set
+    End Property
+
     Private _avisoBusquedaCliente As String
     Public Property AvisoBusquedaCliente As String
         Get
@@ -495,6 +598,7 @@ Public Class AlquileresViewModel
             AlquileresCollection = New ObservableCollection(Of AlquilerModel)
             SuscribirCambios(AlquileresCollection)
         End If
+        SoloConAviso = False ' si no, la fila nueva no se vería
         ' El alta es Número = 0; la BD le asigna el Número al guardar (identity).
         AlquileresCollection.Add(alqui)
     End Sub

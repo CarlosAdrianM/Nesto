@@ -356,4 +356,67 @@ Public Class AlquileresViewModelTests
         StringAssert.Contains(vm.mensajeError, "cambios sin guardar")
     End Function
 
+    ' NestoAPI#913 (30/12/26): los avisos de cada registro en la rejilla (caso de los inmovilizados 1822 y 1828).
+    Private Async Function ConAvisos() As Task(Of AlquileresViewModel)
+        A.CallTo(Function() _servicio.LeerCabecerasAlquiler("1", "40252")).Returns(Task.FromResult(New List(Of AlquilerModel) From {
+            New AlquilerModel With {.Empresa = "1", .Número = 1716, .Producto = "40252", .NumeroSerie = "99236", .Inmovilizado = "1822"},
+            New AlquilerModel With {.Empresa = "1", .Número = 1717, .Producto = "40252", .NumeroSerie = "99237"}
+        }))
+        A.CallTo(Function() _servicio.LeerAvisosAparatos("40252", Nothing)).Returns(Task.FromResult(New List(Of AvisosRegistroModel) From {
+            New AvisosRegistroModel With {.Empresa = "1", .Registro = 1716, .Avisos = New List(Of AvisoAparatoModel) From {
+                New AvisoAparatoModel With {.Motivo = "SerieRepetidaEnInmovilizado", .Texto = "La misma serie (101266) figura en el inmovilizado 1828."}}}
+        }))
+        Dim vm = CrearViewModel()
+        Await vm.CargarCabecerasAsync("1", "40252")
+        Await vm._cargaAvisos
+        Return vm
+    End Function
+
+    <TestMethod()>
+    Public Async Function Avisos_SePintanEnSuFila_YNoSonCambiosSinGuardar() As Task
+        Dim vm = Await ConAvisos()
+
+        Assert.AreEqual("Serie en dos inmovilizados", vm.AlquileresCollection(0).Aviso)
+        Assert.AreEqual("La misma serie (101266) figura en el inmovilizado 1828.", vm.AlquileresCollection(0).DetalleAviso)
+        Assert.IsFalse(vm.AlquileresCollection(1).TieneAviso)
+        Assert.AreEqual("1 registro con aviso", vm.TextoAvisos)
+        Assert.IsFalse(vm.cmdGuardar.CanExecute(Nothing))
+    End Function
+
+    <TestMethod()>
+    Public Async Function Avisos_ElFiltroSoloEscondeFilas_SeGuardaLaRelacionEntera() As Task
+        Dim vm = Await ConAvisos()
+        Dim vista = System.Windows.Data.CollectionViewSource.GetDefaultView(vm.AlquileresCollection)
+
+        vm.SoloConAviso = True
+        Assert.AreEqual(1, vista.Cast(Of AlquilerModel)().Count())
+        Assert.AreEqual(2, vm.AlquileresCollection.Count)
+
+        vm.cmdAñadir.Execute(Nothing)
+        Assert.IsFalse(vm.SoloConAviso)
+        Assert.AreEqual(3, vista.Cast(Of AlquilerModel)().Count())
+    End Function
+
+    <TestMethod()>
+    Public Async Function Avisos_SiFallan_LaRejillaSeQuedaYSeDice() As Task
+        A.CallTo(Function() _servicio.LeerCabecerasAlquiler("1", "1")).Returns(Task.FromResult(New List(Of AlquilerModel) From {New AlquilerModel With {.Número = 1}}))
+        A.CallTo(Function() _servicio.LeerAvisosAparatos("1", Nothing)).Throws(New Exception("NotFound"))
+        Dim vm = CrearViewModel()
+        Await vm.CargarCabecerasAsync("1", "1")
+        Await vm._cargaAvisos
+
+        Assert.AreEqual(1, vm.AlquileresCollection.Count)
+        Assert.AreEqual("", vm.mensajeError)
+        Assert.AreEqual("No se han podido leer los avisos de los aparatos.", vm.TextoAvisos)
+    End Function
+
+    <TestMethod()>
+    Public Async Function PonerInmovilizado_EnLaFila_SinMarcarCambios() As Task
+        Dim vm = Await ConAvisos()
+        vm.PonerInmovilizadoEnRegistro(1717, "1829")
+        Await vm._cargaAvisos
+        Assert.AreEqual("1829", vm.AlquileresCollection(1).Inmovilizado)
+        Assert.IsFalse(vm.cmdGuardar.CanExecute(Nothing))
+    End Function
+
 End Class

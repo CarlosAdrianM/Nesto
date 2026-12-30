@@ -1,0 +1,121 @@
+﻿<UserControl x:Class="Nesto.Modules.Producto.Views.PasarAInmovilizadoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:viewmodels="clr-namespace:Nesto.Modules.Producto.ViewModels"
+             d:DataContext="{d:DesignInstance Type=viewmodels:PasarAInmovilizadoViewModel}"
+             mc:Ignorable="d" d:DesignHeight="350" d:DesignWidth="1200"
+             Background="White">
+    <!-- NestoAPI#913 (30/12/26): producto, serie, amortización, «Ver qué se hará» y «Crear». Todo con el teclado: Intro busca y Alt + letra. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+        <Style TargetType="Label">
+            <Setter Property="Padding" Value="0,3,6,3"/>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel Margin="5">
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Mensaje}" Foreground="DarkBlue" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        <Grid IsEnabled="{Binding SePuedeEditar}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="360"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="2*"/>
+            </Grid.ColumnDefinitions>
+
+            <DockPanel Grid.Column="0">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+                    <Label Content="_Producto:" Target="{Binding ElementName=txtProducto}"/>
+                    <TextBox x:Name="txtProducto" Width="120" VerticalContentAlignment="Center" Text="{Binding Producto, UpdateSourceTrigger=PropertyChanged}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding BuscarCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <Button Content="_Buscar" Command="{Binding BuscarCommand}" Padding="10,2" Margin="6,0"/>
+                    <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+                <DataGrid ItemsSource="{Binding Series}" SelectedItem="{Binding Serie}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                          SelectionMode="Single" HeadersVisibility="Column" Background="White" RowBackground="White" AlternatingRowBackground="#F7F7F7"
+                          KeyboardNavigation.TabNavigation="Once">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Nº de serie" Binding="{Binding NumeroSerie}"/>
+                        <DataGridTextColumn Header="Entró en" Binding="{Binding AlmacenEntrada}"/>
+                        <DataGridTextColumn Header="Fecha" Binding="{Binding FechaEntrada, StringFormat=dd/MM/yyyy}"/>
+                        <DataGridTextColumn Header="Registro" Binding="{Binding Registro}"/>
+                        <DataGridTextColumn Header="Cliente" Binding="{Binding TextoCliente}" MaxWidth="160"/>
+                        <DataGridTextColumn Header="Situación" Binding="{Binding Situacion}" Width="2*"/>
+                        <DataGridTextColumn Header="Aviso" Binding="{Binding Aviso}" Width="*"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Label Grid.Row="0" Content="_Serie:" Target="{Binding ElementName=txtSerie}"/>
+                    <TextBox Grid.Row="0" Grid.Column="1" x:Name="txtSerie" Margin="0,2" MaxLength="30" Text="{Binding NumeroSerie, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Elíjala en la lista. Si no está, léala en el aparato y escríbala: se le pedirá que lo confirme">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding VerCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <Label Grid.Row="1" Content="_Almacén:" Target="{Binding ElementName=cmbAlmacen}"/>
+                    <ComboBox Grid.Row="1" Grid.Column="1" x:Name="cmbAlmacen" Margin="0,2" ItemsSource="{Binding Almacenes}" SelectedItem="{Binding Almacen}" DisplayMemberPath="Texto"/>
+                    <Label Grid.Row="2" Content="_Hueco:" Target="{Binding ElementName=cmbHueco}" Visibility="{Binding PideHueco, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <ComboBox Grid.Row="2" Grid.Column="1" x:Name="cmbHueco" Margin="0,2" ItemsSource="{Binding Huecos}" SelectedItem="{Binding Hueco}" DisplayMemberPath="Descripcion"
+                              Visibility="{Binding PideHueco, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <Label Grid.Row="3" Content="A_lquiler:" Target="{Binding ElementName=cmbDuracion}"/>
+                    <ComboBox Grid.Row="3" Grid.Column="1" x:Name="cmbDuracion" Margin="0,2" ItemsSource="{Binding Duraciones}" SelectedItem="{Binding Duracion}" DisplayMemberPath="Texto"/>
+                    <Label Grid.Row="4" Content="Amorti_zación:" Target="{Binding ElementName=cmbGrupo}"/>
+                    <ComboBox Grid.Row="4" Grid.Column="1" x:Name="cmbGrupo" Margin="0,2" ItemsSource="{Binding Grupos}" SelectedItem="{Binding Grupo}" DisplayMemberPath="Texto"/>
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding MotivoGrupo}" Foreground="Gray" TextWrapping="Wrap"/>
+                    <Label Grid.Row="6" Content="Ce_ntro de coste:" Target="{Binding ElementName=cmbCentro}"/>
+                    <ComboBox Grid.Row="6" Grid.Column="1" x:Name="cmbCentro" Margin="0,2" ItemsSource="{Binding CentrosCoste}" SelectedItem="{Binding CentroCoste}" DisplayMemberPath="Texto"/>
+                    <Label Grid.Row="7" Content="_Delegación:" Target="{Binding ElementName=cmbDelegacion}"/>
+                    <ComboBox Grid.Row="7" Grid.Column="1" x:Name="cmbDelegacion" Margin="0,2" ItemsSource="{Binding Delegaciones}" SelectedItem="{Binding Delegacion}" DisplayMemberPath="Texto"
+                              ToolTip="Sin elegir, la del almacén"/>
+                    <Button Grid.Row="8" Grid.Column="1" Content="_Ver qué se hará" Command="{Binding VerCommand}" Padding="10,3" Margin="0,6" HorizontalAlignment="Left"/>
+                </Grid>
+            </ScrollViewer>
+
+            <DockPanel Grid.Column="4" Visibility="{Binding HayPrevio, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Previo.Descripcion}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,3,0,4"/>
+                <Button DockPanel.Dock="Bottom" Content="_Crear el inmovilizado" Command="{Binding CrearCommand}" Padding="10,3" Margin="0,6" HorizontalAlignment="Left"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Previo.Pasos}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Previo.Avisos}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding StringFormat=⚠ {0}}" Foreground="DarkRed" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -122,6 +122,24 @@ Public Class ProductosAlquilerService
         End Using
     End Function
 
+    ' NestoAPI#913 (30/12/26): los avisos de los registros de un producto o de un cliente.
+    Public Async Function LeerAvisosAparatos(producto As String, cliente As String) As Task(Of List(Of AvisosRegistroModel)) Implements IProductosAlquilerService.LeerAvisosAparatos
+        Using client As HttpClient = _clienteApiFactory.Crear()
+            If Not Await _servicioAutenticacion.ConfigurarAutorizacion(client) Then
+                Throw New UnauthorizedAccessException("No se pudo configurar la autorización")
+            End If
+
+            Dim filtro As String = If(String.IsNullOrWhiteSpace(producto), $"cliente={Uri.EscapeDataString(If(cliente, "").Trim())}", $"producto={Uri.EscapeDataString(producto.Trim())}")
+            Dim response = Await client.GetAsync($"Aparatos/Avisos?{filtro}")
+            If Not response.IsSuccessStatusCode Then
+                Throw New Exception($"Error al obtener los avisos de los aparatos: {response.StatusCode}")
+            End If
+
+            Dim body As String = Await response.Content.ReadAsStringAsync()
+            Return JsonConvert.DeserializeObject(Of List(Of AvisosRegistroModel))(body)
+        End Using
+    End Function
+
     ' Nesto#340 Fase 1C.3: guardado del grid (la API reconcilia altas/ediciones/bajas).
     Public Async Function GuardarCabecerasAlquiler(empresa As String, producto As String, cabeceras As List(Of AlquilerModel)) As Task(Of List(Of AlquilerModel)) Implements IProductosAlquilerService.GuardarCabecerasAlquiler
         Using client As HttpClient = _clienteApiFactory.Crear()

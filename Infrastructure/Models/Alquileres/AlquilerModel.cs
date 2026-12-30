@@ -116,6 +116,32 @@ namespace Nesto.Infrastructure.Models.Alquileres
         public string Equipo => string.Join(" ", new[] { Producto?.Trim(), (ProductoNombre ?? NombreProducto)?.Trim() }
             .Where(t => !string.IsNullOrEmpty(t)));
 
+        // NestoAPI#913 (30/12/26): lo que no cuadra de este registro. Se pinta en la rejilla; ni se guarda ni es un cambio del usuario.
+        /// <summary>Columna «Aviso»: los motivos en corto; null si no hay ninguno.</summary>
+        [JsonIgnore]
+        public string Aviso { get; private set; }
+
+        /// <summary>El texto de cada aviso, uno por línea (tooltip).</summary>
+        [JsonIgnore]
+        public string DetalleAviso { get; private set; }
+
+        [JsonIgnore]
+        public bool TieneAviso => !string.IsNullOrEmpty(Aviso);
+
+        public void PonerAvisos(AvisosRegistroModel avisos)
+        {
+            Aviso = string.IsNullOrEmpty(avisos?.TextoCorto) ? null : avisos.TextoCorto;
+            DetalleAviso = Aviso == null ? null : avisos.TextoCompleto;
+            foreach (string propiedad in new[] { nameof(Aviso), nameof(DetalleAviso), nameof(TieneAviso) })
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propiedad));
+            }
+        }
+
+        /// <summary>Si el cambio de esa propiedad es del usuario (hay que guardarlo) o solo de lo que se pinta.</summary>
+        public static bool EsCambioDelRegistro(string propiedad)
+            => propiedad != nameof(Aviso) && propiedad != nameof(DetalleAviso) && propiedad != nameof(TieneAviso);
+
         public event PropertyChangedEventHandler PropertyChanged;
 
         private void SetProperty<T>(ref T campo, T valor, [CallerMemberName] string propiedad = null)

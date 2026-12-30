@@ -30,6 +30,17 @@ namespace Nesto.Modules.Producto.ViewModels
             }
         }
 
+        /// <summary>NestoAPI#913 (30/12/26): los motivos cuyo texto habla de un número concreto, para el filtro; null en los demás.</summary>
+        public static string Motivo(string motivo)
+        {
+            switch (motivo)
+            {
+                case "SerieRepetidaEnInmovilizado": return "La serie figura en dos inmovilizados";
+                case "SerieNoCoincideConInmovilizado": return "El inmovilizado es de otra serie";
+                default: return null;
+            }
+        }
+
         public static string TipoMovimiento(string tipo)
         {
             switch (tipo)
@@ -373,7 +384,7 @@ namespace Nesto.Modules.Producto.ViewModels
             string elegido = MotivoElegido?.Codigo;
             List<MotivoDescuadreFiltro> motivos = new List<MotivoDescuadreFiltro> { new MotivoDescuadreFiltro(null, TODOS) };
             motivos.AddRange(_todos.Where(f => !string.IsNullOrWhiteSpace(f.Motivo)).GroupBy(f => f.Motivo)
-                .Select(g => new MotivoDescuadreFiltro(g.Key, $"{g.First().TextoMotivo} ({g.Count()})")));
+                .Select(g => new MotivoDescuadreFiltro(g.Key, $"{TextosAparatos.Motivo(g.Key) ?? g.First().TextoMotivo} ({g.Count()})")));
             Motivos = new ObservableCollection<MotivoDescuadreFiltro>(motivos);
             _motivoElegido = Motivos.FirstOrDefault(m => m.Codigo == elegido) ?? Motivos[0];
             OnPropertyChanged(nameof(MotivoElegido));

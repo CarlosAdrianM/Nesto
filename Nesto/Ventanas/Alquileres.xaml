@@ -125,9 +125,39 @@
         <DockPanel Grid.Row="1">
             <TabControl Name="tabPestanas" TabStripPlacement="Top" SelectedItem="{Binding PestañaSeleccionada}">
                 <TabItem Name="tabAlquiler" Header="Relación Alquileres">
+                    <DockPanel>
+                    <!-- NestoAPI#913 (30/12/26): lo que no cuadra, a la vista; el botón deja solo esas filas -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="3">
+                        <ToggleButton IsChecked="{Binding SoloConAviso}" Padding="8,2" Background="#FFF3CD" ToolTip="Ver solo los registros con algún aviso; púlselo otra vez para verlos todos"
+                                      Visibility="{Binding HayAvisos, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock><Run Text="⚠"/> <Run Text="{Binding TextoAvisos, Mode=OneWay}"/></TextBlock>
+                        </ToggleButton>
+                        <TextBlock Foreground="Gray" VerticalAlignment="Center" Text="{Binding TextoAvisos}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HayAvisos}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
                     <DataGrid Name="dgrRelacion" IsReadOnly="True" CanUserAddRows="False" ItemsSource="{Binding AlquileresCollection,Mode=TwoWay}" AutoGenerateColumns="False" SelectedItem ="{Binding LineaSeleccionada}" SelectionMode="Single" SelectionUnit="FullRow" VerticalScrollBarVisibility="Auto">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TieneAviso}" Value="True">
+                                        <Setter Property="Background" Value="#FFF8E1"/>
+                                        <Setter Property="ToolTip" Value="{Binding DetalleAviso}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Número" Binding="{Binding Número}" />
+                            <DataGridTextColumn Header="Aviso" Binding="{Binding Aviso}" MaxWidth="260" />
                             <!-- Novedad 1181: buscando por cliente salen varios equipos; elegido un equipo sobra -->
                             <DataGridTextColumn Header="Equipo" Binding="{Binding Equipo}"
                                                 Visibility="{Binding Data.ModoPorCliente, Source={StaticResource ViewModelProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -147,6 +177,7 @@
                             <DataGridTextColumn Header="Contrato" Binding="{Binding RutaContrato}" />
                         </DataGrid.Columns>
                     </DataGrid>
+                    </DockPanel>
                 </TabItem>
                 <TabItem Name="tabMovimientos" Header="Movimiento">
                     <DataGrid Name="dgrMovimientos" IsReadOnly="True" CanUserAddRows="False" ItemsSource="{Binding colMovimientos}" AutoGenerateColumns="True"/>
@@ -165,6 +196,10 @@
                 </TabItem>
                 <TabItem Name="tabDescuadres" Header="Descuadres">
                     <aparatos:DescuadresAparatosView x:Name="vistaDescuadres"/>
+                </TabItem>
+                <!-- NestoAPI#913 (30/12/26): solo para quien puede (Administración, Dirección e Informática); lo enseña el code-behind -->
+                <TabItem Name="tabPasarAInmovilizado" Header="Pasar a inmovilizado" Visibility="Collapsed">
+                    <aparatos:PasarAInmovilizadoView x:Name="vistaPasarAInmovilizado"/>
                 </TabItem>
             </TabControl>
 
