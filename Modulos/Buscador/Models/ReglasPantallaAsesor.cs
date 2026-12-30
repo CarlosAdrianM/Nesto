@@ -22,7 +22,11 @@ namespace Nesto.Modulos.Buscador.Models
         /// <summary>Los vídeo-protocolos de formación (api/Videos/Buscar), después de los productos.</summary>
         public const int MAXIMO_VIDEOS = 3;
 
-        public const string TEXTO_AYUDA_BARRA = "Busque una pantalla, un producto, un vídeo o pregunte lo que quiera";
+        public const string TEXTO_AYUDA_BARRA = "Busque una pantalla, un producto, un vídeo o haga una pregunta técnica";
+        /// <summary>La caja de la pestaña «Asesor» sin conversación abierta (coherente con la barra, 30/12/26).</summary>
+        public const string TEXTO_AYUDA_CAJA = "Haga una pregunta técnica…";
+        /// <summary>Un tipo de respuesta que esta versión no conoce y que no trae nada que enseñar.</summary>
+        public const string TEXTO_SIN_RESPUESTA = "El asesor no ha dado ninguna respuesta. Pruebe a escribir la pregunta de otra forma.";
         public const string TEXTO_SUBTITULO_INICIO = "Pantallas, productos, vídeos y el asesor, en una sola barra";
         public const string TEXTO_EN_PRUEBAS = "En pruebas. Sus correcciones lo mejoran.";
         public const string TEXTO_PENSANDO = "Pensando la respuesta… suele tardar unos segundos";
@@ -155,6 +159,13 @@ namespace Nesto.Modulos.Buscador.Models
             string valor = sabe?.Trim().ToLowerInvariant();
             return valor == "parte" || valor == "no";
         }
+
+        /// <summary>
+        /// Un tipo que no es ni recomendar ni duda (30/12/26: lo escrito no es una pregunta, p. ej. solo una referencia). Se enseñan el
+        /// aviso y lo que traiga, sin juego. Sin tipo (respuestas antiguas) es recomendar, como siempre.
+        /// </summary>
+        public static bool EsTipoDesconocido(string tipo) => !string.IsNullOrWhiteSpace(tipo) && !EsDuda(tipo)
+            && !string.Equals(tipo.Trim(), TIPO_RECOMENDAR, StringComparison.OrdinalIgnoreCase);
 
         public static bool EsDuda(string tipo) => string.Equals(tipo?.Trim(), TIPO_DUDA, StringComparison.OrdinalIgnoreCase);
 

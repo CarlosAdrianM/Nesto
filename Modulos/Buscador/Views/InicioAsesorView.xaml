@@ -116,13 +116,16 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="16" VerticalAlignment="Center"
                            Foreground="{StaticResource Asesor.TextoSecundario}" Margin="0,0,14,0"/>
-                <TextBlock Grid.Column="1" Text="{Binding TextoAyuda}" FontSize="16" VerticalAlignment="Center" IsHitTestVisible="False"
+                <!-- Rota entre el texto inicial y ejemplos de preguntas (RotacionTextoAyuda): cambio directo, sin animación, por el
+                     escritorio remoto. Si no cabe, puntos suspensivos -->
+                <TextBlock Grid.Column="1" Text="{Binding RotacionAyuda.Texto}" FontSize="16" VerticalAlignment="Center" IsHitTestVisible="False"
                            Foreground="{StaticResource Asesor.TextoApagado}" TextTrimming="CharacterEllipsis"
                            Visibility="{Binding Texto, Converter={StaticResource TextoAVisible}, ConverterParameter=inverso}"
                            x:Name="AyudaBarra"/>
                 <TextBox x:Name="CajaBarra" Grid.Column="1" FontSize="16" BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
                          Foreground="{StaticResource Asesor.Texto}" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged}"
-                         PreviewKeyDown="CajaBarra_PreviewKeyDown" AutomationProperties.Name="Buscar en Nesto o preguntar al asesor"/>
+                         PreviewKeyDown="CajaBarra_PreviewKeyDown" AutomationProperties.Name="Buscar en Nesto o preguntar al asesor"
+                         ToolTip="{Binding RotacionAyuda.AyudaTecla}"/>
                 <Button Grid.Column="2" Style="{StaticResource Asesor.Enlace}" Padding="8,4" ToolTip="Borrar"
                         Click="Borrar_Click" Visibility="{Binding Texto, Converter={StaticResource TextoAVisible}}">
                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE711;" FontSize="12" Foreground="{StaticResource Asesor.TextoSecundario}"/>

@@ -305,6 +305,16 @@ WPF control for customer selection with:
   `ConsejosTerminados`. No capturan Esc ni el foco. El Popup es común (`PopupGlobo`); junto al borde derecho, la flecha va a la derecha.
 - Tests: ControlesUsuario.Tests `GlobosCampanaTests`, BuscadorTests `DudaTecnicaTests`.
 
+### El texto de fondo de la barra rota con ejemplos de preguntas (Carlos 30/12/26)
+- Barra de la pantalla principal (`InicioAsesorView`): «Busque una pantalla, un producto, un vídeo o haga una pregunta técnica» → a los 2 s
+  «Ejemplo: …» → el inicial → otro ejemplo. `RotacionTextoAyuda` (pura, con `ITemporizadorRotacion`; `INTERVALO`); la vista pone el
+  `DispatcherTimer` al cargarse y lo suelta al descargarse. Solo corre con la caja vacía, la vista visible y la ventana activa (RDS). Sin fundidos.
+- Ejemplos: `GET api/Buscador/Asesor/Ejemplos?maximo=20`, una vez por sesión; con error, 404, 403 o lista vacía el texto se queda fijo, sin
+  aviso. Agotados, se barajan sin repetir seguido el último. Flecha derecha con la caja vacía: escribe el ejemplo que se ve, sin preguntarlo
+  (Tab no: salta a las tarjetas de debajo).
+- Un `Tipo` de respuesta que Nesto no conoce (p. ej. solo se ha escrito una referencia) enseña su `Aviso`, sin juego y nunca en blanco
+  (`ReglasPantallaAsesor.EsTipoDesconocido`). Tests: BuscadorTests `RotacionTextoAyudaTests`.
+
 ### Enlace de pago de un pedido con su número (NestoAPI#849, 01/12/26)
 - Los caminos que crean un enlace con un pedido a la vista pasan todos por `EnviarCobroTarjeta`: detalle del pedido
   (`PedidoVentaService`), plantilla de venta al crear el pedido (`PlantillaVentaService`) y la pestaña Pedidos de la ficha del cliente

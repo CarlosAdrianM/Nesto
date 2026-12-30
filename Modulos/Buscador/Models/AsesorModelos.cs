@@ -85,9 +85,17 @@ namespace Nesto.Modulos.Buscador.Models
         public int Total { get; set; }
     }
 
+    /// <summary>GET …/Ejemplos: preguntas de ejemplo para el texto de fondo de la barra (30/12/26).</summary>
+    public class EjemplosAsesorModel
+    {
+        public List<string> Ejemplos { get; set; }
+    }
+
     /// <summary>La respuesta de Preguntar (también la de cada mensaje de una charla guardada).</summary>
     public class RespuestaAsesorModel
     {
+        /// <summary>Vacía si la respuesta no abre conversación (también si la API la manda a null: no debe romper la lectura).</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public Guid Charla { get; set; }
         public int? Mensaje { get; set; }
         public bool EsContinuacion { get; set; }
@@ -95,7 +103,7 @@ namespace Nesto.Modulos.Buscador.Models
         public List<SegunRespuestaAsesorModel> SegunRespuesta { get; set; } = new List<SegunRespuestaAsesorModel>();
         public List<ProductoAsesorModel> Opciones { get; set; } = new List<ProductoAsesorModel>();
         public string Aviso { get; set; }
-        /// <summary>«recomendar» o «duda».</summary>
+        /// <summary>«recomendar» o «duda»; con cualquier otro se enseña el <see cref="Aviso"/>.</summary>
         public string Tipo { get; set; }
         public string Respuesta { get; set; }
         /// <summary>«si», «parte» o «no».</summary>

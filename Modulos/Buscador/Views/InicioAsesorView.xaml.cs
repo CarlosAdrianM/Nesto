@@ -13,9 +13,15 @@ namespace Nesto.Modulos.Buscador.Views
     /// </summary>
     public partial class InicioAsesorView : UserControl
     {
+        private RotacionTextoAyuda _rotacion;
+        private Window _ventana;
+
         public InicioAsesorView()
         {
             InitializeComponent();
+            Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
+            IsVisibleChanged += OnIsVisibleChanged;
         }
 
         public InicioAsesorView(InicioAsesorViewModel viewModel) : this()
@@ -24,6 +30,70 @@ namespace Nesto.Modulos.Buscador.Views
         }
 
         private InicioAsesorViewModel ViewModel => DataContext as InicioAsesorViewModel;
+
+        #region Rotación del texto de fondo
+
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            SoltarRotacion(); // Loaded puede llegar más de una vez
+            InicioAsesorViewModel vm = ViewModel;
+            if (vm == null)
+            {
+                return;
+            }
+            _rotacion = vm.RotacionAyuda;
+            _ventana = Window.GetWindow(this);
+            if (_ventana != null)
+            {
+                _ventana.Activated += OnVentanaCambiada;
+                _ventana.Deactivated += OnVentanaCambiada;
+                _ventana.StateChanged += OnVentanaCambiada;
+            }
+            _rotacion.Enganchar(new TemporizadorDispatcher());
+            ActualizarSeVe();
+            _ = vm.CargarEjemplosAsync();
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs e) => SoltarRotacion();
+
+        private void OnVentanaCambiada(object sender, EventArgs e) => ActualizarSeVe();
+
+        private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (IsVisible)
+            {
+                _rotacion?.Reiniciar(); // al volver a enseñarse, por el texto inicial
+            }
+            ActualizarSeVe();
+        }
+
+        private void ActualizarSeVe()
+        {
+            if (_rotacion != null)
+            {
+                _rotacion.SeVe = IsVisible && _ventana != null && _ventana.IsActive && _ventana.WindowState != WindowState.Minimized;
+            }
+        }
+
+        /// <summary>Para y suelta el temporizador y los eventos de la ventana. No mira el DataContext (puede ser ya null).</summary>
+        private void SoltarRotacion()
+        {
+            if (_ventana != null)
+            {
+                _ventana.Activated -= OnVentanaCambiada;
+                _ventana.Deactivated -= OnVentanaCambiada;
+                _ventana.StateChanged -= OnVentanaCambiada;
+                _ventana = null;
+            }
+            if (_rotacion != null)
+            {
+                _rotacion.SeVe = false;
+                _rotacion.Soltar();
+                _rotacion = null;
+            }
+        }
+
+        #endregion
 
         /// <summary>Pone el foco en la barra (al arrancar y al quedarse sin pestañas). Nunca lanza.</summary>
         public void EnfocarBarra()
@@ -63,6 +133,14 @@ namespace Nesto.Modulos.Buscador.Views
                     vm.Mover(-1);
                     VerElegida(vm);
                     e.Handled = true;
+                    break;
+                case Key.Right when Keyboard.Modifiers == ModifierKeys.None:
+                    // Con la caja vacía la flecha derecha no hacía nada (Tab sí: salta al reto y a las demás tarjetas)
+                    if (vm.AceptarEjemplo())
+                    {
+                        CajaBarra.CaretIndex = CajaBarra.Text.Length;
+                        e.Handled = true;
+                    }
                     break;
                 case Key.Enter:
                     // 29/12/26: el soltar de este Intro no le llega a la pantalla que se abre (saltaba al campo siguiente)

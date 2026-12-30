@@ -92,6 +92,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         /// <summary>El Id (de Nesto, no el de YouTube) del vídeo que se abre elegido.</summary>
         public const string PARAMETRO_ID_VIDEO = "idVideo";
         public const int RETARDO_PRODUCTOS_MS = 300;
+        public const int MAXIMO_EJEMPLOS = 20;
         public const string TITULO_PANTALLAS = "Pantallas";
         public const string TITULO_PRODUCTOS = "Productos";
         public const string TITULO_VIDEOS = "Vídeos";
@@ -111,6 +112,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private int? _validacionesPendientes;
         private int _dudasPendientes;
         private string _error;
+        private bool _ejemplosPedidos;
 
         public InicioAsesorViewModel(IServicioAsesor servicio, EstadoAsesor estado, IServicioNavegacion navegacion,
             Func<CatalogoMenu> catalogo, IServicioBusquedaAutocomplete productos, Action<Exception, string> registrarError = null,
@@ -136,7 +138,40 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public EstadoAsesor Estado { get; }
 
-        public string TextoAyuda => ReglasPantallaAsesor.TEXTO_AYUDA_BARRA;
+        /// <summary>El texto de fondo de la barra, que alterna el de siempre con ejemplos de preguntas (Carlos 30/12/26).</summary>
+        public RotacionTextoAyuda RotacionAyuda { get; } = new RotacionTextoAyuda(ReglasPantallaAsesor.TEXTO_AYUDA_BARRA);
+
+        /// <summary>
+        /// Pide los ejemplos, UNA vez por sesión (el ViewModel es único). Nunca lanza: si falla o no hay, el texto se queda fijo.
+        /// </summary>
+        public async Task CargarEjemplosAsync()
+        {
+            if (_ejemplosPedidos)
+            {
+                return;
+            }
+            _ejemplosPedidos = true;
+            try
+            {
+                RotacionAyuda.PonerEjemplos(await _servicio.Ejemplos(MAXIMO_EJEMPLOS));
+            }
+            catch (Exception)
+            {
+                // Sin ejemplos: el texto inicial, fijo
+            }
+        }
+
+        /// <summary>Escribe en la barra (sin preguntarlo) el ejemplo que se está viendo de fondo. Devuelve si había alguno.</summary>
+        public bool AceptarEjemplo()
+        {
+            string ejemplo = RotacionAyuda.Ejemplo;
+            if (ejemplo == null || !string.IsNullOrEmpty(_texto))
+            {
+                return false;
+            }
+            Texto = ejemplo;
+            return true;
+        }
 
         public string Subtitulo => ReglasPantallaAsesor.TEXTO_SUBTITULO_INICIO;
 
@@ -148,6 +183,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 if (SetProperty(ref _texto, value ?? string.Empty))
                 {
                     Error = null;
+                    RotacionAyuda.CajaVacia = string.IsNullOrWhiteSpace(_texto);
                     ActualizarSugerencias();
                 }
             }

@@ -369,7 +369,7 @@ namespace Nesto.Modulos.Buscador.Tests
         {
             Barra b = Montar();
             Assert.AreEqual("Pantallas, productos, vídeos y el asesor, en una sola barra", b.Vm.Subtitulo);
-            Assert.AreEqual("Busque una pantalla, un producto, un vídeo o pregunte lo que quiera", b.Vm.TextoAyuda);
+            Assert.AreEqual("Busque una pantalla, un producto, un vídeo o haga una pregunta técnica", b.Vm.RotacionAyuda.Texto);
         }
 
         #endregion

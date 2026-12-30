@@ -116,6 +116,11 @@ namespace Nesto.Modulos.Buscador.Services
 
         /// <summary>Sus últimos apuntes del libro de puntos, con los negativos y su motivo. Cualquier error = null (no se enseñan).</summary>
         Task<List<ApuntePuntosModel>> MisApuntes();
+
+        /// <summary>
+        /// Preguntas de ejemplo para el texto de fondo de la barra (30/12/26). Cualquier error (API sin publicar, 403…) = lista vacía.
+        /// </summary>
+        Task<IReadOnlyList<string>> Ejemplos(int maximo);
     }
 
     public partial class ServicioAsesor : IServicioAsesor, IServicioGestionAsesor
@@ -284,6 +289,21 @@ namespace Nesto.Modulos.Buscador.Services
             catch (Exception)
             {
                 return null;
+            }
+        }
+
+        public static string RutaEjemplos(int maximo) => $"{RUTA}/Ejemplos?maximo={maximo}";
+
+        public async Task<IReadOnlyList<string>> Ejemplos(int maximo)
+        {
+            try
+            {
+                EjemplosAsesorModel respuesta = await Enviar<EjemplosAsesorModel>(HttpMethod.Get, RutaEjemplos(maximo), null).ConfigureAwait(false);
+                return respuesta?.Ejemplos ?? new List<string>();
+            }
+            catch (Exception)
+            {
+                return new List<string>(); // sin ejemplos, el texto de fondo se queda fijo
             }
         }
 

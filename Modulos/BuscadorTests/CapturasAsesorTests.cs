@@ -314,6 +314,48 @@ namespace Nesto.Modulos.Buscador.Tests
             });
         }
 
+        /// <summary>
+        /// 30/12/26: la vista de verdad engancha su temporizador al cargarse y lo suelta al cerrarse; un ejemplo largo no mueve la barra.
+        /// </summary>
+        [TestMethod]
+        public void Captura_PantallaPrincipal_ConUnEjemploDeFondo()
+        {
+            EnSta(() =>
+            {
+                InicioAsesorViewModel inicio = Inicio();
+                string largo = "¿" + string.Concat(Enumerable.Repeat("Qué crema le doy a una clienta con rosácea ", 5)).Trim() + "?";
+                inicio.RotacionAyuda.PonerEjemplos(new[] { largo });
+                var vista = new InicioAsesorView(inicio);
+                var barra = (FrameworkElement)vista.FindName("Barra");
+                var ayuda = (TextBlock)vista.FindName("AyudaBarra");
+                Capturar(PantallaPrincipal(vista), 1366, 560, "principal_ejemplo_1366.png", () =>
+                {
+                    Size antes = barra.RenderSize;
+                    double altoTexto = ayuda.ActualHeight;
+                    var reloj = new RelojManual();
+                    inicio.RotacionAyuda.PonerEjemplos(new[] { largo });
+                    inicio.RotacionAyuda.Enganchar(reloj);
+                    inicio.RotacionAyuda.SeVe = true;
+                    reloj.Pasa();
+                    vista.UpdateLayout();
+                    Assert.AreEqual("Ejemplo: " + largo, ayuda.Text);
+                    Assert.AreEqual(antes, barra.RenderSize);
+                    Assert.AreEqual(altoTexto, ayuda.ActualHeight);
+                });
+                vista.DataContext = null; // el desmontaje no puede romper
+                Bombear();
+                Assert.IsFalse(inicio.RotacionAyuda.Corriendo, "Al descargarse la vista se para y se suelta");
+            });
+        }
+
+        private sealed class RelojManual : ITemporizadorRotacion
+        {
+            public event EventHandler Tic;
+            public void Iniciar(TimeSpan intervalo) { }
+            public void Parar() { }
+            public void Pasa() => Tic?.Invoke(this, EventArgs.Empty);
+        }
+
         [TestMethod]
         public void Captura_PantallaPrincipal_ConVideos()
         {

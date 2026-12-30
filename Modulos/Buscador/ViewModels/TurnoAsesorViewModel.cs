@@ -116,9 +116,21 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public bool EsDuda => _respuesta != null && ReglasPantallaAsesor.EsDuda(_respuesta.Tipo);
 
-        public bool EsRecomendar => _respuesta != null && !EsDuda;
+        public bool EsRecomendar => _respuesta != null && !EsDuda && !EsOtroTipo;
 
-        public string Aviso => _respuesta?.Aviso?.Trim();
+        /// <summary>Un tipo que esta versión no conoce: se enseña su aviso (y lo que traiga), sin juego.</summary>
+        public bool EsOtroTipo => _respuesta != null && ReglasPantallaAsesor.EsTipoDesconocido(_respuesta.Tipo);
+
+        public string Aviso
+        {
+            get
+            {
+                string aviso = _respuesta?.Aviso?.Trim();
+                // De un tipo desconocido y sin nada que pintar, al menos se dice: nunca un turno en blanco
+                bool enBlanco = EsOtroTipo && string.IsNullOrEmpty(aviso) && !HayTextoRespuesta && !HayPreguntaClave && !HayTarjetas && !HayNombrados;
+                return enBlanco ? ReglasPantallaAsesor.TEXTO_SIN_RESPUESTA : aviso;
+            }
+        }
 
         public bool HayAviso => !string.IsNullOrWhiteSpace(Aviso);
 
@@ -128,7 +140,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public string TextoRespuesta => _respuesta?.Respuesta?.Trim();
 
-        public bool HayTextoRespuesta => EsDuda && !string.IsNullOrWhiteSpace(TextoRespuesta);
+        public bool HayTextoRespuesta => (EsDuda || EsOtroTipo) && !string.IsNullOrWhiteSpace(TextoRespuesta);
 
         public bool NoLoSabemos => EsDuda && ReglasPantallaAsesor.NoLoSabemos(_respuesta.Sabe);
 
