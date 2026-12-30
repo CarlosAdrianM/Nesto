@@ -278,6 +278,7 @@ namespace Nesto.Tests
                 typeof(ControlesUsuario.Services.ServicioBusquedaCuentas),
                 typeof(ControlesUsuario.Services.ServicioBusquedaClientes), // Nesto#669
                 typeof(ControlesUsuario.Services.ServicioBusquedaProveedores), // Nesto#669
+                typeof(ControlesUsuario.Services.IServicioCodigosMaestros), // Nesto#669: CampoMaestro
                 typeof(ControlesUsuario.Notificaciones.CampanaNotificacionesViewModel),
             };
 

@@ -315,6 +315,8 @@ Public NotInheritable Class ComposicionNesto
         registro.Transitorio(Of ServicioBusquedaCuentas)()
         registro.Transitorio(Of ServicioBusquedaClientes)() ' Nesto#669
         registro.Transitorio(Of ServicioBusquedaProveedores)() ' Nesto#669
+        ' Nesto#669: los códigos de los campos enlazados (CampoMaestro). Singleton: es su caché
+        registro.Singleton(GetType(IServicioCodigosMaestros), GetType(ServicioCodigosMaestros))
 
         registro.RegistrarDialogo(Of ConfirmationDialog, ConfirmationDialogViewModel)
         registro.RegistrarDialogo(Of NotificationDialog, NotificationDialogViewModel)
