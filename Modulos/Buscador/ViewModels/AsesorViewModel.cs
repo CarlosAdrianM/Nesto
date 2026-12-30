@@ -132,7 +132,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public bool PuedePreguntar => !_esperando && !string.IsNullOrWhiteSpace(_textoPregunta);
 
         /// <summary>El texto de ayuda de la caja de abajo: seguir la charla o empezar una.</summary>
-        public string AyudaCaja => _charla.HasValue && !EnReto && !EnValidacion && !EnDuda ? "Responda o siga preguntando…" : "Pregunte lo que quiera…";
+        public string AyudaCaja => _charla.HasValue && !EnReto && !EnValidacion && !EnDuda ? "Responda o siga preguntando…" : ReglasPantallaAsesor.TEXTO_AYUDA_CAJA;
 
         public ICommand PreguntarCommand { get; }
         public ICommand NuevaPreguntaCommand { get; }
