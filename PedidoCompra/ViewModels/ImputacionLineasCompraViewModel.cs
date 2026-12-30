@@ -28,6 +28,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         private string _claveFacturas;
         private Task<FacturasAnterioresCompra> _facturas;
         private string _empresaFormasVenta;
+        private CatalogoCodigosMaestros _ofrecidos;
 
         public ImputacionLineasCompraViewModel(IPedidoCompraService servicio, IServicioDialogos dialogos, IServicioCodigosMaestros codigos = null)
         {
@@ -109,8 +110,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             if (Visible)
             {
                 UltimaCarga = CargarFormasVenta();
-                // Nesto#669: los códigos de las casillas enlazadas, en una llamada (la primera vez) y sin esperarlos
-                _ = _codigos?.CargarAsync(_pedido?.Model?.Empresa, CamposMaestros.Imputacion);
+                _ = CargarCodigos();
             }
         }
 
@@ -170,6 +170,43 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             catch (Exception)
             {
                 _empresaFormasVenta = null; // se vuelve a intentar con la siguiente línea; mientras, los códigos que ya se conocen
+            }
+        }
+
+        /// <summary>
+        /// Nesto#669: los códigos de las casillas enlazadas, en una llamada (la primera vez) y sin esperarlos. Los que no están anulados se
+        /// ofrecen en las listas: en las cerradas solo se puede teclear lo que tienen.
+        /// </summary>
+        private async Task CargarCodigos()
+        {
+            string empresa = _pedido?.Model?.Empresa?.Trim();
+            if (_codigos == null || string.IsNullOrEmpty(empresa))
+            {
+                return;
+            }
+            CatalogoCodigosMaestros catalogo = await _codigos.CargarAsync(empresa, CamposMaestros.Imputacion);
+            if (catalogo == null || ReferenceEquals(catalogo, _ofrecidos) || empresa != _pedido?.Model?.Empresa?.Trim())
+            {
+                return;
+            }
+            _ofrecidos = catalogo;
+            IEnumerable<CodigoMaestro> Vivos(string campo) => catalogo.Codigos(campo).Where(c => !c.Anulado);
+            string Texto(CodigoMaestro c) => string.IsNullOrWhiteSpace(c.Descripcion) ? null : $"{c.Codigo.Trim()} - {c.Descripcion.Trim()}";
+            foreach (CodigoMaestro c in Vivos(CamposMaestros.DELEGACION))
+            {
+                Anadir(Delegaciones, c.Codigo.Trim(), Texto(c));
+            }
+            foreach (CodigoMaestro c in Vivos(CamposMaestros.FORMA_VENTA))
+            {
+                Anadir(FormasVenta, c.Codigo.Trim(), Texto(c));
+            }
+            foreach (CodigoMaestro c in Vivos(CamposMaestros.DEPARTAMENTO))
+            {
+                Anadir(Departamentos, c.Codigo.Trim());
+            }
+            foreach (CodigoMaestro c in Vivos(CamposMaestros.CENTRO_COSTE))
+            {
+                Anadir(CentrosCoste, c.Codigo.Trim());
             }
         }
 

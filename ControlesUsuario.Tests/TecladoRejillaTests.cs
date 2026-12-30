@@ -172,6 +172,182 @@ namespace ControlesUsuario.Tests
             });
         });
 
+        // ---- las listas
+
+        private static readonly (string, string)[] OPCIONES =
+            { ("ALC", "ALC - Alcobendas"), ("ALG", "ALG - Algete"), ("REI", "REI - Reina"), ("G21", "G21 (21 %)"), ("2", "Cuenta contable"), ("TEL", "TEL - Atención telefónica"), ("AT", "AT - Otra") };
+
+        [DataTestMethod]
+        [DataRow("alg", 1)]
+        [DataRow("AL", 0, DisplayName = "El primer código que empieza así")]
+        [DataRow("alge", 1, DisplayName = "Por la descripción")]
+        [DataRow("at", 6, DisplayName = "El código exacto gana a la descripción")]
+        [DataRow("atencion", 5, DisplayName = "Sin tildes")]
+        [DataRow("cuenta c", 4)]
+        [DataRow("2", 4)]
+        [DataRow("zz", -1)]
+        [DataRow(" ", -1)]
+        [DataRow(null, -1)]
+        public void Lista_Buscar(string tecleado, int esperada) => Assert.AreEqual(esperada, BusquedaEnLista.Buscar(tecleado, OPCIONES));
+
+        public class Opcion
+        {
+            public string Codigo { get; set; }
+            public string Texto { get; set; }
+        }
+
+        private static readonly List<Opcion> SEDES = OPCIONES.Take(3).Select(o => new Opcion { Codigo = o.Item1, Texto = o.Item2 }).ToList();
+
+        /// <summary>A de texto, B de lista (DataGridComboBoxColumn) y C de lista en plantilla.</summary>
+        private static DataGrid RejillaConListas(ObservableCollection<Fila> filas)
+        {
+            DataGrid rejilla = Rejilla(filas);
+            rejilla.Columns.Clear();
+            rejilla.Columns.Add(new DataGridTextColumn { Header = "A", Binding = new Binding("A") });
+            var estilo = new Style(typeof(ComboBox));
+            estilo.Setters.Add(new Setter(ListaConTeclado.ActivaProperty, true));
+            rejilla.Columns.Add(new DataGridComboBoxColumn
+            {
+                Header = "B", ItemsSource = SEDES, SelectedValuePath = "Codigo", DisplayMemberPath = "Texto", EditingElementStyle = estilo,
+                SelectedValueBinding = new Binding("B") { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged }
+            });
+            var lista = new FrameworkElementFactory(typeof(ComboBox));
+            lista.SetValue(ListaConTeclado.ActivaProperty, true);
+            lista.SetValue(ItemsControl.ItemsSourceProperty, SEDES);
+            lista.SetValue(ComboBox.SelectedValuePathProperty, "Codigo");
+            lista.SetValue(ComboBox.DisplayMemberPathProperty, "Texto");
+            lista.SetBinding(ComboBox.SelectedValueProperty, new Binding("C") { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+            rejilla.Columns.Add(new DataGridTemplateColumn { Header = "C", CellTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(TextBlock)) }, CellEditingTemplate = new DataTemplate { VisualTree = lista } });
+            return rejilla;
+        }
+
+        private static void Teclear(string texto)
+        {
+            foreach (char letra in texto)
+            {
+                var donde = (UIElement)Keyboard.FocusedElement;
+                donde.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, donde, letra.ToString())) { RoutedEvent = TextCompositionManager.PreviewTextInputEvent });
+            }
+        }
+
+        private static void IntroEnElFoco() => Pulsar((UIElement)Keyboard.FocusedElement, Key.Enter);
+
+        [TestMethod]
+        public void Rejilla_LasListasSeRellenanTecleando_SinRaton() => ConVentana(() =>
+        {
+            var filas = new ObservableCollection<Fila> { new Fila(), new Fila() };
+            return (RejillaConListas(filas), rejilla =>
+            {
+                rejilla.CurrentCell = new DataGridCellInfo(filas[0], rejilla.Columns[0]);
+                Assert.IsTrue(rejilla.BeginEdit());
+                Escribir(rejilla, "1");
+                IntroEnElFoco();
+                Assert.AreEqual("0B", Donde(rejilla));
+                Teclear("alg");
+                Assert.AreEqual("ALG", filas[0].B);
+                IntroEnElFoco();
+                Assert.AreEqual("0C", Donde(rejilla));
+                Assert.IsInstanceOfType(Keyboard.FocusedElement, typeof(ComboBox), "En la plantilla también entra el foco");
+                Teclear("rein");
+                Assert.AreEqual("REI", filas[0].C);
+                IntroEnElFoco();
+                Assert.AreEqual("1A", Donde(rejilla));
+                Assert.AreEqual("1|ALG|REI", $"{filas[0].A}|{filas[0].B}|{filas[0].C}");
+            });
+        });
+
+        [DataTestMethod]
+        [DataRow(1)]
+        [DataRow(2)]
+        public void Rejilla_TeclearSobreUnaCeldaDeLista_EmpiezaAEditarla(int columna) => ConVentana(() =>
+        {
+            var filas = new ObservableCollection<Fila> { new Fila { B = "ALC", C = "ALC" } };
+            return (RejillaConListas(filas), rejilla =>
+            {
+                rejilla.CurrentCell = new DataGridCellInfo(filas[0], rejilla.Columns[columna]);
+                _ = Celda(rejilla).Focus();
+                Teclear("r");
+                Assert.IsTrue(Celda(rejilla).IsEditing);
+                Teclear("ei");
+                Assert.AreEqual("REI", columna == 1 ? filas[0].B : filas[0].C);
+            });
+        });
+
+        [DataTestMethod]
+        [DataRow(1)]
+        [DataRow(2)]
+        public void Rejilla_IntroConLaListaAbierta_EligeYAvanzaUnaSolaCasilla(int columna) => ConVentana(() =>
+        {
+            var filas = new ObservableCollection<Fila> { new Fila(), new Fila() };
+            return (RejillaConListas(filas), rejilla =>
+            {
+                rejilla.CurrentCell = new DataGridCellInfo(filas[0], rejilla.Columns[columna]);
+                _ = Celda(rejilla).Focus();
+                Assert.IsTrue(rejilla.BeginEdit());
+                Vaciar();
+                var lista = (ComboBox)Keyboard.FocusedElement;
+                lista.IsDropDownOpen = true;
+                Vaciar();
+                Teclear("alg");
+                Vaciar();
+                IntroEnElFoco();
+                Vaciar();
+                Assert.IsFalse(lista.IsDropDownOpen);
+                Assert.AreEqual(("ALG", columna == 1 ? "0C" : "1A"), (columna == 1 ? filas[0].B : filas[0].C, Donde(rejilla)));
+            });
+        });
+
+        [TestMethod]
+        public void Lista_LoQueNoExiste_NoDejaPasarAlPrimerIntro() => ConVentana(() =>
+        {
+            var filas = new ObservableCollection<Fila> { new Fila { B = "ALC" } };
+            return (RejillaConListas(filas), rejilla =>
+            {
+                rejilla.CurrentCell = new DataGridCellInfo(filas[0], rejilla.Columns[1]);
+                _ = Celda(rejilla).Focus();
+                Assert.IsTrue(rejilla.BeginEdit());
+                Teclear("xyz");
+                IntroEnElFoco();
+                Assert.AreEqual(("0B", "ALC"), (Donde(rejilla), filas[0].B));
+                IntroEnElFoco();
+                Assert.AreEqual("0C", Donde(rejilla), "El segundo ya sí: se queda lo que había");
+            });
+        });
+
+        [TestMethod]
+        public void Rejilla_ElRecuadroDeLaLinea_VaDespuesDeLaUltimaCelda_YVuelveALaLineaSiguiente()
+        {
+            var filas = new ObservableCollection<Fila> { new Fila(), new Fila() };
+            StackPanel recuadro = null;
+            ConVentana(() => (RejillaConListas(filas), rejilla =>
+            {
+                TecladoRejilla.SetRecuadroDeLaLinea(rejilla, recuadro);
+                TextBox primera = (TextBox)recuadro.Children[0], ultima = (TextBox)recuadro.Children[2];
+                rejilla.CurrentCell = new DataGridCellInfo(filas[0], rejilla.Columns[2]);
+                _ = Celda(rejilla).Focus();
+                Assert.IsTrue(rejilla.BeginEdit());
+                IntroEnElFoco();
+                Assert.IsTrue(primera.IsKeyboardFocused);
+                IntroEnElFoco();
+                Assert.IsTrue(ultima.IsKeyboardFocused, "El botón no es una casilla");
+                IntroEnElFoco();
+                Assert.AreEqual(("1A", true), (Donde(rejilla), Celda(rejilla).IsEditing));
+
+                recuadro.IsEnabled = false;
+                rejilla.CurrentCell = new DataGridCellInfo(filas[0], rejilla.Columns[2]);
+                _ = Celda(rejilla).Focus();
+                IntroEnElFoco();
+                Assert.AreEqual("1A", Donde(rejilla), "Deshabilitado, no se pasa por él");
+            }), () =>
+            {
+                recuadro = new StackPanel();
+                _ = recuadro.Children.Add(new TextBox());
+                _ = recuadro.Children.Add(new Button());
+                _ = recuadro.Children.Add(new TextBox());
+                return recuadro;
+            });
+        }
+
         // ---- la casilla enlazada
 
         private sealed class Codigos : IServicioCodigosMaestros
@@ -266,10 +442,17 @@ namespace ControlesUsuario.Tests
 
         private static void Vaciar() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
-        private static void ConVentana(Func<(DataGrid, Action<DataGrid>)> preparar) => EnSta(() =>
+        private static void ConVentana(Func<(DataGrid, Action<DataGrid>)> preparar, Func<UIElement> debajo = null) => EnSta(() =>
         {
             (DataGrid rejilla, Action<DataGrid> prueba) = preparar();
-            var ventana = new Window { Content = rejilla, Left = -5000, Top = -5000, Width = 800, Height = 300, ShowActivated = false, ShowInTaskbar = false };
+            var contenido = new DockPanel();
+            if (debajo?.Invoke() is UIElement abajo)
+            {
+                DockPanel.SetDock(abajo, Dock.Bottom);
+                _ = contenido.Children.Add(abajo);
+            }
+            _ = contenido.Children.Add(rejilla);
+            var ventana = new Window { Content = contenido, Left = -5000, Top = -5000, Width = 800, Height = 300, ShowActivated = false, ShowInTaskbar = false };
             ventana.Show();
             try
             {

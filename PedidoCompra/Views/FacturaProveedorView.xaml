@@ -86,7 +86,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,0,12,4">
                         <TextBlock Text="Delegación" Style="{StaticResource Rotulo}"/>
-                        <ComboBox x:Name="cmbDelegacion" Width="150" ItemsSource="{Binding Imputacion.Delegaciones}" DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Delegacion}"
+                        <ComboBox x:Name="cmbDelegacion" behaviors:ListaConTeclado.Activa="True" Width="150" ItemsSource="{Binding Imputacion.Delegaciones}" DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Delegacion}"
                                   ToolTip="Se pone en todas las líneas; en la rejilla se puede cambiar la de una sola"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,12,4">
@@ -110,7 +110,7 @@
                     <Button Content="Usar los datos de la última factura" Command="{Binding Imputacion.UsarPropuestaCommand}" Padding="10,2"
                             ToolTip="Pone en la línea elegida el texto, el IVA, la delegación, el departamento y el centro de coste de la última factura del proveedor. El importe no se toca."/>
                 </WrapPanel>
-                <DataGrid x:Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding Imputacion.Linea}"
+                <DataGrid x:Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" behaviors:TecladoRejilla.ComandoLineaNueva="{Binding LineaSiguienteCommand}" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding Imputacion.Linea}"
                           AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="True" CanUserSortColumns="False" MinHeight="110" MaxHeight="320"
                           SelectionUnit="FullRow" SelectionMode="Single" Background="White" HeadersVisibility="Column">
                     <DataGrid.Columns>
@@ -160,22 +160,36 @@
                             </DataGridComboBoxColumn.ElementStyle>
                             <DataGridComboBoxColumn.EditingElementStyle>
                                 <Style TargetType="ComboBox">
+                                    <Setter Property="behaviors:ListaConTeclado.Activa" Value="True"/>
                                     <Setter Property="ItemsSource" Value="{Binding DataContext.Pedido.TiposIva, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
                                 </Style>
                             </DataGridComboBoxColumn.EditingElementStyle>
                         </DataGridComboBoxColumn>
+                        <!-- El centro de coste va delante porque rellena la delegación y el departamento: detrás, pisaría lo recién escrito (Carlos, Nesto#669).
+                             En él y en el departamento se ofrecen los que se conocen y se puede escribir otro. -->
+                        <DataGridTemplateColumn Header="Centro de coste" MinWidth="100" ClipboardContentBinding="{Binding CentroCoste}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate><TextBlock Text="{Binding CentroCoste}" Margin="2,0"/></DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <ComboBox IsEditable="True" ItemsSource="{Binding DataContext.Imputacion.CentrosCoste, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                              Text="{Binding CentroCoste, UpdateSourceTrigger=PropertyChanged}"
+                                              behaviors:CampoMaestro.Campo="CentroCoste" behaviors:CampoMaestro.Empresa="1" behaviors:CampoMaestro.Comando="{Binding CodigoMaestroCommand}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTemplateColumn Header="Delegación" MinWidth="80" ClipboardContentBinding="{Binding Delegacion}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate><TextBlock Text="{Binding Delegacion}" Margin="2,0"/></DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                             <DataGridTemplateColumn.CellEditingTemplate>
                                 <DataTemplate>
-                                    <ComboBox ItemsSource="{Binding DataContext.Imputacion.Delegaciones, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                    <ComboBox behaviors:ListaConTeclado.Activa="True" ItemsSource="{Binding DataContext.Imputacion.Delegaciones, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                               DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Delegacion, UpdateSourceTrigger=PropertyChanged}"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
-                        <!-- La API no tiene lista de departamentos ni de centros de coste: los usados con este proveedor, y se puede escribir otro -->
                         <DataGridTemplateColumn Header="Departamento" MinWidth="90" ClipboardContentBinding="{Binding Departamento}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate><TextBlock Text="{Binding Departamento}" Margin="2,0"/></DataTemplate>
@@ -186,18 +200,6 @@
                                               Text="{Binding Departamento, UpdateSourceTrigger=PropertyChanged}"
                                               behaviors:CampoMaestro.Campo="Departamento" behaviors:CampoMaestro.Empresa="1" behaviors:CampoMaestro.DentroDe="{Binding Delegacion}"
                                               behaviors:CampoMaestro.Comando="{Binding CodigoMaestroCommand}"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellEditingTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Centro de coste" MinWidth="100" ClipboardContentBinding="{Binding CentroCoste}">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate><TextBlock Text="{Binding CentroCoste}" Margin="2,0"/></DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                            <DataGridTemplateColumn.CellEditingTemplate>
-                                <DataTemplate>
-                                    <ComboBox IsEditable="True" ItemsSource="{Binding DataContext.Imputacion.CentrosCoste, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                              Text="{Binding CentroCoste, UpdateSourceTrigger=PropertyChanged}"
-                                              behaviors:CampoMaestro.Campo="CentroCoste" behaviors:CampoMaestro.Empresa="1" behaviors:CampoMaestro.Comando="{Binding CodigoMaestroCommand}"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>

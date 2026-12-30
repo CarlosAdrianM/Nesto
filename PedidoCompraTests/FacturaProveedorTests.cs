@@ -837,17 +837,43 @@ namespace PedidoCompraTests
                         Esperar();
                         Assert.IsTrue(casilla.IsKeyboardFocusWithin, "Sin el foco esta prueba no vale");
                         casilla.Text = "ca";
-                        var editor = (UIElement)System.Windows.Input.Keyboard.FocusedElement;
-                        foreach (RoutedEvent evento in new[] { System.Windows.Input.Keyboard.PreviewKeyDownEvent, System.Windows.Input.Keyboard.KeyDownEvent })
-                        {
-                            editor.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(editor), 0, System.Windows.Input.Key.Enter) { RoutedEvent = evento });
-                        }
+                        Intro();
                         Esperar();
                         Assert.AreEqual("CA|NUE|ADM", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}");
-                        Assert.AreSame(vm.Pedido.Lineas[1], rejilla.CurrentCell.Item, "Es la última en la que se puede escribir: a la línea siguiente");
+                        CollectionAssert.AreEqual(new[] { "Centro de coste", "Delegación", "Departamento" },
+                            rejilla.Columns.Select(col => col.Header as string).Where(h => h is "Centro de coste" or "Delegación" or "Departamento").ToArray());
+
+                        // La delegación y el departamento, tecleados después: el centro ya no los pisa
+                        Assert.AreEqual("Delegación", rejilla.CurrentCell.Column.Header);
+                        Teclear("alco");
+                        Assert.AreEqual("ALC", linea.Delegacion);
+                        Intro();
+                        Assert.AreEqual("Departamento", rejilla.CurrentCell.Column.Header);
+                        ((TextBox)System.Windows.Input.Keyboard.FocusedElement).Text = "TIE";
+                        Intro();
+                        Assert.AreEqual("CA|ALC|TIE", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}");
+                        Assert.AreSame(vm.Pedido.Lineas[1], rejilla.CurrentCell.Item, "De la última, a la línea siguiente");
                         Assert.AreSame(vm.Pedido.Lineas[1], vm.Imputacion.Linea);
+
+                        // Al final de la última línea se añade otra; si está en blanco, no
                         Assert.IsTrue(rejilla.CommitEdit(DataGridEditingUnit.Row, true));
-                        Assert.AreEqual("CA|NUE|ADM", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}");
+                        void AlFinal()
+                        {
+                            LineaPedidoCompraWrapper ultima = vm.Pedido.Lineas.Last();
+                            DataGridColumn departamento = rejilla.Columns.Single(col => col.Header as string == "Departamento");
+                            rejilla.ScrollIntoView(ultima, departamento);
+                            rejilla.CurrentCell = new DataGridCellInfo(ultima, departamento);
+                            Assert.IsTrue(rejilla.BeginEdit());
+                            Esperar();
+                            _ = ((UIElement)VisualTreeHelper.GetChild(departamento.GetCellContent(ultima), 0)).Focus();
+                            Intro();
+                        }
+                        AlFinal();
+                        Assert.AreEqual(3, vm.Pedido.Lineas.Count);
+                        Assert.AreEqual(("Cuenta", true), (rejilla.CurrentCell.Column.Header, ReferenceEquals(vm.Pedido.Lineas[2], rejilla.CurrentCell.Item)));
+                        AlFinal();
+                        Assert.AreEqual(3, vm.Pedido.Lineas.Count);
+                        Assert.IsTrue(rejilla.CommitEdit(DataGridEditingUnit.Row, true));
                         Assert.AreEqual("REI", vm.Pedido.Lineas[1].Delegacion);
                     }
                     finally
@@ -856,6 +882,26 @@ namespace PedidoCompraTests
                     }
                 }
             });
+        }
+
+        private static void Intro()
+        {
+            var donde = (UIElement)System.Windows.Input.Keyboard.FocusedElement;
+            foreach (RoutedEvent evento in new[] { System.Windows.Input.Keyboard.PreviewKeyDownEvent, System.Windows.Input.Keyboard.KeyDownEvent })
+            {
+                donde.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(donde), 0, System.Windows.Input.Key.Enter) { RoutedEvent = evento });
+            }
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        }
+
+        private static void Teclear(string texto)
+        {
+            foreach (char letra in texto)
+            {
+                var donde = (UIElement)System.Windows.Input.Keyboard.FocusedElement;
+                donde.RaiseEvent(new System.Windows.Input.TextCompositionEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                    new System.Windows.Input.TextComposition(System.Windows.Input.InputManager.Current, donde, letra.ToString())) { RoutedEvent = System.Windows.Input.TextCompositionManager.PreviewTextInputEvent });
+            }
         }
 
         /// <summary>Solo si se pide: para mirar la ventana sin abrir Nesto (NESTO_CAPTURAS = carpeta).</summary>

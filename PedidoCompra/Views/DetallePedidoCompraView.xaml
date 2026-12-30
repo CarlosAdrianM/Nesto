@@ -82,7 +82,7 @@
             </StackPanel>
         </Border>
         <xctk:BusyIndicator Grid.Row="1" Grid.ColumnSpan="2" IsBusy="{Binding EstaOcupado}" BusyContent="Cargando...">
-            <DataGrid Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" IsSynchronizedWithCurrentItem="True">
+            <DataGrid Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" behaviors:TecladoRejilla.RecuadroDeLaLinea="{Binding ElementName=ImputacionLinea}" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" IsSynchronizedWithCurrentItem="True">
                 <DataGrid.Resources>
                     <local:LineaMaximaConverter x:Key="conv" /> 
                     <!-- Nesto#662: las líneas con albarán o factura no se editan (la API no las toca); en gris y con el porqué -->
@@ -139,7 +139,13 @@
                     <!-- Nesto#663: el tipo por su nombre -->
                     <DataGridComboBoxColumn Header="Tipo de Línea" MinWidth="110" ItemsSource="{x:Static modelos:TiposLineaPedidoCompra.Lista}"
                                             SelectedValueBinding="{Binding TipoLinea, UpdateSourceTrigger=PropertyChanged}"
-                                            SelectedValuePath="Codigo" DisplayMemberPath="Texto"/>
+                                            SelectedValuePath="Codigo" DisplayMemberPath="Texto">
+                        <DataGridComboBoxColumn.EditingElementStyle>
+                            <Style TargetType="ComboBox">
+                                <Setter Property="behaviors:ListaConTeclado.Activa" Value="True"/>
+                            </Style>
+                        </DataGridComboBoxColumn.EditingElementStyle>
+                    </DataGridComboBoxColumn>
                     <!-- Nesto#663: buscador de cuentas (por número o por nombre) en las líneas de cuenta y de productos en las de producto. El
                          nombre, el IVA y el aviso de «no existe o está anulada» los pone la línea al escribir la cuenta. -->
                     <DataGridTemplateColumn Header="Producto o cuenta" MinWidth="110" SortMemberPath="Producto" ClipboardContentBinding="{Binding Producto}">
@@ -265,6 +271,7 @@
                         </DataGridComboBoxColumn.ElementStyle>
                         <DataGridComboBoxColumn.EditingElementStyle>
                             <Style TargetType="ComboBox">
+                                <Setter Property="behaviors:ListaConTeclado.Activa" Value="True"/>
                                 <Setter Property="ItemsSource" Value="{Binding DataContext.Pedido.TiposIva, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
                             </Style>
                         </DataGridComboBoxColumn.EditingElementStyle>
@@ -300,13 +307,17 @@
                     <Run Text="{Binding Linea.AvisoCodigos, Mode=OneWay}" Foreground="DarkRed"/>
                 </TextBlock>
                 <WrapPanel IsEnabled="{Binding Linea.EsModificable, FallbackValue=False}">
+                    <!-- El centro de coste, el primero: rellena la delegación y el departamento (Carlos, Nesto#669) -->
                     <StackPanel Margin="0,0,10,0">
-                        <TextBlock Text="Delegación" Foreground="DarkSlateGray"/>
-                        <ComboBox x:Name="ComboDelegacion" Width="150" ItemsSource="{Binding Delegaciones}" DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Linea.Delegacion}"/>
+                        <TextBlock Text="Centro de coste" Foreground="DarkSlateGray"/>
+                        <ComboBox x:Name="ComboCentroCoste" Width="100" IsEditable="True" ItemsSource="{Binding CentrosCoste}" Text="{Binding Linea.CentroCoste, UpdateSourceTrigger=PropertyChanged}"
+                                  behaviors:CampoMaestro.Campo="CentroCoste" behaviors:CampoMaestro.Empresa="{Binding DataContext.Pedido.Model.Empresa, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  behaviors:CampoMaestro.Comando="{Binding Linea.CodigoMaestroCommand}"
+                                  ToolTip="Elija uno de los que ya se usan o escriba el código (como mucho 3 caracteres). Pone también su delegación y su departamento."/>
                     </StackPanel>
                     <StackPanel Margin="0,0,10,0">
-                        <TextBlock Text="Forma de venta" Foreground="DarkSlateGray"/>
-                        <ComboBox x:Name="ComboFormaVenta" Width="200" ItemsSource="{Binding FormasVenta}" DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Linea.FormaVenta}"/>
+                        <TextBlock Text="Delegación" Foreground="DarkSlateGray"/>
+                        <ComboBox behaviors:ListaConTeclado.Activa="True" x:Name="ComboDelegacion" Width="150" ItemsSource="{Binding Delegaciones}" DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Linea.Delegacion}"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,10,0">
                         <TextBlock Text="Departamento" Foreground="DarkSlateGray"/>
@@ -316,11 +327,8 @@
                                   ToolTip="Elija uno de los que ya se usan o escriba el código (como mucho 3 caracteres)"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,10,0">
-                        <TextBlock Text="Centro de coste" Foreground="DarkSlateGray"/>
-                        <ComboBox x:Name="ComboCentroCoste" Width="100" IsEditable="True" ItemsSource="{Binding CentrosCoste}" Text="{Binding Linea.CentroCoste, UpdateSourceTrigger=PropertyChanged}"
-                                  behaviors:CampoMaestro.Campo="CentroCoste" behaviors:CampoMaestro.Empresa="{Binding DataContext.Pedido.Model.Empresa, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                  behaviors:CampoMaestro.Comando="{Binding Linea.CodigoMaestroCommand}"
-                                  ToolTip="Elija uno de los que ya se usan o escriba el código (como mucho 3 caracteres). Pone también su delegación y su departamento."/>
+                        <TextBlock Text="Forma de venta" Foreground="DarkSlateGray"/>
+                        <ComboBox behaviors:ListaConTeclado.Activa="True" x:Name="ComboFormaVenta" Width="200" ItemsSource="{Binding FormasVenta}" DisplayMemberPath="Texto" SelectedValuePath="Codigo" SelectedValue="{Binding Linea.FormaVenta}"/>
                     </StackPanel>
                     <Button Content="Usar los datos de la última factura" VerticalAlignment="Bottom" Padding="8,2" Command="{Binding UsarPropuestaCommand}"
                             ToolTip="Pone en esta línea el texto, el IVA, la delegación, la forma de venta, el departamento y el centro de coste de la última factura del proveedor, aunque ya tuviera otros. El importe no se toca."/>

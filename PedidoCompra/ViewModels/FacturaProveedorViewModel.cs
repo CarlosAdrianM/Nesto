@@ -54,6 +54,8 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             LiquidarConCommand = new AsyncRelayCommand(ElegirMovimientoAsync, () => !EstaOcupado && Pedido != null);
             QuitarMovimientoCommand = new RelayCommand(() => MovimientoLiquidar = null, () => MovimientoLiquidar != null);
             AnadirLineaCommand = new RelayCommand(() => AnadirLinea(new LineaPedidoCompraDTO()), () => Pedido != null);
+            LineaSiguienteCommand = new RelayCommand(() => AnadirLinea(new LineaPedidoCompraDTO()),
+                () => Pedido != null && Pedido.Lineas.LastOrDefault() is var ultima && (ultima == null || !string.IsNullOrWhiteSpace(ultima.Producto) || ultima.Importe != null));
             QuitarLineaCommand = new RelayCommand(() => _ = Pedido.Lineas.Remove(Imputacion.Linea), () => Pedido != null && Imputacion.Linea != null);
             ElegirPdfCommand = new AsyncRelayCommand(() => CargarPdfAsync(ElegirFichero?.Invoke()), () => !EstaOcupado);
             QuitarPdfCommand = new RelayCommand(QuitarPdf, () => RutaPdf != null);
@@ -78,6 +80,8 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         public AsyncRelayCommand LiquidarConCommand { get; }
         public RelayCommand QuitarMovimientoCommand { get; }
         public RelayCommand AnadirLineaCommand { get; }
+        /// <summary>Nesto#669: Intro al final de la última línea. Si está en blanco no se añade otra.</summary>
+        public RelayCommand LineaSiguienteCommand { get; }
         public RelayCommand QuitarLineaCommand { get; }
         public AsyncRelayCommand ElegirPdfCommand { get; }
         public RelayCommand QuitarPdfCommand { get; }

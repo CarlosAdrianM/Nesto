@@ -658,6 +658,126 @@ namespace PedidoCompraTests
             });
         }
 
+        private static void Intro()
+        {
+            var donde = (UIElement)System.Windows.Input.Keyboard.FocusedElement;
+            foreach (RoutedEvent evento in new[] { System.Windows.Input.Keyboard.PreviewKeyDownEvent, System.Windows.Input.Keyboard.KeyDownEvent })
+            {
+                donde.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(donde), 0, System.Windows.Input.Key.Enter) { RoutedEvent = evento });
+            }
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        }
+
+        private static void Teclear(string texto)
+        {
+            foreach (char letra in texto)
+            {
+                var donde = (UIElement)System.Windows.Input.Keyboard.FocusedElement;
+                donde.RaiseEvent(new System.Windows.Input.TextCompositionEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                    new System.Windows.Input.TextComposition(System.Windows.Input.InputManager.Current, donde, letra.ToString())) { RoutedEvent = System.Windows.Input.TextCompositionManager.PreviewTextInputEvent });
+            }
+        }
+
+        /// <summary>Nesto#669: en una lista cerrada solo se puede teclear lo que tiene: se le añaden los códigos de la tabla, sin los anulados.</summary>
+        [TestMethod]
+        public void Listas_TienenLosCodigosDeLaTabla()
+        {
+            var codigos = A.Fake<ControlesUsuario.Services.IServicioCodigosMaestros>();
+            A.CallTo(() => codigos.CargarAsync("1", A<IEnumerable<string>>._)).Returns(new CatalogoCodigosMaestros(new Dictionary<string, IReadOnlyList<CodigoMaestro>>
+            {
+                ["Delegacion"] = new[] { new CodigoMaestro { Codigo = "NUE", Descripcion = "Nueva" }, new CodigoMaestro { Codigo = "VIE", Anulado = true } },
+                ["CentroCoste"] = new[] { new CodigoMaestro { Codigo = "SO " } }
+            }));
+            var imputacion = new ImputacionLineasCompraViewModel(_servicio, _dialogos, codigos);
+            var pedido = new PedidoCompraWrapper(Pedido(NUMERO, Linea(1, "62900001")), _servicio);
+            imputacion.EstablecerPedido(pedido);
+            imputacion.Linea = pedido.Lineas[0];
+            Assert.AreEqual("NUE - Nueva", imputacion.Delegaciones.Single(d => d.Codigo == "NUE").Texto);
+            Assert.IsFalse(imputacion.Delegaciones.Any(d => d.Codigo == "VIE"));
+            CollectionAssert.Contains(imputacion.CentrosCoste, "SO");
+        }
+
+        /// <summary>
+        /// Nesto#669 (Carlos: «sin tocar el ratón»): en la vista de verdad, el tipo y el IVA tecleados en la rejilla, Intro sigue por el recuadro
+        /// (el centro de coste el primero) y de él vuelve a la línea siguiente.
+        /// </summary>
+        [TestMethod]
+        public void Vista_LaLineaEnteraConElTeclado()
+        {
+            EnSta(() =>
+            {
+                LineaPedidoCompraDTO linea = Linea(1, "62900001", precio: 100M), segunda = Linea(2, "62900001", precio: 50M);
+                var vm = new DetallePedidoCompraViewModel(_servicio, _dialogos, _navegacion, null, null, new WeakReferenceMessenger(), A.Fake<IServicioAutenticacion>());
+                vm.Pedido = new PedidoCompraWrapper(Pedido(NUMERO, linea, segunda), _servicio);
+                var vista = new DetallePedidoCompraView(vm);
+                // Los selectores de la cabecera leen de la API al cargarse en una ventana; aquí no hacen falta
+                foreach (UserControl selector in Selectores(vista).ToList())
+                {
+                    ((Panel)selector.Parent).Children.Remove(selector);
+                }
+                var ventana = new Window { Content = vista, Width = 2600, Height = 800, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -10000, Top = -10000 };
+                ventana.Show();
+                try
+                {
+                    Esperar(50);
+                    var rejilla = (DataGrid)vista.FindName("grdLineas");
+                    DataGridCell Ir(string titulo)
+                    {
+                        FrameworkElement contenido = Contenido(rejilla, titulo, vm.Pedido.Lineas[0]);
+                        rejilla.SelectedItem = vm.Pedido.Lineas[0];
+                        rejilla.CurrentCell = new DataGridCellInfo(vm.Pedido.Lineas[0], Columna(rejilla, titulo));
+                        DependencyObject nodo = contenido;
+                        while (nodo is not DataGridCell) { nodo = VisualTreeHelper.GetParent(nodo); }
+                        _ = ((DataGridCell)nodo).Focus();
+                        return (DataGridCell)nodo;
+                    }
+                    DataGridCell tipo = Ir("Tipo de Línea");
+                    Teclear("inm");
+                    Assert.IsTrue(tipo.IsEditing, "Teclear empieza a editar");
+                    Assert.AreEqual(Constantes.LineasPedido.TiposLinea.INMOVILIZADO, linea.TipoLinea);
+                    ((ComboBox)System.Windows.Input.Keyboard.FocusedElement).SelectedValue = CUENTA;
+                    Intro();
+                    Assert.AreEqual("Producto o cuenta", rejilla.CurrentCell.Column.Header);
+
+                    _ = Ir("IVA");
+                    Teclear("g2");
+                    Assert.AreEqual("G21", linea.CodigoIvaProducto);
+                    Intro();
+                    var centro = (ComboBox)vista.FindName("ComboCentroCoste");
+                    Assert.IsTrue(centro.IsKeyboardFocusWithin, "El recuadro empieza por el centro de coste");
+                    centro.Text = "ZZ";
+                    Intro();
+                    Assert.AreSame(vista.FindName("ComboDelegacion"), System.Windows.Input.Keyboard.FocusedElement);
+                    Teclear("alg");
+                    Intro();
+                    var departamento = (ComboBox)vista.FindName("ComboDepartamento");
+                    Assert.IsTrue(departamento.IsKeyboardFocusWithin);
+                    departamento.Text = "MKT";
+                    Intro();
+                    var forma = (ComboBox)vista.FindName("ComboFormaVenta");
+                    Assert.AreSame(forma, System.Windows.Input.Keyboard.FocusedElement);
+                    forma.IsDropDownOpen = true;
+                    Esperar(50);
+                    Teclear("telef");
+                    Esperar(50);
+                    Intro();
+                    Assert.AreEqual("ZZ|ALG|MKT|TEL", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}|{linea.FormaVenta}");
+                    Assert.AreSame(vm.Pedido.Lineas[1], rejilla.CurrentCell.Item);
+                    Assert.AreSame(vm.Pedido.Lineas[1], vm.LineaSeleccionada);
+                    Assert.AreEqual("Tipo de Línea", rejilla.CurrentCell.Column.Header);
+                    Assert.IsNull(segunda.FormaVenta);
+                    Esperar(700);
+                }
+                finally
+                {
+                    ventana.Close();
+                }
+            });
+        }
+
+        private static IEnumerable<UserControl> Selectores(DependencyObject desde) => LogicalTreeHelper.GetChildren(desde).OfType<DependencyObject>()
+            .SelectMany(h => h is UserControl u && u.GetType().Name.StartsWith("Selector") ? new[] { u } : Selectores(h));
+
         private static DataGridColumn Columna(DataGrid rejilla, string titulo) => rejilla.Columns.Single(c => (string)c.Header == titulo);
 
         private static FrameworkElement Contenido(DataGrid rejilla, string titulo, object fila)
