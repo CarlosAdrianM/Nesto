@@ -537,6 +537,55 @@
                     </Grid>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- ============ Respuestas a dudas verificadas jugando (Carlos 30/12/26): solo lectura ============ -->
+            <TabItem Header="Respuestas verificadas" DataContext="{Binding Verificaciones}">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="{Binding TextoAviso}" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="{StaticResource Asesor.AvisoTexto}"
+                                   Visibility="{Binding TextoAviso, Converter={StaticResource TextoAVisible}}"/>
+                        <TextBlock Text="{Binding TextoPorcentaje}" TextWrapping="Wrap" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"
+                                   Visibility="{Binding TextoPorcentaje, Converter={StaticResource TextoAVisible}}"/>
+                        <TextBlock Text="{Binding TextoResumen}" TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                   Visibility="{Binding TextoResumen, Converter={StaticResource TextoAVisible}}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <TextBlock Text="Ver:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox ItemsSource="{Binding Filtros}" SelectedItem="{Binding Filtro}" MinWidth="200" AutomationProperties.Name="Estado de las respuestas"/>
+                        </StackPanel>
+                        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,6,0,0" BorderThickness="0"
+                                     Visibility="{Binding Cargando, Converter={StaticResource BoolAVisible}}"/>
+                        <TextBlock Text="{Binding Error}" Style="{StaticResource Gestion.Error}" Visibility="{Binding Error, Converter={StaticResource TextoAVisible}}"/>
+                        <TextBlock Text="No hay ninguna respuesta en ese estado." Margin="0,10,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                   Visibility="{Binding SinFilas, Converter={StaticResource BoolAVisible}}"/>
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
+                        <ItemsControl ItemsSource="{Binding Filas}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:VerificacionFilaViewModel}">
+                                    <Border Style="{StaticResource Gestion.Bloque}" Background="White">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding TextoEstado}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
+                                                <TextBlock Text="SEGURIDAD" FontSize="11.5" FontWeight="SemiBold" Margin="8,0,0,0" Foreground="{StaticResource Asesor.Rojo}"
+                                                           Visibility="{Binding Seguridad, Converter={StaticResource BoolAVisible}}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Pregunta, StringFormat='«{0}»'}" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{Binding Respuesta}" TextWrapping="Wrap" Margin="0,4,0,6"/>
+                                            <ItemsControl ItemsSource="{Binding Votos}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Mode=OneWay}" TextWrapping="Wrap" Margin="12,2,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

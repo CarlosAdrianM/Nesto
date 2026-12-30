@@ -34,6 +34,8 @@ namespace Nesto.Modulos.Buscador.Services
         /// <summary>Falta el script de las dudas técnicas para formadoras.</summary>
         public const string CODIGO_DUDAS_SIN_TABLAS = "BUSCADOR_ASESOR_DUDAS_SIN_TABLAS";
         public const string CODIGO_DUDA_YA_CONTESTADA = "DUDA_YA_CONTESTADA";
+        /// <summary>Falta el script de la verificación de las respuestas a las dudas (30/12/26).</summary>
+        public const string CODIGO_VERIFICACIONES_SIN_TABLAS = "BUSCADOR_ASESOR_VERIFICACIONES_SIN_TABLAS";
 
         public AsesorApiException(int estado, string codigo, string mensajeApi, Exception interna = null)
             : base(Models.ReglasPantallaAsesor.MensajeError(estado, codigo, mensajeApi), interna)
@@ -56,6 +58,9 @@ namespace Nesto.Modulos.Buscador.Services
 
         /// <summary>La API no tiene las tablas de gestión.</summary>
         public bool GestionSinTablas => Codigo == CODIGO_GESTION_SIN_TABLAS;
+
+        /// <summary>Verificar respuestas no está (sin sus tablas, o una API anterior que no tiene la ruta).</summary>
+        public bool VerificacionesNoDisponibles => Codigo == CODIGO_VERIFICACIONES_SIN_TABLAS || Estado == 404 || Estado == 501;
     }
 
     /// <summary>La API del asesor (api/Buscador/Asesor). Los errores llegan como <see cref="AsesorApiException"/>.</summary>
@@ -121,6 +126,14 @@ namespace Nesto.Modulos.Buscador.Services
         /// Preguntas de ejemplo para el texto de fondo de la barra (30/12/26). Cualquier error (API sin publicar, 403…) = lista vacía.
         /// </summary>
         Task<IReadOnlyList<string>> Ejemplos(int maximo);
+
+        /// <summary>
+        /// La siguiente respuesta a una duda por verificar (Carlos 30/12/26). Con <paramref name="mezcla"/>, null si ahora toca un reto. Con
+        /// <paramref name="salvo"/>, otra distinta sin descartar esa. Null si no hay ninguna o CUALQUIER error: se sigue con los retos.
+        /// </summary>
+        Task<CartaVerificacionModel> SiguienteVerificacion(bool mezcla, int? salvo = null);
+
+        Task<RespuestaVerificacionModel> VotarVerificacion(int mensaje, VotoVerificacionModel voto);
     }
 
     public partial class ServicioAsesor : IServicioAsesor, IServicioGestionAsesor
@@ -306,6 +319,40 @@ namespace Nesto.Modulos.Buscador.Services
                 return new List<string>(); // sin ejemplos, el texto de fondo se queda fijo
             }
         }
+
+        public static string RutaSiguienteVerificacion(bool mezcla, int? salvo)
+        {
+            var filtros = new List<string>();
+            if (mezcla)
+            {
+                filtros.Add("mezcla=true");
+            }
+            if (salvo > 0)
+            {
+                filtros.Add($"salvo={salvo}");
+            }
+            return $"{RUTA}/Verificaciones/Siguiente" + (filtros.Count == 0 ? string.Empty : "?" + string.Join("&", filtros));
+        }
+
+        public static string RutaVotarVerificacion(int mensaje) => $"{RUTA}/Verificaciones/{mensaje}/Votar";
+
+        public async Task<CartaVerificacionModel> SiguienteVerificacion(bool mezcla, int? salvo = null)
+        {
+            try
+            {
+                // Con el tiempo justo y sin reintentos: va delante de cada reto y no puede retrasarlo
+                CartaVerificacionModel carta = await Enviar<CartaVerificacionModel>(HttpMethod.Get, RutaSiguienteVerificacion(mezcla, salvo), null,
+                    tiempo: TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+                return ReglasVerificacion.EsValida(carta) ? carta : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public Task<RespuestaVerificacionModel> VotarVerificacion(int mensaje, VotoVerificacionModel voto)
+            => Enviar<RespuestaVerificacionModel>(HttpMethod.Post, RutaVotarVerificacion(mensaje), JsonConvert.SerializeObject(voto));
 
         /// <summary>
         /// PURA. El error de una respuesta: el <c>error.code</c>/<c>error.message</c> de la API, o su <c>Message</c>, o la cadena JSON

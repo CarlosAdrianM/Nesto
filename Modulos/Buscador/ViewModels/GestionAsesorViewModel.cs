@@ -25,6 +25,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public const int PESTANA_CRITERIOS = 1;
         public const int PESTANA_RETOS = 2;
         public const int PESTANA_PUNTOS = 3;
+        public const int PESTANA_VERIFICACIONES = 4;
 
         private readonly IServicioGestionAsesor _servicio;
         private ResumenGestionModel _resumen;
@@ -42,6 +43,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             Criterios = new CriteriosJuegoGestionViewModel(servicio, AnotarError);
             Retos = new RetosGestionViewModel(servicio, AnotarError);
             Puntos = new PuntosGestionViewModel(servicio, AnotarError);
+            Verificaciones = new VerificacionesGestionViewModel(servicio, AnotarError);
             RecargarCommand = new AsyncRelayCommand(RecargarAsync);
         }
 
@@ -51,6 +53,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public CriteriosJuegoGestionViewModel Criterios { get; }
         public RetosGestionViewModel Retos { get; }
         public PuntosGestionViewModel Puntos { get; }
+        public VerificacionesGestionViewModel Verificaciones { get; }
 
         public IAsyncRelayCommand RecargarCommand { get; }
 
@@ -154,6 +157,8 @@ namespace Nesto.Modulos.Buscador.ViewModels
                     return forzar || !Retos.Cargada ? Retos.CargarAsync() : Task.CompletedTask;
                 case PESTANA_PUNTOS:
                     return forzar || !Puntos.Cargada ? Puntos.CargarAsync() : Task.CompletedTask;
+                case PESTANA_VERIFICACIONES:
+                    return forzar || !Verificaciones.Cargada ? Verificaciones.CargarAsync() : Task.CompletedTask;
                 default:
                     return Task.CompletedTask;
             }

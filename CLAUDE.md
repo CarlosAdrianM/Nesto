@@ -315,6 +315,12 @@ WPF control for customer selection with:
 - Un `Tipo` de respuesta que Nesto no conoce (p. ej. solo se ha escrito una referencia) enseña su `Aviso`, sin juego y nunca en blanco
   (`ReglasPantallaAsesor.EsTipoDesconocido`). Tests: BuscadorTests `RotacionTextoAyudaTests`.
 
+### La carta «¿Es correcta esta respuesta?», mezclada entre los retos (Carlos, 30/12/26)
+- `AsesorViewModel.CargarRetoAsync` pide ANTES `Verificaciones/Siguiente?mezcla=true`: con carta, sale ella (`EnVerificacion`, `VerificacionAsesorViewModel`) y «Siguiente» lleva al reto que tocaba; 204 o cualquier error (404 sin publicar, 503 sin tablas) = el reto de siempre.
+- «Sí» y «No lo sé» se mandan al momento; «No» y «En parte» piden el motivo en la carta. Neutra: nunca quién preguntó, qué votaron otros ni `Sabe`. Un 409 se dice encima de lo siguiente (`AvisoVerificacion`).
+- Supervisión: pestaña «Respuestas verificadas» de Asesor · Gestión (solo lectura); si la API no lo tiene, lo dice solo esa pestaña.
+- Preguntar con `Tipo` «noEsPregunta»: el aviso, el enlace a la ficha de `ProductoBuscado` (no si está anulado), sin juego y sin que un trivial obligatorio lo retenga; `Puntos.Motivo` sale en pequeño junto a los puntos.
+
 ### Enlace de pago de un pedido con su número (NestoAPI#849, 01/12/26)
 - Los caminos que crean un enlace con un pedido a la vista pasan todos por `EnviarCobroTarjeta`: detalle del pedido
   (`PedidoVentaService`), plantilla de venta al crear el pedido (`PlantillaVentaService`) y la pestaña Pedidos de la ficha del cliente

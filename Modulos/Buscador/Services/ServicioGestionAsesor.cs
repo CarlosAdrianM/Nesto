@@ -16,6 +16,12 @@ namespace Nesto.Modulos.Buscador.Services
     {
         Task<ResumenGestionModel> Resumen();
 
+        /// <summary>Cuántas respuestas a dudas están verificadas y cómo (30/12/26, solo lectura).</summary>
+        Task<ResumenVerificacionesModel> ResumenVerificaciones();
+
+        /// <summary>Las respuestas de un estado (por defecto, en revisión) con sus votos y motivos.</summary>
+        Task<List<VerificacionModel>> Verificaciones(string estado);
+
         /// <summary>Las propuestas; <paramref name="soloSeguridad"/> = solo las de seguridad.</summary>
         Task<BandejaPropuestasModel> Propuestas(string estado, bool soloSeguridad, int pagina, int tamano);
 
@@ -117,6 +123,16 @@ namespace Nesto.Modulos.Buscador.Services
                 JsonConvert.SerializeObject(new DecisionRetoModel { Apto = apto }));
 
         Task<MarcadorAsesorModel> IServicioGestionAsesor.Marcador() => Marcador();
+
+        public static string RutaVerificaciones(string estado) => $"{RUTA}/Verificaciones/EnRevision"
+            + (string.IsNullOrWhiteSpace(estado) ? string.Empty : "?estado=" + Uri.EscapeDataString(estado.Trim()));
+
+        Task<ResumenVerificacionesModel> IServicioGestionAsesor.ResumenVerificaciones()
+            => Enviar<ResumenVerificacionesModel>(HttpMethod.Get, $"{RUTA}/Verificaciones/Resumen", null);
+
+        async Task<List<VerificacionModel>> IServicioGestionAsesor.Verificaciones(string estado)
+            => await Enviar<List<VerificacionModel>>(HttpMethod.Get, RutaVerificaciones(estado), null).ConfigureAwait(false)
+               ?? new List<VerificacionModel>();
 
         Task<RespuestaPuntosAManoModel> IServicioGestionAsesor.Puntos(PuntosAManoModel puntos)
             => Enviar<RespuestaPuntosAManoModel>(HttpMethod.Post, $"{RUTA}/Puntos", JsonConvert.SerializeObject(puntos));

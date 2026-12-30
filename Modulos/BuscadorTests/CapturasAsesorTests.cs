@@ -596,6 +596,53 @@ namespace Nesto.Modulos.Buscador.Tests
             });
         }
 
+        [TestMethod]
+        public void Captura_Verificacion_YNoEsPregunta()
+        {
+            EnSta(() =>
+            {
+                foreach ((string nombre, int ancho, _, int alto) in TAMANOS)
+                {
+                    AsesorViewModel ConCarta(bool decide)
+                    {
+                        (AsesorViewModel vm, IServicioAsesor servicio) = Pestana();
+                        A.CallTo(() => servicio.SiguienteVerificacion(A<bool>._, A<int?>._)).Returns(VerificacionesAsesorTests.Carta(decide: decide));
+                        A.CallTo(() => servicio.VotarVerificacion(A<int>._, A<VotoVerificacionModel>._)).Returns(new RespuestaVerificacionModel
+                        {
+                            Texto = "¡Gracias! Con su respuesta queda verificada.",
+                            Puntos = new PuntosPreguntaModel { Ganados = 2, Total = 57 }
+                        });
+                        vm.CargarRetoAsync(otro: false).GetAwaiter().GetResult();
+                        Assert.IsTrue(vm.EnVerificacion);
+                        return vm;
+                    }
+
+                    Capturar(new AsesorView(ConCarta(decide: true)), ancho, alto, $"verificacion_{nombre}.png");
+                    AsesorViewModel motivo = ConCarta(decide: false);
+                    motivo.Verificacion.ElegirAsync(VotosVerificacion.EN_PARTE).GetAwaiter().GetResult();
+                    motivo.Verificacion.Motivo = "Le falta";
+                    Capturar(new AsesorView(motivo), ancho, alto, $"verificacion_motivo_{nombre}.png");
+                    AsesorViewModel votada = ConCarta(decide: false);
+                    votada.Verificacion.ElegirAsync(VotosVerificacion.SI).GetAwaiter().GetResult();
+                    Capturar(new AsesorView(votada), ancho, alto, $"verificacion_votada_{nombre}.png");
+
+                    (AsesorViewModel referencia, IServicioAsesor servicio2) = Pestana();
+                    A.CallTo(() => servicio2.Trivial(A<string>._)).Returns(TrivialEjemplo(obligatorio: true));
+                    A.CallTo(() => servicio2.Preguntar(A<PreguntaAsesorModel>._, A<CancellationToken>._))
+                        .Returns(VerificacionesAsesorTests.NoEsPregunta(new ProductoBuscadoModel { Producto = "24344", Nombre = "Crema hidratante" }));
+                    referencia.PreguntarAsync("24344").GetAwaiter().GetResult();
+                    Capturar(new AsesorView(referencia), ancho, alto, $"no_es_pregunta_{nombre}.png");
+
+                    (GestionAsesorViewModel gestion, IServicioGestionAsesor servicio3) = Gestion();
+                    A.CallTo(() => servicio3.ResumenVerificaciones()).Returns(VerificacionesAsesorTests.ResumenEjemplo());
+                    A.CallTo(() => servicio3.Verificaciones(A<string>._)).Returns(VerificacionesAsesorTests.EnRevisionEjemplo());
+                    gestion.RecargarAsync().GetAwaiter().GetResult();
+                    gestion.PestanaSeleccionada = GestionAsesorViewModel.PESTANA_VERIFICACIONES;
+                    Capturar(new GestionAsesorView(gestion), ancho, alto, $"gestion_verificaciones_{nombre}.png");
+                }
+            });
+        }
+
         private static PropuestaCriterioModel PropuestaEjemplo(int id, string estado, string pregunta, bool seguridad = false, string clave = null) => new PropuestaCriterioModel
         {
             Propuesta = id,

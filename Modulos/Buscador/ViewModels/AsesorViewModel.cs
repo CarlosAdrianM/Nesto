@@ -50,6 +50,11 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private string _textoSinDuda;
         private bool _cargandoDuda;
         private int _dudasPendientes;
+        private bool _enVerificacion;
+        private VerificacionAsesorViewModel _verificacion;
+        private string _avisoVerificacion;
+        /// <summary>La carta ha salido delante de un reto: si el que tocaba detrás era «otro» o el de hoy.</summary>
+        private bool _otroRetoTrasVerificar;
         /// <summary>«Ahora no»: las que ha dejado para luego mientras tenga la pestaña abierta.</summary>
         private readonly System.Collections.Generic.HashSet<int> _dudasAplazadas = new System.Collections.Generic.HashSet<int>();
 
@@ -84,6 +89,8 @@ namespace Nesto.Modulos.Buscador.ViewModels
             DudaCommand = new AsyncRelayCommand(AbrirDudaAsync);
             AplazarDudaCommand = new AsyncRelayCommand(AplazarDudaAsync);
             SiguienteDudaCommand = new AsyncRelayCommand(SeguirTrasLaDudaAsync);
+            OtraVerificacionCommand = new AsyncRelayCommand(OtraVerificacionAsync);
+            SeguirTrasVerificarCommand = new AsyncRelayCommand(() => CargarRetoAsync(_otroRetoTrasVerificar));
             OtraValidacionCommand = new AsyncRelayCommand(() => CargarValidacionAsync(otra: true));
             AbrirGestionCommand = new RelayCommand(AbrirGestion, () => Estado.EsGestor);
 
@@ -98,7 +105,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public ObservableCollection<TurnoAsesorViewModel> Turnos { get; } = new ObservableCollection<TurnoAsesorViewModel>();
 
-        public bool SinTurnos => Turnos.Count == 0 && !EnReto && !EnValidacion && !EnDuda;
+        public bool SinTurnos => Turnos.Count == 0 && !EnReto && !EnValidacion && !EnDuda && !EnVerificacion;
 
         public Guid? Charla => _charla;
 
@@ -132,7 +139,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public bool PuedePreguntar => !_esperando && !string.IsNullOrWhiteSpace(_textoPregunta);
 
         /// <summary>El texto de ayuda de la caja de abajo: seguir la charla o empezar una.</summary>
-        public string AyudaCaja => _charla.HasValue && !EnReto && !EnValidacion && !EnDuda ? "Responda o siga preguntando…" : ReglasPantallaAsesor.TEXTO_AYUDA_CAJA;
+        public string AyudaCaja => _charla.HasValue && !EnReto && !EnValidacion && !EnDuda && !EnVerificacion ? "Responda o siga preguntando…" : ReglasPantallaAsesor.TEXTO_AYUDA_CAJA;
 
         public ICommand PreguntarCommand { get; }
         public ICommand NuevaPreguntaCommand { get; }
@@ -240,7 +247,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             {
                 return;
             }
-            if (EnReto || EnValidacion || EnDuda)
+            if (EnReto || EnValidacion || EnDuda || EnVerificacion)
             {
                 // Escribir con un reto (o una propuesta por validar) en pantalla es hacer su propia pregunta
                 NuevaPregunta();
@@ -498,7 +505,10 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public ICommand OtroRetoCommand { get; }
         public ICommand HacerMiPreguntaCommand { get; }
 
-        /// <summary>El reto de hoy (o el siguiente): un turno con la pregunta de un compañero y sus opciones barajadas.</summary>
+        /// <summary>
+        /// El reto de hoy (o el siguiente): un turno con la pregunta de un compañero y sus opciones barajadas. Antes se pregunta a la API si
+        /// ahora toca verificar una respuesta (30/12/26, mezcladas entre los retos): si toca, sale esa carta y el reto queda para después.
+        /// </summary>
         public async Task CargarRetoAsync(bool otro)
         {
             if (_esperando || _cargandoReto)
@@ -508,6 +518,15 @@ namespace Nesto.Modulos.Buscador.ViewModels
             CargandoReto = true;
             try
             {
+                if (await PonerVerificacionAsync(mezcla: true, salvo: Verificacion?.Mensaje))
+                {
+                    _otroRetoTrasVerificar = otro;
+                    return;
+                }
+                if (_esperando)
+                {
+                    return; // ha hecho su propia pregunta mientras tanto: no se le quita
+                }
                 RetoAsesorModel reto = await _servicio.Reto(otro);
                 _charla = null;
                 Turnos.Clear();
@@ -543,6 +562,123 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 OnPropertyChanged(nameof(Charla));
                 OnPropertyChanged(nameof(SinTurnos));
             }
+        }
+
+        #endregion
+
+        #region ¿Es correcta esta respuesta? (Carlos 30/12/26)
+
+        /// <summary>En pantalla, la carta «¿Es correcta esta respuesta?» (en lugar del reto).</summary>
+        public bool EnVerificacion
+        {
+            get => _enVerificacion;
+            private set
+            {
+                if (SetProperty(ref _enVerificacion, value))
+                {
+                    OnPropertyChanged(nameof(SinTurnos));
+                    OnPropertyChanged(nameof(AyudaCaja));
+                }
+            }
+        }
+
+        public VerificacionAsesorViewModel Verificacion
+        {
+            get => _verificacion;
+            private set => SetProperty(ref _verificacion, value);
+        }
+
+        /// <summary>Por qué no se ha podido guardar la anterior (409: ya estaba contestada o decidida), encima de lo siguiente.</summary>
+        public string AvisoVerificacion
+        {
+            get => _avisoVerificacion;
+            private set => SetProperty(ref _avisoVerificacion, value);
+        }
+
+        /// <summary>«Otra»: la deja sin contestar (volverá a salir).</summary>
+        public ICommand OtraVerificacionCommand { get; }
+        /// <summary>«Siguiente», ya contestada: el reto que tocaba (o la carta que diga la API).</summary>
+        public ICommand SeguirTrasVerificarCommand { get; }
+
+        /// <summary>Ha salido la carta: la vista le pone el foco.</summary>
+        public event EventHandler VerificacionMostrada;
+
+        /// <summary>Pide la siguiente y la pinta. False si no hay (o no se puede leer): la pantalla se queda como estaba. Nunca lanza.</summary>
+        private async Task<bool> PonerVerificacionAsync(bool mezcla, int? salvo)
+        {
+            CartaVerificacionModel carta = null;
+            try
+            {
+                carta = await _servicio.SiguienteVerificacion(mezcla, salvo);
+            }
+            catch (Exception ex)
+            {
+                Registrar(ex, "leer la siguiente respuesta por verificar");
+            }
+            if (!ReglasVerificacion.EsValida(carta) || _esperando)
+            {
+                return false;
+            }
+            _charla = null;
+            Turnos.Clear();
+            EnReto = false;
+            TextoSinReto = null;
+            SalirDeValidacion();
+            var vm = new VerificacionAsesorViewModel(carta, _servicio, Estado, VerFicha);
+            vm.YaNoSePuede += OnYaNoSePuedeVerificar;
+            Verificacion = vm;
+            EnVerificacion = true;
+            VerificacionMostrada?.Invoke(this, EventArgs.Empty);
+            return true;
+        }
+
+        private async Task OtraVerificacionAsync()
+        {
+            if (_esperando || _cargandoReto)
+            {
+                return;
+            }
+            bool hay;
+            CargandoReto = true;
+            try
+            {
+                hay = await PonerVerificacionAsync(mezcla: false, salvo: Verificacion?.Mensaje);
+            }
+            finally
+            {
+                CargandoReto = false;
+            }
+            if (!hay && Verificacion != null)
+            {
+                AvisoVerificacion = "Ahora mismo no hay ninguna otra respuesta por verificar. Si no lo sabe, pulse «No lo sé».";
+            }
+        }
+
+        private async void OnYaNoSePuedeVerificar(object sender, string texto)
+        {
+            try
+            {
+                if (!ReferenceEquals(sender, Verificacion))
+                {
+                    return; // ya está en otra cosa
+                }
+                await CargarRetoAsync(_otroRetoTrasVerificar);
+                if (EnReto || EnVerificacion)
+                {
+                    AvisoVerificacion = texto;
+                }
+            }
+            catch (Exception ex)
+            {
+                Registrar(ex, "pasar a la siguiente respuesta por verificar");
+            }
+        }
+
+        private void SalirDeVerificacion()
+        {
+            EnVerificacion = false;
+            Verificacion = null;
+            AvisoVerificacion = null;
         }
 
         #endregion
@@ -837,8 +973,10 @@ namespace Nesto.Modulos.Buscador.ViewModels
             TextoSinDuda = texto;
         }
 
+        /// <summary>Por aquí salen todas las cartas al cambiar de modo.</summary>
         private void SalirDeDuda()
         {
+            SalirDeVerificacion();
             EnDuda = false;
             Duda = null;
             TextoSinDuda = null;

@@ -21,6 +21,20 @@
                 <Setter Property="MinWidth" Value="130"/>
                 <Setter Property="Margin" Value="0,0,10,0"/>
             </Style>
+            <!-- El foco del teclado, visible aunque el botón tenga su color -->
+            <Style x:Key="FocoVisible">
+                <Setter Property="Control.Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <Rectangle Margin="-3" RadiusX="8" RadiusY="8" StrokeThickness="2" Stroke="{StaticResource Asesor.ColorEnlace}"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="BotonVerificar" TargetType="Button" BasedOn="{StaticResource BotonVoto}">
+                <Setter Property="Margin" Value="0,0,10,8"/>
+                <Setter Property="FocusVisualStyle" Value="{StaticResource FocoVisible}"/>
+            </Style>
             <Style x:Key="BotonDuda" TargetType="Button" BasedOn="{StaticResource Asesor.Boton}">
                 <Setter Property="FontSize" Value="14"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
@@ -485,6 +499,13 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Lo escrito era una referencia y el producto existe: su ficha -->
+                        <TextBlock Margin="0,0,0,10" FontSize="14" TextWrapping="Wrap" DataContext="{Binding ProductoBuscado}"
+                                   Visibility="{Binding DataContext.HayProductoBuscado, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource BoolAVisible}}">
+                            <Hyperlink Command="{Binding VerFichaCommand}" Foreground="{StaticResource Asesor.ColorEnlace}"
+                                       ToolTip="Ver la ficha del producto (se abre en otra pestaña)"><Run Text="{Binding Texto, Mode=OneWay}"/></Hyperlink>
+                        </TextBlock>
+
                         <!-- Recomendar: hasta 3 tarjetas (en fila si caben) -->
                         <ItemsControl x:Name="Tarjetas" ItemsSource="{Binding Tarjetas}" ItemTemplate="{StaticResource TarjetaOpcion}"
                                       Visibility="{Binding HayTarjetas, Converter={StaticResource BoolAVisible}}">
@@ -496,6 +517,8 @@
                         </ItemsControl>
                         <TextBlock Style="{StaticResource Asesor.PuntosAnimados}" HorizontalAlignment="Left"
                                    Text="{Binding PuntosAnimados, NotifyOnTargetUpdated=True}"/>
+                        <TextBlock Text="{Binding TextoMotivoPuntos}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"
+                                   Visibility="{Binding TextoMotivoPuntos, Converter={StaticResource TextoAVisible}}"/>
 
                         <!-- El juego: su opinión, guardada sola a cada gesto -->
                         <Border Margin="0,4,0,0" Padding="16,14" CornerRadius="10" Background="{StaticResource Asesor.FondoSuave}"
@@ -693,6 +716,168 @@
                         <TextBlock Text="Pregunte qué recomendar a un cliente, cómo se usa un producto o si dos productos se pueden combinar."
                                    FontSize="13.5" Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520"
                                    Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                    </StackPanel>
+
+                    <!-- La carta anterior ya no se podía contestar (409), o no hay otra: el texto, encima de lo que haya salido -->
+                    <TextBlock Text="{Binding AvisoVerificacion}" TextWrapping="Wrap" Margin="0,0,0,14" Foreground="{StaticResource Asesor.AvisoTexto}"
+                               Visibility="{Binding AvisoVerificacion, Converter={StaticResource TextoAVisible}}"/>
+
+                    <!-- ¿Es correcta esta respuesta? (Carlos 30/12/26): mezclada entre los retos. Neutra: ni quién preguntó ni qué han votado -->
+                    <StackPanel Margin="0,0,0,20" Visibility="{Binding EnVerificacion, Converter={StaticResource BoolAVisible}}">
+                        <StackPanel DataContext="{Binding Verificacion}">
+                            <TextBlock Text="{Binding Titulo}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
+                            <TextBlock Text="Es una duda que se le hizo al asesor y lo que contestó. Diga si es correcto: así sabemos si está respondiendo bien."
+                                       TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                            <Border x:Name="CartaVerificacion" Focusable="True" FocusVisualStyle="{x:Null}" Margin="0,16,0,0" Padding="22,18" CornerRadius="12"
+                                    BorderThickness="1" BorderBrush="{StaticResource Asesor.Borde}" Background="White"
+                                    AutomationProperties.Name="{Binding Titulo}">
+                                <StackPanel>
+                                    <TextBlock Text="LA PREGUNTA" Style="{StaticResource Asesor.Etiqueta}"/>
+                                    <TextBlock Text="{Binding Pregunta, StringFormat='«{0}»'}" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0"
+                                               Foreground="{StaticResource Asesor.Texto}"/>
+                                    <Border Margin="0,12,0,0" Padding="20,14" CornerRadius="10" Background="{StaticResource Asesor.AcentoClaro}"
+                                            BorderThickness="4,0,0,0" BorderBrush="{StaticResource Asesor.Acento}">
+                                        <StackPanel>
+                                            <TextBlock Text="LO QUE CONTESTÓ EL ASESOR" Style="{StaticResource Asesor.Etiqueta}" Foreground="{StaticResource Asesor.Acento}"/>
+                                            <TextBlock Text="{Binding Respuesta}" TextWrapping="Wrap" FontSize="15" Margin="0,6,0,0" Foreground="{StaticResource Asesor.Texto}"/>
+                                            <ItemsControl ItemsSource="{Binding Productos}" Focusable="False" Margin="0,8,0,0"
+                                                          Visibility="{Binding HayProductos, Converter={StaticResource BoolAVisible}}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock TextWrapping="Wrap" Margin="0,1,0,1" Foreground="{StaticResource Asesor.Texto}">
+                                                            <Run Text="•" Foreground="{StaticResource Asesor.TextoApagado}"/>
+                                                            <Hyperlink Command="{Binding VerFichaCommand}" Foreground="{StaticResource Asesor.ColorEnlace}"
+                                                                       ToolTip="Ver la ficha del producto (se abre en otra pestaña)"><Run Text="{Binding Texto, Mode=OneWay}"/></Hyperlink>
+                                                        </TextBlock>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Margin="0,14,0,8">
+                                        <TextBlock Text="{Binding TextoPuntosPosibles}" Foreground="{StaticResource Asesor.Puntos}" Margin="0,0,14,0"
+                                                   Visibility="{Binding TextoPuntosPosibles, Converter={StaticResource TextoAVisible}}"/>
+                                        <TextBlock Text="{Binding TextoDecide}" Foreground="{StaticResource Asesor.TextoSecundario}" FontStyle="Italic"
+                                                   Visibility="{Binding TextoDecide, Converter={StaticResource TextoAVisible}}"/>
+                                    </StackPanel>
+                                    <WrapPanel>
+                                        <Button Command="{Binding SiCommand}" AutomationProperties.Name="Sí, la respuesta es correcta">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource BotonVerificar}">
+                                                    <Setter Property="Foreground" Value="{StaticResource Asesor.Verde}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource Asesor.Verde}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding EligioSi}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource Asesor.Verde}"/>
+                                                            <Setter Property="Foreground" Value="White"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE73E;" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBlock Text="Sí"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding NoCommand}" AutomationProperties.Name="No, la respuesta no es correcta">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource BotonVerificar}">
+                                                    <Setter Property="Foreground" Value="{StaticResource Asesor.Rojo}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource Asesor.Rojo}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding EligioNo}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource Asesor.Rojo}"/>
+                                                            <Setter Property="Foreground" Value="White"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE711;" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBlock Text="No"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding EnParteCommand}" AutomationProperties.Name="La respuesta es correcta solo en parte">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource BotonVerificar}">
+                                                    <Setter Property="Foreground" Value="{StaticResource Asesor.AvisoTexto}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource Asesor.AvisoTexto}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding EligioEnParte}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource Asesor.AvisoTexto}"/>
+                                                            <Setter Property="Foreground" Value="White"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7BA;" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBlock Text="En parte"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding NoLoSeCommand}" AutomationProperties.Name="No lo sé">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource BotonVerificar}">
+                                                    <Setter Property="Foreground" Value="{StaticResource Asesor.TextoSecundario}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource Asesor.TextoSecundario}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding EligioNoLoSe}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource Asesor.TextoSecundario}"/>
+                                                            <Setter Property="Foreground" Value="White"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE897;" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBlock Text="No lo sé"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock Style="{StaticResource Asesor.PuntosAnimados}" VerticalAlignment="Center" Margin="0,0,0,8"
+                                                   Text="{Binding PuntosAnimados, NotifyOnTargetUpdated=True}"/>
+                                    </WrapPanel>
+                                    <StackPanel Margin="0,6,0,0" Visibility="{Binding PideMotivo, Converter={StaticResource BoolAVisible}}">
+                                        <TextBlock Text="{Binding AyudaMotivo}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Texto}"/>
+                                        <TextBox Style="{StaticResource Asesor.Caja}" Margin="0,6,0,2" MaxLength="{Binding MaximoMotivo, Mode=OneWay}" MaxHeight="90"
+                                                 TextWrapping="Wrap" Tag="Obligatorio" SpellCheck.IsEnabled="True" Language="es-ES"
+                                                 Text="{Binding Motivo, UpdateSourceTrigger=PropertyChanged}" IsVisibleChanged="EnfocarAlMostrarse"
+                                                 AutomationProperties.Name="Qué no es correcto de la respuesta">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Enter" Command="{Binding EnviarCommand}"/>
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+                                        <TextBlock Text="{Binding TextoContador}" FontSize="12" Margin="2,0,0,8" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                                        <Button Style="{StaticResource Asesor.BotonPrincipal}" FocusVisualStyle="{StaticResource FocoVisible}" HorizontalAlignment="Left"
+                                                Padding="16,7" Content="{Binding TextoEnviar}" Command="{Binding EnviarCommand}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource Asesor.Rojo}"
+                                               Visibility="{Binding Error, Converter={StaticResource TextoAVisible}}"/>
+                                    <TextBlock Text="{Binding TextoResultado}" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Asesor.Puntos}" Visibility="{Binding TextoResultado, Converter={StaticResource TextoAVisible}}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <ProgressBar IsIndeterminate="True" Height="3" Width="200" HorizontalAlignment="Left" Margin="0,12,0,0" BorderThickness="0"
+                                     Visibility="{Binding CargandoReto, Converter={StaticResource BoolAVisible}}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                            <Button Style="{StaticResource Asesor.BotonPrincipal}" FocusVisualStyle="{StaticResource FocoVisible}" Content="Siguiente" Padding="16,6" Margin="0,0,10,0"
+                                    Command="{Binding SeguirTrasVerificarCommand}" IsVisibleChanged="EnfocarAlMostrarse"
+                                    Visibility="{Binding Verificacion.Cerrada, Converter={StaticResource BoolAVisible}, FallbackValue=Collapsed}"/>
+                            <Button Content="Otra" Command="{Binding OtraVerificacionCommand}" Padding="16,6" AutomationProperties.Name="Otra respuesta"
+                                    ToolTip="Dejar esta sin contestar y ver otra">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource Asesor.Boton}">
+                                        <Setter Property="Margin" Value="0,0,10,0"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Verificacion.Cerrada}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Style="{StaticResource Asesor.Boton}" Content="Hacer mi propia pregunta" Command="{Binding HacerMiPreguntaCommand}" Padding="16,6"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <!-- Modo reto -->

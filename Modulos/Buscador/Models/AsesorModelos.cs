@@ -83,6 +83,16 @@ namespace Nesto.Modulos.Buscador.Models
     {
         public int Ganados { get; set; }
         public int Total { get; set; }
+        /// <summary>Por qué no ha sumado (null si ha sumado; aditivo, 30/12/26).</summary>
+        public string Motivo { get; set; }
+    }
+
+    /// <summary>Con el tipo «noEsPregunta» (solo una referencia, 30/12/26): el producto que buscaba, si existe.</summary>
+    public class ProductoBuscadoModel
+    {
+        public string Producto { get; set; }
+        public string Nombre { get; set; }
+        public bool Anulado { get; set; }
     }
 
     /// <summary>GET …/Ejemplos: preguntas de ejemplo para el texto de fondo de la barra (30/12/26).</summary>
@@ -114,6 +124,8 @@ namespace Nesto.Modulos.Buscador.Models
         public long Milisegundos { get; set; }
         public DetalleAsesorModel Detalle { get; set; }
         public PuntosPreguntaModel Puntos { get; set; }
+        /// <summary>Solo con «noEsPregunta»; null si no se ha reconocido ninguno.</summary>
+        public ProductoBuscadoModel ProductoBuscado { get; set; }
     }
 
     /// <summary>Un juicio sobre una opción (aportación por mensaje, punto 2 del contrato).</summary>

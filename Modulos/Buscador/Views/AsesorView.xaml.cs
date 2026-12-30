@@ -67,6 +67,7 @@ namespace Nesto.Modulos.Buscador.Views
                 _suscrito.TurnoActualizado -= OnTurnoActualizado;
                 _suscrito.FocoEnCajaPedido -= OnFocoEnCajaPedido;
                 _suscrito.TrivialMostrado -= OnTrivialMostrado;
+                _suscrito.VerificacionMostrada -= OnVerificacionMostrada;
             }
             _suscrito = viewModel;
             if (_suscrito != null)
@@ -74,6 +75,7 @@ namespace Nesto.Modulos.Buscador.Views
                 _suscrito.TurnoActualizado += OnTurnoActualizado;
                 _suscrito.FocoEnCajaPedido += OnFocoEnCajaPedido;
                 _suscrito.TrivialMostrado += OnTrivialMostrado;
+                _suscrito.VerificacionMostrada += OnVerificacionMostrada;
             }
         }
 
@@ -97,6 +99,44 @@ namespace Nesto.Modulos.Buscador.Views
             catch (Exception)
             {
                 // Al desmontar: nada que enfocar
+            }
+        }
+
+        /// <summary>
+        /// La carta «¿Es correcta esta respuesta?»: arriba del todo y el foco en la carta (no en «Sí», que un Intro de más votaría); con el
+        /// tabulador se va a sus enlaces y botones.
+        /// </summary>
+        private void OnVerificacionMostrada(object sender, EventArgs e)
+        {
+            Enfocar(CartaVerificacion);
+        }
+
+        /// <summary>La caja del motivo al salir y «Siguiente» al terminar: el teclado sigue donde toca.</summary>
+        private void EnfocarAlMostrarse(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (e.NewValue is true)
+            {
+                Enfocar(sender as UIElement);
+            }
+        }
+
+        private void Enfocar(UIElement elemento)
+        {
+            try
+            {
+                _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                {
+                    if (IsLoaded && elemento != null && elemento.IsVisible)
+                    {
+                        _ = elemento.Focus();
+                        // Con lo que lleva al lado (el contador y «Enviar»), que en una pantalla baja quedarían debajo
+                        ((elemento as FrameworkElement)?.Parent as FrameworkElement ?? elemento as FrameworkElement)?.BringIntoView();
+                    }
+                }));
+            }
+            catch (Exception)
+            {
+                // El foco nunca rompe nada
             }
         }
 

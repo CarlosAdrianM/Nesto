@@ -134,6 +134,23 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public bool HayAviso => !string.IsNullOrWhiteSpace(Aviso);
 
+        /// <summary>«noEsPregunta» de una referencia que existe: el enlace a su ficha (null si no hay o está anulado: basta el aviso).</summary>
+        public ProductoEnlaceViewModel ProductoBuscado
+        {
+            get
+            {
+                ProductoBuscadoModel buscado = _respuesta?.ProductoBuscado;
+                return !EsOtroTipo || buscado == null || buscado.Anulado || string.IsNullOrWhiteSpace(buscado.Producto) ? null
+                    : new ProductoEnlaceViewModel("Abrir la ficha de "
+                        + ReglasGestionAsesor.TextoProducto(new ProductoCriterioModel { Producto = buscado.Producto, Nombre = buscado.Nombre }), buscado.Producto, _verFicha);
+            }
+        }
+
+        public bool HayProductoBuscado => ProductoBuscado != null;
+
+        /// <summary>Por qué esta pregunta no ha sumado puntos (vacío si ha sumado o la API no lo dice).</summary>
+        public string TextoMotivoPuntos => _respuesta?.Puntos?.Motivo?.Trim() ?? string.Empty;
+
         public string PreguntaClave => _respuesta?.PreguntaClave?.Trim();
 
         public bool HayPreguntaClave => !string.IsNullOrWhiteSpace(PreguntaClave);
@@ -237,6 +254,17 @@ namespace Nesto.Modulos.Buscador.ViewModels
         /// </summary>
         public bool RecibirRespuesta(RespuestaAsesorModel respuesta)
         {
+            if (ReglasPantallaAsesor.EsTipoDesconocido(respuesta?.Tipo))
+            {
+                // Lo escrito no era una pregunta (30/12/26): su aviso sale ya, sin retenerlo ni ofrecer el trivial con él
+                PonerRespuesta(respuesta);
+                _trivial?.AlLlegarRespuesta();
+                if (_trivial != null && !_trivial.HaVotado && !_trivial.Votando)
+                {
+                    Trivial = null;
+                }
+                return true;
+            }
             if (_trivial != null && _trivial.Obligatorio && !_trivial.HaVotado)
             {
                 _retenida = respuesta;
