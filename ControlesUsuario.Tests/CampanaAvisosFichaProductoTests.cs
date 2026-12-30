@@ -50,6 +50,19 @@ namespace ControlesUsuario.Tests
         }
 
         [TestMethod]
+        public async Task YaCerradoPorOtro_TampocoDejaLosBotones()
+        {
+            NotificacionBuzonItem item = Aviso();
+            A.CallTo(() => buzon.CerrarAvisoFicha(42, A<string>._)).Throws(new InvalidOperationException("El aviso del 22624 ya estaba cerrado."));
+
+            await vm.CerrarAvisoFichaEstabaBienCommand.ExecuteAsync(item);
+
+            Assert.IsFalse(item.MostrarBotonesAvisoFicha);
+            Assert.AreEqual("Ya estaba cerrado", item.Resolucion);
+            Assert.IsTrue(item.Leida);
+        }
+
+        [TestMethod]
         public async Task Cambiado_CierraElAvisoConEseResultado_YLoDaPorLeido()
         {
             NotificacionBuzonItem item = Aviso();

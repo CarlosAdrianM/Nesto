@@ -179,6 +179,12 @@
                                                     VerticalAlignment="Top" ToolTip="Borrar la notificación"
                                                     Command="{Binding DataContext.BorrarNotificacionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding}" />
+                                            <!-- Una pregunta ya contestada enseña el resultado en vez de los botones -->
+                                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Resolucion}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                                       Foreground="#1E7E34" Margin="22,0,8,6"
+                                                       Visibility="{Binding HayResolucion, Converter={StaticResource BoolAVisible}}" />
+                                            <TextBlock DockPanel.Dock="Bottom" Text="Comprobando si ya está contestada…" Foreground="#777777" Margin="22,0,8,6"
+                                                       Visibility="{Binding Comprobando, Converter={StaticResource BoolAVisible}}" />
                                             <!-- Nesto#509: los avisos de dato mal en la ficha (Ariadna#8) se cierran aquí -->
                                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="22,0,0,6"
                                                         Visibility="{Binding MostrarBotonesAvisoFicha, Converter={StaticResource BoolAVisible}}">

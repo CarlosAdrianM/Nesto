@@ -102,6 +102,14 @@ namespace Nesto.Infrastructure.Shared
             }
         }
 
+        public async Task<EstadoSolicitudNotificacion> LeerEstadoSolicitud(NotificacionBuzon notificacion)
+        {
+            string url = SolicitudesNotificacion.Url(notificacion);
+            return url == null
+                ? null
+                : SolicitudesNotificacion.Leer(notificacion, await Enviar(HttpMethod.Get, url, "comprobar si ya está contestada").ConfigureAwait(false));
+        }
+
         public async Task<List<NotificacionUrgente>> LeerUrgentes()
         {
             string json = await Enviar(HttpMethod.Get, "Notificaciones/Urgentes", "leer las notificaciones urgentes").ConfigureAwait(false);

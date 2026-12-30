@@ -121,7 +121,7 @@ namespace ControlesUsuario.Tests
 
             Assert.AreEqual(antes + 1, presentador.Pitidos);
             Assert.IsTrue(gestor.Abiertos.Single().Escalada);
-            StringAssert.Contains(gestor.Abiertos.Single().Cabecera, "sin respuesta");
+            StringAssert.Contains(gestor.Abiertos.Single().Cabecera, "Administración no ha contestado");
         }
 
         [TestMethod]
@@ -299,7 +299,7 @@ namespace ControlesUsuario.Tests
 
             AvisoUrgenteViewModel aviso = presentador.Abiertas.Single();
             Assert.IsFalse(aviso.PuedeContestarConsulta);
-            Assert.AreEqual("URGENTE (sin respuesta): ¿sale con o sin reembolso?", aviso.Cabecera);
+            Assert.AreEqual("URGENTE (Administración no ha contestado): ¿sale con o sin reembolso?", aviso.Cabecera);
             Assert.AreEqual("Lo ha contestado Laura: sale con reembolso.",
                 AvisoUrgenteViewModel.TextoResuelta(new NotificacionResuelta { Respondio = "Laura", Resultado = "ConReembolso" }));
         }

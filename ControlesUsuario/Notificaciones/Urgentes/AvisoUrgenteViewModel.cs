@@ -63,9 +63,9 @@ namespace ControlesUsuario.Notificaciones.Urgentes
         public bool EsAmpliacionPedido => Notificacion.Tipo == NotificacionBuzon.TIPO_AMPLIACION_PEDIDO;
 
         public string Cabecera => EsAutorizacionReembolso
-            ? (Escalada ? "URGENTE (sin respuesta): entregar sin cobrar" : "URGENTE: entregar sin cobrar")
+            ? (Escalada ? "URGENTE (Administración no ha contestado): entregar sin cobrar" : "URGENTE: entregar sin cobrar")
             : EsConsultaReembolso
-                ? (Escalada ? "URGENTE (sin respuesta): ¿sale con o sin reembolso?" : "URGENTE: ¿sale con o sin reembolso?")
+                ? (Escalada ? "URGENTE (Administración no ha contestado): ¿sale con o sin reembolso?" : "URGENTE: ¿sale con o sin reembolso?")
                 : EsAmpliacionPedido
                     ? "URGENTE: ¿entra en el envío de hoy?"
                     : "URGENTE";

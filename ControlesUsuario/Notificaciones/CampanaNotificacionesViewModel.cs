@@ -33,6 +33,8 @@ namespace ControlesUsuario.Notificaciones
     /// nueva sale además en una ventanita (<see cref="IPresentadorAvisoMencion"/>), una vez por notificación: nunca las que ya
     /// estaban al arrancar ni las que ya se han visto en el panel. Para saberlo, cuando hay no leídas y el contador cambia (o avisa
     /// SignalR) se leen las no leídas.
+    /// 30/12/26 (envío 252868): una pregunta que ya se ha contestado (en la ventana roja, en otro Nesto o por teléfono) no enseña botones, sino
+    /// quién la contestó. Se mira en la API al abrir el panel y, con él abierto, lo dice «notificacionResuelta».
     /// </summary>
     public class CampanaNotificacionesViewModel : ObservableObject
     {
@@ -40,6 +42,9 @@ namespace ControlesUsuario.Notificaciones
         public static readonly TimeSpan DESFASE_MAXIMO_SONDEO = TimeSpan.FromMinutes(5);
         public static readonly TimeSpan MINIMO_ENTRE_REFRESCOS_POR_FOCO = TimeSpan.FromMinutes(5);
         internal const int TAMANO_PANEL = 50;
+        /// <summary>Las preguntas sin botones (se contestan en otra ventana) solo se comprueban si son de estos días: en las demás no hay nada que evitar.</summary>
+        internal static readonly TimeSpan ANTIGUEDAD_COMPROBAR_SIN_BOTONES = TimeSpan.FromDays(7);
+        private const int COMPROBACIONES_A_LA_VEZ = 4;
         internal const string DIALOGO_NOVEDADES = "NovedadesDialog";
         internal const string REGION_PRINCIPAL = "MainRegion";
 
@@ -64,6 +69,8 @@ namespace ControlesUsuario.Notificaciones
         private readonly HashSet<int> _mencionesVistas = new HashSet<int>();
         // Carlos 30/12/26: las no leídas de la última lectura (como mucho TAMANO_PANEL, las más nuevas), para el globo que apunta a la campana
         private readonly List<NotificacionBuzon> _sinLeer = new List<NotificacionBuzon>();
+        // Lo que ya se sabe contestado (Id del buzón → qué enseñar según la hora: hoy va sin el día): no se vuelve a preguntar al abrir el panel
+        private readonly Dictionary<int, Func<DateTime, string>> _resueltas = new Dictionary<int, Func<DateTime, string>>();
         private bool _lecturaInicialHecha;
         private int _contadorDeLaUltimaLectura = -1;
         private bool _preferenciasCargadas;
@@ -93,6 +100,10 @@ namespace ControlesUsuario.Notificaciones
             if (avisos != null)
             {
                 avisos.HayNotificacionesNuevas += OnHayNotificacionesNuevas;
+            }
+            if (avisos is IAvisosUrgentesTiempoReal urgentes)
+            {
+                urgentes.NotificacionResuelta += (s, resuelta) => EnUi(() => AlResolverse(resuelta));
             }
 
             AbrirNotificacionCommand = new AsyncRelayCommand<NotificacionBuzonItem>(AbrirNotificacion);
@@ -125,19 +136,29 @@ namespace ControlesUsuario.Notificaciones
             try
             {
                 await _buzon.ResponderAutorizacionReembolso(autorizacionId.Value, autorizar, null);
-                item.AvisoCerrado = true;
+                PonerResuelta(item, new EstadoSolicitudNotificacion { Resuelta = true, Resultado = autorizar ? "Autorizada" : "Denegada", Respondio = "usted", Fecha = _ahora() });
                 Mensaje = autorizar
                     ? "Autorizado: el repartidor ya puede entregar sin cobrar."
                     : "Denegado: el repartidor tendrá que cobrarlo o apuntar la incidencia «Reembolso no cobrado».";
             }
             catch (Exception ex)
             {
-                Mensaje = ex.Message;
-                if ((ex.Message ?? string.Empty).IndexOf(" ya ", StringComparison.OrdinalIgnoreCase) < 0)
+                // ¿Se nos han adelantado (otro, o usted mismo en la ventana roja)? Entonces no es un error: se dice quién y cuándo
+                EstadoSolicitudNotificacion estado = await LeerEstado(item);
+                if (estado?.Resuelta == true)
                 {
-                    return;
+                    Mensaje = TextosSolicitudNotificacion.YaResuelta(estado, _ahora());
+                    PonerResuelta(item, estado);
                 }
-                item.AvisoCerrado = true; // ya contestada (por otro o por teléfono): nada más que hacer aquí
+                else
+                {
+                    Mensaje = ex.Message;
+                    if (!YaEstaba(ex))
+                    {
+                        return;
+                    }
+                    PonerResuelta(item, _ => ex.Message); // ya contestada (por otro o por teléfono): nada más que hacer aquí
+                }
             }
             if (!item.Leida)
             {
@@ -155,6 +176,8 @@ namespace ControlesUsuario.Notificaciones
                 MarcarTodasLeidasCommand.NotifyCanExecuteChanged();
             }
         }
+
+        private static bool YaEstaba(Exception ex) => (ex.Message ?? string.Empty).IndexOf(" ya ", StringComparison.OrdinalIgnoreCase) >= 0;
 
         public ObservableCollection<NotificacionBuzonItem> Notificaciones { get; } = new ObservableCollection<NotificacionBuzonItem>();
 
@@ -373,13 +396,80 @@ namespace ControlesUsuario.Notificaciones
         private void OnHayNotificacionesNuevas(object sender, EventArgs e)
         {
             // Sugerencia 1183: con el aviso se leen siempre las no leídas (puede ser una mención aunque el contador no cambie)
+            EnUi(() => _ = RefrescarContador(true));
+        }
+
+        private void EnUi(Action accion)
+        {
             if (_dispatcher == null || _dispatcher.CheckAccess())
             {
-                _ = RefrescarContador(true);
+                accion();
             }
             else
             {
-                _ = _dispatcher.InvokeAsync(() => RefrescarContador(true));
+                _ = _dispatcher.InvokeAsync(accion);
+            }
+        }
+
+        // ---- preguntas ya contestadas
+
+        /// <summary>Alguien acaba de contestar (este Nesto u otro): con el panel abierto, su entrada cambia los botones por el resultado.</summary>
+        private void AlResolverse(NotificacionResuelta resuelta)
+        {
+            if (string.IsNullOrWhiteSpace(resuelta?.Tipo) || string.IsNullOrWhiteSpace(resuelta.Referencia))
+            {
+                return;
+            }
+            var estado = new EstadoSolicitudNotificacion { Resuelta = true, Resultado = resuelta.Resultado, Respondio = resuelta.Respondio, Fecha = _ahora() };
+            foreach (NotificacionBuzonItem item in Notificaciones.Where(n => n.Pregunta(resuelta)))
+            {
+                PonerResuelta(item, estado);
+            }
+        }
+
+        private void PonerResuelta(NotificacionBuzonItem item, EstadoSolicitudNotificacion estado)
+            => PonerResuelta(item, ahora => TextosSolicitudNotificacion.Resultado(estado, ahora));
+
+        private void PonerResuelta(NotificacionBuzonItem item, Func<DateTime, string> texto)
+        {
+            _resueltas[item.Id] = texto;
+            item.Resolucion = texto(_ahora());
+            item.AvisoCerrado = true;
+        }
+
+        /// <summary>
+        /// Al abrir el panel: pregunta a la API por las que preguntan algo. Hasta que contesta no salen los botones; si no se puede saber (sin red, un
+        /// tipo sin estado…), salen como siempre.
+        /// </summary>
+        private async Task ComprobarSolicitudes(IEnumerable<NotificacionBuzonItem> items)
+        {
+            var turno = new Queue<NotificacionBuzonItem>(items);
+            async Task Comprobar()
+            {
+                while (turno.Count > 0)
+                {
+                    NotificacionBuzonItem item = turno.Dequeue();
+                    EstadoSolicitudNotificacion estado = await LeerEstado(item);
+                    if (estado?.Resuelta == true && !item.AvisoCerrado)
+                    {
+                        PonerResuelta(item, estado);
+                    }
+                    item.Comprobando = false;
+                }
+            }
+            await Task.WhenAll(Enumerable.Range(0, COMPROBACIONES_A_LA_VEZ).Select(_ => Comprobar()).ToList());
+        }
+
+        /// <summary>Null si no se puede saber.</summary>
+        private async Task<EstadoSolicitudNotificacion> LeerEstado(NotificacionBuzonItem item)
+        {
+            try
+            {
+                return await _buzon.LeerEstadoSolicitud(item.Notificacion);
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
@@ -503,6 +593,7 @@ namespace ControlesUsuario.Notificaciones
         {
             Cargando = true;
             Mensaje = null;
+            var porComprobar = new List<NotificacionBuzonItem>();
             try
             {
                 List<NotificacionBuzon> lista = await _buzon.LeerBuzon(false, 1, TAMANO_PANEL) ?? new List<NotificacionBuzon>();
@@ -510,7 +601,17 @@ namespace ControlesUsuario.Notificaciones
                 Notificaciones.Clear();
                 foreach (NotificacionBuzon n in lista.Where(n => n != null).OrderByDescending(n => n.FechaCreacion))
                 {
-                    Notificaciones.Add(new NotificacionBuzonItem(n, ahora));
+                    var item = new NotificacionBuzonItem(n, ahora);
+                    if (_resueltas.TryGetValue(n.Id, out Func<DateTime, string> resuelta))
+                    {
+                        PonerResuelta(item, resuelta);
+                    }
+                    else if (SolicitudesNotificacion.Url(n) != null && (item.MostrarBotones || ahora - n.FechaCreacion <= ANTIGUEDAD_COMPROBAR_SIN_BOTONES))
+                    {
+                        item.Comprobando = item.MostrarBotones;
+                        porComprobar.Add(item);
+                    }
+                    Notificaciones.Add(item);
                     if (n.EsMencion)
                     {
                         // Sugerencia 1183: vista en el panel = ya no saca la ventanita
@@ -533,7 +634,7 @@ namespace ControlesUsuario.Notificaciones
                 Cargando = false;
                 MarcarTodasLeidasCommand.NotifyCanExecuteChanged();
             }
-            await RefrescarContador();
+            await Task.WhenAll(ComprobarSolicitudes(porComprobar), RefrescarContador());
         }
 
         /// <summary>
@@ -869,13 +970,17 @@ namespace ControlesUsuario.Notificaciones
             try
             {
                 string respuesta = await _buzon.CerrarAvisoFicha(avisoId.Value, resultado);
-                item.AvisoCerrado = true;
                 Mensaje = string.IsNullOrWhiteSpace(respuesta) ? "Aviso cerrado." : respuesta;
+                PonerResuelta(item, _ => resultado == NotificacionBuzon.RESULTADO_AVISO_CAMBIADO ? "Cerrado: cambiado" : "Cerrado: estaba bien");
             }
             catch (Exception ex)
             {
                 Mensaje = ex.Message;
-                return;
+                if (!YaEstaba(ex))
+                {
+                    return;
+                }
+                PonerResuelta(item, _ => "Ya estaba cerrado"); // lo cerró otro: aquí tampoco hay nada que contestar
             }
             if (!item.Leida)
             {
@@ -981,21 +1086,65 @@ namespace ControlesUsuario.Notificaciones
             {
                 if (SetProperty(ref _avisoCerrado, value))
                 {
-                    OnPropertyChanged(nameof(MostrarBotonesAvisoFicha));
-                    OnPropertyChanged(nameof(MostrarBotonesAutorizacionReembolso));
+                    AvisarBotones();
                 }
             }
         }
 
+        private bool _comprobando;
+        /// <summary>Se está mirando si ya está contestada: mientras tanto no hay botones que pulsar.</summary>
+        public bool Comprobando
+        {
+            get => _comprobando;
+            internal set
+            {
+                if (SetProperty(ref _comprobando, value))
+                {
+                    AvisarBotones();
+                }
+            }
+        }
+
+        private string _resolucion;
+        /// <summary>«Autorizada por Carlos a las 10:59»: lo que sale en vez de los botones cuando ya está contestada. Null si no lo está o no se sabe.</summary>
+        public string Resolucion
+        {
+            get => _resolucion;
+            internal set
+            {
+                if (SetProperty(ref _resolucion, value))
+                {
+                    OnPropertyChanged(nameof(HayResolucion));
+                }
+            }
+        }
+        public bool HayResolucion => !string.IsNullOrWhiteSpace(Resolucion);
+
+        private void AvisarBotones()
+        {
+            OnPropertyChanged(nameof(MostrarBotonesAvisoFicha));
+            OnPropertyChanged(nameof(MostrarBotonesAutorizacionReembolso));
+        }
+
+        internal bool MostrarBotones => MostrarBotonesAvisoFicha || MostrarBotonesAutorizacionReembolso;
+
+        /// <summary>
+        /// Lo que se acaba de contestar es lo que pregunta esta notificación. La respuesta que se manda a quien preguntó puede compartir el tipo, pero
+        /// no lleva «referencia».
+        /// </summary>
+        internal bool Pregunta(NotificacionResuelta resuelta)
+            => string.Equals(Notificacion.Tipo?.Trim(), resuelta.Tipo.Trim(), StringComparison.Ordinal)
+                && string.Equals((Notificacion.Dato("referencia") ?? Notificacion.Dato("autorizacionId"))?.Trim(), resuelta.Referencia.Trim(), StringComparison.Ordinal);
+
         /// <summary>Nesto#509: los botones «Cambiado» / «Estaba bien».</summary>
-        public bool MostrarBotonesAvisoFicha => EsAvisoFichaProducto && !AvisoCerrado;
+        public bool MostrarBotonesAvisoFicha => EsAvisoFichaProducto && !AvisoCerrado && !Comprobando;
 
         /// <summary>Nesto#591: el repartidor pide entregar sin cobrar el reembolso (se contesta aquí).</summary>
         public bool EsAutorizacionReembolso => Notificacion.Tipo == NotificacionBuzon.TIPO_AUTORIZACION_REEMBOLSO_REPARTO
             && Notificacion.DatoEntero("autorizacionId").HasValue;
 
         /// <summary>Nesto#591: los botones «Autorizar» / «Denegar» (hasta contestar o enterarse de que ya está contestada).</summary>
-        public bool MostrarBotonesAutorizacionReembolso => EsAutorizacionReembolso && !AvisoCerrado;
+        public bool MostrarBotonesAutorizacionReembolso => EsAutorizacionReembolso && !AvisoCerrado && !Comprobando;
 
         private bool _desplegada;
         /// <summary>El cuerpo entero (plegada se ven dos líneas).</summary>

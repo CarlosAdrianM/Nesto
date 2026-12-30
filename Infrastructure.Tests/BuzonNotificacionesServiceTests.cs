@@ -165,6 +165,51 @@ namespace Infrastructure.Tests
             Assert.AreEqual("Aviso 42 cerrado: cambiado.", texto);
         }
 
+        // 30/12/26, envío 252868: la campana mira si lo que pregunta una notificación ya está contestado
+        [DataTestMethod]
+        [DataRow(NotificacionBuzon.TIPO_AUTORIZACION_REEMBOLSO_REPARTO, "", "/api/RepartoPropio/Autorizaciones/12",
+            "{\"Estado\":\"Autorizada\",\"Respondio\":\"Carlos\",\"FechaRespuesta\":\"2026-12-30T10:59:00\"}", "Autorizada")]
+        [DataRow(NotificacionBuzon.TIPO_AUTORIZACION_PEDIDO_PEDIDA, "", "/api/PedidosVenta/Autorizaciones/12",
+            "{\"Estado\":\"Denegada\",\"UsuarioResolucion\":\"NUEVAVISION\\\\Carlos\",\"FechaResolucion\":\"2026-12-30T10:59:00\"}", "Denegada")]
+        [DataRow(NotificacionBuzon.TIPO_AMPLIACION_PEDIDO, "pregunta", "/api/PedidosVenta/AmpliacionesEnPreparacion/12",
+            "{\"Estado\":\"Entra\",\"UsuarioRespuesta\":\"Carlos\",\"Respondida\":\"2026-12-30T10:59:00\"}", "Entra")]
+        [DataRow(NotificacionBuzon.TIPO_CONSULTA_REEMBOLSO, "consulta", "/api/PedidosVenta/1/929559/ConsultaReembolso",
+            "{\"ConReembolso\":false,\"UsuarioRespuesta\":\"Carlos\",\"Respondida\":\"2026-12-30T10:59:00\"}", "SinReembolso")]
+        public async Task LeerEstadoSolicitud_CadaTipoEnSuSitio(string tipo, string accion, string url, string json, string resultado)
+        {
+            handler.Respuesta = json;
+
+            EstadoSolicitudNotificacion estado = await servicio.LeerEstadoSolicitud(Pregunta(tipo, accion));
+
+            Assert.AreEqual(HttpMethod.Get, handler.Peticiones[0].Metodo);
+            Assert.AreEqual(url, handler.Peticiones[0].Url);
+            Assert.IsTrue(estado.Resuelta);
+            Assert.AreEqual(resultado, estado.Resultado);
+            Assert.AreEqual("Carlos", estado.Respondio);
+            Assert.AreEqual(new DateTime(2026, 12, 30, 10, 59, 0), estado.Fecha);
+        }
+
+        [TestMethod]
+        public async Task LeerEstadoSolicitud_PendienteNoEstaResuelta_YSinDondeLeerloNoLlama()
+        {
+            handler.Respuesta = "{\"Estado\":\"Pendiente\",\"Respondio\":null,\"FechaRespuesta\":null}";
+            Assert.IsFalse((await servicio.LeerEstadoSolicitud(Pregunta(NotificacionBuzon.TIPO_AUTORIZACION_REEMBOLSO_REPARTO, ""))).Resuelta);
+            handler.Respuesta = "{\"Abierta\":true,\"ConReembolso\":null,\"Respondida\":null}";
+            Assert.IsFalse((await servicio.LeerEstadoSolicitud(Pregunta(NotificacionBuzon.TIPO_CONSULTA_REEMBOLSO, "consulta"))).Resuelta);
+            handler.Respuesta = ""; // 204: nunca se ha consultado
+            Assert.IsNull(await servicio.LeerEstadoSolicitud(Pregunta(NotificacionBuzon.TIPO_CONSULTA_REEMBOLSO, "consulta")));
+
+            handler.Peticiones.Clear();
+            Assert.IsNull(await servicio.LeerEstadoSolicitud(Pregunta(NotificacionBuzon.TIPO_CONSULTA_REEMBOLSO, "respuesta")));
+            Assert.IsNull(await servicio.LeerEstadoSolicitud(Pregunta(NotificacionBuzon.TIPO_AVISO_FICHA_PRODUCTO, "")));
+            Assert.AreEqual(0, handler.Peticiones.Count);
+        }
+
+        private static NotificacionBuzon Pregunta(string tipo, string accion) => new NotificacionBuzon
+        {
+            Datos = new Dictionary<string, string> { ["tipo"] = tipo, ["accion"] = accion, ["autorizacionId"] = "12", ["id"] = "12", ["empresa"] = "1  ", ["pedido"] = "929559" }
+        };
+
         [TestMethod]
         public async Task CerrarAvisoFicha_YaCerrado_LanzaConElMotivo()
         {

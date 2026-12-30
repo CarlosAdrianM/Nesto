@@ -234,6 +234,17 @@ namespace Nesto.Infrastructure.Contracts
             => int.TryParse(Dato(clave), out int valor) ? valor : (int?)null;
     }
 
+    /// <summary>Si lo que pregunta una notificación del buzón ya se ha contestado, quién, cuándo y qué.</summary>
+    public class EstadoSolicitudNotificacion
+    {
+        public bool Resuelta { get; set; }
+        /// <summary>«Autorizada», «Denegada», «Telefonica», «ConReembolso»… (los mismos que <see cref="NotificacionResuelta.Resultado"/>).</summary>
+        public string Resultado { get; set; }
+        /// <summary>Sin dominio (en una telefónica, lo que escribió el repartidor).</summary>
+        public string Respondio { get; set; }
+        public DateTime? Fecha { get; set; }
+    }
+
     /// <summary>
     /// Nesto#477: el buzón de notificaciones del usuario de Nesto (api/Notificaciones/Buzon). Manda
     /// SIEMPRE aplicacion=Nesto (sin ella la API entiende NestoApp). El usuario es el del token.
@@ -269,6 +280,12 @@ namespace Nesto.Infrastructure.Contracts
         /// nuevo). Lanza con el motivo de la API (sin permiso, ya contestada…).
         /// </summary>
         Task<string> ResponderAmpliacionPedido(int solicitudId, bool entra, string motivo);
+
+        /// <summary>
+        /// Si lo que pregunta esa notificación (la autorización del repartidor, la de un pedido, una ampliación o una consulta de reembolso) ya está
+        /// contestado. Null si su tipo no tiene dónde leerse. Lanza con el motivo de la API (sin red, sin permiso…).
+        /// </summary>
+        Task<EstadoSolicitudNotificacion> LeerEstadoSolicitud(NotificacionBuzon notificacion);
 
         /// <summary>
         /// Nesto#593 (NestoAPI#775): las notificaciones urgentes del usuario que siguen pendientes (GET api/Notificaciones/Urgentes). Lanza con
