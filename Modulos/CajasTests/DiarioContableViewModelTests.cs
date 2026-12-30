@@ -1,3 +1,4 @@
+using ControlesUsuario.Behaviors;
 using ControlesUsuario.Services;
 using FakeItEasy;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -591,6 +592,105 @@ namespace CajasTests
                 ventana.Close();
             }
         });
+
+        /// <summary>Nesto#669: «ca» e Intro en la rejilla de verdad: queda «CA», se rellenan delegación y departamento y se pasa a la delegación.</summary>
+        [TestMethod]
+        public void Vista_CentroDeCosteEIntro_RellenaYPasaAlSiguiente() => EnSTA(() =>
+        {
+            IServicioCodigosMaestros codigos = A.Fake<IServicioCodigosMaestros>();
+            A.CallTo(() => codigos.Catalogo(A<string>._)).Returns(ReglasDiarioTests.CODIGOS);
+            IResolutorNesto resolutor = A.Fake<IResolutorNesto>();
+            A.CallTo(() => resolutor.Resolver<IServicioCodigosMaestros>()).Returns(codigos);
+            using IDisposable contenedor = Contenedor.Sustituir(resolutor);
+            DiarioContableViewModel vm = CrearVm();
+            vm.CargarAsync().GetAwaiter().GetResult();
+            var vista = new DiarioContableView(vm);
+            var ventana = new Window { Content = vista, Left = -5000, Top = -5000, Width = 2200, Height = 500, ShowActivated = false, ShowInTaskbar = false };
+            ventana.Show();
+            try
+            {
+                DataGrid rejilla = Rejilla(vista);
+                LineaDiarioItem linea = vm.Lineas[0];
+                linea.Delegacion = "REI";
+                TextBox Entrar(string clave)
+                {
+                    DataGridColumn columna = rejilla.Columns.Single(c => c.SortMemberPath == clave);
+                    rejilla.ScrollIntoView(linea, columna);
+                    rejilla.CurrentCell = new DataGridCellInfo(linea, columna);
+                    Assert.IsTrue(rejilla.BeginEdit(), clave);
+                    vista.UpdateLayout();
+                    return Buscar(columna.GetCellContent(linea));
+                }
+                TextBox caja = Entrar("CentroCoste");
+                Assert.IsTrue(caja.IsKeyboardFocusWithin, "Sin el foco esta prueba no vale");
+                caja.Text = "ca";
+                Pulsar(caja, System.Windows.Input.Key.Enter);
+                Assert.AreEqual("CA|ALG|ADM", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}");
+                Assert.AreEqual("Delegacion", vm.ColumnaActual);
+
+                // F9 y las demás teclas terminan la celda sin que la casilla pierda antes el foco
+                caja = Entrar("Delegacion");
+                caja.Text = "rei";
+                Assert.IsTrue(rejilla.CommitEdit(DataGridEditingUnit.Cell, true));
+                Assert.AreEqual("CA|REI|ADM", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}");
+
+                caja = Entrar("CentroCoste");
+                Pulsar(caja, System.Windows.Input.Key.Enter);
+                Assert.AreEqual("REI", linea.Delegacion, "Pasar por el centro sin cambiarlo no pisa lo que se puso a mano");
+            }
+            finally
+            {
+                ventana.Close();
+            }
+        });
+
+        /// <summary>Nesto#669: Intro sobre una cuenta de la lista de sugerencias la elige Y avanza, una sola casilla.</summary>
+        [TestMethod]
+        public void Vista_ElegirLaCuentaDeLaListaConIntro_AvanzaUnaSolaCasilla() => EnSTA(() =>
+        {
+            DiarioContableViewModel vm = CrearVm();
+            vm.CargarAsync().GetAwaiter().GetResult();
+            var vista = new DiarioContableView(vm);
+            var ventana = new Window { Content = vista, Left = -5000, Top = -5000, Width = 2200, Height = 500, ShowActivated = false, ShowInTaskbar = false };
+            ventana.Show();
+            try
+            {
+                DataGrid rejilla = Rejilla(vista);
+                LineaDiarioItem linea = vm.Lineas[0];
+                DataGridColumn columna = rejilla.Columns.Single(c => c.SortMemberPath == "Cuenta");
+                rejilla.CurrentCell = new DataGridCellInfo(linea, columna);
+                Assert.IsTrue(rejilla.BeginEdit());
+                vista.UpdateLayout();
+                TextBox caja = Buscar(columna.GetCellContent(linea));
+                _ = caja.Focus();
+                caja.Text = "publi";
+                // Lo que enseña la lista cuando contesta la API, sin la API
+                AutocompleteBehavior sugerencias = Microsoft.Xaml.Behaviors.Interaction.GetBehaviors(caja).OfType<AutocompleteBehavior>().First();
+                T Privado<T>(string campo) => (T)typeof(AutocompleteBehavior).GetField(campo, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(sugerencias)!;
+                Privado<ListBox>("_listBox").ItemsSource = new[] { new ControlesUsuario.Models.AutocompleteItem { Id = "62700003", Texto = "Publicidad" } };
+                Privado<ListBox>("_listBox").SelectedIndex = 0;
+                Privado<System.Windows.Controls.Primitives.Popup>("_popup").IsOpen = true;
+                Pulsar(caja, System.Windows.Input.Key.Enter);
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
+                Assert.AreEqual("62700003", linea.Cuenta);
+                List<string> visibles = rejilla.Columns.Where(c => c.Visibility == Visibility.Visible && !c.IsReadOnly).Select(c => c.SortMemberPath).ToList();
+                Assert.AreEqual(visibles[visibles.IndexOf("Cuenta") + 1], vm.ColumnaActual);
+                Assert.AreSame(linea, vm.LineaActual);
+            }
+            finally
+            {
+                ventana.Close();
+            }
+        });
+
+        private static void Pulsar(UIElement donde, System.Windows.Input.Key tecla)
+        {
+            foreach (RoutedEvent evento in new[] { System.Windows.Input.Keyboard.PreviewKeyDownEvent, System.Windows.Input.Keyboard.KeyDownEvent })
+            {
+                donde.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(donde), 0, tecla) { RoutedEvent = evento });
+            }
+        }
 
         private static TextBox Buscar(DependencyObject desde)
         {

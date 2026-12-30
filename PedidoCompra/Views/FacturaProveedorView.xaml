@@ -110,7 +110,7 @@
                     <Button Content="Usar los datos de la última factura" Command="{Binding Imputacion.UsarPropuestaCommand}" Padding="10,2"
                             ToolTip="Pone en la línea elegida el texto, el IVA, la delegación, el departamento y el centro de coste de la última factura del proveedor. El importe no se toca."/>
                 </WrapPanel>
-                <DataGrid x:Name="grdLineas" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding Imputacion.Linea}"
+                <DataGrid x:Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding Imputacion.Linea}"
                           AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="True" CanUserSortColumns="False" MinHeight="110" MaxHeight="320"
                           SelectionUnit="FullRow" SelectionMode="Single" Background="White" HeadersVisibility="Column">
                     <DataGrid.Columns>
@@ -183,7 +183,9 @@
                             <DataGridTemplateColumn.CellEditingTemplate>
                                 <DataTemplate>
                                     <ComboBox IsEditable="True" ItemsSource="{Binding DataContext.Imputacion.Departamentos, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                              Text="{Binding Departamento, UpdateSourceTrigger=PropertyChanged}"/>
+                                              Text="{Binding Departamento, UpdateSourceTrigger=PropertyChanged}"
+                                              behaviors:CampoMaestro.Campo="Departamento" behaviors:CampoMaestro.Empresa="1" behaviors:CampoMaestro.DentroDe="{Binding Delegacion}"
+                                              behaviors:CampoMaestro.Comando="{Binding CodigoMaestroCommand}"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
@@ -194,13 +196,15 @@
                             <DataGridTemplateColumn.CellEditingTemplate>
                                 <DataTemplate>
                                     <ComboBox IsEditable="True" ItemsSource="{Binding DataContext.Imputacion.CentrosCoste, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                              Text="{Binding CentroCoste, UpdateSourceTrigger=PropertyChanged}"/>
+                                              Text="{Binding CentroCoste, UpdateSourceTrigger=PropertyChanged}"
+                                              behaviors:CampoMaestro.Campo="CentroCoste" behaviors:CampoMaestro.Empresa="1" behaviors:CampoMaestro.Comando="{Binding CodigoMaestroCommand}"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Base" Binding="{Binding BaseImponible, Mode=OneWay, StringFormat=N2}" IsReadOnly="True" MinWidth="80" ElementStyle="{StaticResource Derecha}"/>
                     </DataGrid.Columns>
                 </DataGrid>
+                <TextBlock Text="{Binding Imputacion.Linea.AvisoCodigos, Mode=OneWay, FallbackValue='', TargetNullValue=''}" Style="{StaticResource SiHayTexto}" Foreground="DarkRed" Margin="0,3"/>
                 <TextBlock Text="{Binding Imputacion.MensajePropuesta, Mode=OneWay, TargetNullValue=''}" Style="{StaticResource SiHayTexto}" Foreground="DarkSlateGray" Margin="0,3"/>
 
                 <Grid Margin="0,6">

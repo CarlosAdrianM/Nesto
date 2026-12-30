@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using ControlesUsuario.Behaviors;
 using ControlesUsuario.Models;
 using ControlesUsuario.Services;
@@ -207,6 +208,48 @@ namespace Nesto.Modulos.PedidoCompra.Models
             set => PonerCodigo(Model.CentroCoste, value, v => Model.CentroCoste = v);
         }
 
+        // ---------- Nesto#669: la imputación, enlazada con sus tablas ----------
+
+        private CodigosMaestrosDeLinea _codigos;
+        private CodigosMaestrosDeLinea Codigos => _codigos ??= new CodigosMaestrosDeLinea(LeerCodigo, PonerCodigoDeTabla);
+        private RelayCommand<ResultadoCodigoMaestro> _codigoMaestroCommand;
+        /// <summary>Lo llama la casilla (CampoMaestro): deja el código como en su tabla y, el centro de coste, rellena su delegación y su departamento.</summary>
+        public IRelayCommand CodigoMaestroCommand => _codigoMaestroCommand ??= new RelayCommand<ResultadoCodigoMaestro>(AplicarCodigoMaestro);
+
+        /// <summary>Los códigos de imputación que no existen o están anulados. No impide guardar.</summary>
+        public string AvisoCodigos => string.Join(" ", new[] { Codigos.NoExisten, Codigos.Anulados }.Where(t => t != null));
+
+        private void AplicarCodigoMaestro(ResultadoCodigoMaestro resultado)
+        {
+            if (resultado == null || !EsModificable)
+            {
+                return;
+            }
+            Pedido?.AntesDePonerCodigos?.Invoke(resultado);
+            Codigos.Aplicar(resultado);
+            OnPropertyChanged(nameof(AvisoCodigos));
+        }
+
+        private string LeerCodigo(string campo) => campo switch
+        {
+            CamposMaestros.CENTRO_COSTE => CentroCoste,
+            CamposMaestros.DELEGACION => Delegacion,
+            CamposMaestros.DEPARTAMENTO => Departamento,
+            CamposMaestros.FORMA_VENTA => FormaVenta,
+            _ => null
+        };
+
+        private void PonerCodigoDeTabla(string campo, string codigo)
+        {
+            switch (campo)
+            {
+                case CamposMaestros.CENTRO_COSTE: CentroCoste = codigo; break;
+                case CamposMaestros.DELEGACION: Delegacion = codigo; break;
+                case CamposMaestros.DEPARTAMENTO: Departamento = codigo; break;
+                case CamposMaestros.FORMA_VENTA: FormaVenta = codigo; break;
+            }
+        }
+
         // ---------- Nesto#660: la línea en la ventana «Factura de proveedor» ----------
 
         private decimal? _importe;
@@ -240,6 +283,10 @@ namespace Nesto.Modulos.PedidoCompra.Models
             }
             poner(codigo);
             OnPropertyChanged(propiedad);
+            if (Codigos.Olvidar(propiedad))
+            {
+                OnPropertyChanged(nameof(AvisoCodigos));
+            }
         }
 
         private void AlCambiarDeTipo(string tipo)

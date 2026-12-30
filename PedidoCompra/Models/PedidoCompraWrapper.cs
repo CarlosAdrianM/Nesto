@@ -169,6 +169,8 @@ namespace Nesto.Modulos.PedidoCompra.Models
 
         /// <summary>Lo que hay que hacer cuando en una línea se elige una cuenta que existe (completarla con la última factura del proveedor).</summary>
         internal Func<LineaPedidoCompraWrapper, System.Threading.Tasks.Task> AlElegirCuenta { get; set; }
+        /// <summary>Nesto#669: antes de poner en una línea los códigos de una tabla (para que ya estén en los desplegables, que si no los borrarían).</summary>
+        internal Action<ControlesUsuario.Models.ResultadoCodigoMaestro> AntesDePonerCodigos { get; set; }
 
         public decimal BaseImponible => Model != null ? Model.BaseImponible : 0;
         public decimal Total => Model != null ? Model.Total : 0;

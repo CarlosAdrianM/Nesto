@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using ControlesUsuario.Behaviors;
+using ControlesUsuario.Models;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -24,9 +26,10 @@ namespace Nesto.Modulos.Cajas.Models
 
         public LineaDiarioItem()
         {
+            _codigos = new CodigosMaestrosDeLinea(campo => CamposDiario.PorClave(campo)?.Leer(this), (campo, codigo) => CamposDiario.PorClave(campo)?.PonerCodigo(this, codigo));
         }
 
-        public LineaDiarioItem(LineaDiarioModel modelo)
+        public LineaDiarioItem(LineaDiarioModel modelo) : this()
         {
             Cargar(modelo);
         }
@@ -69,8 +72,25 @@ namespace Nesto.Modulos.Cajas.Models
         private string? _avisos;
         public string? Avisos { get => _avisos; set { if (SetProperty(ref _avisos, value)) { AvisarEstado(); } } }
 
-        public bool TieneErrores => ErrorGuardado != null || AvisoCuenta != null || MensajeEdicion != null || Errores != null;
-        public bool TieneAvisos => !TieneErrores && Avisos != null;
+        // ---- los campos enlazados (centro de coste, delegación, forma de venta…)
+
+        private readonly CodigosMaestrosDeLinea _codigos;
+        private RelayCommand<ResultadoCodigoMaestro>? _codigoMaestroCommand;
+        /// <summary>Lo llama la casilla (CampoMaestro) al escribir un código: lo deja como en la tabla y rellena los que trae.</summary>
+        public IRelayCommand CodigoMaestroCommand => _codigoMaestroCommand ??= new RelayCommand<ResultadoCodigoMaestro>(r => AplicarCodigoMaestro(r));
+
+        /// <param name="rellenar">Qué campos se pueden rellenar; sin él, todos los que traiga el código.</param>
+        internal void AplicarCodigoMaestro(ResultadoCodigoMaestro? resultado, Func<string, bool>? rellenar = null)
+        {
+            _codigos.Aplicar(resultado, rellenar);
+            AvisarEstado();
+        }
+
+        /// <summary>Los códigos que no existen. Como con la cuenta, se marca pero no impide escribir ni guardar.</summary>
+        public string? AvisoCodigos => _codigos.NoExisten;
+
+        public bool TieneErrores => ErrorGuardado != null || AvisoCuenta != null || AvisoCodigos != null || MensajeEdicion != null || Errores != null;
+        public bool TieneAvisos => !TieneErrores && (Avisos != null || _codigos.Anulados != null);
 
         /// <summary>Todo lo que le pasa, para el ToolTip y el pie de la ventana. Null si nada.</summary>
         public string? Mensaje
@@ -78,7 +98,7 @@ namespace Nesto.Modulos.Cajas.Models
             get
             {
                 var partes = new List<string>();
-                foreach (string? parte in new[] { MensajeEdicion, ErrorGuardado, AvisoCuenta, Errores, Avisos })
+                foreach (string? parte in new[] { MensajeEdicion, ErrorGuardado, AvisoCuenta, AvisoCodigos, _codigos.Anulados, Errores, Avisos })
                 {
                     if (!string.IsNullOrWhiteSpace(parte) && !partes.Contains(parte))
                     {
@@ -361,6 +381,10 @@ namespace Nesto.Modulos.Cajas.Models
             if (!SetProperty(ref campo, valor, propiedad))
             {
                 return false;
+            }
+            if (_codigos.Olvidar(propiedad!))
+            {
+                AvisarEstado();
             }
             if (!_sinAvisar)
             {

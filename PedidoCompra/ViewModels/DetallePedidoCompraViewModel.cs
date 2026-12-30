@@ -30,7 +30,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
 
         private readonly Nesto.Infrastructure.Services.InformesService _servicioInformes;
 
-        public DetallePedidoCompraViewModel(IPedidoCompraService servicio, IServicioDialogos dialogService, IServicioNavegacion navegacion, InteractiveBrowserCredential interactiveBrowserCredential, IConfiguracion configuracion, IMessenger messenger, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null, IServicioDocumentosProveedor servicioDocumentos = null)
+        public DetallePedidoCompraViewModel(IPedidoCompraService servicio, IServicioDialogos dialogService, IServicioNavegacion navegacion, InteractiveBrowserCredential interactiveBrowserCredential, IConfiguracion configuracion, IMessenger messenger, IServicioAutenticacion servicioAutenticacion, IClienteApiFactory clienteApiFactory = null, IServicioDocumentosProveedor servicioDocumentos = null, ControlesUsuario.Services.IServicioCodigosMaestros codigos = null)
         {
             Servicio = servicio;
             DialogService = dialogService;
@@ -56,7 +56,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             OcultarCambiosNoGuardadosCommand = new RelayCommand(() => CambiosNoGuardados = null);
             // Carlos 10/12/26: sección «Adjuntos» (documentos de proveedor); sin el servicio (tests viejos), oculta
             Documentos = new DocumentosPedidoCompraViewModel(servicioDocumentos, dialogService);
-            Imputacion = new ImputacionLineasCompraViewModel(servicio, dialogService);
+            Imputacion = new ImputacionLineasCompraViewModel(servicio, dialogService, codigos);
             // Carlos 11/12/26: el permiso de «Crear albarán» se pregunta una vez (el servicio guarda la respuesta para la sesión)
             _ = CargarPermisoCrearAlbaran();
             _ = CargarPermisoCrearFactura();

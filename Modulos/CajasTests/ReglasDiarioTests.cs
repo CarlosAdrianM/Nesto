@@ -1,3 +1,4 @@
+using ControlesUsuario.Models;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Nesto.Modulos.Cajas.Models;
 using System;
@@ -300,6 +301,53 @@ namespace CajasTests
             Assert.IsTrue(PegadoDiario.SonFilas("a\tb"));
             Assert.IsTrue(PegadoDiario.SonFilas("a\r\nb"));
             Assert.IsFalse(PegadoDiario.SonFilas(null));
+        }
+
+        // ---- los campos enlazados
+
+        internal static readonly CatalogoCodigosMaestros CODIGOS = new CatalogoCodigosMaestros(new Dictionary<string, IReadOnlyList<CodigoMaestro>>
+        {
+            ["CentroCoste"] = new[] { new CodigoMaestro { Codigo = "CA", Rellena = new Dictionary<string, string> { ["Delegacion"] = "ALG", ["Departamento"] = "ADM" } } },
+            ["Delegacion"] = new[] { new CodigoMaestro { Codigo = "ALG" }, new CodigoMaestro { Codigo = "REI" } },
+            ["Departamento"] = new[] { new CodigoMaestro { Codigo = "ADM" }, new CodigoMaestro { Codigo = "TIE" } }
+        });
+
+        [TestMethod]
+        public void Pegar_LosCodigosQuedanComoEnSuTabla_YElCentroRellenaSoloLoQueVieneVacio()
+        {
+            string texto = "Cuenta\tDebe\tCentro de coste\tDelegación\n62700000\t1\tca\t\n62700000\t1\tca\trei\n62700000\t1\tzz\t";
+            LineaDiarioItem anterior = Linea(1, "62700000", 1, 0);
+            anterior.Delegacion = "REI";
+            anterior.Departamento = "TIE";
+            ResultadoPegadoDiario pegado = PegadoDiario.Interpretar(texto, new[] { anterior }, Array.Empty<string>(), CODIGOS);
+            Assert.IsTrue(pegado.SePuedePegar);
+            CollectionAssert.AreEqual(new[] { "CA|ALG|ADM", "CA|REI|ADM" },
+                pegado.Filas.Take(2).Select(f => $"{f.Linea.CentroCoste}|{f.Linea.Delegacion}|{f.Linea.Departamento}").ToList());
+            Assert.AreEqual("zz", pegado.Filas[2].Linea.CentroCoste);
+            Assert.AreEqual("No existe el código «zz» de centro de coste.", pegado.Avisos.Single());
+        }
+
+        [TestMethod]
+        public void Pegar_SinCabeceras_ElCentroDeCosteVaDelanteDeLaDelegacion()
+        {
+            List<string> claves = CamposDiario.Todos.Select(c => c.Clave).ToList();
+            ResultadoPegadoDiario pegado = PegadoDiario.Interpretar("CA\tREI\tTIE\r\nCA\t\t", new[] { Linea(1, "62700000", 1, 0) }, claves.Skip(claves.IndexOf("CentroCoste")));
+            Assert.AreEqual("CA|REI|TIE", $"{pegado.Filas[0].Linea.CentroCoste}|{pegado.Filas[0].Linea.Delegacion}|{pegado.Filas[0].Linea.Departamento}");
+        }
+
+        [TestMethod]
+        public void Codigo_QueNoExiste_SeMarcaYNoImpide_YSeVaAlCambiarlo()
+        {
+            LineaDiarioItem linea = Linea(1, "62700000", 1, 0);
+            linea.CentroCoste = "zz";
+            linea.AplicarCodigoMaestro(CamposDiario.Resolver(CODIGOS, linea, "CentroCoste"));
+            Assert.IsTrue(linea.TieneErrores);
+            StringAssert.Contains(linea.Mensaje, "«zz»");
+            linea.CentroCoste = "ca";
+            Assert.IsNull(linea.AvisoCodigos);
+            linea.CodigoMaestroCommand.Execute(CamposDiario.Resolver(CODIGOS, linea, "CentroCoste"));
+            Assert.AreEqual("CA|ALG|ADM", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}");
+            Assert.IsTrue(CamposDiario.Enlazados.All(c => CamposDiario.PorClave(c) != null));
         }
     }
 }

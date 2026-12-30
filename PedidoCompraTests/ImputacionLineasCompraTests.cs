@@ -624,6 +624,40 @@ namespace PedidoCompraTests
             });
         }
 
+        /// <summary>Nesto#669: el código que no está en los desplegables se ofrece antes de ponerlo; si no, el de delegación lo borraría.</summary>
+        [TestMethod]
+        public void Vista_ElCentroDeCosteRellenaDelegacionYDepartamento()
+        {
+            EnSta(() =>
+            {
+                LineaPedidoCompraDTO linea = Linea(1, "62900001", departamento: "MKT", delegacion: "REI", precio: 100M);
+                var vm = new DetallePedidoCompraViewModel(_servicio, _dialogos, _navegacion, null, null, new WeakReferenceMessenger(), A.Fake<IServicioAutenticacion>());
+                vm.Pedido = new PedidoCompraWrapper(Pedido(NUMERO, linea), _servicio);
+                var vista = new DetallePedidoCompraView(vm);
+                Montar(vista);
+                vm.LineaSeleccionada = vm.Pedido.Lineas[0];
+                Montar(vista);
+                var centro = (ComboBox)vista.FindName("ComboCentroCoste");
+                Assert.AreEqual("CentroCoste|1", $"{CampoMaestro.GetCampo(centro)}|{CampoMaestro.GetEmpresa(centro)?.Trim()}");
+                centro.Text = "ca";
+                CampoMaestro.GetComando(centro).Execute(new ResultadoCodigoMaestro
+                {
+                    Campo = "CentroCoste", Escrito = "ca", Encontrado = true, Codigo = "CA", Rellena = new Dictionary<string, string> { ["Delegacion"] = "NUE", ["Departamento"] = "ADM" }
+                });
+                Montar(vista);
+                Assert.AreEqual("CA|NUE|ADM", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}");
+                Assert.AreEqual("NUE", ((ComboBox)vista.FindName("ComboDelegacion")).SelectedValue);
+                Assert.IsTrue(vm.HayCambiosPendientes);
+
+                LineaPedidoCompraWrapper suya = vm.Pedido.Lineas[0];
+                suya.CodigoMaestroCommand.Execute(new ResultadoCodigoMaestro { Campo = "Departamento", Escrito = "ADM", DentroDe = "NUE" });
+                Assert.AreEqual("No existe el código «ADM» de departamento en la delegación «NUE».", suya.AvisoCodigos);
+                suya.Delegacion = "ALG";
+                Assert.AreEqual(string.Empty, suya.AvisoCodigos);
+                Esperar(700);
+            });
+        }
+
         private static DataGridColumn Columna(DataGrid rejilla, string titulo) => rejilla.Columns.Single(c => (string)c.Header == titulo);
 
         private static FrameworkElement Contenido(DataGrid rejilla, string titulo, object fila)

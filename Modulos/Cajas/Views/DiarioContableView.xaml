@@ -37,6 +37,45 @@
         <Style x:Key="Maximo50" TargetType="TextBox">
             <Setter Property="MaxLength" Value="50"/>
         </Style>
+        <!-- Las columnas enlazadas con una tabla: el código queda como en ella y el centro de coste rellena su delegación y su departamento -->
+        <Style x:Key="CodigoMaestro" TargetType="TextBox" BasedOn="{StaticResource Maximo3}">
+            <Setter Property="behaviors:CampoMaestro.Empresa" Value="{Binding DataContext.Empresa, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+            <Setter Property="behaviors:CampoMaestro.Comando" Value="{Binding CodigoMaestroCommand}"/>
+        </Style>
+        <Style x:Key="CodigoCentroCoste" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="CentroCoste"/>
+        </Style>
+        <Style x:Key="CodigoDelegacion" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="Delegacion"/>
+        </Style>
+        <Style x:Key="CodigoDepartamento" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="Departamento"/>
+            <Setter Property="behaviors:CampoMaestro.DentroDe" Value="{Binding Delegacion}"/>
+        </Style>
+        <Style x:Key="CodigoTipoApunte" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="TipoApunte"/>
+        </Style>
+        <Style x:Key="CodigoFormaVenta" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="FormaVenta"/>
+        </Style>
+        <Style x:Key="CodigoFormaPago" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="FormaPago"/>
+        </Style>
+        <Style x:Key="CodigoIvaClienteProveedor" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="IvaClienteProveedor"/>
+        </Style>
+        <Style x:Key="CodigoIvaProducto" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="IvaProducto"/>
+        </Style>
+        <Style x:Key="CodigoVendedor" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="Vendedor"/>
+        </Style>
+        <Style x:Key="CodigoRuta" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="Ruta"/>
+        </Style>
+        <Style x:Key="CodigoTipoRuta" TargetType="TextBox" BasedOn="{StaticResource CodigoMaestro}">
+            <Setter Property="behaviors:CampoMaestro.Campo" Value="TipoRuta"/>
+        </Style>
     </UserControl.Resources>
     <xctk:BusyIndicator IsBusy="{Binding EstaOcupado}" BusyContent="{Binding MensajeOcupado}">
         <Grid Margin="10">
@@ -98,6 +137,7 @@
 
             <DataGrid Grid.Row="2" x:Name="grdLineas" ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" Background="White"
                       CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Extended"
+                      behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True"
                       SelectionUnit="CellOrRowHeader" ClipboardCopyMode="None" RowHeaderWidth="24" GridLinesVisibility="All"
                       HorizontalGridLinesBrush="LightGray" VerticalGridLinesBrush="LightGray"
                       CurrentCellChanged="grdLineas_CurrentCellChanged" CellEditEnding="grdLineas_CellEditEnding" PreviewKeyDown="grdLineas_PreviewKeyDown"
@@ -188,12 +228,12 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellEditingTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Delegación" SortMemberPath="Delegacion" Width="75" Binding="{Binding Delegacion, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="Departamento" SortMemberPath="Departamento" Width="85" Binding="{Binding Departamento, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="Centro de coste" SortMemberPath="CentroCoste" Width="95" Binding="{Binding CentroCoste, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="Tipo de apunte" SortMemberPath="TipoApunte" Width="90" Binding="{Binding TipoApunte, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="Forma de venta" SortMemberPath="FormaVenta" Width="95" Binding="{Binding FormaVenta, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="Forma de pago" SortMemberPath="FormaPago" Width="90" Binding="{Binding FormaPago, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Centro de coste" SortMemberPath="CentroCoste" Width="95" Binding="{Binding CentroCoste, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoCentroCoste}"/>
+                    <DataGridTextColumn Header="Delegación" SortMemberPath="Delegacion" Width="75" Binding="{Binding Delegacion, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoDelegacion}"/>
+                    <DataGridTextColumn Header="Departamento" SortMemberPath="Departamento" Width="85" Binding="{Binding Departamento, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoDepartamento}"/>
+                    <DataGridTextColumn Header="Tipo de apunte" SortMemberPath="TipoApunte" Width="90" Binding="{Binding TipoApunte, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoTipoApunte}"/>
+                    <DataGridTextColumn Header="Forma de venta" SortMemberPath="FormaVenta" Width="95" Binding="{Binding FormaVenta, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoFormaVenta}"/>
+                    <DataGridTextColumn Header="Forma de pago" SortMemberPath="FormaPago" Width="90" Binding="{Binding FormaPago, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoFormaPago}"/>
                     <DataGridTemplateColumn Header="Vencimiento" SortMemberPath="FechaVencimiento" Width="80">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -230,12 +270,12 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellEditingTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="IVA cliente o proveedor" SortMemberPath="IvaClienteProveedor" Width="135" Binding="{Binding IvaClienteProveedor, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="IVA producto" SortMemberPath="IvaProducto" Width="80" Binding="{Binding IvaProducto, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="Vendedor" SortMemberPath="Vendedor" Width="65" Binding="{Binding Vendedor, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="IVA cliente o proveedor" SortMemberPath="IvaClienteProveedor" Width="135" Binding="{Binding IvaClienteProveedor, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoIvaClienteProveedor}"/>
+                    <DataGridTextColumn Header="IVA producto" SortMemberPath="IvaProducto" Width="80" Binding="{Binding IvaProducto, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoIvaProducto}"/>
+                    <DataGridTextColumn Header="Vendedor" SortMemberPath="Vendedor" Width="65" Binding="{Binding Vendedor, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoVendedor}"/>
                     <DataGridTextColumn Header="CCC" SortMemberPath="Ccc" Width="45" Binding="{Binding Ccc, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="Ruta" SortMemberPath="Ruta" Width="45" Binding="{Binding Ruta, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
-                    <DataGridTextColumn Header="Tipo de ruta" SortMemberPath="TipoRuta" Width="75" Binding="{Binding TipoRuta, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
+                    <DataGridTextColumn Header="Ruta" SortMemberPath="Ruta" Width="45" Binding="{Binding Ruta, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoRuta}"/>
+                    <DataGridTextColumn Header="Tipo de ruta" SortMemberPath="TipoRuta" Width="75" Binding="{Binding TipoRuta, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource CodigoTipoRuta}"/>
                     <DataGridTextColumn Header="Origen" SortMemberPath="Origen" Width="55" Binding="{Binding Origen, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo3}"/>
                     <DataGridTextColumn Header="Remesa" SortMemberPath="Remesa" Width="75" Binding="{Binding Remesa, UpdateSourceTrigger=LostFocus}" EditingElementStyle="{StaticResource Maximo10}"/>
                 </DataGrid.Columns>

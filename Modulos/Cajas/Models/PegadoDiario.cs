@@ -1,3 +1,4 @@
+using ControlesUsuario.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -35,7 +36,9 @@ namespace Nesto.Modulos.Cajas.Models
 
         /// <param name="existentes">Las líneas que ya hay en el diario.</param>
         /// <param name="clavesDesdeLaCelda">Las columnas a la vista desde la celda actual, en orden (solo sin cabeceras).</param>
-        public static ResultadoPegadoDiario Interpretar(string? texto, IReadOnlyCollection<LineaDiarioItem> existentes, IEnumerable<string> clavesDesdeLaCelda)
+        /// <param name="codigos">Los códigos de los campos enlazados: lo pegado queda como en su tabla. Sin él, como venga.</param>
+        public static ResultadoPegadoDiario Interpretar(string? texto, IReadOnlyCollection<LineaDiarioItem> existentes, IEnumerable<string> clavesDesdeLaCelda,
+            CatalogoCodigosMaestros? codigos = null)
         {
             var resultado = new ResultadoPegadoDiario();
             List<(int Fila, List<string> Celdas)> filas = Separar(texto).Select((celdas, i) => (i + 1, celdas)).Where(f => f.celdas.Any(c => c.Trim().Length > 0)).ToList();
@@ -77,7 +80,7 @@ namespace Nesto.Modulos.Cajas.Models
             {
                 var fila = new FilaPegadaDiario { Fila = numero };
                 ReglasDiario.Heredar(fila.Linea, anterior, ReglasDiario.SiguienteAsiento(todas, anterior));
-                Rellenar(fila, columnas, celdas, asientos);
+                Rellenar(fila, columnas, celdas, asientos, codigos, resultado.Avisos);
                 resultado.Filas.Add(fila);
                 todas.Add(fila.Linea);
                 anterior = fila.Linea;
@@ -85,7 +88,8 @@ namespace Nesto.Modulos.Cajas.Models
             return resultado;
         }
 
-        private static void Rellenar(FilaPegadaDiario fila, List<CampoDiario?> columnas, List<string> celdas, Dictionary<int, int> asientos)
+        private static void Rellenar(FilaPegadaDiario fila, List<CampoDiario?> columnas, List<string> celdas, Dictionary<int, int> asientos,
+            CatalogoCodigosMaestros? codigos, List<string> avisos)
         {
             string Celda(string clave)
             {
@@ -123,6 +127,17 @@ namespace Nesto.Modulos.Cajas.Models
                 if (error != null)
                 {
                     fila.Errores.Add(error);
+                }
+            }
+            // Después de escribirlo todo: el centro de coste rellena su delegación y su departamento solo si no vienen en lo pegado
+            foreach (string clave in CamposDiario.Enlazados.Where(c => Celda(c).Length > 0))
+            {
+                ResultadoCodigoMaestro? encontrado = CamposDiario.Resolver(codigos, fila.Linea, clave);
+                fila.Linea.AplicarCodigoMaestro(encontrado, c => Celda(c).Length == 0);
+                string? aviso = CodigosMaestrosDeLinea.Texto(encontrado);
+                if (aviso != null && !avisos.Contains(aviso))
+                {
+                    avisos.Add(aviso);
                 }
             }
             if (string.IsNullOrEmpty(fila.Linea.Cuenta))

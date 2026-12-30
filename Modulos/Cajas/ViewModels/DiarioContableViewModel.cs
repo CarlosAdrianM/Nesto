@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ControlesUsuario.Behaviors;
+using ControlesUsuario.Models;
 using ControlesUsuario.Services;
 using Nesto.Infrastructure.Contracts;
 using Nesto.Infrastructure.Shared;
@@ -44,6 +45,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private readonly IServicioDialogos _dialogos;
         private readonly IConfiguracion _configuracion;
         private readonly IServicioPortapapeles _portapapeles;
+        private readonly IServicioCodigosMaestros? _codigos;
         private readonly Dictionary<LineaDiarioItem, Task<bool>> _guardados = new Dictionary<LineaDiarioItem, Task<bool>>();
         private readonly Dictionary<LineaDiarioItem, Task> _consultas = new Dictionary<LineaDiarioItem, Task>();
         private bool _cargado;
@@ -51,12 +53,14 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private bool _poniendoCuenta;
         private string? _numeroCargado;
 
-        public DiarioContableViewModel(IDiarioContableService servicio, IServicioDialogos dialogos, IConfiguracion configuracion, IServicioPortapapeles portapapeles)
+        public DiarioContableViewModel(IDiarioContableService servicio, IServicioDialogos dialogos, IConfiguracion configuracion, IServicioPortapapeles portapapeles,
+            IServicioCodigosMaestros? codigos = null)
         {
             _servicio = servicio;
             _dialogos = dialogos;
             _configuracion = configuracion;
             _portapapeles = portapapeles;
+            _codigos = codigos;
             Columnas = CamposDiario.Todos.Select(c => new ColumnaDiarioItem(c)).ToList();
             ActualizarCommand = new AsyncRelayCommand(ActualizarAsync, Libre);
             CuadrarCommand = new RelayCommand(Cuadrar, Libre);
@@ -200,6 +204,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             {
                 Empresa = Limpio(await LeerParametro(Constantes.Empresas.EMPRESA_DEFECTO, Parametros.Claves.EmpresaPorDefecto)) ?? Constantes.Empresas.EMPRESA_DEFECTO;
                 OnPropertyChanged(nameof(Empresa));
+                _ = LeerCodigosAsync(); // sin esperar: las casillas funcionan igual mientras llegan
                 string? porDefecto = Limpio(await LeerParametro(Empresa, Parametros.Claves.DiarioPorDefecto));
                 List<DiarioContableModel> diarios = await _servicio.LeerDiarios(Empresa);
                 Diarios.Clear();
@@ -220,6 +225,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 _cargado = false; // al volver a entrar, se intenta otra vez
             }
         }
+
+        /// <summary>Los códigos de los campos enlazados, todos en una llamada (y solo la primera vez). Null si no hay de dónde leerlos.</summary>
+        private Task<CatalogoCodigosMaestros?> LeerCodigosAsync()
+            => _codigos == null ? Task.FromResult<CatalogoCodigosMaestros?>(null) : _codigos.CargarAsync(Empresa, CamposDiario.Enlazados)!;
 
         private async Task<string?> LeerParametro(string empresa, string clave)
         {
@@ -261,6 +270,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
         {
             if (Diario != null && await PuedePerderLoPendienteAsync())
             {
+                _codigos?.Vaciar(); // por si se ha dado de alta un centro de coste, una delegación…
+                _ = LeerCodigosAsync();
                 await OcuparAsync("Leyendo el diario…", () => LeerLineasAsync(Diario));
             }
         }
@@ -716,9 +727,15 @@ namespace Nesto.Modulos.Cajas.ViewModels
             if (!PegadoDiario.SonFilas(texto))
             {
                 CampoDiario? campo = CamposDiario.PorClave(ColumnaActual);
-                if (campo != null && LineaActual != null)
+                LineaDiarioItem? linea = LineaActual;
+                if (campo != null && linea != null)
                 {
-                    LineaActual.MensajeEdicion = campo.Escribir(LineaActual, texto!.Trim());
+                    string habia = campo.Leer(linea);
+                    linea.MensajeEdicion = campo.Escribir(linea, texto!.Trim());
+                    if (CamposDiario.Enlazados.Contains(campo.Clave) && linea.MensajeEdicion == null && !Igual(habia, campo.Leer(linea)))
+                    {
+                        linea.AplicarCodigoMaestro(CamposDiario.Resolver(await LeerCodigosAsync(), linea, campo.Clave)); // como si se hubiera escrito
+                    }
                 }
                 return;
             }
@@ -727,7 +744,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 _dialogos.ShowError("Hay líneas sin guardar (marcadas con ✗). Corríjalas antes de pegar.");
                 return;
             }
-            ResultadoPegadoDiario pegado = PegadoDiario.Interpretar(texto, Lineas, ClavesDesdeLaCelda());
+            CatalogoCodigosMaestros? codigos = await LeerCodigosAsync();
+            ResultadoPegadoDiario pegado = PegadoDiario.Interpretar(texto, Lineas, ClavesDesdeLaCelda(), codigos);
             if (pegado.Filas.Count == 0)
             {
                 _dialogos.ShowNotification("Pegar líneas", "No hay ninguna línea que pegar: solo están las cabeceras.");

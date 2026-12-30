@@ -1,4 +1,5 @@
 using ControlesUsuario.Behaviors;
+using ControlesUsuario.Models;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -50,12 +51,16 @@ namespace Nesto.Modulos.Cajas.Models
             return error;
         }
 
+        /// <summary>Pone un código que ya se sabe que está bien (viene de su tabla), sin tocar lo que se le esté diciendo al usuario.</summary>
+        internal void PonerCodigo(LineaDiarioItem linea, string codigo) => _escribir(linea, codigo);
+
         internal bool SeLlama(string nombreNormalizado) => _nombres.Contains(nombreNormalizado);
     }
 
     /// <summary>
     /// Nesto#669: las columnas del diario, en el orden de la rejilla: su cabecera, los nombres que se entienden al pegar de Excel y cómo se
-    /// leen y se escriben. Es la única lista: la usan copiar, pegar y el menú «Columnas».
+    /// leen y se escriben. Es la única lista: la usan copiar, pegar y el menú «Columnas». El centro de coste va delante de la delegación y del
+    /// departamento porque los rellena (Carlos): también al pegar sin cabeceras, que va por posición.
     /// </summary>
     public static class CamposDiario
     {
@@ -71,9 +76,9 @@ namespace Nesto.Modulos.Cajas.Models
             new CampoDiario("Haber", "Haber", true, l => l.HaberTexto, (l, t) => l.HaberTexto = t!, 0, "Importe haber"),
             new CampoDiario("Documento", "Documento", true, l => l.Documento, (l, t) => l.Documento = t, 10, "Nº documento", "Número de documento"),
             new CampoDiario("Contrapartida", "Contrapartida", true, l => l.Contrapartida, (l, t) => l.Contrapartida = t, 10),
+            new CampoDiario("CentroCoste", "Centro de coste", true, l => l.CentroCoste, (l, t) => l.CentroCoste = t, 3, "Centro coste"),
             new CampoDiario("Delegacion", "Delegación", true, l => l.Delegacion, (l, t) => l.Delegacion = t, 3),
             new CampoDiario("Departamento", "Departamento", true, l => l.Departamento, (l, t) => l.Departamento = t, 3),
-            new CampoDiario("CentroCoste", "Centro de coste", true, l => l.CentroCoste, (l, t) => l.CentroCoste = t, 3, "Centro coste"),
             new CampoDiario("TipoApunte", "Tipo de apunte", false, l => l.TipoApunte, (l, t) => l.TipoApunte = t, 3),
             new CampoDiario("FormaVenta", "Forma de venta", false, l => l.FormaVenta, (l, t) => l.FormaVenta = t, 3, "Forma venta"),
             new CampoDiario("FormaPago", "Forma de pago", false, l => l.FormaPago, (l, t) => l.FormaPago = t, 3, "Forma pago"),
@@ -92,6 +97,17 @@ namespace Nesto.Modulos.Cajas.Models
             new CampoDiario("Origen", "Origen", false, l => l.Origen, (l, t) => l.Origen = t, 3),
             new CampoDiario("Remesa", "Remesa", false, l => l.Remesa, (l, t) => l.Remesa = t, 10, "Nº remesa")
         };
+
+        /// <summary>Los campos enlazados con una tabla de códigos (su clave es el nombre en <see cref="CamposMaestros"/>), en el orden de la rejilla.</summary>
+        public static readonly IReadOnlyList<string> Enlazados = new[]
+        {
+            CamposMaestros.CENTRO_COSTE, CamposMaestros.DELEGACION, CamposMaestros.DEPARTAMENTO, CamposMaestros.TIPO_APUNTE, CamposMaestros.FORMA_VENTA,
+            CamposMaestros.FORMA_PAGO, CamposMaestros.IVA_CLIENTE_PROVEEDOR, CamposMaestros.IVA_PRODUCTO, CamposMaestros.VENDEDOR, CamposMaestros.RUTA, CamposMaestros.TIPO_RUTA
+        };
+
+        /// <summary>Lo que hay en la línea para ese campo enlazado, buscado en su tabla. Null si no se puede saber.</summary>
+        internal static ResultadoCodigoMaestro? Resolver(CatalogoCodigosMaestros? catalogo, LineaDiarioItem linea, string clave)
+            => ResolvedorCodigoMaestro.Resolver(catalogo, clave, PorClave(clave)?.Leer(linea), PorClave(CamposMaestros.DependeDe(clave))?.Leer(linea));
 
         /// <summary>Cabeceras que se entienden pero no se pegan: el nombre lo pone el programa.</summary>
         private static readonly string[] SoloDeLectura = { Normalizar("Nombre"), Normalizar("Nombre de la cuenta") };

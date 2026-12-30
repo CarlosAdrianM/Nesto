@@ -796,6 +796,68 @@ namespace PedidoCompraTests
             });
         }
 
+        /// <summary>Nesto#669: «ca» e Intro en la rejilla de verdad: queda «CA», rellena delegación y departamento y pasa al campo siguiente.</summary>
+        [TestMethod]
+        public void Vista_CentroDeCosteEIntro_RellenaYPasaAlSiguiente()
+        {
+            EnSta(() =>
+            {
+                var codigos = A.Fake<ControlesUsuario.Services.IServicioCodigosMaestros>();
+                A.CallTo(() => codigos.Catalogo("1")).Returns(new ControlesUsuario.Models.CatalogoCodigosMaestros(new Dictionary<string, IReadOnlyList<ControlesUsuario.Models.CodigoMaestro>>
+                {
+                    ["CentroCoste"] = new[] { new ControlesUsuario.Models.CodigoMaestro { Codigo = "CA", Rellena = new Dictionary<string, string> { ["Delegacion"] = "NUE", ["Departamento"] = "ADM" } } }
+                }));
+                var resolutor = A.Fake<IResolutorNesto>();
+                A.CallTo(() => resolutor.Resolver<SelectorProveedorViewModel>()).ReturnsLazily(() => new SelectorProveedorViewModel(A.Fake<ISelectorProveedorService>()));
+                var fabrica = A.Fake<IClienteApiFactory>();
+                A.CallTo(() => fabrica.Crear()).ReturnsLazily(() => new HttpClient(new Api { Cuerpo = "[]" }) { BaseAddress = new Uri("https://api/api/") });
+                A.CallTo(() => resolutor.Resolver<IClienteApiFactory>()).Returns(fabrica); // sin ella, el selector de banco saca un mensaje y se queda esperando
+                A.CallTo(() => resolutor.Resolver<ControlesUsuario.Services.IServicioCodigosMaestros>()).Returns(codigos);
+                using (Contenedor.Sustituir(resolutor))
+                {
+                    Anteriores(Propuesta("62900001"), Propuesta("62500000", "EX"));
+                    FacturaProveedorViewModel vm = Vm();
+                    vm.Fecha = FECHA;
+                    vm.Proveedor = "999";
+                    var vista = new FacturaProveedorView(vm);
+                    var ventana = new Window { Content = vista, Width = 1300, Height = 850, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -10000, Top = -10000 };
+                    try
+                    {
+                        ventana.Show();
+                        Esperar();
+                        var rejilla = (DataGrid)vista.FindName("grdLineas");
+                        LineaPedidoCompraWrapper linea = vm.Pedido.Lineas[0];
+                        DataGridColumn centro = rejilla.Columns.Single(c => (string)c.Header == "Centro de coste");
+                        rejilla.SelectedItem = linea;
+                        rejilla.CurrentCell = new DataGridCellInfo(linea, centro);
+                        Assert.IsTrue(rejilla.BeginEdit());
+                        Esperar();
+                        var casilla = (ComboBox)VisualTreeHelper.GetChild(centro.GetCellContent(linea), 0);
+                        _ = casilla.Focus();
+                        Esperar();
+                        Assert.IsTrue(casilla.IsKeyboardFocusWithin, "Sin el foco esta prueba no vale");
+                        casilla.Text = "ca";
+                        var editor = (UIElement)System.Windows.Input.Keyboard.FocusedElement;
+                        foreach (RoutedEvent evento in new[] { System.Windows.Input.Keyboard.PreviewKeyDownEvent, System.Windows.Input.Keyboard.KeyDownEvent })
+                        {
+                            editor.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(editor), 0, System.Windows.Input.Key.Enter) { RoutedEvent = evento });
+                        }
+                        Esperar();
+                        Assert.AreEqual("CA|NUE|ADM", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}");
+                        Assert.AreSame(vm.Pedido.Lineas[1], rejilla.CurrentCell.Item, "Es la última en la que se puede escribir: a la línea siguiente");
+                        Assert.AreSame(vm.Pedido.Lineas[1], vm.Imputacion.Linea);
+                        Assert.IsTrue(rejilla.CommitEdit(DataGridEditingUnit.Row, true));
+                        Assert.AreEqual("CA|NUE|ADM", $"{linea.CentroCoste}|{linea.Delegacion}|{linea.Departamento}");
+                        Assert.AreEqual("REI", vm.Pedido.Lineas[1].Delegacion);
+                    }
+                    finally
+                    {
+                        ventana.Close();
+                    }
+                }
+            });
+        }
+
         /// <summary>Solo si se pide: para mirar la ventana sin abrir Nesto (NESTO_CAPTURAS = carpeta).</summary>
         private static void Captura(FrameworkElement vista)
         {

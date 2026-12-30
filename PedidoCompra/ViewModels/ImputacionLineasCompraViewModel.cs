@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ControlesUsuario.Models;
+using ControlesUsuario.Services;
 using Nesto.Infrastructure.Contracts;
 using Nesto.Infrastructure.Shared;
 using Nesto.Modulos.PedidoCompra.Models;
@@ -22,15 +23,17 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
     {
         private readonly IPedidoCompraService _servicio;
         private readonly IServicioDialogos _dialogos;
+        private readonly IServicioCodigosMaestros _codigos;
         private PedidoCompraWrapper _pedido;
         private string _claveFacturas;
         private Task<FacturasAnterioresCompra> _facturas;
         private string _empresaFormasVenta;
 
-        public ImputacionLineasCompraViewModel(IPedidoCompraService servicio, IServicioDialogos dialogos)
+        public ImputacionLineasCompraViewModel(IPedidoCompraService servicio, IServicioDialogos dialogos, IServicioCodigosMaestros codigos = null)
         {
             _servicio = servicio;
             _dialogos = dialogos;
+            _codigos = codigos;
             foreach (Sede sede in Constantes.Sedes.ListaSedes)
             {
                 Delegaciones.Add(new OpcionCompra(sede.Codigo, $"{sede.Codigo} - {sede.Nombre}"));
@@ -106,6 +109,8 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             if (Visible)
             {
                 UltimaCarga = CargarFormasVenta();
+                // Nesto#669: los códigos de las casillas enlazadas, en una llamada (la primera vez) y sin esperarlos
+                _ = _codigos?.CargarAsync(_pedido?.Model?.Empresa, CamposMaestros.Imputacion);
             }
         }
 
@@ -115,6 +120,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
             if (_pedido != null)
             {
                 _pedido.AlElegirCuenta = null;
+                _pedido.AntesDePonerCodigos = null;
             }
             _pedido = pedido?.Model == null ? null : pedido;
             Linea = null;
@@ -130,6 +136,7 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 return;
             }
             _pedido.AlElegirCuenta = CompletarConLaUltimaFactura;
+            _pedido.AntesDePonerCodigos = Ofrecer;
             UltimaCarga = ComprobarCuentas(_pedido);
         }
 
@@ -281,6 +288,16 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
                 return;
             }
             Ofrecer(new LineaPropuestaCompra { Delegacion = linea.Delegacion, FormaVenta = linea.FormaVenta, Departamento = linea.Departamento, CentroCoste = linea.CentroCoste });
+        }
+
+        /// <summary>El código de la tabla y los que rellena.</summary>
+        private void Ofrecer(ResultadoCodigoMaestro resultado)
+        {
+            string De(string campo) => resultado.Encontrado && resultado.Campo == campo ? resultado.Codigo : resultado.Rellena.TryGetValue(campo, out string codigo) ? codigo : null;
+            Ofrecer(new LineaPropuestaCompra
+            {
+                Delegacion = De(CamposMaestros.DELEGACION), FormaVenta = De(CamposMaestros.FORMA_VENTA), Departamento = De(CamposMaestros.DEPARTAMENTO), CentroCoste = De(CamposMaestros.CENTRO_COSTE)
+            });
         }
 
         private void Ofrecer(LineaPropuestaCompra datos)

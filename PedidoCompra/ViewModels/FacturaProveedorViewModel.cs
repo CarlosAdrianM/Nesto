@@ -40,14 +40,14 @@ namespace Nesto.Modulos.PedidoCompra.ViewModels
         private List<ImportePorTipoIvaCompra> _basesDelPdf;
 
         public FacturaProveedorViewModel(IServicioFacturaProveedor servicio, IPedidoCompraService servicioPedidos, IServicioDialogos dialogos,
-            ISelectorMovimientoProveedor selector, IConfiguracion configuracion)
+            ISelectorMovimientoProveedor selector, IConfiguracion configuracion, ControlesUsuario.Services.IServicioCodigosMaestros codigos = null)
         {
             _servicio = servicio;
             _servicioPedidos = servicioPedidos;
             _dialogos = dialogos;
             _selector = selector;
             _configuracion = configuracion;
-            Imputacion = new ImputacionLineasCompraViewModel(servicioPedidos, dialogos);
+            Imputacion = new ImputacionLineasCompraViewModel(servicioPedidos, dialogos, codigos);
             ElegirFichero = ElegirFicheroWpf;
             ComprobarCommand = new AsyncRelayCommand(ComprobarAsync, () => !EstaOcupado && Pedido != null);
             ContabilizarCommand = new AsyncRelayCommand(ContabilizarAsync, () => !EstaOcupado && Previsualizacion?.PuedeContabilizarse == true);

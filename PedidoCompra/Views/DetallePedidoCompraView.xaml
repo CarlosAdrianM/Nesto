@@ -82,7 +82,7 @@
             </StackPanel>
         </Border>
         <xctk:BusyIndicator Grid.Row="1" Grid.ColumnSpan="2" IsBusy="{Binding EstaOcupado}" BusyContent="Cargando...">
-            <DataGrid Name="grdLineas" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" IsSynchronizedWithCurrentItem="True">
+            <DataGrid Name="grdLineas" behaviors:TecladoRejilla.IntroPasaAlSiguienteCampo="True" ItemsSource="{Binding Pedido.Lineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" IsSynchronizedWithCurrentItem="True">
                 <DataGrid.Resources>
                     <local:LineaMaximaConverter x:Key="conv" /> 
                     <!-- Nesto#662: las líneas con albarán o factura no se editan (la API no las toca); en gris y con el porqué -->
@@ -297,6 +297,7 @@
                     <Run Text="{Binding Linea.Producto, Mode=OneWay}" FontWeight="Bold"/>
                     <Run Text="{Binding Linea.NombreCuenta, Mode=OneWay}"/>
                     <Run Text="{Binding Linea.AvisoCuenta, Mode=OneWay}" Foreground="DarkRed"/>
+                    <Run Text="{Binding Linea.AvisoCodigos, Mode=OneWay}" Foreground="DarkRed"/>
                 </TextBlock>
                 <WrapPanel IsEnabled="{Binding Linea.EsModificable, FallbackValue=False}">
                     <StackPanel Margin="0,0,10,0">
@@ -310,12 +311,16 @@
                     <StackPanel Margin="0,0,10,0">
                         <TextBlock Text="Departamento" Foreground="DarkSlateGray"/>
                         <ComboBox x:Name="ComboDepartamento" Width="100" IsEditable="True" ItemsSource="{Binding Departamentos}" Text="{Binding Linea.Departamento, UpdateSourceTrigger=PropertyChanged}"
+                                  behaviors:CampoMaestro.Campo="Departamento" behaviors:CampoMaestro.Empresa="{Binding DataContext.Pedido.Model.Empresa, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  behaviors:CampoMaestro.DentroDe="{Binding Linea.Delegacion}" behaviors:CampoMaestro.Comando="{Binding Linea.CodigoMaestroCommand}"
                                   ToolTip="Elija uno de los que ya se usan o escriba el código (como mucho 3 caracteres)"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,10,0">
                         <TextBlock Text="Centro de coste" Foreground="DarkSlateGray"/>
                         <ComboBox x:Name="ComboCentroCoste" Width="100" IsEditable="True" ItemsSource="{Binding CentrosCoste}" Text="{Binding Linea.CentroCoste, UpdateSourceTrigger=PropertyChanged}"
-                                  ToolTip="Elija uno de los que ya se usan o escriba el código (como mucho 3 caracteres)"/>
+                                  behaviors:CampoMaestro.Campo="CentroCoste" behaviors:CampoMaestro.Empresa="{Binding DataContext.Pedido.Model.Empresa, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  behaviors:CampoMaestro.Comando="{Binding Linea.CodigoMaestroCommand}"
+                                  ToolTip="Elija uno de los que ya se usan o escriba el código (como mucho 3 caracteres). Pone también su delegación y su departamento."/>
                     </StackPanel>
                     <Button Content="Usar los datos de la última factura" VerticalAlignment="Bottom" Padding="8,2" Command="{Binding UsarPropuestaCommand}"
                             ToolTip="Pone en esta línea el texto, el IVA, la delegación, la forma de venta, el departamento y el centro de coste de la última factura del proveedor, aunque ya tuviera otros. El importe no se toca."/>

@@ -67,7 +67,9 @@
                 <DataGridTextColumn Header="Haber" Binding="{Binding Linea.HaberTexto, Mode=OneWay}" Width="85" ElementStyle="{StaticResource TextoImporte}"/>
                 <DataGridTextColumn Header="Documento" Binding="{Binding Linea.Documento, Mode=OneWay}" Width="80"/>
                 <DataGridTextColumn Header="Contrapartida" Binding="{Binding Linea.Contrapartida, Mode=OneWay}" Width="85"/>
+                <DataGridTextColumn Header="Centro de coste" Binding="{Binding Linea.CentroCoste, Mode=OneWay}" Width="95"/>
                 <DataGridTextColumn Header="Delegación" Binding="{Binding Linea.Delegacion, Mode=OneWay}" Width="70"/>
+                <DataGridTextColumn Header="Departamento" Binding="{Binding Linea.Departamento, Mode=OneWay}" Width="85"/>
             </DataGrid.Columns>
         </DataGrid>
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
