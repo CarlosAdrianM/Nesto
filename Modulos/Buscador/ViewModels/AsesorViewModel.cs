@@ -55,6 +55,9 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private string _avisoVerificacion;
         /// <summary>La carta ha salido delante de un reto: si el que tocaba detrás era «otro» o el de hoy.</summary>
         private bool _otroRetoTrasVerificar;
+        private bool _esFormadora;
+        private bool _puedeVerRevision;
+        private bool _viendoRevision;
         /// <summary>«Ahora no»: las que ha dejado para luego mientras tenga la pestaña abierta.</summary>
         private readonly System.Collections.Generic.HashSet<int> _dudasAplazadas = new System.Collections.Generic.HashSet<int>();
 
@@ -89,6 +92,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             DudaCommand = new AsyncRelayCommand(AbrirDudaAsync);
             AplazarDudaCommand = new AsyncRelayCommand(AplazarDudaAsync);
             SiguienteDudaCommand = new AsyncRelayCommand(SeguirTrasLaDudaAsync);
+            VerRevisionCommand = new AsyncRelayCommand(VerRevisionAsync);
             OtraVerificacionCommand = new AsyncRelayCommand(OtraVerificacionAsync);
             SeguirTrasVerificarCommand = new AsyncRelayCommand(() => CargarRetoAsync(_otroRetoTrasVerificar));
             OtraValidacionCommand = new AsyncRelayCommand(() => CargarValidacionAsync(otra: true));
@@ -105,7 +109,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
 
         public ObservableCollection<TurnoAsesorViewModel> Turnos { get; } = new ObservableCollection<TurnoAsesorViewModel>();
 
-        public bool SinTurnos => Turnos.Count == 0 && !EnReto && !EnValidacion && !EnDuda && !EnVerificacion;
+        public bool SinTurnos => Turnos.Count == 0 && !EnReto && !EnValidacion && !EnDuda && !EnVerificacion && !ViendoRevision;
 
         public Guid? Charla => _charla;
 
@@ -139,7 +143,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public bool PuedePreguntar => !_esperando && !string.IsNullOrWhiteSpace(_textoPregunta);
 
         /// <summary>El texto de ayuda de la caja de abajo: seguir la charla o empezar una.</summary>
-        public string AyudaCaja => _charla.HasValue && !EnReto && !EnValidacion && !EnDuda && !EnVerificacion ? "Responda o siga preguntando…" : ReglasPantallaAsesor.TEXTO_AYUDA_CAJA;
+        public string AyudaCaja => _charla.HasValue && !EnReto && !EnValidacion && !EnDuda && !EnVerificacion && !ViendoRevision ? "Responda o siga preguntando…" : ReglasPantallaAsesor.TEXTO_AYUDA_CAJA;
 
         public ICommand PreguntarCommand { get; }
         public ICommand NuevaPreguntaCommand { get; }
@@ -168,7 +172,8 @@ namespace Nesto.Modulos.Buscador.ViewModels
             }
             else if (modo == InicioAsesorViewModel.MODO_RETO)
             {
-                _ = CargarRetoAsync(otro: false);
+                // La portada enseña ESE reto: sale él. Las respuestas por verificar se mezclan desde el siguiente (30/12/26)
+                _ = CargarRetoAsync(otro: false, mezclar: false);
             }
             else if (modo == InicioAsesorViewModel.MODO_VALIDAR)
             {
@@ -247,7 +252,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             {
                 return;
             }
-            if (EnReto || EnValidacion || EnDuda || EnVerificacion)
+            if (EnReto || EnValidacion || EnDuda || EnVerificacion || ViendoRevision)
             {
                 // Escribir con un reto (o una propuesta por validar) en pantalla es hacer su propia pregunta
                 NuevaPregunta();
@@ -508,8 +513,9 @@ namespace Nesto.Modulos.Buscador.ViewModels
         /// <summary>
         /// El reto de hoy (o el siguiente): un turno con la pregunta de un compañero y sus opciones barajadas. Antes se pregunta a la API si
         /// ahora toca verificar una respuesta (30/12/26, mezcladas entre los retos): si toca, sale esa carta y el reto queda para después.
+        /// Sin <paramref name="mezclar"/>, el reto directamente.
         /// </summary>
-        public async Task CargarRetoAsync(bool otro)
+        public async Task CargarRetoAsync(bool otro, bool mezclar = true)
         {
             if (_esperando || _cargandoReto)
             {
@@ -518,7 +524,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             CargandoReto = true;
             try
             {
-                if (await PonerVerificacionAsync(mezcla: true, salvo: Verificacion?.Mensaje))
+                if (mezclar && await PonerVerificacionAsync(mezcla: true, salvo: Verificacion?.Mensaje))
                 {
                     _otroRetoTrasVerificar = otro;
                     return;
@@ -679,6 +685,77 @@ namespace Nesto.Modulos.Buscador.ViewModels
             EnVerificacion = false;
             Verificacion = null;
             AvisoVerificacion = null;
+        }
+
+        #endregion
+
+        #region Respuestas en revisión (formadoras, Carlos 30/12/26)
+
+        /// <summary>Las respuestas en las que no hay acuerdo, con sus votos y motivos (solo lectura).</summary>
+        public ObservableCollection<VerificacionFilaViewModel> EnRevision { get; } = new ObservableCollection<VerificacionFilaViewModel>();
+
+        /// <summary>Es formadora y la API se las deja ver (con 403, 404 o 503 no se enseña la entrada).</summary>
+        public bool PuedeVerRevision
+        {
+            get => _puedeVerRevision;
+            private set => SetProperty(ref _puedeVerRevision, value);
+        }
+
+        public string TextoBotonRevision => EnRevision.Count > 0 ? $"Respuestas en revisión ({EnRevision.Count})" : "Respuestas en revisión";
+        public bool SinRevision => EnRevision.Count == 0;
+
+        /// <summary>En pantalla, la lista (en lugar de la conversación).</summary>
+        public bool ViendoRevision
+        {
+            get => _viendoRevision;
+            private set
+            {
+                if (SetProperty(ref _viendoRevision, value))
+                {
+                    OnPropertyChanged(nameof(SinTurnos));
+                    OnPropertyChanged(nameof(AyudaCaja));
+                }
+            }
+        }
+
+        public ICommand VerRevisionCommand { get; }
+
+        /// <summary>Lee la lista si es formadora. Nunca lanza: si no se puede, la entrada se esconde.</summary>
+        public async Task LeerRevisionAsync()
+        {
+            System.Collections.Generic.List<VerificacionModel> filas = null;
+            try
+            {
+                filas = _esFormadora ? await _servicio.RespuestasEnRevision() : null;
+            }
+            catch (Exception ex)
+            {
+                Registrar(ex, "leer las respuestas en revisión");
+            }
+            EnRevision.Clear();
+            foreach (VerificacionModel fila in (filas ?? new System.Collections.Generic.List<VerificacionModel>()).Where(f => f != null))
+            {
+                EnRevision.Add(new VerificacionFilaViewModel(fila));
+            }
+            PuedeVerRevision = filas != null;
+            OnPropertyChanged(nameof(TextoBotonRevision));
+            OnPropertyChanged(nameof(SinRevision));
+        }
+
+        private async Task VerRevisionAsync()
+        {
+            await LeerRevisionAsync();
+            if (!PuedeVerRevision || _esperando)
+            {
+                return;
+            }
+            _charla = null;
+            Turnos.Clear();
+            EnReto = false;
+            TextoSinReto = null;
+            SalirDeValidacion();
+            ViendoRevision = true;
+            OnPropertyChanged(nameof(Charla));
         }
 
         #endregion
@@ -977,6 +1054,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
         private void SalirDeDuda()
         {
             SalirDeVerificacion();
+            ViendoRevision = false;
             EnDuda = false;
             Duda = null;
             TextoSinDuda = null;
@@ -988,6 +1066,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             try
             {
                 SoyFormadoraModel soy = await _servicio.SoyFormadora();
+                _esFormadora = soy?.EsFormadora == true;
                 DudasPendientes = soy?.EsFormadora == true ? soy.Pendientes : 0;
             }
             catch (Exception)
@@ -1067,6 +1146,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
                 {
                     await ContarValidacionesAsync();
                     await ContarDudasAsync();
+                    await LeerRevisionAsync();
                 }
             }
             catch (Exception)

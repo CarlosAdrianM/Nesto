@@ -134,6 +134,12 @@ namespace Nesto.Modulos.Buscador.Services
         Task<CartaVerificacionModel> SiguienteVerificacion(bool mezcla, int? salvo = null);
 
         Task<RespuestaVerificacionModel> VotarVerificacion(int mensaje, VotoVerificacionModel voto);
+
+        /// <summary>
+        /// Las respuestas en revisión, para las formadoras (también las ven en Gestión Dirección e Informática). Cualquier error (403, 404,
+        /// 503…) = null: no se enseña la entrada.
+        /// </summary>
+        Task<List<VerificacionModel>> RespuestasEnRevision();
     }
 
     public partial class ServicioAsesor : IServicioAsesor, IServicioGestionAsesor
@@ -344,6 +350,18 @@ namespace Nesto.Modulos.Buscador.Services
                 CartaVerificacionModel carta = await Enviar<CartaVerificacionModel>(HttpMethod.Get, RutaSiguienteVerificacion(mezcla, salvo), null,
                     tiempo: TimeSpan.FromSeconds(8)).ConfigureAwait(false);
                 return ReglasVerificacion.EsValida(carta) ? carta : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public async Task<List<VerificacionModel>> RespuestasEnRevision()
+        {
+            try
+            {
+                return await ((IServicioGestionAsesor)this).Verificaciones(null).ConfigureAwait(false);
             }
             catch (Exception)
             {

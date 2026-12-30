@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nesto.Modulos.Buscador.ViewModels"
+             xmlns:views="clr-namespace:Nesto.Modulos.Buscador.Views"
              Background="White">
     <!-- Asesor · Gestión (Carlos 18/12/26): SUPERVISIÓN para Dirección e Informática. Las afirmaciones se aceptan o se rechazan solas
          por votos; aquí se ve cada una con su estado, quién la aportó, quién votó qué (y su fiabilidad) y el texto, y se hacen las
@@ -559,30 +560,7 @@
                                    Visibility="{Binding SinFilas, Converter={StaticResource BoolAVisible}}"/>
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
-                        <ItemsControl ItemsSource="{Binding Filas}" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:VerificacionFilaViewModel}">
-                                    <Border Style="{StaticResource Gestion.Bloque}" Background="White">
-                                        <StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding TextoEstado}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
-                                                <TextBlock Text="SEGURIDAD" FontSize="11.5" FontWeight="SemiBold" Margin="8,0,0,0" Foreground="{StaticResource Asesor.Rojo}"
-                                                           Visibility="{Binding Seguridad, Converter={StaticResource BoolAVisible}}"/>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding Pregunta, StringFormat='«{0}»'}" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" Margin="0,4,0,0"/>
-                                            <TextBlock Text="{Binding Respuesta}" TextWrapping="Wrap" Margin="0,4,0,6"/>
-                                            <ItemsControl ItemsSource="{Binding Votos}" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding Mode=OneWay}" TextWrapping="Wrap" Margin="12,2,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <views:ListaVerificacionesView DataContext="{Binding Filas}"/>
                     </ScrollViewer>
                 </DockPanel>
             </TabItem>

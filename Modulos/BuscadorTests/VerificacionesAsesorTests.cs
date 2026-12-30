@@ -340,6 +340,85 @@ namespace Nesto.Modulos.Buscador.Tests
 
         #endregion
 
+        [TestMethod]
+        public void DesdeLaPortada_SaleElRetoQueEnsena_YSeMezclaDesdeElSiguiente()
+        {
+            (AsesorViewModel vm, IServicioAsesor servicio, _) = Pestana();
+            A.CallTo(() => servicio.SiguienteVerificacion(true, null)).Returns(Carta());
+
+            vm.AlLlegar(new ParametrosNavegacion { { InicioAsesorViewModel.PARAMETRO_MODO, InicioAsesorViewModel.MODO_RETO } });
+
+            Assert.IsTrue(vm.EnReto);
+            Assert.AreEqual(97, vm.Turnos.Single().Mensaje);
+            A.CallTo(() => servicio.SiguienteVerificacion(A<bool>._, A<int?>._)).MustNotHaveHappened();
+            A.CallTo(() => servicio.Reto(false)).MustHaveHappenedOnceExactly();
+
+            vm.OtroRetoCommand.Execute(null);
+            Assert.IsTrue(vm.EnVerificacion);
+        }
+
+        #region Respuestas en revisión para las formadoras
+
+        private static async Task<(AsesorViewModel, IServicioAsesor)> Llegada(bool esFormadora, List<VerificacionModel> enRevision)
+        {
+            (AsesorViewModel vm, IServicioAsesor servicio, _) = Pestana();
+            A.CallTo(() => servicio.SoyFormadora()).Returns(new SoyFormadoraModel { EsFormadora = esFormadora });
+            A.CallTo(() => servicio.RespuestasEnRevision()).Returns(Task.FromResult(enRevision));
+            await vm.ContarDudasAsync();
+            await vm.LeerRevisionAsync();
+            return (vm, servicio);
+        }
+
+        [TestMethod]
+        public async Task Formadora_VeLasRespuestasEnRevision_YSaleAlPreguntar()
+        {
+            (AsesorViewModel vm, _) = await Llegada(esFormadora: true, EnRevisionEjemplo());
+            Assert.IsTrue(vm.PuedeVerRevision);
+            Assert.AreEqual("Respuestas en revisión (1)", vm.TextoBotonRevision);
+
+            vm.VerRevisionCommand.Execute(null);
+            Assert.IsTrue(vm.ViendoRevision);
+            Assert.IsFalse(vm.SinTurnos);
+            Assert.AreEqual(2, vm.EnRevision.Single().Votos.Count);
+
+            await vm.CargarRetoAsync(otro: true);
+            Assert.IsFalse(vm.ViendoRevision);
+            vm.VerRevisionCommand.Execute(null);
+            Assert.IsFalse(vm.EnReto);
+            vm.NuevaPregunta();
+            Assert.IsFalse(vm.ViendoRevision);
+        }
+
+        [TestMethod]
+        public async Task SinSerFormadora_OSiLaApiNoLaDeja_NoSeEnsenaLaEntrada()
+        {
+            (AsesorViewModel otro, IServicioAsesor servicio) = await Llegada(esFormadora: false, EnRevisionEjemplo());
+            Assert.IsFalse(otro.PuedeVerRevision);
+            A.CallTo(() => servicio.RespuestasEnRevision()).MustNotHaveHappened();
+
+            (AsesorViewModel sinPermiso, _) = await Llegada(esFormadora: true, null);
+            Assert.IsFalse(sinPermiso.PuedeVerRevision);
+            sinPermiso.VerRevisionCommand.Execute(null);
+            Assert.IsFalse(sinPermiso.ViendoRevision);
+
+            (AsesorViewModel vacia, _) = await Llegada(esFormadora: true, new List<VerificacionModel>());
+            Assert.IsTrue(vacia.PuedeVerRevision && vacia.SinRevision);
+        }
+
+        [TestMethod]
+        public async Task Servicio_EnRevision_ConSuRuta_YCualquierErrorEsNull()
+        {
+            (ServicioAsesor servicio, var peticiones) = Servicio(HttpStatusCode.OK, "[{\"Mensaje\":128,\"Estado\":\"EnRevision\"}]");
+            Assert.AreEqual(128, (await servicio.RespuestasEnRevision()).Single().Mensaje);
+            Assert.AreEqual("https://api/api/Buscador/Asesor/Verificaciones/EnRevision", peticiones.Single().Url);
+            foreach (int estado in new[] { 403, 404, 503 })
+            {
+                Assert.IsNull(await Servicio((HttpStatusCode)estado, "\"No.\"").Item1.RespuestasEnRevision());
+            }
+        }
+
+        #endregion
+
         #region «noEsPregunta» y por qué no suma punto
 
         internal static RespuestaAsesorModel NoEsPregunta(ProductoBuscadoModel producto) => new RespuestaAsesorModel

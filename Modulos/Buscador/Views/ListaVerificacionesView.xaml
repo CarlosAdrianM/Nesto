@@ -1,0 +1,39 @@
+<UserControl x:Class="Nesto.Modulos.Buscador.Views.ListaVerificacionesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nesto.Modulos.Buscador.ViewModels"
+             Background="White" Focusable="False">
+    <!-- Respuestas a dudas con sus votos y motivos, de solo lectura (Carlos 30/12/26). El DataContext es la lista de
+         VerificacionFilaViewModel. La usan Asesor · Gestión y, las que están en revisión, las formadoras en la pestaña «Asesor». -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Buscador;component/Views/EstilosAsesor.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <ItemsControl ItemsSource="{Binding}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:VerificacionFilaViewModel}">
+                <Border Background="White" BorderBrush="{StaticResource Asesor.Borde}" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,8,0,0">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding TextoEstado}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
+                            <TextBlock Text="SEGURIDAD" FontSize="11.5" FontWeight="SemiBold" Margin="8,0,0,0" Foreground="{StaticResource Asesor.Rojo}"
+                                       Visibility="{Binding Seguridad, Converter={StaticResource BoolAVisible}}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Pregunta, StringFormat='«{0}»'}" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding Respuesta}" TextWrapping="Wrap" Margin="0,4,0,6"/>
+                        <ItemsControl ItemsSource="{Binding Votos}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Mode=OneWay}" TextWrapping="Wrap" Margin="12,2,0,0" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

@@ -639,6 +639,14 @@ namespace Nesto.Modulos.Buscador.Tests
                     gestion.RecargarAsync().GetAwaiter().GetResult();
                     gestion.PestanaSeleccionada = GestionAsesorViewModel.PESTANA_VERIFICACIONES;
                     Capturar(new GestionAsesorView(gestion), ancho, alto, $"gestion_verificaciones_{nombre}.png");
+
+                    (AsesorViewModel formadora, IServicioAsesor servicio4) = Pestana();
+                    A.CallTo(() => servicio4.SoyFormadora()).Returns(new SoyFormadoraModel { EsFormadora = true, Pendientes = 2 });
+                    A.CallTo(() => servicio4.RespuestasEnRevision()).Returns(VerificacionesAsesorTests.EnRevisionEjemplo());
+                    formadora.ContarDudasAsync().GetAwaiter().GetResult();
+                    formadora.VerRevisionCommand.Execute(null);
+                    Assert.IsTrue(formadora.ViendoRevision);
+                    Capturar(new AsesorView(formadora), ancho, alto, $"en_revision_formadora_{nombre}.png");
                 }
             });
         }

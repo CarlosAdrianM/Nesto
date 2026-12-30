@@ -4,6 +4,7 @@
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
              xmlns:behaviors="clr-namespace:ControlesUsuario.Behaviors;assembly=ControlesUsuario"
              xmlns:vm="clr-namespace:Nesto.Modulos.Buscador.ViewModels"
+             xmlns:views="clr-namespace:Nesto.Modulos.Buscador.Views"
              Background="White" FontSize="13">
     <!-- Buscador asesor (Carlos 18/12/26): la pestaña «Asesor». La conversación en una columna de lectura cómoda (900 px como
          mucho), la caja para seguir abajo y fija, «Mis conversaciones» a la izquierda y la clasificación a la derecha, plegables. -->
@@ -643,6 +644,9 @@
                                 Background="{StaticResource Asesor.AvisoFondo}" BorderBrush="{StaticResource Asesor.AvisoBorde}" FontWeight="SemiBold"
                                 Visibility="{Binding HayDudasPendientes, Converter={StaticResource BoolAVisible}}"
                                 ToolTip="Dos criterios del asesor se contradicen y necesitan la respuesta de una formadora"/>
+                        <Button Style="{StaticResource Asesor.Boton}" Content="{Binding TextoBotonRevision}" Margin="10,0,0,0" Command="{Binding VerRevisionCommand}"
+                                Visibility="{Binding PuedeVerRevision, Converter={StaticResource BoolAVisible}}"
+                                ToolTip="Respuestas del asesor en las que los compañeros no se ponen de acuerdo, con sus motivos"/>
                         <Button Style="{StaticResource Asesor.Boton}" Content="{Binding TextoBotonValidar}" Margin="10,0,0,0" Command="{Binding ValidarCommand}"
                                 ToolTip="Diga si está de acuerdo con afirmaciones sobre las respuestas del asesor: con suficientes «sí», el asesor las usa"/>
                         <Button Style="{StaticResource Asesor.Boton}" Content="Clasificación" Margin="8,0,0,0" Command="{Binding AlternarMarcadorCommand}"/>
@@ -878,6 +882,18 @@
                             </Button>
                             <Button Style="{StaticResource Asesor.Boton}" Content="Hacer mi propia pregunta" Command="{Binding HacerMiPreguntaCommand}" Padding="16,6"/>
                         </StackPanel>
+                    </StackPanel>
+
+                    <!-- Respuestas en revisión (formadoras, Carlos 30/12/26): solo lectura, la misma lista que en Gestión -->
+                    <StackPanel Margin="0,0,0,20" Visibility="{Binding ViendoRevision, Converter={StaticResource BoolAVisible}}">
+                        <TextBlock Text="Respuestas en revisión" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Asesor.Acento}"/>
+                        <TextBlock Text="Respuestas del asesor en las que no hay acuerdo, con lo que ha contestado cada uno. Es solo para consultar."
+                                   TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{StaticResource Asesor.TextoSecundario}"/>
+                        <TextBlock Text="Ahora mismo no hay ninguna respuesta en revisión." FontSize="14" Margin="0,8,0,0"
+                                   Visibility="{Binding SinRevision, Converter={StaticResource BoolAVisible}}"/>
+                        <views:ListaVerificacionesView DataContext="{Binding EnRevision}"/>
+                        <Button Style="{StaticResource Asesor.Boton}" Content="Hacer mi propia pregunta" Command="{Binding HacerMiPreguntaCommand}" Padding="16,6"
+                                HorizontalAlignment="Left" Margin="0,16,0,0"/>
                     </StackPanel>
 
                     <!-- Modo reto -->
