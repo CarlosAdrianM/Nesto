@@ -291,6 +291,20 @@ WPF control for customer selection with:
 - Recordatorio (API, job de L-V a las 9:20 sin festivos): a quien puede autorizarla, la pendiente de más de un día laborable, una vez al día,
   con el tipo del aviso inicial (`AutorizacionPedidoPedida` + `Datos["recordatorio"]`: abre la ventana en la solicitud); y a quien la pidió.
 
+### Globos que apuntan a la campana: avisos sin leer y dudas técnicas del asesor (Carlos 30/12/26)
+- Para quien no abre nunca la campana. `ControlesUsuario/Notificaciones/GlobosCampana`: `ReglaGlobosCampana` (pura: si sale cada uno, el texto
+  y cuál primero), `GestorGlobosCampana` (lo crea MainWindow) y `PresentadorGloboCampanaWpf`. Sin temporizadores ni llamadas nuevas al buzón:
+  se reevalúa con `CampanaNotificacionesViewModel.SinLeerActualizadas` (cada refresco del contador).
+- Avisos: no leídos de los últimos 7 días (de las 50 más nuevas que ya lee la campana; si todas lo son, «50 o más»). Visto = «Ver», «Cerrar» o
+  abrir la campana: no vuelve hasta mañana o, una sola vez más ese día, si llega uno nuevo. Se recuerda en el parámetro de usuario
+  `GloboAvisosSinLeerVisto` (NestoAPI `Scripts/GloboAvisosSinLeer_Parametro.sql`).
+- Dudas: `IServicioAsesor.DudasPendientesLeidas` (salta con `SoyFormadora` y `Dudas/Pendientes`, que ya se pedían) → `InicioAsesorViewModel` →
+  MainWindow. En cada arranque mientras queden; «Ahora no» y «Contestar» (`AbrirDudaCommand`) valen hasta el siguiente. Con 0, se quita solo.
+- De uno en uno: las dudas delante; al cerrarlas, el de los avisos (tras «Contestar», en el siguiente refresco). Con el panel de la campana
+  abierto, ninguno. Con los consejos (tabla Globos, misma ancla) se turnan: `PresentadorGlobos.OcuparConGloboFijo`/`SoltarGloboFijo` y
+  `ConsejosTerminados`. No capturan Esc ni el foco. El Popup es común (`PopupGlobo`); junto al borde derecho, la flecha va a la derecha.
+- Tests: ControlesUsuario.Tests `GlobosCampanaTests`, BuscadorTests `DudaTecnicaTests`.
+
 ### Enlace de pago de un pedido con su número (NestoAPI#849, 01/12/26)
 - Los caminos que crean un enlace con un pedido a la vista pasan todos por `EnviarCobroTarjeta`: detalle del pedido
   (`PedidoVentaService`), plantilla de venta al crear el pedido (`PlantillaVentaService`) y la pestaña Pedidos de la ficha del cliente
