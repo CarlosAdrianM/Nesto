@@ -315,6 +315,9 @@ WPF control for customer selection with:
 - Un `Tipo` de respuesta que Nesto no conoce (p. ej. solo se ha escrito una referencia) enseña su `Aviso`, sin juego y nunca en blanco
   (`ReglasPantallaAsesor.EsTipoDesconocido`). Tests: BuscadorTests `RotacionTextoAyudaTests`.
 
+### Al volver a Nesto, el foco a la barra del buscador (Carlos, 30/12/26)
+- `InicioAsesorView.RecuperarFoco` al activarse o restaurarse la ventana y al reconectar la sesión; cuándo sí y cuándo no, en `ReglaFocoBuscador` (pura). No si hay un modal, otra pestaña delante o se estaba escribiendo en otra caja. Volviendo con un clic se espera a soltar: quitarle el foco a un botón pulsado anula el clic.
+
 ### La carta «¿Es correcta esta respuesta?», mezclada entre los retos (Carlos, 30/12/26)
 - `AsesorViewModel.CargarRetoAsync` pide ANTES `Verificaciones/Siguiente?mezcla=true`: con carta, sale ella (`EnVerificacion`, `VerificacionAsesorViewModel`) y «Siguiente» lleva al reto que tocaba; 204 o cualquier error (404 sin publicar, 503 sin tablas) = el reto de siempre. Desde la portada NO se mezcla: sale el reto que enseña.
 - «Sí» y «No lo sé» se mandan al momento; «No» y «En parte» piden el motivo en la carta. Neutra: nunca quién preguntó, qué votaron otros ni `Sabe`. Un 409 se dice encima de lo siguiente (`AvisoVerificacion`).

@@ -10,6 +10,7 @@ using Nesto.Modulos.Buscador.Views;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -345,6 +346,55 @@ namespace Nesto.Modulos.Buscador.Tests
                 vista.DataContext = null; // el desmontaje no puede romper
                 Bombear();
                 Assert.IsFalse(inicio.RotacionAyuda.Corriendo, "Al descargarse la vista se para y se suelta");
+            });
+        }
+
+        /// <summary>30/12/26: al volver a Nesto la barra coge el foco sola, sin seleccionar lo escrito, y no se lo quita a otra caja.</summary>
+        [TestMethod]
+        public void Foco_AlVolverANesto_ConLaVentanaDeVerdad()
+        {
+            EnSta(() =>
+            {
+                InicioAsesorViewModel inicio = Inicio();
+                var vista = new InicioAsesorView(inicio);
+                var barra = (TextBox)vista.FindName("CajaBarra");
+                var otraCaja = new TextBox();
+                var boton = new Button { Content = "x" };
+                var raiz = new DockPanel();
+                raiz.Children.Add(otraCaja);
+                raiz.Children.Add(boton);
+                raiz.Children.Add(vista);
+                bool activa = false;
+                vista.EstaActiva = _ => activa;
+                Capturar(raiz, 1366, 560, "principal_foco_1366.png", () =>
+                {
+                    void Vuelve() { vista.RecuperarFoco(); Bombear(); }
+
+                    _ = Keyboard.Focus(boton);
+                    Vuelve();
+                    Assert.IsFalse(barra.IsKeyboardFocused, "Con otra ventana delante, no");
+
+                    activa = true;
+                    inicio.Texto = "crema";
+                    Vuelve();
+                    Assert.IsTrue(barra.IsKeyboardFocused);
+                    Assert.AreEqual((5, 0), (barra.CaretIndex, barra.SelectionLength));
+
+                    barra.CaretIndex = 2;
+                    Vuelve();
+                    Assert.AreEqual(2, barra.CaretIndex, "Si ya lo tenía, el cursor se queda donde estaba");
+
+                    _ = Keyboard.Focus(otraCaja);
+                    Vuelve();
+                    Assert.IsTrue(otraCaja.IsKeyboardFocused, "Estaba escribiendo en otra caja");
+
+                    vista.Visibility = Visibility.Collapsed;
+                    _ = Keyboard.Focus(boton);
+                    Vuelve();
+                    Assert.IsTrue(boton.IsKeyboardFocused, "Con la pantalla tapada, no");
+                });
+                vista.RecuperarFoco(); // ya descargada: nada
+                Bombear();
             });
         }
 
