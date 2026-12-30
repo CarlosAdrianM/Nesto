@@ -25,8 +25,8 @@ Namespace Models.Facturas
         <JsonProperty(NullValueHandling:=NullValueHandling.Ignore)>
         Public Property GruposConfirmados As List(Of GrupoConfirmadoFinDeMesDTO)
         ''' <summary>
-        ''' Plazo legal de 60 días (Ley 3/2004): las claves de los grupos que superan el plazo y que el usuario ha aceptado facturar
-        ''' igualmente. Solo cuenta con GruposConfirmados; el que supera y no está aquí sale en Saltados con PLAZO_LEGAL_SIN_ACEPTAR.
+        ''' Plazo legal de 60 días (Ley 3/2004): las claves de los grupos confirmados que superan el plazo. Es solo informativo
+        ''' (novedad 1810, 30/12/26) y la API lo ignora; se sigue mandando porque la anterior no facturaba al que supera y no está aquí.
         ''' </summary>
         <JsonProperty(NullValueHandling:=NullValueHandling.Ignore)>
         Public Property PlazoLegalAceptado As List(Of String)

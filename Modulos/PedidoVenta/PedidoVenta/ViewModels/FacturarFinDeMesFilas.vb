@@ -4,8 +4,8 @@ Imports Nesto.Modulos.PedidoVenta.Models.Facturas
 
 ''' <summary>
 ''' Sugerencia 1522: un grupo de la vista previa del fin de mes (una factura que se haría) tal como lo ve y lo marca Facturación.
-''' Reglas de la casilla «Facturar»: por defecto marcado; si el cliente está excluido no se factura; si supera el plazo legal de
-''' 60 días (PlazoLegal.Supera) NO se marca solo ni se puede marcar hasta aceptar expresamente «Facturar aunque supere los 60 días».
+''' Reglas de la casilla «Facturar»: por defecto marcado; si el cliente está excluido no se factura. Superar el plazo legal de
+''' 60 días (PlazoLegal.Supera) es SOLO INFORMATIVO (Dirección, 30/12/26, novedad 1810): se marca y se factura como los demás.
 ''' Facturación, 01/12/26 (decisión de Carlos): el grupo con pedidos «Al completar el pedido» sin completar (SinCompletar) sale SIN
 ''' marcar y señalado; se puede marcar a mano. Lo que usted marca o desmarca a mano se recuerda (MarcadoAMano) al actualizar.
 ''' </summary>
@@ -23,30 +23,27 @@ Public Class GrupoFinDeMesFila
         _marcado = MarcadoPorDefecto
     End Sub
 
-    ''' <summary>Sin tocar nada: marcado, salvo que supere el plazo legal o tenga pedidos sin completar.</summary>
+    ''' <summary>Sin tocar nada: marcado, salvo que tenga pedidos sin completar (el plazo legal solo informa).</summary>
     Public ReadOnly Property MarcadoPorDefecto As Boolean
         Get
-            Return Not SuperaPlazoLegal AndAlso Not SinCompletar
+            Return Not SinCompletar
         End Get
     End Property
 
     ''' <summary>
-    ''' Lo que usted decidió en la fila anterior con la misma Clave (al actualizar o al cambiar los plazos de pago): la aceptación del
-    ''' plazo legal y, si lo marcó o desmarcó a mano, la casilla. Lo que no tocó vuelve a su valor por defecto (p. ej., un grupo que
-    ''' ahora tiene pedidos sin completar sale sin marcar).
+    ''' Lo que usted decidió en la fila anterior con la misma Clave (al actualizar o al cambiar los plazos de pago): si lo marcó o
+    ''' desmarcó a mano, la casilla. Lo que no tocó vuelve a su valor por defecto (p. ej., un grupo que ahora tiene pedidos sin
+    ''' completar sale sin marcar).
     ''' </summary>
     Public Sub CopiarDecisionesDe(anterior As GrupoFinDeMesFila)
         If anterior Is Nothing Then
             Return
         End If
-        If anterior.PlazoLegalAceptado Then
-            PlazoLegalAceptado = True
-        End If
         If anterior.MarcadoAMano Then
             Marcado = anterior.Marcado
         Else
             _marcadoAMano = False
-            Dim unused = SetProperty(_marcado, If(MarcadoPorDefecto, True, PlazoLegalAceptado), NameOf(Marcado))
+            Dim unused = SetProperty(_marcado, MarcadoPorDefecto, NameOf(Marcado))
             OnPropertyChanged(NameOf(SeFactura))
         End If
         ClienteConVariosContactos = anterior.ClienteConVariosContactos
@@ -171,7 +168,10 @@ Public Class GrupoFinDeMesFila
 
 #Region "Plazo legal"
 
-    ''' <summary>Ley 3/2004: no se puede cobrar a más de 60 días desde la entrega. False si la API no manda el bloque.</summary>
+    ''' <summary>Lo que se lee junto al texto del plazo legal: no hay que hacer nada (novedad 1810).</summary>
+    Public Const TEXTO_PLAZO_LEGAL_INFORMATIVO As String = "Es solo informativo: se factura igual."
+
+    ''' <summary>Ley 3/2004: no se puede cobrar a más de 60 días desde la entrega. Solo informa. False si la API no manda el bloque.</summary>
     Public ReadOnly Property SuperaPlazoLegal As Boolean
         Get
             Return Grupo.PlazoLegal IsNot Nothing AndAlso Grupo.PlazoLegal.Supera
@@ -229,24 +229,6 @@ Public Class GrupoFinDeMesFila
         Return texto
     End Function
 
-    Private _plazoLegalAceptado As Boolean
-    ''' <summary>«Facturar aunque supere los 60 días»: lo marca para facturar y lo manda en PlazoLegalAceptado. Quitarlo lo desmarca.</summary>
-    Public Property PlazoLegalAceptado As Boolean
-        Get
-            Return _plazoLegalAceptado
-        End Get
-        Set(value As Boolean)
-            If Not SuperaPlazoLegal Then
-                value = False
-            End If
-            If SetProperty(_plazoLegalAceptado, value) Then
-                OnPropertyChanged(NameOf(PuedeMarcarse))
-                Marcado = value
-                OnPropertyChanged(NameOf(SeFactura))
-            End If
-        End Set
-    End Property
-
 #End Region
 
 #Region "Sin completar y fechas"
@@ -287,26 +269,21 @@ Public Class GrupoFinDeMesFila
 #Region "Qué se factura"
 
     Private _marcado As Boolean
-    ''' <summary>La casilla «Facturar». Un grupo que supera el plazo legal no se puede marcar sin aceptarlo antes.</summary>
+    ''' <summary>La casilla «Facturar».</summary>
     Public Property Marcado As Boolean
         Get
             Return _marcado
         End Get
         Set(value As Boolean)
-            If value AndAlso SuperaPlazoLegal AndAlso Not PlazoLegalAceptado Then
-                value = False
-            End If
             _marcadoAMano = True
             If SetProperty(_marcado, value) Then
                 OnPropertyChanged(NameOf(SeFactura))
-            Else
-                OnPropertyChanged(NameOf(Marcado)) ' la casilla vuelve a su sitio si se ha rechazado
             End If
         End Set
     End Property
 
     Private _marcadoAMano As Boolean
-    ''' <summary>Usted ha marcado o desmarcado la casilla (o aceptado el plazo legal): se respeta al actualizar.</summary>
+    ''' <summary>Usted ha marcado o desmarcado la casilla: se respeta al actualizar.</summary>
     Public ReadOnly Property MarcadoAMano As Boolean
         Get
             Return _marcadoAMano
@@ -322,23 +299,15 @@ Public Class GrupoFinDeMesFila
         Set(value As Boolean)
             If SetProperty(_clienteExcluido, value) Then
                 OnPropertyChanged(NameOf(PuedeMarcarse))
-                OnPropertyChanged(NameOf(PuedeAceptarPlazoLegal))
                 OnPropertyChanged(NameOf(SeFactura))
                 OnPropertyChanged(NameOf(TextoAccionExcluir))
             End If
         End Set
     End Property
 
-    ''' <summary>La casilla «Facturar aunque supere los 60 días» (no con el cliente excluido).</summary>
-    Public ReadOnly Property PuedeAceptarPlazoLegal As Boolean
-        Get
-            Return SuperaPlazoLegal AndAlso Not ClienteExcluido
-        End Get
-    End Property
-
     Public ReadOnly Property PuedeMarcarse As Boolean
         Get
-            Return Not ClienteExcluido AndAlso (Not SuperaPlazoLegal OrElse PlazoLegalAceptado)
+            Return Not ClienteExcluido
         End Get
     End Property
 
@@ -571,7 +540,7 @@ Public Class EdicionPlazosFinDeMes
             If Fila.SuperaPlazoLegal AndAlso Not superaAhora AndAlso plazo IsNot Nothing AndAlso plazo.Calculable Then
                 lineas.Add($"Deja de superar los {plazo.DiasMaximos} días desde la entrega.")
             ElseIf Not Fila.SuperaPlazoLegal AndAlso superaAhora Then
-                lineas.Add($"Pasaría a superar los {plazo.DiasMaximos} días desde la entrega: para facturarlo habrá que aceptarlo.")
+                lineas.Add($"Pasaría a superar los {plazo.DiasMaximos} días desde la entrega. {GrupoFinDeMesFila.TEXTO_PLAZO_LEGAL_INFORMATIVO}")
             End If
             lineas.AddRange(If(_resultado.Pedidos, New List(Of CambioPlazosPedidoFinDeMesDTO)()).Where(Function(p) p IsNot Nothing).Select(Function(p) p.TextoCambio))
             lineas.AddRange(If(_resultado.Avisos, New List(Of String)()).Where(Function(a) Not String.IsNullOrWhiteSpace(a)))

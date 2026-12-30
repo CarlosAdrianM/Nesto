@@ -17,7 +17,7 @@ namespace PedidoVentaTests
     /// <summary>
     /// NestoAPI#727 y sugerencia 1522 (fin de mes del 30/11/26, Alfredo): la pantalla «Facturar fin de mes» enseña la vista previa
     /// de las empresas 1 y 3 antes de facturar; se marca qué se factura, se excluyen clientes, se juntan o separan los contactos
-    /// de un cliente, el grupo que supera el plazo legal de 60 días no se factura sin aceptarlo y, al facturar, una llamada por
+    /// de un cliente, el grupo que supera el plazo legal de 60 días se factura igual (solo informa, novedad 1810) y, al facturar, una llamada por
     /// empresa con los grupos confirmados (Clave y Huella).
     /// </summary>
     [TestClass]
@@ -304,73 +304,54 @@ namespace PedidoVentaTests
         // ---------- Plazo legal de 60 días ----------
 
         [TestMethod]
-        public async Task PlazoLegal_ElQueSuperaNoSeMarcaSolo_NiSePuedeMarcarSinAceptarlo()
+        public async Task PlazoLegal_ElQueSupera_SaleMarcadoYSeFacturaSinPreguntarNada()
         {
-            PreviaDeDosEmpresas(empresa => new PreviaFinDeMesDTO
-            {
-                Grupos = empresa == "1" ? new List<GrupoPreviaFinDeMesDTO> { QueSupera(Grupo("1", "2341", "0", 121m, 930001, 1)), Grupo("1", "15191", "0", 60.5m, 930003, 2) } : new()
-            });
+            // Novedad 1810 (Dirección, 30/12/26): pasar de los 60 días es solo informativo
+            Confirma(true);
+            PreviaDeUnaEmpresa(QueSupera(Grupo("1", "2341", "0", 121m, 930001, 1)), Grupo("1", "15191", "0", 60.5m, 930003, 2));
             var vm = await CargadoAsync();
             GrupoFinDeMesFila supera = Fila(vm, "1", "2341", "0");
 
             Assert.IsTrue(supera.SuperaPlazoLegal);
-            Assert.AreEqual("Del 02/10 al 16/12 van 75 días: 15 de más.", supera.TextoPlazoLegal);
-            Assert.IsFalse(supera.Marcado);
-            Assert.IsFalse(supera.PuedeMarcarse);
-            supera.Marcado = true;
-            Assert.IsFalse(supera.Marcado, "sin aceptar el plazo legal, la casilla no se queda marcada");
-            Assert.AreEqual(1, vm.GruposMarcados);
-            StringAssert.Contains(vm.TextoPlazoLegal, "1 grupo supera el plazo legal de 60 días");
-            CollectionAssert.AreEqual(new[] { "1|15191|0|G21" }, vm.ConstruirPeticion("1").GruposConfirmados.Select(g => g.Clave).ToArray());
-            Assert.IsNull(vm.ConstruirPeticion("1").PlazoLegalAceptado);
-        }
-
-        [TestMethod]
-        public async Task PlazoLegal_Aceptado_SeMarcaYVaEnPlazoLegalAceptado_ConSegundaConfirmacion()
-        {
-            Confirma(true);
-            PreviaDeDosEmpresas(empresa => new PreviaFinDeMesDTO
-            {
-                Grupos = empresa == "1" ? new List<GrupoPreviaFinDeMesDTO> { QueSupera(Grupo("1", "2341", "0", 121m, 930001, 1)), Grupo("1", "15191", "0", 60.5m, 930003, 2) } : new()
-            });
-            var vm = await CargadoAsync();
-            GrupoFinDeMesFila supera = Fila(vm, "1", "2341", "0");
-
-            supera.PlazoLegalAceptado = true;
-
+            Assert.AreEqual("Del 02/10 al 16/12 van 75 días: 15 de más.", supera.TextoPlazoLegal, "el texto sigue a la vista");
             Assert.IsTrue(supera.Marcado);
+            Assert.IsTrue(supera.PuedeMarcarse);
+            Assert.IsTrue(supera.SeFactura);
             Assert.AreEqual(2, vm.GruposMarcados);
-            StringAssert.Contains(vm.TextoConfirmacionPlazoLegal(), "cliente 2341/0 Cliente 2341: Del 02/10 al 16/12 van 75 días: 15 de más.");
-            StringAssert.Contains(vm.TextoConfirmacionPlazoLegal(), "Se avisará a Administración.");
+            Assert.AreEqual("1 grupo supera el plazo legal de 60 días desde la entrega. Es solo informativo: se factura igual.", vm.TextoPlazoLegal);
 
             await vm.FacturarFinDeMesCommand.ExecuteAsync(null);
 
             FacturarFinDeMesRequestDTO enviada = facturasPedidas.Single();
-            CollectionAssert.AreEqual(new[] { "1|2341|0|G21" }, enviada.PlazoLegalAceptado);
-            Assert.AreEqual(2, enviada.GruposConfirmados.Count);
-            A.CallTo(() => dialogos.ShowConfirmationAnswer(FacturarFinDeMesDialogViewModel.TITULO, A<string>.That.Contains("Se avisará a Administración"), true))
-                .MustHaveHappenedOnceExactly();
-
-            supera.PlazoLegalAceptado = false;
-            Assert.IsFalse(supera.Marcado, "quitar la aceptación lo desmarca");
+            CollectionAssert.AreEquivalent(new[] { "1|2341|0|G21", "1|15191|0|G21" }, enviada.GruposConfirmados.Select(g => g.Clave).ToArray());
+            CollectionAssert.AreEqual(new[] { "1|2341|0|G21" }, enviada.PlazoLegalAceptado, "la API anterior a la novedad 1810 lo exige");
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, A<bool>._)).MustHaveHappenedOnceExactly();
         }
 
         [TestMethod]
-        public async Task PlazoLegal_SegundaConfirmacionCancelada_NoFactura()
+        public async Task PlazoLegal_DesmarcadoAMano_NoSeFacturaNiVaEnPlazoLegalAceptado_YSeRespetaAlActualizar()
         {
-            A.CallTo(() => dialogos.ShowConfirmationAnswer(A<string>._, A<string>.That.Contains("Se van a facturar"), A<bool>._)).Returns(true);
-            A.CallTo(() => dialogos.ShowConfirmationAnswer(A<string>._, A<string>.That.Contains("Se avisará a Administración"), A<bool>._)).Returns(false);
-            PreviaDeDosEmpresas(empresa => new PreviaFinDeMesDTO
-            {
-                Grupos = empresa == "1" ? new List<GrupoPreviaFinDeMesDTO> { QueSupera(Grupo("1", "2341", "0", 121m, 930001, 1)) } : new()
-            });
+            PreviaDeUnaEmpresa(QueSupera(Grupo("1", "2341", "0", 121m, 930001, 1)), Grupo("1", "15191", "0", 60.5m, 930003, 2));
             var vm = await CargadoAsync();
-            vm.Grupos[0].PlazoLegalAceptado = true;
+            Fila(vm, "1", "2341", "0").Marcado = false;
 
-            await vm.FacturarFinDeMesCommand.ExecuteAsync(null);
+            await vm.ActualizarCommand.ExecuteAsync(null);
 
-            A.CallTo(() => servicio.FacturarFinDeMes(A<FacturarFinDeMesRequestDTO>._)).MustNotHaveHappened();
-            Assert.IsFalse(vm.Ocupado);
+            Assert.IsFalse(Fila(vm, "1", "2341", "0").SeFactura);
+            FacturarFinDeMesRequestDTO peticion = vm.ConstruirPeticion("1");
+            Assert.AreEqual("1|15191|0|G21", peticion.GruposConfirmados.Single().Clave);
+            Assert.IsNull(peticion.PlazoLegalAceptado);
+        }
+
+        [TestMethod]
+        public async Task PlazoLegal_SiAdemasEstaSinCompletar_SigueSaliendoSinMarcar()
+        {
+            PreviaDeUnaEmpresa(SinCompletar(QueSupera(Grupo("1", "2341", "0", 121m, 930001, 1))));
+            var vm = await CargadoAsync();
+
+            Assert.IsFalse(vm.Grupos[0].Marcado, "lo desmarca la otra regla");
+            vm.Grupos[0].Marcado = true;
+            Assert.IsTrue(vm.Grupos[0].SeFactura);
         }
 
         [TestMethod]
@@ -699,7 +680,7 @@ namespace PedidoVentaTests
         }
 
         [TestMethod]
-        public async Task MarcarLosVisibles_ConSinCompletarOPlazoLegal_PreguntaAntes_YConNoSoloMarcaLosDemas()
+        public async Task MarcarLosVisibles_ConSinCompletar_PreguntaAntes_YConNoMarcaLosDemas_TambienElQueSuperaElPlazo()
         {
             Confirma(false);
             PreviaDeUnaEmpresa(SinCompletar(Grupo("1", "2341", "0", 121m, 930001, 1)), QueSupera(Grupo("1", "2341", "2", 242m, 930002, 2)),
@@ -710,16 +691,28 @@ namespace PedidoVentaTests
             vm.MarcarTodosCommand.Execute(null);
 
             A.CallTo(() => dialogos.ShowConfirmationAnswer(FacturarFinDeMesDialogViewModel.TITULO,
-                A<string>.That.Contains("1 grupo tiene pedidos «Al completar el pedido» sin completar (se facturaría lo servido) y 1 grupo supera el plazo legal de 60 días"), true))
+                A<string>.That.Matches(t => t.Contains("1 grupo tiene pedidos «Al completar el pedido» sin completar (se facturaría lo servido)") && !t.Contains("60 días")), true))
                 .MustHaveHappenedOnceExactly();
             Assert.IsTrue(Fila(vm, "1", "15191", "0").Marcado);
             Assert.IsFalse(Fila(vm, "1", "2341", "0").Marcado);
-            Assert.IsFalse(Fila(vm, "1", "2341", "2").Marcado);
-            Assert.IsFalse(Fila(vm, "1", "2341", "2").PlazoLegalAceptado);
+            Assert.IsTrue(Fila(vm, "1", "2341", "2").Marcado);
         }
 
         [TestMethod]
-        public async Task MarcarLosVisibles_ConSi_LosMarcaTambien_AceptandoElPlazoLegal()
+        public async Task MarcarLosVisibles_SoloConElQueSuperaElPlazo_NoPregunta()
+        {
+            PreviaDeUnaEmpresa(QueSupera(Grupo("1", "2341", "2", 242m, 930002, 2)));
+            var vm = await CargadoAsync();
+            vm.DesmarcarTodosCommand.Execute(null);
+
+            vm.MarcarTodosCommand.Execute(null);
+
+            Assert.IsTrue(vm.Grupos[0].SeFactura);
+            A.CallTo(() => dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, A<bool>._)).MustNotHaveHappened();
+        }
+
+        [TestMethod]
+        public async Task MarcarLosVisibles_ConSi_LosMarcaTambien()
         {
             Confirma(true);
             PreviaDeUnaEmpresa(SinCompletar(Grupo("1", "2341", "0", 121m, 930001, 1)), QueSupera(Grupo("1", "2341", "2", 242m, 930002, 2)));
@@ -728,7 +721,6 @@ namespace PedidoVentaTests
             vm.MarcarTodosCommand.Execute(null);
 
             Assert.IsTrue(vm.Grupos.All(g => g.SeFactura));
-            Assert.IsTrue(Fila(vm, "1", "2341", "2").PlazoLegalAceptado);
             CollectionAssert.AreEqual(new[] { "1|2341|2|G21" }, vm.ConstruirPeticion("1").PlazoLegalAceptado);
         }
 
@@ -855,7 +847,7 @@ namespace PedidoVentaTests
             var vm = await CargadoAsync();
             Fila(vm, "1", "15191", "0").Marcado = false; // a mano, en otro grupo
             GrupoFinDeMesFila antes = Fila(vm, "1", "2341", "0");
-            Assert.IsFalse(antes.Marcado, "superaba los 60 días");
+            Assert.IsTrue(antes.Marcado, "superar los 60 días no lo desmarca");
 
             vm.CambiarPlazosCommand.Execute(antes);
             vm.EdicionPlazos.PlazosPago = "CONTADO";
@@ -868,7 +860,7 @@ namespace PedidoVentaTests
             Assert.AreEqual("nueva", despues.Huella);
             Assert.AreEqual("CONTADO", despues.Grupo.PlazosPago);
             Assert.IsFalse(despues.SuperaPlazoLegal);
-            Assert.IsTrue(despues.Marcado, "ya no supera y no lo había tocado: marcado por defecto");
+            Assert.IsTrue(despues.Marcado, "no lo había tocado: marcado por defecto");
             Assert.IsFalse(Fila(vm, "1", "15191", "0").Marcado, "lo marcado a mano se conserva");
             Assert.AreEqual(2, vm.Grupos.Count);
             Assert.IsFalse(vm.HayEdicionPlazos);

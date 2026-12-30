@@ -6,6 +6,7 @@ using Nesto.Modulos.PedidoVenta.Services;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -101,6 +102,21 @@ namespace PedidoVentaTests
             "\"GruposSinCompletar\":{\"Cantidad\":1,\"Claves\":[\"1|12345|0|G21\"]}," +
             "\"Retenidos\":[{\"Empresa\":\"1\",\"Cliente\":\"40183\",\"Nombre\":\"Centro Prueba\",\"Mes\":\"2026-11-01T00:00:00\",\"Motivo\":\"espera\",\"Usuario\":\"manuel\"," +
             "\"FechaTope\":\"2026-12-15T00:00:00\",\"Albaranes\":[{\"Numero\":732500,\"Fecha\":\"2026-11-10T00:00:00\",\"Pedido\":930050,\"Base\":0.0,\"BaseCero\":true}],\"Base\":0.0}]}";
+
+        /// <summary>Novedad 1811 (en la API, apagada): la previa puede traer AlCompletar y PedidoAlCompletar; aún no se usan y no estorban.</summary>
+        [TestMethod]
+        public async Task Previa_ConLosCamposNuevosDeAlCompletar_SeLeeIgual()
+        {
+            string json = PREVIA_COMPLETA.Substring(0, PREVIA_COMPLETA.Length - 1)
+                .Replace("\"LineasPendientes\":3}", "\"LineasPendientes\":3,\"Tramo\":\"NecesitaDecision\",\"Decision\":null,\"MesesSinCompletar\":2}")
+                .Replace("\"SinCompletar\":true,", "\"SinCompletar\":true,\"PedidoAlCompletar\":930001,")
+                + ",\"AlCompletar\":{\"Modo\":\"Apagado\",\"Aplica\":false,\"Cierre\":\"2026-12\",\"FaltaTabla\":true,\"PendientesDeDecidir\":0,\"Pedidos\":[]}}";
+
+            PreviaFinDeMesDTO previa = await Servicio(new RespuestaFija(HttpStatusCode.OK, json)).PreviaFinDeMes(new FacturarFinDeMesRequestDTO { Empresa = "1" });
+
+            Assert.AreEqual("1|12345|0|G21", previa.Grupos.Single().Clave);
+            Assert.AreEqual(3, previa.Grupos[0].PedidosSinCompletar[0].LineasPendientes);
+        }
 
         [TestMethod]
         public async Task Previa_ContratoReal_PlazoLegalSinCompletarFechasYRetenidos()

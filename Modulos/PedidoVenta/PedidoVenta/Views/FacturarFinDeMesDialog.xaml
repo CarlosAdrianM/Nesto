@@ -1,6 +1,7 @@
 ﻿<UserControl x:Class="FacturarFinDeMesDialog"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Nesto.Modulos.PedidoVenta"
              xmlns:dialogos="clr-namespace:ControlesUsuario.Dialogs;assembly=ControlesUsuario"
              xmlns:controles="clr-namespace:ControlesUsuario;assembly=ControlesUsuario"
              xmlns:globos="clr-namespace:ControlesUsuario.Globos;assembly=ControlesUsuario"
@@ -92,7 +93,7 @@
             <CheckBox Content="Solo sin completar" IsChecked="{Binding SoloSinCompletar}" VerticalAlignment="Center" Margin="0,0,12,0"
                       ToolTip="Solo los grupos con pedidos «Al completar el pedido» a los que les quedan líneas por servir"/>
             <Button Content="Marcar los visibles" Command="{Binding MarcarTodosCommand}" Padding="8,3" Margin="0,0,4,0"
-                    ToolTip="Si entre los visibles hay grupos sin completar o que superan los 60 días, le preguntará antes"/>
+                    ToolTip="Si entre los visibles hay grupos sin completar, le preguntará antes"/>
             <Button Content="Desmarcar los visibles" Command="{Binding DesmarcarTodosCommand}" Padding="8,3"/>
         </WrapPanel>
 
@@ -241,8 +242,7 @@
                                         <Run Text="⚠" FontWeight="Bold"/>
                                         <Run Text="{Binding TextoPlazoLegal, Mode=OneWay}"/>
                                     </TextBlock>
-                                    <CheckBox Content="Facturar aunque supere los 60 días" IsChecked="{Binding PlazoLegalAceptado, UpdateSourceTrigger=PropertyChanged}"
-                                              IsEnabled="{Binding PuedeAceptarPlazoLegal}"/>
+                                    <TextBlock Text="{x:Static local:GrupoFinDeMesFila.TEXTO_PLAZO_LEGAL_INFORMATIVO}" TextWrapping="Wrap" Foreground="Gray" FontSize="10"/>
                                 </StackPanel>
                                 <TextBlock Text="No se ha podido calcular" Foreground="Gray" FontSize="10"
                                            Visibility="{Binding PlazoLegalNoCalculable, Converter={StaticResource BooleanToVisibilityConverter}}"/>

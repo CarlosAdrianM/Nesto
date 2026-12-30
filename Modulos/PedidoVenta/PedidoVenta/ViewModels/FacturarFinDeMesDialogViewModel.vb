@@ -15,8 +15,8 @@ Imports Nesto.Modulos.PedidoVenta.Services
 '''    uno) con sus pedidos y albaranes. No se factura nada hasta pulsar «Facturar» y confirmar.
 ''' 2. Cada grupo con su casilla (marcada por defecto), «Excluir el cliente» (va en ClientesExcluidos) y, en el cliente con varios
 '''    contactos, «Juntar todos sus contactos en una factura» (PUT …/FinDeMes/Clientes/{cliente} y se vuelve a pedir la previa).
-''' 3. Plazo legal de 60 días: el grupo que lo supera no se marca solo; hay que aceptarlo con su casilla y se manda en
-'''    PlazoLegalAceptado, con una confirmación que los enumera.
+''' 3. Plazo legal de 60 días: solo informativo (Dirección, 30/12/26, novedad 1810). El grupo que lo supera sale marcado y se
+'''    factura como los demás, sin preguntar nada; su clave va en PlazoLegalAceptado para la API anterior a ese cambio.
 ''' 4. Al facturar, una llamada por empresa con GruposConfirmados (Clave y Huella de la previa); los facturados salen de la lista
 '''    y, si alguna huella ha cambiado, se dice y se pide «Actualizar».
 ''' 5. Facturación, 01/12/26: los grupos con pedidos «Al completar el pedido» sin completar salen sin marcar y señalados; la fecha
@@ -31,7 +31,7 @@ Public Class FacturarFinDeMesDialogViewModel
     Public Const NOMBRE As String = "FacturarFinDeMesDialog"
     Public Const TITULO As String = "Facturar fin de mes"
     Public Const TODAS_LAS_EMPRESAS As String = "(Todas)"
-    ''' <summary>El código que la API (rama del plazo legal) pone al grupo que supera y no viene aceptado.</summary>
+    ''' <summary>El código que la API (rama del plazo legal) ponía al grupo que supera y no viene aceptado (hasta la novedad 1810).</summary>
     Public Const CODIGO_PLAZO_LEGAL_SIN_ACEPTAR As String = "PLAZO_LEGAL_SIN_ACEPTAR"
 
     ''' <summary>Facturación, 30/11/26: la 1 y la 3 (Global, la espejo) van en la misma pasada. La API no tiene «todas»: una llamada por empresa.</summary>
@@ -486,9 +486,8 @@ Public Class FacturarFinDeMesDialogViewModel
             If superan = 0 Then
                 Return Nothing
             End If
-            Dim aceptados As Integer = Grupos.Where(Function(g) g.SuperaPlazoLegal AndAlso g.PlazoLegalAceptado).Count()
-            Return $"{superan} {If(superan = 1, "grupo supera", "grupos superan")} el plazo legal de 60 días desde la entrega " &
-                $"({aceptados} {If(aceptados = 1, "aceptado", "aceptados")} para facturar). No se facturan si no los acepta uno a uno."
+            Return $"{superan} {If(superan = 1, "grupo supera", "grupos superan")} el plazo legal de 60 días desde la entrega. " &
+                If(superan = 1, GrupoFinDeMesFila.TEXTO_PLAZO_LEGAL_INFORMATIVO, "Es solo informativo: se facturan igual.")
         End Get
     End Property
 
@@ -755,7 +754,7 @@ Public Class FacturarFinDeMesDialogViewModel
     End Sub
 
     Private Sub AlCambiarFila(sender As Object, e As PropertyChangedEventArgs)
-        If e.PropertyName = NameOf(GrupoFinDeMesFila.SeFactura) OrElse e.PropertyName = NameOf(GrupoFinDeMesFila.PlazoLegalAceptado) Then
+        If e.PropertyName = NameOf(GrupoFinDeMesFila.SeFactura) Then
             RecalcularTotales()
         End If
     End Sub
@@ -797,8 +796,8 @@ Public Class FacturarFinDeMesDialogViewModel
     End Sub
 
     ''' <summary>
-    ''' «Marcar los visibles» / «Desmarcar los visibles». Al marcar, si entre los visibles hay grupos sin completar o que superan el
-    ''' plazo legal (sin aceptar), se pregunta antes: «Sí» los marca también (los del plazo legal, aceptándolos); «No», solo los demás.
+    ''' «Marcar los visibles» / «Desmarcar los visibles». Al marcar, si entre los visibles hay grupos sin completar sin marcar,
+    ''' se pregunta antes: «Sí» los marca también; «No», solo los demás.
     ''' </summary>
     Private Sub MarcarVisibles(marcar As Boolean)
         If Ocupado Then
@@ -811,18 +810,13 @@ Public Class FacturarFinDeMesDialogViewModel
             Next
             Return
         End If
-        Dim superan As Integer = visibles.Where(Function(f) f.SuperaPlazoLegal AndAlso Not f.PlazoLegalAceptado).Count()
-        Dim sinCompletar As Integer = visibles.Where(Function(f) f.SinCompletar AndAlso Not f.SeFactura AndAlso Not (f.SuperaPlazoLegal AndAlso Not f.PlazoLegalAceptado)).Count()
+        Dim sinCompletar As Integer = visibles.Where(Function(f) f.SinCompletar AndAlso Not f.SeFactura).Count()
         Dim incluirlos As Boolean = False
-        If superan > 0 OrElse sinCompletar > 0 Then
-            incluirlos = dialogService.ShowConfirmationAnswer(TITULO, TextoPreguntaMarcarVisibles(sinCompletar, superan), True)
+        If sinCompletar > 0 Then
+            incluirlos = dialogService.ShowConfirmationAnswer(TITULO, TextoPreguntaMarcarVisibles(sinCompletar), True)
         End If
         For Each fila In visibles
-            If fila.SuperaPlazoLegal AndAlso Not fila.PlazoLegalAceptado Then
-                If incluirlos Then
-                    fila.PlazoLegalAceptado = True
-                End If
-            ElseIf fila.SinCompletar AndAlso Not fila.SeFactura Then
+            If fila.SinCompletar AndAlso Not fila.SeFactura Then
                 If incluirlos Then
                     fila.Marcado = True
                 End If
@@ -832,20 +826,9 @@ Public Class FacturarFinDeMesDialogViewModel
         Next
     End Sub
 
-    Public Shared Function TextoPreguntaMarcarVisibles(sinCompletar As Integer, superanPlazoLegal As Integer) As String
-        Dim partes As New List(Of String)
-        If sinCompletar > 0 Then
-            partes.Add($"{sinCompletar} {If(sinCompletar = 1, "grupo tiene", "grupos tienen")} pedidos «Al completar el pedido» sin completar (se facturaría lo servido)")
-        End If
-        If superanPlazoLegal > 0 Then
-            partes.Add($"{superanPlazoLegal} {If(superanPlazoLegal = 1, "grupo supera", "grupos superan")} el plazo legal de 60 días desde la entrega")
-        End If
-        Dim texto As String = "Entre los grupos visibles, " & String.Join(" y ", partes) & ". ¿Los marca también?" & Environment.NewLine &
-            "Si contesta «No», se marcan solo los demás."
-        If superanPlazoLegal > 0 Then
-            texto &= " Si contesta «Sí», los que superan el plazo legal quedan aceptados («Facturar aunque supere los 60 días») y se avisará a Administración al facturarlos."
-        End If
-        Return texto
+    Public Shared Function TextoPreguntaMarcarVisibles(sinCompletar As Integer) As String
+        Return $"Entre los grupos visibles, {sinCompletar} {If(sinCompletar = 1, "grupo tiene", "grupos tienen")} pedidos «Al completar el pedido» sin completar " &
+            "(se facturaría lo servido). ¿Los marca también?" & Environment.NewLine & "Si contesta «No», se marcan solo los demás."
     End Function
 
     ''' <summary>«Excluir el cliente» / «Volver a incluir el cliente»: todos sus grupos de esa empresa.</summary>
@@ -873,7 +856,8 @@ Public Class FacturarFinDeMesDialogViewModel
 
     ''' <summary>
     ''' Lo que se manda a facturar en una empresa: los grupos marcados con su Clave y su Huella de la previa, los clientes
-    ''' excluidos y las claves de los que superan el plazo legal y usted ha aceptado. Nothing si no hay nada que facturar en ella
+    ''' excluidos y las claves de los marcados que superan el plazo legal (la API de antes de la novedad 1810 no los factura si no
+    ''' vienen; la nueva las ignora). Nothing si no hay nada que facturar en ella
     ''' (la API da 400 con GruposConfirmados vacío).
     ''' </summary>
     Public Function ConstruirPeticion(empresa As String) As FacturarFinDeMesRequestDTO
@@ -883,13 +867,13 @@ Public Class FacturarFinDeMesDialogViewModel
             Return Nothing
         End If
         Dim excluidos As List(Of String) = ClientesExcluidos(empresaLimpia)
-        Dim aceptados As List(Of String) = marcados.Where(Function(g) g.SuperaPlazoLegal AndAlso g.PlazoLegalAceptado).Select(Function(g) g.Clave).ToList()
+        Dim superan As List(Of String) = marcados.Where(Function(g) g.SuperaPlazoLegal).Select(Function(g) g.Clave).ToList()
         Return New FacturarFinDeMesRequestDTO With {
             .Empresa = empresaLimpia,
             .FechaCorte = FechaCortePrevia.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             .GruposConfirmados = marcados.Select(Function(g) New GrupoConfirmadoFinDeMesDTO With {.Clave = g.Clave, .Huella = g.Huella}).ToList(),
             .ClientesExcluidos = If(excluidos.Any(), excluidos, Nothing),
-            .PlazoLegalAceptado = If(aceptados.Any(), aceptados, Nothing)
+            .PlazoLegalAceptado = If(superan.Any(), superan, Nothing)
         }
     End Function
 
@@ -912,30 +896,13 @@ Public Class FacturarFinDeMesDialogViewModel
         Return texto & " Los grupos sin marcar no se tocan. ¿Continúa?"
     End Function
 
-    ''' <summary>La segunda confirmación: los grupos que superan el plazo legal y usted ha aceptado.</summary>
-    Public Function TextoConfirmacionPlazoLegal() As String
-        Dim aceptados As List(Of GrupoFinDeMesFila) = Grupos.Where(Function(g) g.SeFactura AndAlso g.SuperaPlazoLegal).ToList()
-        If Not aceptados.Any() Then
-            Return Nothing
-        End If
-        Dim lineas As IEnumerable(Of String) = aceptados.Select(Function(g) $"• Empresa {g.Empresa}, cliente {g.Cliente}/{g.Contacto} {g.Nombre}: {g.TextoPlazoLegal}")
-        Return $"{If(aceptados.Count = 1, "Este grupo supera", "Estos grupos superan")} el plazo legal de 60 días desde la entrega (Ley 3/2004) " &
-            $"y se {If(aceptados.Count = 1, "va", "van")} a facturar igualmente porque usted lo ha aceptado:" & Environment.NewLine &
-            String.Join(Environment.NewLine, lineas) & Environment.NewLine &
-            "Se avisará a Administración. ¿Continúa?"
-    End Function
-
     Private Async Function FacturarFinDeMesAsync() As Task
         If Ocupado OrElse Not CanFacturarFinDeMes() Then
             Return
         End If
-        Ocupado = True ' antes de las confirmaciones: un segundo clic no lanza otra
+        Ocupado = True ' antes de la confirmación: un segundo clic no lanza otra
         Try
             If Not dialogService.ShowConfirmationAnswer(TITULO, TextoConfirmacion(), True) Then
-                Return
-            End If
-            Dim textoPlazo As String = TextoConfirmacionPlazoLegal()
-            If textoPlazo IsNot Nothing AndAlso Not dialogService.ShowConfirmationAnswer(TITULO, textoPlazo, True) Then
                 Return
             End If
 
