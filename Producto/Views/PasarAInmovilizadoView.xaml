@@ -16,6 +16,8 @@
     </UserControl.Resources>
     <DockPanel Margin="5">
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Mensaje}" Foreground="DarkBlue" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        <TextBlock DockPanel.Dock="Top" Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,4"
+                   Text="Para cualquier aparato con número de serie, se alquile o no: también el que está en una tienda o en exposición. No hace falta cliente ni registro de alquiler."/>
         <Grid IsEnabled="{Binding SePuedeEditar}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="3*"/>
@@ -67,6 +69,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Label Grid.Row="0" Content="_Serie:" Target="{Binding ElementName=txtSerie}"/>
                     <TextBox Grid.Row="0" Grid.Column="1" x:Name="txtSerie" Margin="0,2" MaxLength="30" Text="{Binding NumeroSerie, UpdateSourceTrigger=PropertyChanged}"
@@ -75,22 +78,23 @@
                             <KeyBinding Key="Enter" Command="{Binding VerCommand}"/>
                         </TextBox.InputBindings>
                     </TextBox>
-                    <Label Grid.Row="1" Content="_Almacén:" Target="{Binding ElementName=cmbAlmacen}"/>
+                    <Label Grid.Row="1" Content="Sale de (_almacén):" Target="{Binding ElementName=cmbAlmacen}"/>
                     <ComboBox Grid.Row="1" Grid.Column="1" x:Name="cmbAlmacen" Margin="0,2" ItemsSource="{Binding Almacenes}" SelectedItem="{Binding Almacen}" DisplayMemberPath="Texto"/>
-                    <Label Grid.Row="2" Content="_Hueco:" Target="{Binding ElementName=cmbHueco}" Visibility="{Binding PideHueco, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                    <ComboBox Grid.Row="2" Grid.Column="1" x:Name="cmbHueco" Margin="0,2" ItemsSource="{Binding Huecos}" SelectedItem="{Binding Hueco}" DisplayMemberPath="Descripcion"
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PistaAlmacen}" Foreground="Gray" TextWrapping="Wrap"/>
+                    <Label Grid.Row="3" Content="_Hueco:" Target="{Binding ElementName=cmbHueco}" Visibility="{Binding PideHueco, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <ComboBox Grid.Row="3" Grid.Column="1" x:Name="cmbHueco" Margin="0,2" ItemsSource="{Binding Huecos}" SelectedItem="{Binding Hueco}" DisplayMemberPath="Descripcion"
                               Visibility="{Binding PideHueco, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                    <Label Grid.Row="3" Content="A_lquiler:" Target="{Binding ElementName=cmbDuracion}"/>
-                    <ComboBox Grid.Row="3" Grid.Column="1" x:Name="cmbDuracion" Margin="0,2" ItemsSource="{Binding Duraciones}" SelectedItem="{Binding Duracion}" DisplayMemberPath="Texto"/>
-                    <Label Grid.Row="4" Content="Amorti_zación:" Target="{Binding ElementName=cmbGrupo}"/>
-                    <ComboBox Grid.Row="4" Grid.Column="1" x:Name="cmbGrupo" Margin="0,2" ItemsSource="{Binding Grupos}" SelectedItem="{Binding Grupo}" DisplayMemberPath="Texto"/>
-                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding MotivoGrupo}" Foreground="Gray" TextWrapping="Wrap"/>
-                    <Label Grid.Row="6" Content="Ce_ntro de coste:" Target="{Binding ElementName=cmbCentro}"/>
-                    <ComboBox Grid.Row="6" Grid.Column="1" x:Name="cmbCentro" Margin="0,2" ItemsSource="{Binding CentrosCoste}" SelectedItem="{Binding CentroCoste}" DisplayMemberPath="Texto"/>
-                    <Label Grid.Row="7" Content="_Delegación:" Target="{Binding ElementName=cmbDelegacion}"/>
-                    <ComboBox Grid.Row="7" Grid.Column="1" x:Name="cmbDelegacion" Margin="0,2" ItemsSource="{Binding Delegaciones}" SelectedItem="{Binding Delegacion}" DisplayMemberPath="Texto"
-                              ToolTip="Sin elegir, la del almacén"/>
-                    <Button Grid.Row="8" Grid.Column="1" Content="_Ver qué se hará" Command="{Binding VerCommand}" Padding="10,3" Margin="0,6" HorizontalAlignment="Left"/>
+                    <Label Grid.Row="4" Content="Se a_lquila:" Target="{Binding ElementName=cmbDuracion}"/>
+                    <ComboBox Grid.Row="4" Grid.Column="1" x:Name="cmbDuracion" Margin="0,2" ItemsSource="{Binding Duraciones}" SelectedItem="{Binding Duracion}" DisplayMemberPath="Texto"/>
+                    <Label Grid.Row="5" Content="Amorti_zación:" Target="{Binding ElementName=cmbGrupo}"/>
+                    <ComboBox Grid.Row="5" Grid.Column="1" x:Name="cmbGrupo" Margin="0,2" ItemsSource="{Binding Grupos}" SelectedItem="{Binding Grupo}" DisplayMemberPath="Texto"/>
+                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding MotivoGrupo}" Foreground="Gray" TextWrapping="Wrap"/>
+                    <Label Grid.Row="7" Content="Ce_ntro de coste:" Target="{Binding ElementName=cmbCentro}"/>
+                    <ComboBox Grid.Row="7" Grid.Column="1" x:Name="cmbCentro" Margin="0,2" ItemsSource="{Binding CentrosCoste}" SelectedItem="{Binding CentroCoste}" DisplayMemberPath="Texto"/>
+                    <Label Grid.Row="8" Content="_Delegación:" Target="{Binding ElementName=cmbDelegacion}"/>
+                    <ComboBox Grid.Row="8" Grid.Column="1" x:Name="cmbDelegacion" Margin="0,2" ItemsSource="{Binding Delegaciones}" SelectedItem="{Binding Delegacion}" DisplayMemberPath="Texto"
+                              ToolTip="Se propone la del almacén del que sale; puede cambiarla"/>
+                    <Button Grid.Row="9" Grid.Column="1" Content="_Ver qué se hará" Command="{Binding VerCommand}" Padding="10,3" Margin="0,6" HorizontalAlignment="Left"/>
                 </Grid>
             </ScrollViewer>
 

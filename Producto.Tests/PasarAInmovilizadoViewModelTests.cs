@@ -22,7 +22,6 @@ namespace Producto.Tests
             {
                 Producto = "40252",
                 Nombre = "DEPIBLEND",
-                AlmacenPropuesto = "ALG",
                 Stock =
                 {
                     new StockAltaInmovilizado { Almacen = "ALG", Cantidad = 3, CantidadEmpresa1 = 2, ConUbicaciones = true, Huecos =
@@ -37,9 +36,10 @@ namespace Producto.Tests
             A.CallTo(() => _servicio.LeerGruposInmovilizado(A<int?>._)).ReturnsLazily((int? meses) => Task.FromResult(new GruposAltaInmovilizado
             {
                 Grupos = { new GrupoInmovilizado { Numero = "019", Meses = 40 }, new GrupoInmovilizado { Numero = "020", Meses = 24 }, new GrupoInmovilizado { Numero = "021", Meses = 12 } },
+                CentroCostePropuesto = "CA",
                 GrupoPropuesto = meses == 12 ? "021" : meses == 24 ? "020" : "019",
-                CentrosCoste = { new CodigoAltaInmovilizado { Codigo = "CA" } },
-                Delegaciones = { new CodigoAltaInmovilizado { Codigo = "ALG" } }
+                CentrosCoste = { new CodigoAltaInmovilizado { Codigo = "DS" }, new CodigoAltaInmovilizado { Codigo = "CA" } },
+                Delegaciones = { new CodigoAltaInmovilizado { Codigo = "ALG" }, new CodigoAltaInmovilizado { Codigo = "ALC" } }
             }));
             A.CallTo(() => _servicio.CrearInmovilizado(A<PeticionAltaInmovilizado>._, A<bool>._)).ReturnsLazily((PeticionAltaInmovilizado p, bool ensayo) =>
             {
@@ -49,25 +49,31 @@ namespace Producto.Tests
             });
         }
 
-        private async Task<PasarAInmovilizadoViewModel> Abierto(string serie = "101266", int? cuotas = 12)
+        private async Task<PasarAInmovilizadoViewModel> Abierto(string serie = "101266", int? cuotas = 12, bool elegirAlmacen = true)
         {
             var vm = new PasarAInmovilizadoViewModel(_servicio, _dialogos);
             await vm.AbrirAsync(" 40252 ", serie, cuotas);
+            if (elegirAlmacen)
+            {
+                vm.Almacen = vm.Almacenes[0];
+            }
             return vm;
         }
 
         private void Contesta(bool si) => A.CallTo(() => _dialogos.ShowConfirmationAnswer(A<string>._, A<string>._, true)).Returns(si);
 
         [TestMethod]
-        public async Task Abrir_ConLaFilaElegida_TraeSerieAlmacenYGrupoDeSusMeses()
+        public async Task Abrir_ConLaFilaElegida_TraeSerieYGrupoDeSusMeses_YElAlmacenSeElige()
         {
-            PasarAInmovilizadoViewModel vm = await Abierto();
+            PasarAInmovilizadoViewModel vm = await Abierto(elegirAlmacen: false);
 
             Assert.AreEqual("101266", vm.NumeroSerie);
-            Assert.AreEqual("ALG", vm.Almacen.Almacen);
+            Assert.IsNull(vm.Almacen, "Hay dos: no se da por hecho Algete");
             Assert.AreEqual("021", vm.Grupo.Numero);
+            Assert.AreEqual("CA", vm.CentroCoste.Codigo);
+            vm.Almacen = vm.Almacenes[0];
+            Assert.AreEqual("ALG", vm.Delegacion.Codigo);
             Assert.IsNull(vm.Hueco, "Hay dos: lo elige la persona");
-            Assert.IsNull(vm.CentroCoste);
             Assert.IsFalse(vm.CrearCommand.CanExecute(null));
         }
 
@@ -92,23 +98,61 @@ namespace Producto.Tests
         }
 
         [TestMethod]
-        public async Task ElegirOtraSerie_LlevaASuAlmacen()
+        public async Task ElegirOtraSerie_DiceDondeEntro_PeroNoEligeElAlmacen()
         {
-            PasarAInmovilizadoViewModel vm = await Abierto();
+            PasarAInmovilizadoViewModel vm = await Abierto(elegirAlmacen: false);
             vm.Serie = vm.Series[1];
             Assert.AreEqual("99236", vm.NumeroSerie);
-            Assert.AreEqual("ALC", vm.Almacen.Almacen);
+            Assert.IsNull(vm.Almacen);
+            StringAssert.Contains(vm.PistaAlmacen, "ALC");
             Assert.IsNull(vm.Peticion().Registro);
         }
 
         [TestMethod]
-        public async Task Ver_SinCentroDeCoste_LoPideYNoLlama()
+        public async Task Ver_SinAlmacen_LoPideYNoLlama()
         {
-            PasarAInmovilizadoViewModel vm = await Abierto();
+            PasarAInmovilizadoViewModel vm = await Abierto(elegirAlmacen: false);
+            Assert.IsTrue(vm.VerCommand.CanExecute(null));
             await vm.VerCommand.ExecuteAsync(null);
-            StringAssert.Contains(vm.Mensaje, "centro de coste");
+            StringAssert.Contains(vm.Mensaje, "almacén");
             Assert.AreEqual(0, _llamadas.Count);
         }
+
+        [TestMethod]
+        public async Task DelegacionYCentro_SeProponenYSePuedenCambiar()
+        {
+            PasarAInmovilizadoViewModel vm = await Abierto();
+            vm.Almacen = vm.Almacenes[1];
+            Assert.AreEqual("ALC|CA", $"{vm.Peticion().Delegacion}|{vm.Peticion().CentroCoste}");
+            vm.Delegacion = vm.Delegaciones[0];
+            vm.CentroCoste = vm.CentrosCoste[0];
+            Assert.AreEqual("ALC|ALG|DS", $"{vm.Peticion().Almacen}|{vm.Peticion().Delegacion}|{vm.Peticion().CentroCoste}");
+            await vm.BuscarCommand.ExecuteAsync(null);
+            Assert.AreEqual("CA", vm.CentroCoste.Codigo, "El cambio era para el otro aparato");
+        }
+
+        [TestMethod]
+        public async Task EnUnaTiendaSinRegistroNiCliente_ConUnSoloAlmacen_YaElegido()
+        {
+            A.CallTo(() => _servicio.LeerCandidatosInmovilizado("40252")).Returns(new CandidatosInmovilizado
+            {
+                Producto = "40252",
+                Stock = { new StockAltaInmovilizado { Almacen = "ALG", Cantidad = -1 }, new StockAltaInmovilizado { Almacen = "ALC", Cantidad = 1, CantidadEmpresa1 = 1 } },
+                Series = { new SerieCandidata { NumeroSerie = "EXPO-1", AlmacenEntrada = "ALC" } }
+            });
+            PasarAInmovilizadoViewModel vm = await Abierto(null, null, elegirAlmacen: false);
+            Assert.AreEqual("ALC", vm.Almacen.Almacen);
+            Assert.IsNull(vm.PistaAlmacen);
+            vm.Serie = vm.Series[0];
+            await vm.VerCommand.ExecuteAsync(null);
+            Assert.IsTrue(vm.HayPrevio);
+            Assert.AreEqual("019|ALC|CA", $"{_llamadas[0].Peticion.Grupo}|{_llamadas[0].Peticion.Delegacion}|{_llamadas[0].Peticion.CentroCoste}");
+            Assert.IsNull(_llamadas[0].Peticion.Registro);
+        }
+
+        [TestMethod]
+        public void Grupo_EnsenaSusMeses()
+            => Assert.AreEqual("019 Herramientas y útiles · 40 meses", new GrupoInmovilizado { Numero = "019", Descripcion = "Herramientas y útiles ", Meses = 40 }.Texto);
 
         [TestMethod]
         public async Task Ver_YCrear_ConConfirmacion_AvisaALaVentana()
@@ -205,13 +249,15 @@ namespace Producto.Tests
                 {
                     var vm = new PasarAInmovilizadoViewModel(_servicio, _dialogos);
                     vm.AbrirAsync("40252", "101266", 12).GetAwaiter().GetResult(); // los fakes contestan en el acto
-                    vm.CentroCoste = vm.CentrosCoste[0];
+                    vm.Almacen = vm.Almacenes[0];
                     vm.VerCommand.ExecuteAsync(null).GetAwaiter().GetResult();
                     var vista = new Nesto.Modules.Producto.Views.PasarAInmovilizadoView { DataContext = vm };
                     var ventana = new System.Windows.Window { Content = vista, Width = 1300, Height = 420, ShowInTaskbar = false, WindowStyle = System.Windows.WindowStyle.None, Left = -10000, Top = -10000 };
                     ventana.Show();
                     System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                     Assert.AreEqual("021", ((GrupoInmovilizado)((System.Windows.Controls.ComboBox)vista.FindName("cmbGrupo")).SelectedItem).Numero);
+                    Assert.AreEqual("ALG", ((CodigoAltaInmovilizado)((System.Windows.Controls.ComboBox)vista.FindName("cmbDelegacion")).SelectedItem).Codigo);
+                    Assert.AreEqual("CA", ((CodigoAltaInmovilizado)((System.Windows.Controls.ComboBox)vista.FindName("cmbCentro")).SelectedItem).Codigo);
                     Assert.AreEqual("101266", ((System.Windows.Controls.TextBox)vista.FindName("txtSerie")).Text);
                     Assert.IsTrue(vm.HayPrevio, "Pintar la vista no cambia nada de lo elegido");
                     ventana.Close();

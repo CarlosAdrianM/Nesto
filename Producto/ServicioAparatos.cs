@@ -135,7 +135,7 @@ namespace Nesto.Modules.Producto
         public string Descripcion { get; set; }
         public int? Meses { get; set; }
         public string CuentaInmovilizado { get; set; }
-        public string Texto => $"{Numero} · {Descripcion?.Trim()}" + (Meses.HasValue ? $" ({Meses} meses)" : string.Empty);
+        public string Texto => $"{Numero} {Descripcion?.Trim()}" + (Meses.HasValue ? $" · {Meses} meses" : string.Empty);
     }
 
     public class GruposAltaInmovilizado
@@ -143,6 +143,7 @@ namespace Nesto.Modules.Producto
         public List<GrupoInmovilizado> Grupos { get; set; } = new List<GrupoInmovilizado>();
         public string GrupoPropuesto { get; set; }
         public string Motivo { get; set; }
+        public string CentroCostePropuesto { get; set; }
         public List<CodigoAltaInmovilizado> CentrosCoste { get; set; } = new List<CodigoAltaInmovilizado>();
         public List<CodigoAltaInmovilizado> Delegaciones { get; set; } = new List<CodigoAltaInmovilizado>();
     }

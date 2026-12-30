@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace Nesto.Modules.Producto.ViewModels
 {
-    /// <summary>Para cuánto es el alquiler: decide el grupo de amortización que propone la API.</summary>
+    /// <summary>Si se alquila y para cuánto: decide el grupo de amortización que propone la API.</summary>
     public class DuracionAlquiler
     {
         public DuracionAlquiler(int? meses, string texto)
@@ -24,7 +24,7 @@ namespace Nesto.Modules.Producto.ViewModels
 
     /// <summary>
     /// NestoAPI#913 (Carlos 30/12/26): pestaña «Pasar a inmovilizado» de la ventana de Alquileres (Administración, Dirección e Informática).
-    /// Producto → serie de la lista (o a mano) → grupo propuesto → «Ver qué se hará» (el ensayo de la API) → «Crear». Todo lo decide la API;
+    /// Vale para cualquier aparato con número de serie, se alquile o no. Producto → serie de la lista (o a mano) → almacén del que sale → grupo propuesto → «Ver qué se hará» (el ensayo de la API) → «Crear». Todo lo decide la API;
     /// aquí solo se elige y se enseña. Si se cambia algo después de verlo, hay que volver a verlo.
     /// </summary>
     public class PasarAInmovilizadoViewModel : ObservableObject
@@ -43,7 +43,7 @@ namespace Nesto.Modules.Producto.ViewModels
             _servicio = servicio;
             _dialogos = dialogos;
             BuscarCommand = new AsyncRelayCommand(() => BuscarAsync(null), () => !EstaOcupado && !string.IsNullOrWhiteSpace(Producto));
-            VerCommand = new AsyncRelayCommand(VerAsync, () => !EstaOcupado && !string.IsNullOrWhiteSpace(NumeroSerie) && Almacen != null);
+            VerCommand = new AsyncRelayCommand(VerAsync, () => !EstaOcupado && !string.IsNullOrWhiteSpace(NumeroSerie) && Almacenes.Count > 0);
             CrearCommand = new AsyncRelayCommand(CrearAsync, () => !EstaOcupado && Previo?.SePuedeCrear == true);
             _duracion = Duraciones[0];
         }
@@ -57,9 +57,9 @@ namespace Nesto.Modules.Producto.ViewModels
 
         public List<DuracionAlquiler> Duraciones { get; } = new List<DuracionAlquiler>
         {
-            new DuracionAlquiler(null, "No es un alquiler a 12 o 24 meses"),
-            new DuracionAlquiler(12, "Alquiler a 12 meses"),
-            new DuracionAlquiler(24, "Alquiler a 24 meses")
+            new DuracionAlquiler(null, "No, o a otro plazo"),
+            new DuracionAlquiler(12, "A 12 meses"),
+            new DuracionAlquiler(24, "A 24 meses")
         };
 
         private string _producto;
@@ -91,10 +91,14 @@ namespace Nesto.Modules.Producto.ViewModels
             get => _serie;
             set
             {
-                if (SetProperty(ref _serie, value) && value != null)
+                if (!SetProperty(ref _serie, value))
+                {
+                    return;
+                }
+                OnPropertyChanged(nameof(PistaAlmacen));
+                if (value != null)
                 {
                     NumeroSerie = value.NumeroSerie;
-                    Almacen = Almacenes.FirstOrDefault(a => a.Almacen == value.AlmacenEntrada && a.CantidadEmpresa1 > 0) ?? Almacen;
                 }
             }
         }
@@ -119,7 +123,13 @@ namespace Nesto.Modules.Producto.ViewModels
         private List<StockAltaInmovilizado> _almacenes = new List<StockAltaInmovilizado>();
         public List<StockAltaInmovilizado> Almacenes { get => _almacenes; private set => SetProperty(ref _almacenes, value); }
 
+        /// <summary>El stock no se lleva por serie: dónde entró orienta, pero puede haberse movido y el almacén lo elige la persona.</summary>
+        public string PistaAlmacen => Almacenes.Count > 1 && !string.IsNullOrWhiteSpace(Serie?.AlmacenEntrada)
+            ? $"Esta serie entró en {Serie.AlmacenEntrada.Trim()}: compruebe dónde está ahora."
+            : null;
+
         private StockAltaInmovilizado _almacen;
+        /// <summary>De dónde sale. Solo viene elegido si no hay otro.</summary>
         public StockAltaInmovilizado Almacen
         {
             get => _almacen;
@@ -131,6 +141,7 @@ namespace Nesto.Modules.Producto.ViewModels
                     OnPropertyChanged(nameof(PideHueco));
                     // Con uno solo no hay nada que elegir; con varios, que lo elija la persona
                     Hueco = Huecos.Count == 1 ? Huecos[0] : null;
+                    Delegacion = value == null ? null : Delegaciones.FirstOrDefault(d => Mismo(d.Codigo, value.Almacen));
                 }
             }
         }
@@ -166,6 +177,7 @@ namespace Nesto.Modules.Producto.ViewModels
         private List<CodigoAltaInmovilizado> _centrosCoste = new List<CodigoAltaInmovilizado>();
         public List<CodigoAltaInmovilizado> CentrosCoste { get => _centrosCoste; private set => SetProperty(ref _centrosCoste, value); }
 
+        private string _centroCostePropuesto;
         private CodigoAltaInmovilizado _centroCoste;
         public CodigoAltaInmovilizado CentroCoste { get => _centroCoste; set => Cambiar(ref _centroCoste, value); }
 
@@ -173,7 +185,7 @@ namespace Nesto.Modules.Producto.ViewModels
         public List<CodigoAltaInmovilizado> Delegaciones { get => _delegaciones; private set => SetProperty(ref _delegaciones, value); }
 
         private CodigoAltaInmovilizado _delegacion;
-        /// <summary>Sin elegir, la del almacén (lo pone la API).</summary>
+        /// <summary>Se propone la del almacén al elegirlo; se puede cambiar.</summary>
         public CodigoAltaInmovilizado Delegacion { get => _delegacion; set => Cambiar(ref _delegacion, value); }
 
         private ResultadoAltaInmovilizado _previo;
@@ -238,9 +250,12 @@ namespace Nesto.Modules.Producto.ViewModels
             NumeroSerie = null;
             Almacen = null;
             Almacenes = new List<StockAltaInmovilizado>();
+            CentroCoste = CentrosCoste.FirstOrDefault(c => Mismo(c.Codigo, _centroCostePropuesto));
             Previo = null;
             Mensaje = null;
         }
+
+        private static bool Mismo(string a, string b) => string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Si la persona puede. Nunca lanza: si no se sabe (una API anterior), no.</summary>
         public async Task<bool> ComprobarPermisoAsync()
@@ -291,8 +306,8 @@ namespace Nesto.Modules.Producto.ViewModels
                 }
                 Nombre = candidatos.Nombre?.Trim();
                 Series = candidatos.Series ?? new List<SerieCandidata>();
-                Almacenes = candidatos.Stock ?? new List<StockAltaInmovilizado>();
-                Almacen = Almacenes.FirstOrDefault(a => a.Almacen == candidatos.AlmacenPropuesto) ?? Almacenes.FirstOrDefault();
+                Almacenes = (candidatos.Stock ?? new List<StockAltaInmovilizado>()).Where(a => a.Cantidad > 0).ToList();
+                Almacen = Almacenes.Count == 1 ? Almacenes[0] : null;
                 // Solo si es una de las que se pueden elegir: nunca se da por buena la del registro sin más
                 Serie = Series.FirstOrDefault(s => string.Equals(s.NumeroSerie?.Trim(), serieDeLaFila?.Trim(), StringComparison.OrdinalIgnoreCase));
                 Mensaje = string.Join(" ", candidatos.Avisos ?? new List<string>());
@@ -327,6 +342,8 @@ namespace Nesto.Modules.Producto.ViewModels
                 {
                     CentrosCoste = leidos.CentrosCoste ?? new List<CodigoAltaInmovilizado>();
                     Delegaciones = leidos.Delegaciones ?? new List<CodigoAltaInmovilizado>();
+                    _centroCostePropuesto = leidos.CentroCostePropuesto;
+                    CentroCoste = CentrosCoste.FirstOrDefault(c => Mismo(c.Codigo, _centroCostePropuesto));
                     _gruposLeidos = true;
                 }
             }
@@ -359,14 +376,14 @@ namespace Nesto.Modules.Producto.ViewModels
 
         private async Task VerAsync()
         {
+            if (Almacen == null)
+            {
+                Mensaje = "Elija de qué almacén sale el aparato.";
+                return;
+            }
             if (Grupo == null)
             {
                 Mensaje = "Elija el grupo de amortización.";
-                return;
-            }
-            if (CentroCoste == null)
-            {
-                Mensaje = "Elija el centro de coste.";
                 return;
             }
             EstaOcupado = true;
