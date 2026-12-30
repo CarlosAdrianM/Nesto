@@ -106,6 +106,12 @@ namespace Nesto.Modulos.Buscador.Services
         /// <summary>Las dudas técnicas que esperan su respuesta (403 si no es formadora).</summary>
         Task<List<DudaTecnicaModel>> DudasPendientes();
 
+        /// <summary>
+        /// Cuántas dudas técnicas esperan su respuesta, cada vez que se leen (al arrancar, al entrar en el asesor y tras contestar una). 0 si no
+        /// es formadora. No salta si la lectura falla. Puede llegar en un hilo de fondo.
+        /// </summary>
+        event EventHandler<int> DudasPendientesLeidas;
+
         Task<ResultadoRespuestaDudaModel> ContestarDuda(int duda, PeticionRespuestaDudaModel respuesta);
 
         /// <summary>Sus últimos apuntes del libro de puntos, con los negativos y su motivo. Cualquier error = null (no se enseñan).</summary>
@@ -231,7 +237,12 @@ namespace Nesto.Modulos.Buscador.Services
         {
             try
             {
-                return await Enviar<SoyFormadoraModel>(HttpMethod.Get, $"{RUTA}/Dudas/SoyFormadora", null).ConfigureAwait(false);
+                SoyFormadoraModel soy = await Enviar<SoyFormadoraModel>(HttpMethod.Get, $"{RUTA}/Dudas/SoyFormadora", null).ConfigureAwait(false);
+                if (soy != null)
+                {
+                    AvisarDudasLeidas(soy.EsFormadora ? soy.Pendientes : 0);
+                }
+                return soy;
             }
             catch (Exception)
             {
@@ -240,7 +251,26 @@ namespace Nesto.Modulos.Buscador.Services
         }
 
         public async Task<List<DudaTecnicaModel>> DudasPendientes()
-            => await Enviar<List<DudaTecnicaModel>>(HttpMethod.Get, $"{RUTA}/Dudas/Pendientes", null).ConfigureAwait(false) ?? new List<DudaTecnicaModel>();
+        {
+            List<DudaTecnicaModel> dudas = await Enviar<List<DudaTecnicaModel>>(HttpMethod.Get, $"{RUTA}/Dudas/Pendientes", null).ConfigureAwait(false)
+                ?? new List<DudaTecnicaModel>();
+            AvisarDudasLeidas(dudas.Count);
+            return dudas;
+        }
+
+        public event EventHandler<int> DudasPendientesLeidas;
+
+        private void AvisarDudasLeidas(int cuantas)
+        {
+            try
+            {
+                DudasPendientesLeidas?.Invoke(this, cuantas);
+            }
+            catch (Exception)
+            {
+                // Quien escucha (el globo de la campana) nunca rompe el asesor
+            }
+        }
 
         public Task<ResultadoRespuestaDudaModel> ContestarDuda(int duda, PeticionRespuestaDudaModel respuesta)
             => Enviar<ResultadoRespuestaDudaModel>(HttpMethod.Post, RutaRespuestaDuda(duda), JsonConvert.SerializeObject(respuesta));

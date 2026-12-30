@@ -62,6 +62,8 @@ namespace ControlesUsuario.Notificaciones
         // lo que había al arrancar (lo de antes no saca la ventanita)
         private readonly HashSet<int> _mencionesSinLeer = new HashSet<int>();
         private readonly HashSet<int> _mencionesVistas = new HashSet<int>();
+        // Carlos 30/12/26: las no leídas de la última lectura (como mucho TAMANO_PANEL, las más nuevas), para el globo que apunta a la campana
+        private readonly List<NotificacionBuzon> _sinLeer = new List<NotificacionBuzon>();
         private bool _lecturaInicialHecha;
         private int _contadorDeLaUltimaLectura = -1;
         private bool _preferenciasCargadas;
@@ -184,6 +186,19 @@ namespace ControlesUsuario.Notificaciones
 
         /// <summary>Sugerencia 1183: hay al menos una mención sin leer (la campana cambia de color y lleva el halo).</summary>
         public bool HayMencionSinLeer => _mencionesSinLeer.Count > 0;
+
+        /// <summary>
+        /// Las no leídas que se conocen (como mucho <see cref="TAMANO_PANEL"/>, las más nuevas). Sale de lo que la campana ya lee: no es
+        /// ninguna llamada más.
+        /// </summary>
+        public IReadOnlyList<NotificacionBuzon> SinLeer => _sinLeer;
+
+        /// <summary>
+        /// El contador se ha refrescado bien (arranque, foco, SignalR, panel…) y <see cref="SinLeer"/> está al día. Salta también si nada ha
+        /// cambiado: puede haber cambiado el día.
+        /// </summary>
+        public event EventHandler SinLeerActualizadas;
+
         /// <summary>Lo que pinta el globo rojo (con más de 99 no cabe).</summary>
         public string TextoNoLeidas => NoLeidas > 99 ? "99+" : NoLeidas.ToString();
         public string TextoToolTip => (NoLeidas == 0
@@ -395,6 +410,7 @@ namespace ControlesUsuario.Notificaciones
                         int noLeidas = await _buzon.ContarNoLeidas();
                         NoLeidas = noLeidas;
                         await ActualizarMenciones(noLeidas, forzar);
+                        SinLeerActualizadas?.Invoke(this, EventArgs.Empty);
                     }
                     catch (Exception)
                     {
@@ -417,6 +433,7 @@ namespace ControlesUsuario.Notificaciones
             if (noLeidas <= 0)
             {
                 _mencionesSinLeer.Clear();
+                _sinLeer.Clear();
                 _contadorDeLaUltimaLectura = 0;
                 _lecturaInicialHecha = true;
                 NotificarMencion();
@@ -428,6 +445,8 @@ namespace ControlesUsuario.Notificaciones
             }
             List<NotificacionBuzon> lista = await _buzon.LeerBuzon(true, 1, TAMANO_PANEL) ?? new List<NotificacionBuzon>();
             _contadorDeLaUltimaLectura = noLeidas;
+            _sinLeer.Clear();
+            _sinLeer.AddRange(lista.Where(n => n != null && !n.Leida));
             List<NotificacionBuzon> menciones = lista
                 .Where(n => n != null && !n.Leida && n.EsMencion)
                 .OrderByDescending(n => n.FechaCreacion)
@@ -464,8 +483,10 @@ namespace ControlesUsuario.Notificaciones
             }
         }
 
+        // Leída, borrada o contestada: ya no está sin leer (ni como mención)
         private void QuitarMencion(int id)
         {
+            _ = _sinLeer.RemoveAll(n => n.Id == id);
             if (_mencionesSinLeer.Remove(id))
             {
                 NotificarMencion();
@@ -912,6 +933,7 @@ namespace ControlesUsuario.Notificaciones
                     n.Leida = true;
                 }
                 NoLeidas = 0;
+                _sinLeer.Clear();
                 _mencionesSinLeer.Clear();
                 NotificarMencion();
             }

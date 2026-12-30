@@ -17,6 +17,10 @@
             // cierra sola). Cualquier otro valor, sin fila o si no se puede leer = no. Lo cambia el usuario con el interruptor
             // del panel de la campana. Fila «(defecto)» = '0': Scripts/Sugerencia1183_AvisoEmergenteMenciones.sql (NestoAPI).
             public const string AvisoEmergenteMenciones = "AvisoEmergenteMenciones";
+            // Carlos 30/12/26: cuándo vio o cerró el globo «Tiene N avisos sin leer de esta semana» de la campana («2026-12-30|1234|1»: día,
+            // última notificación y veces ese día). No es un permiso ni lo cambia el usuario. Sin fila, vale lo de la memoria (sale otra vez al
+            // reabrir Nesto). Fila «(defecto)» vacía: Scripts/GloboAvisosSinLeer_Parametro.sql (NestoAPI).
+            public const string GloboAvisosSinLeerVisto = "GloboAvisosSinLeerVisto";
             // NestoAPI#536: "NO" = la campana no se conecta por SignalR para recibir los avisos al momento
             // (se queda con su sondeo de seguridad). Cualquier otro valor, o sin fila, = conectada.
             public const string AvisosTiempoReal = "AvisosTiempoReal";

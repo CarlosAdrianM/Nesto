@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -30,6 +31,46 @@ namespace ControlesUsuario.Globos
     {
         private static ServicioGlobos _servicio;
         private static Tanda _actual;
+
+        // Carlos 30/12/26: el globo que apunta a la campana (PresentadorGloboCampanaWpf) no es un consejo de la tabla Globos, pero sale
+        // por turnos con ellos: mientras está, los consejos esperan (las vistas que los pedían se miran al quitarse) y al revés
+        private static bool _hayGloboFijo;
+        private static readonly List<WeakReference<FrameworkElement>> _trasElFijo = new List<WeakReference<FrameworkElement>>();
+
+        /// <summary>Se ha terminado una tanda de consejos y no hay otra en pantalla.</summary>
+        internal static event EventHandler ConsejosTerminados;
+
+        /// <summary>Reserva la pantalla para el globo de la campana. False si hay consejos en pantalla (o ya hay uno).</summary>
+        internal static bool OcuparConGloboFijo()
+        {
+            if (_actual != null || _hayGloboFijo)
+            {
+                return false;
+            }
+            _hayGloboFijo = true;
+            return true;
+        }
+
+        /// <summary>El globo de la campana se ha quitado: les toca a las vistas que tenían consejos esperando.</summary>
+        internal static void SoltarGloboFijo()
+        {
+            _hayGloboFijo = false;
+            List<WeakReference<FrameworkElement>> porMirar = _trasElFijo.ToList();
+            _trasElFijo.Clear();
+            foreach (WeakReference<FrameworkElement> debil in porMirar)
+            {
+                if (debil.TryGetTarget(out FrameworkElement vista) && vista.IsLoaded)
+                {
+                    Mirar(vista);
+                }
+            }
+        }
+
+        private static void EsperarAlFijo(FrameworkElement vista)
+        {
+            _ = _trasElFijo.RemoveAll(w => !w.TryGetTarget(out FrameworkElement viva) || ReferenceEquals(viva, vista));
+            _trasElFijo.Add(new WeakReference<FrameworkElement>(vista));
+        }
 
         /// <summary>Una vez, al arrancar, con el shell ya creado.</summary>
         public static void Iniciar(ServicioGlobos servicio)
@@ -73,6 +114,11 @@ namespace ControlesUsuario.Globos
                 {
                     return;
                 }
+                if (_hayGloboFijo)
+                {
+                    EsperarAlFijo(vista);
+                    return;
+                }
                 // Que la vista termine de pintarse antes de mirar sus anclas
                 await vista.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 if (!vista.IsLoaded)
@@ -93,8 +139,12 @@ namespace ControlesUsuario.Globos
                     }
                     return;
                 }
-                if (_actual != null || !vista.IsLoaded)
+                if (_actual != null || _hayGloboFijo || !vista.IsLoaded)
                 {
+                    if (_hayGloboFijo)
+                    {
+                        EsperarAlFijo(vista);
+                    }
                     foreach (GloboAEnsenar g in tanda)
                     {
                         _servicio.Soltar(g.Globo);
@@ -153,6 +203,10 @@ namespace ControlesUsuario.Globos
                         Mirar(espera.Vista);
                     }
                 }
+                if (_actual == null)
+                {
+                    ConsejosTerminados?.Invoke(null, EventArgs.Empty);
+                }
             }
             catch (Exception ex)
             {
@@ -168,8 +222,7 @@ namespace ControlesUsuario.Globos
             private readonly FrameworkElement _vista;
             private readonly Action<bool> _alTerminar;
             private readonly Window _ventana;
-            private Popup _popup;
-            private FrameworkElement _ancla;
+            private readonly PopupGlobo _popup;
             private int _indice;
             private bool _terminada;
 
@@ -181,6 +234,8 @@ namespace ControlesUsuario.Globos
                 _vista = vista;
                 _alTerminar = alTerminar;
                 _ventana = Window.GetWindow(vista) ?? Application.Current?.MainWindow;
+                _popup = new PopupGlobo(_ventana);
+                _popup.AnclaOculta += AlOcultarseAncla;
             }
 
             public void Enseñar()
@@ -189,76 +244,39 @@ namespace ControlesUsuario.Globos
                 if (_ventana != null)
                 {
                     _ventana.PreviewKeyDown += AlPulsarEnVentana;
-                    _ventana.Deactivated += AlDesactivarVentana;
-                    _ventana.Activated += AlActivarVentana;
-                    _ventana.LocationChanged += AlMoverVentana;
-                    _ventana.SizeChanged += AlMoverVentana;
                 }
                 EnseñarActual();
             }
 
             private void EnseñarActual()
             {
-                CerrarPopup();
                 GloboAEnsenar actual = _globos[_indice];
                 FrameworkElement ancla = actual.Centrado ? null : RegistroAnclas.Visible(actual.Globo.Ancla);
                 bool ultimo = _indice == _globos.Count - 1;
-                bool arriba = ancla != null && VaArriba(ancla);
-                var contenido = new VistaGlobo(actual.Globo, ancla == null ? FlechaGlobo.Ninguna : arriba ? FlechaGlobo.Abajo : FlechaGlobo.Arriba,
-                    _globos.Count > 1 ? $"{_indice + 1} de {_globos.Count}" : null, ultimo ? "Entendido" : "Siguiente");
-                contenido.Aceptado += (_, __) => Avanzar();
-                contenido.KeyDown += (_, e) =>
+                _popup.Mostrar(ancla, (flecha, derecha) =>
                 {
-                    if (e.Key == Key.Escape)
+                    var contenido = new VistaGlobo(actual.Globo, flecha, _globos.Count > 1 ? $"{_indice + 1} de {_globos.Count}" : null,
+                        ultimo ? "Entendido" : "Siguiente", flechaDerecha: derecha);
+                    contenido.Aceptado += (_, __) => Avanzar();
+                    contenido.KeyDown += (_, e) =>
                     {
-                        e.Handled = true;
-                        Aplazar();
-                    }
-                };
-                _popup = new Popup
-                {
-                    Child = contenido,
-                    AllowsTransparency = true,
-                    StaysOpen = true,
-                    PopupAnimation = PopupAnimation.Fade,
-                    PlacementTarget = (UIElement)ancla ?? _ventana,
-                    Placement = ancla == null ? PlacementMode.Center : arriba ? PlacementMode.Top : PlacementMode.Bottom,
-                    // La punta de la flecha, hacia el centro del control (en uno muy ancho, no más allá de 120 px)
-                    HorizontalOffset = ancla == null ? 0 : (Math.Min(ancla.ActualWidth, 240) / 2) - VistaGlobo.POSICION_FLECHA,
-                };
-                _popup.IsOpen = _ventana == null || _ventana.IsActive;
-                if (ancla != null)
-                {
-                    _ancla = ancla;
-                    _ancla.IsVisibleChanged += AlCambiarVisibilidadAncla;
-                }
+                        if (e.Key == Key.Escape)
+                        {
+                            e.Handled = true;
+                            Aplazar();
+                        }
+                    };
+                    return contenido;
+                });
             }
 
-            private void AlCambiarVisibilidadAncla(object sender, DependencyPropertyChangedEventArgs e)
+            private void AlOcultarseAncla(object sender, EventArgs e)
             {
                 // El control deja de verse sin que se vaya la vista (se vuelve a otro paso del asistente): el globo no se queda
                 // flotando; sigue pendiente y vuelve a salir cuando el control se vea otra vez
-                if (!_terminada && sender is FrameworkElement ancla && !ancla.IsVisible)
+                if (!_terminada)
                 {
                     Terminar(soltarRestantes: true, volverAMirar: true);
-                }
-            }
-
-            // Si el control está en la mitad de abajo de la ventana, el globo va encima (flecha hacia abajo)
-            private bool VaArriba(FrameworkElement ancla)
-            {
-                try
-                {
-                    if (_ventana == null)
-                    {
-                        return false;
-                    }
-                    Point arribaIzquierda = ancla.TransformToAncestor(_ventana).Transform(new Point(0, 0));
-                    return arribaIzquierda.Y + (ancla.ActualHeight / 2) > _ventana.ActualHeight / 2;
-                }
-                catch (InvalidOperationException)
-                {
-                    return false;
                 }
             }
 
@@ -308,33 +326,6 @@ namespace ControlesUsuario.Globos
                 Terminar(soltarRestantes: true);
             }
 
-            private void AlDesactivarVentana(object sender, EventArgs e)
-            {
-                // El Popup está por encima de todo: no se queda encima de otra aplicación
-                if (_popup != null)
-                {
-                    _popup.IsOpen = false;
-                }
-            }
-
-            private void AlActivarVentana(object sender, EventArgs e)
-            {
-                if (_popup != null && !_terminada)
-                {
-                    _popup.IsOpen = true;
-                }
-            }
-
-            private void AlMoverVentana(object sender, EventArgs e)
-            {
-                // Recolocar el Popup (WPF no lo mueve solo con la ventana)
-                if (_popup != null && _popup.IsOpen)
-                {
-                    _popup.HorizontalOffset += 0.01;
-                    _popup.HorizontalOffset -= 0.01;
-                }
-            }
-
             private void Terminar(bool soltarRestantes, bool volverAMirar = false)
             {
                 if (_terminada)
@@ -349,32 +340,162 @@ namespace ControlesUsuario.Globos
                         _servicio.Soltar(_globos[i].Globo);
                     }
                 }
-                CerrarPopup();
+                _popup.Terminar();
                 _vista.Unloaded -= AlDescargarVista;
                 if (_ventana != null)
                 {
                     _ventana.PreviewKeyDown -= AlPulsarEnVentana;
-                    _ventana.Deactivated -= AlDesactivarVentana;
-                    _ventana.Activated -= AlActivarVentana;
-                    _ventana.LocationChanged -= AlMoverVentana;
-                    _ventana.SizeChanged -= AlMoverVentana;
                 }
                 _alTerminar(volverAMirar);
             }
+        }
+    }
 
-            private void CerrarPopup()
+    /// <summary>
+    /// El Popup de un globo junto a su control (o centrado en la ventana, sin él). Lo comparten los consejos y el globo de la campana. No
+    /// se queda encima de otra aplicación, sigue a la ventana y avisa si el control deja de verse.
+    /// </summary>
+    internal sealed class PopupGlobo
+    {
+        private readonly Window _ventana;
+        private Popup _popup;
+        private FrameworkElement _ancla;
+
+        public PopupGlobo(Window ventana)
+        {
+            _ventana = ventana;
+            if (_ventana != null)
             {
-                if (_ancla != null)
-                {
-                    _ancla.IsVisibleChanged -= AlCambiarVisibilidadAncla;
-                    _ancla = null;
-                }
-                if (_popup != null)
-                {
-                    _popup.IsOpen = false;
-                    _popup.Child = null;
-                    _popup = null;
-                }
+                _ventana.Deactivated += AlDesactivarVentana;
+                _ventana.Activated += AlActivarVentana;
+                _ventana.LocationChanged += AlMoverVentana;
+                _ventana.SizeChanged += AlMoverVentana;
+            }
+        }
+
+        /// <summary>El control al que apunta ha dejado de verse.</summary>
+        public event EventHandler AnclaOculta;
+
+        /// <param name="ancla">Null = centrado en la ventana, sin flecha.</param>
+        /// <param name="crear">Crea el contenido según hacia dónde va la flecha y si va en su lado derecho.</param>
+        public void Mostrar(FrameworkElement ancla, Func<FlechaGlobo, bool, VistaGlobo> crear)
+        {
+            CerrarPopup();
+            bool arriba = ancla != null && VaArriba(ancla);
+            // La punta de la flecha, hacia el centro del control (en uno muy ancho, no más allá de 120 px)
+            double punta = ancla == null ? 0 : Math.Min(ancla.ActualWidth, 240) / 2;
+            // Pegado al borde derecho de la ventana (la campana) no cabe hacia la derecha: WPF correría el globo y la flecha no
+            // apuntaría al control. Va hacia la izquierda, con la flecha en su lado derecho
+            bool derecha = ancla != null && NoCabeALaDerecha(ancla, punta);
+            VistaGlobo contenido = crear(ancla == null ? FlechaGlobo.Ninguna : arriba ? FlechaGlobo.Abajo : FlechaGlobo.Arriba, derecha);
+            if (derecha)
+            {
+                contenido.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            }
+            _popup = new Popup
+            {
+                Child = contenido,
+                AllowsTransparency = true,
+                StaysOpen = true,
+                PopupAnimation = PopupAnimation.Fade,
+                PlacementTarget = (UIElement)ancla ?? _ventana,
+                Placement = ancla == null ? PlacementMode.Center : arriba ? PlacementMode.Top : PlacementMode.Bottom,
+                HorizontalOffset = ancla == null ? 0
+                    : derecha ? punta - (contenido.DesiredSize.Width - VistaGlobo.POSICION_FLECHA)
+                    : punta - VistaGlobo.POSICION_FLECHA,
+            };
+            _popup.IsOpen = _ventana == null || _ventana.IsActive;
+            if (ancla != null)
+            {
+                _ancla = ancla;
+                _ancla.IsVisibleChanged += AlCambiarVisibilidadAncla;
+            }
+        }
+
+        /// <summary>Lo quita y deja de escuchar a la ventana. No se puede volver a usar.</summary>
+        public void Terminar()
+        {
+            CerrarPopup();
+            if (_ventana != null)
+            {
+                _ventana.Deactivated -= AlDesactivarVentana;
+                _ventana.Activated -= AlActivarVentana;
+                _ventana.LocationChanged -= AlMoverVentana;
+                _ventana.SizeChanged -= AlMoverVentana;
+            }
+        }
+
+        private void AlCambiarVisibilidadAncla(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (sender is FrameworkElement ancla && !ancla.IsVisible)
+            {
+                AnclaOculta?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        // Si el control está en la mitad de abajo de la ventana, el globo va encima (flecha hacia abajo)
+        private bool VaArriba(FrameworkElement ancla)
+            => PosicionEnVentana(ancla) is Point posicion && posicion.Y + (ancla.ActualHeight / 2) > _ventana.ActualHeight / 2;
+
+        private bool NoCabeALaDerecha(FrameworkElement ancla, double punta)
+            => PosicionEnVentana(ancla) is Point posicion
+                && NoCabeALaDerecha(posicion.X + punta, _ventana.ActualWidth);
+
+        /// <summary>PURA. Con la punta de la flecha en esa posición de la ventana, un globo de ancho máximo se saldría por la derecha.</summary>
+        internal static bool NoCabeALaDerecha(double punta, double anchoVentana)
+            => punta - VistaGlobo.POSICION_FLECHA + VistaGlobo.ANCHO_MAXIMO > anchoVentana && punta > anchoVentana / 2;
+
+        private Point? PosicionEnVentana(FrameworkElement ancla)
+        {
+            try
+            {
+                return _ventana == null ? null : ancla.TransformToAncestor(_ventana).Transform(new Point(0, 0));
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
+        }
+
+        private void AlDesactivarVentana(object sender, EventArgs e)
+        {
+            // El Popup está por encima de todo: no se queda encima de otra aplicación
+            if (_popup != null)
+            {
+                _popup.IsOpen = false;
+            }
+        }
+
+        private void AlActivarVentana(object sender, EventArgs e)
+        {
+            if (_popup != null)
+            {
+                _popup.IsOpen = true;
+            }
+        }
+
+        private void AlMoverVentana(object sender, EventArgs e)
+        {
+            // Recolocar el Popup (WPF no lo mueve solo con la ventana)
+            if (_popup != null && _popup.IsOpen)
+            {
+                _popup.HorizontalOffset += 0.01;
+                _popup.HorizontalOffset -= 0.01;
+            }
+        }
+
+        private void CerrarPopup()
+        {
+            if (_ancla != null)
+            {
+                _ancla.IsVisibleChanged -= AlCambiarVisibilidadAncla;
+                _ancla = null;
+            }
+            if (_popup != null)
+            {
+                _popup.IsOpen = false;
+                _popup.Child = null;
+                _popup = null;
             }
         }
     }
@@ -513,6 +634,9 @@ namespace ControlesUsuario.Globos
     {
         /// <summary>Dónde queda la punta de la flecha desde el borde izquierdo del globo.</summary>
         internal const double POSICION_FLECHA = 24;
+        private const double ANCHO_MAXIMO_TARJETA = 360;
+        private const double MARGEN = 8;
+        internal const double ANCHO_MAXIMO = ANCHO_MAXIMO_TARJETA + (2 * MARGEN);
 
         private static readonly Brush FONDO = Congelado(new SolidColorBrush(Color.FromRgb(0xFF, 0xFB, 0xEB)));
         private static readonly Brush BORDE = Congelado(new SolidColorBrush(Color.FromRgb(0xE0, 0xA8, 0x00)));
@@ -520,12 +644,20 @@ namespace ControlesUsuario.Globos
         private static readonly Brush TENUE = Congelado(new SolidColorBrush(Color.FromRgb(0x77, 0x77, 0x77)));
 
         public event EventHandler Aceptado;
+        /// <summary>El segundo botón (solo con <c>textoCerrar</c>).</summary>
+        public event EventHandler Cerrado;
 
-        public VistaGlobo(DatosGlobo globo, FlechaGlobo flecha, string contador, string textoBoton)
+        /// <param name="textoCerrar">
+        /// Con él, un segundo botón en lugar de «Esc: más tarde», y ninguno de los dos coge el foco ni el Intro: el globo puede quedarse a
+        /// la vista mientras se trabaja.
+        /// </param>
+        /// <param name="flechaDerecha">La flecha, en el lado derecho del globo.</param>
+        public VistaGlobo(DatosGlobo globo, FlechaGlobo flecha, string contador, string textoBoton, string textoCerrar = null, bool flechaDerecha = false)
         {
+            bool fijo = textoCerrar != null;
             Background = Brushes.Transparent;
-            Padding = new Thickness(8);
-            Focusable = true;
+            Padding = new Thickness(MARGEN);
+            Focusable = !fijo;
 
             var tarjeta = new Border
             {
@@ -534,7 +666,7 @@ namespace ControlesUsuario.Globos
                 BorderThickness = new Thickness(1.5),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(14, 10, 14, 10),
-                MaxWidth = 360,
+                MaxWidth = ANCHO_MAXIMO_TARJETA,
                 MinWidth = 220,
                 Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 2, Opacity = 0.3 }
             };
@@ -554,14 +686,24 @@ namespace ControlesUsuario.Globos
             pila.Children.Add(new TextBlock { Text = globo.Texto?.Trim(), FontSize = 13, Foreground = TEXTO, TextWrapping = TextWrapping.Wrap });
 
             var pie = new DockPanel { Margin = new Thickness(0, 10, 0, 0), LastChildFill = false };
-            var boton = new Button { Content = textoBoton, Padding = new Thickness(14, 3, 14, 3), IsDefault = true, MinWidth = 90 };
+            var boton = new Button { Content = textoBoton, Padding = new Thickness(14, 3, 14, 3), IsDefault = !fijo, Focusable = !fijo, MinWidth = 90 };
             boton.Click += (_, __) => Aceptado?.Invoke(this, EventArgs.Empty);
             DockPanel.SetDock(boton, Dock.Right);
             _ = pie.Children.Add(boton);
-            string ayuda = string.IsNullOrEmpty(contador) ? "Esc: más tarde" : contador + " · Esc: más tarde";
-            var textoAyuda = new TextBlock { Text = ayuda, FontSize = 11, Foreground = TENUE, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(textoAyuda, Dock.Left);
-            _ = pie.Children.Add(textoAyuda);
+            if (fijo)
+            {
+                var cerrar = new Button { Content = textoCerrar, Padding = new Thickness(14, 3, 14, 3), Focusable = false, MinWidth = 90 };
+                cerrar.Click += (_, __) => Cerrado?.Invoke(this, EventArgs.Empty);
+                DockPanel.SetDock(cerrar, Dock.Left);
+                _ = pie.Children.Add(cerrar);
+            }
+            else
+            {
+                string ayuda = string.IsNullOrEmpty(contador) ? "Esc: más tarde" : contador + " · Esc: más tarde";
+                var textoAyuda = new TextBlock { Text = ayuda, FontSize = 11, Foreground = TENUE, VerticalAlignment = VerticalAlignment.Center };
+                DockPanel.SetDock(textoAyuda, Dock.Left);
+                _ = pie.Children.Add(textoAyuda);
+            }
             _ = pila.Children.Add(pie);
             tarjeta.Child = pila;
 
@@ -573,7 +715,7 @@ namespace ControlesUsuario.Globos
             _ = raiz.Children.Add(tarjeta);
             if (flecha != FlechaGlobo.Ninguna)
             {
-                Path punta = Flecha(flecha);
+                Path punta = Flecha(flecha, flechaDerecha);
                 Grid.SetRow(punta, flecha == FlechaGlobo.Arriba ? 0 : 2);
                 _ = raiz.Children.Add(punta);
             }
@@ -581,22 +723,22 @@ namespace ControlesUsuario.Globos
         }
 
         // Un triángulo que solapa el borde de la tarjeta para que parezcan una sola pieza
-        private static Path Flecha(FlechaGlobo flecha)
+        private static Path Flecha(FlechaGlobo flecha, bool derecha)
         {
             const double ANCHO = 18, ALTO = 9;
             Geometry forma = flecha == FlechaGlobo.Arriba
                 ? Geometry.Parse($"M0,{ALTO} L{ANCHO / 2},0 L{ANCHO},{ALTO}")
                 : Geometry.Parse($"M0,0 L{ANCHO / 2},{ALTO} L{ANCHO},0");
+            double alBorde = POSICION_FLECHA - MARGEN - (ANCHO / 2);
             return new Path
             {
                 Data = forma,
                 Fill = FONDO,
                 Stroke = BORDE,
                 StrokeThickness = 1.5,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = flecha == FlechaGlobo.Arriba
-                    ? new Thickness(POSICION_FLECHA - 8 - (ANCHO / 2), 0, 0, -1.5)
-                    : new Thickness(POSICION_FLECHA - 8 - (ANCHO / 2), -1.5, 0, 0)
+                HorizontalAlignment = derecha ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                Margin = new Thickness(derecha ? 0 : alBorde, flecha == FlechaGlobo.Arriba ? 0 : -1.5,
+                    derecha ? alBorde : 0, flecha == FlechaGlobo.Arriba ? -1.5 : 0)
             };
         }
 

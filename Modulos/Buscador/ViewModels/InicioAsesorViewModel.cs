@@ -131,6 +131,7 @@ namespace Nesto.Modulos.Buscador.ViewModels
             AbrirMarcadorCommand = new RelayCommand(AbrirMarcador);
             EjecutarCommand = new RelayCommand<SugerenciaInicio>(s => Ejecutar(s));
             Estado.PropertyChanged += OnEstadoCambiado;
+            _servicio.DudasPendientesLeidas += (s, cuantas) => DudasPendientesLeidas?.Invoke(this, cuantas);
         }
 
         public EstadoAsesor Estado { get; }
@@ -219,6 +220,12 @@ namespace Nesto.Modulos.Buscador.ViewModels
         public string TextoDudas => ReglasDudaTecnica.TextoPendientes(_dudasPendientes);
 
         public IRelayCommand AbrirDudaCommand { get; }
+
+        /// <summary>
+        /// Las dudas técnicas que esperan su respuesta, cada vez que el asesor las lee (para el globo de la campana, 30/12/26). Puede llegar en
+        /// un hilo de fondo.
+        /// </summary>
+        public event EventHandler<int> DudasPendientesLeidas;
 
         public ICommand AbrirMarcadorCommand { get; }
 

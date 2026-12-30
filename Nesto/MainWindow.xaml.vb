@@ -50,6 +50,11 @@ Partial Class MainWindow
     ''' </summary>
     Private ReadOnly _llamadaAsesor As LlamadaPantallaAsesor
 
+    ''' <summary>
+    ''' Carlos 30/12/26: los globos que apuntan a la campana (avisos sin leer de esta semana y dudas técnicas del asesor).
+    ''' </summary>
+    Private ReadOnly _globosCampana As ControlesUsuario.Notificaciones.GlobosCampana.GestorGlobosCampana
+
     Public Sub New(configuracion As IConfiguracion, servicioAutenticacion As IServicioAutenticacion,
                    novedadesService As INovedadesService, dialogService As IServicioDialogos,
                    campanaNotificaciones As ControlesUsuario.Notificaciones.CampanaNotificacionesViewModel,
@@ -103,6 +108,16 @@ Partial Class MainWindow
 
         ' Buscador asesor (18/12/26): si puede usar el asesor, la pantalla principal pasa a ser la barra de búsqueda
         _inicioAsesor = inicioAsesor
+        _globosCampana = New ControlesUsuario.Notificaciones.GlobosCampana.GestorGlobosCampana(campanaNotificaciones,
+            New ControlesUsuario.Notificaciones.GlobosCampana.PresentadorGloboCampanaWpf(), configuracion,
+            Sub() _inicioAsesor?.AbrirDudaCommand.Execute(Nothing))
+        If _inicioAsesor IsNot Nothing Then
+            ' El asesor ya lee cuántas dudas tiene (solo a quien puede usarlo) y tras contestar cada una: aquí no se llama a nada
+            AddHandler _inicioAsesor.DudasPendientesLeidas,
+                Sub(s, cuantas) Dispatcher.BeginInvoke(Sub()
+                                                           Dim unusedDudas = _globosCampana.PonerDudasPendientes(cuantas)
+                                                       End Sub)
+        End If
         AddHandler Me.Loaded, AddressOf OnMainWindowLoadedComprobarAsesor
 
         ' Ctrl+K desde cualquier sitio de la ventana (ninguna vista usa Ctrl+K). Decide al pulsarse: con el asesor, llama a su pantalla

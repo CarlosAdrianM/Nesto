@@ -197,6 +197,29 @@ namespace Nesto.Modulos.Buscador.Tests
             Assert.AreEqual(AsesorApiException.CODIGO_DUDAS_SIN_TABLAS, ex.Codigo);
         }
 
+        [TestMethod]
+        public async Task Servicio_AvisaDeCuantasDudasHay_AlLeerlas_YSiFallaNo()
+        {
+            var leidas = new List<int>();
+            ServicioAsesor servicio = Servicio(new ServicioAsesorTests.Grabador(HttpStatusCode.OK, "{\"EsFormadora\":true,\"Pendientes\":4}"));
+            servicio.DudasPendientesLeidas += (s, n) => leidas.Add(n);
+            _ = await servicio.SoyFormadora();
+
+            servicio = Servicio(new ServicioAsesorTests.Grabador(HttpStatusCode.OK, "{\"EsFormadora\":false}"));
+            servicio.DudasPendientesLeidas += (s, n) => leidas.Add(n);
+            _ = await servicio.SoyFormadora();
+
+            servicio = Servicio(new ServicioAsesorTests.Grabador(HttpStatusCode.OK, "[{\"Id\":7},{\"Id\":8}]"));
+            servicio.DudasPendientesLeidas += (s, n) => { leidas.Add(n); throw new InvalidOperationException("quien escucha no rompe la lectura"); };
+            Assert.AreEqual(2, (await servicio.DudasPendientes()).Count);
+            CollectionAssert.AreEqual(new[] { 4, 0, 2 }, leidas);
+
+            servicio = Servicio(new ServicioAsesorTests.Grabador(HttpStatusCode.ServiceUnavailable, "{}"));
+            servicio.DudasPendientesLeidas += (s, n) => leidas.Add(n);
+            Assert.IsNull(await servicio.SoyFormadora());
+            Assert.AreEqual(3, leidas.Count, "sin conexión o sin tablas, silencio");
+        }
+
         private static ServicioAsesor Servicio(HttpMessageHandler manejador)
         {
             IClienteApiFactory fabrica = A.Fake<IClienteApiFactory>();
