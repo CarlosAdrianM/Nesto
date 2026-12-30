@@ -361,7 +361,7 @@ namespace CajasTests
             Assert.IsTrue(_servicio.Peticiones[0].Ensayo);
             Assert.AreEqual("El asiento 1 no cuadra.", primera.Errores);
             StringAssert.Contains(segunda.Errores, "centro de coste");
-            A.CallTo(() => _dialogos.ShowError("Hay errores.")).MustHaveHappened();
+            A.CallTo(() => _dialogos.ShowError(A<string>.That.Matches(m => m.StartsWith("Hay errores.") && m.Contains("Línea 1: El asiento 1 no cuadra.")))).MustHaveHappened();
             segunda.CentroCoste = "CA";
             Assert.IsNull(segunda.Errores, "Al corregirla se quita lo de la comprobación anterior");
         }
@@ -519,6 +519,102 @@ namespace CajasTests
             Assert.AreEqual(Visibility.Visible, menu.DiarioVisible);
             menu.AbrirDiarioCommand.Execute(null);
             A.CallTo(() => navegacion.RequestNavigate("MainRegion", Cajas.DIARIO_CONTABLE_VIEW)).MustHaveHappenedOnceExactly();
+        }
+
+        // ---- 30/12/26, diario AplazoCnf: la línea guardada con asiento 0 se quedaba en rojo sin decir por qué
+
+        private void YaGuardada(int orden, int? asiento, string? contrapartida = null, DateTime? fecha = null, decimal debe = 0)
+            => _servicio.Guardadas[orden] = new LineaDiarioModel
+            {
+                NumeroOrden = orden, Version = "v", Empresa = "1", Diario = "CAR", TipoCuenta = "1", Cuenta = "52000013", Asiento = asiento, Contrapartida = contrapartida, Fecha = fecha, Debe = debe
+            };
+
+        /// <summary>Lo que contesta la API de verdad.</summary>
+        private static Task RechazarAsientoCero(LineaDiarioModel linea) => linea.Asiento <= 0
+            ? Task.FromException(new InvalidOperationException("El número de asiento tiene que ser mayor que cero.")) : Task.CompletedTask;
+
+        [TestMethod]
+        public async Task LineaGuardadaConAsientoCero_SeNumeraAlAbrirSinGuardarNada_YAlEditarlaSeGuardaBien()
+        {
+            YaGuardada(901, 0, "57200013");
+            YaGuardada(902, 0, "57200013");
+            _servicio.AntesDeGuardar = RechazarAsientoCero;
+            await _vm.ActualizarAsync();
+            Assert.AreEqual("1,2", string.Join(",", _vm.Lineas.Take(2).Select(l => l.Asiento)), "Con contrapartida, cada una es un asiento");
+
+            _vm.LineaActual = _vm.Lineas[0];
+            _vm.LineaActual = _vm.Lineas[1];
+            await _vm.ActualizarAsync();
+            Assert.AreEqual(0, _servicio.Enviadas.Count, "Ni al abrir, ni al pasar por ellas, ni al volver a leer");
+
+            _vm.LineaActual = _vm.Lineas[0];
+            _vm.Lineas[0].DebeTexto = "134672,48";
+            _vm.LineaActual = _vm.Lineas[1];
+            Assert.AreEqual("901|1", $"{_servicio.Enviadas.Single().NumeroOrden}|{_servicio.Enviadas.Single().Asiento}");
+            Assert.IsNull(_vm.MotivosLineas);
+
+            Assert.IsTrue(await _vm.ComprobarAsync());
+            Assert.AreEqual("902|2", $"{_servicio.Enviadas.Last().NumeroOrden}|{_servicio.Enviadas.Last().Asiento}", "Para contabilizar tiene que estar guardado");
+        }
+
+        [TestMethod]
+        public async Task LineasConAsientoCero_DelMismoAsientoSeGuardanJuntas()
+        {
+            YaGuardada(901, 0, null, new DateTime(2026, 12, 30));
+            YaGuardada(902, null, null, new DateTime(2026, 12, 30));
+            YaGuardada(903, 0, null, new DateTime(2026, 12, 31));
+            YaGuardada(904, 5, null, new DateTime(2026, 12, 31));
+            await _vm.ActualizarAsync();
+            Assert.AreEqual("6,6,7,5", string.Join(",", _vm.Lineas.Take(4).Select(l => l.Asiento)), "Otra fecha, otro asiento; y nunca uno que ya está");
+
+            _vm.Lineas[0].Concepto = "x";
+            Assert.IsTrue(_vm.Lineas[1].Modificada);
+            Assert.IsFalse(_vm.Lineas[2].Modificada);
+        }
+
+        [TestMethod]
+        public void ErrorAlGuardar_SeDiceAunqueSeEsteEnOtraLinea()
+        {
+            _servicio.AntesDeGuardar = l => Task.FromException(new InvalidOperationException("El ejercicio está cerrado."));
+            var avisadas = new List<string?>();
+            _vm.PropertyChanged += (s, e) => avisadas.Add(e.PropertyName);
+            LineaDiarioItem linea = Escribir("62700000", "10", "");
+            _vm.LineaActual = _vm.Lineas.Last();
+
+            Assert.AreEqual("Línea 1: No se ha guardado: El ejercicio está cerrado.", _vm.MotivosLineas);
+            CollectionAssert.Contains(avisadas, nameof(_vm.MotivosLineas));
+            StringAssert.Contains(linea.Mensaje, "El ejercicio está cerrado.", "El tooltip de la fila");
+            _vm.ContabilizarAsync().GetAwaiter().GetResult();
+            A.CallTo(() => _dialogos.ShowError(A<string>.That.Contains("Línea 1: No se ha guardado: El ejercicio está cerrado."))).MustHaveHappenedOnceExactly();
+        }
+
+        [TestMethod]
+        public void Motivos_AgrupaLosIguales_YComoMuchoTres()
+        {
+            string?[] errores = { "A", null, "A", "B", "C", "D", "E" };
+            List<LineaDiarioItem> lineas = errores.Select(e => new LineaDiarioItem { Errores = e, Avisos = "un aviso" }).ToList();
+            Assert.AreEqual(string.Join(Environment.NewLine, "Líneas 1, 3: A", "Línea 4: B", "Línea 5: C", "… y 2 más."), ReglasDiario.Motivos(lineas));
+            Assert.IsNull(ReglasDiario.Motivos(lineas.Skip(1).Take(1)));
+        }
+
+        [TestMethod]
+        public void AsientoCeroOVacio_SeAvisaAlMomento_YSeQuedaElQueHabia()
+        {
+            LineaDiarioItem linea = Escribir("62700000", "10", "");
+            foreach (string texto in new[] { "0", "", " " })
+            {
+                linea.AsientoTexto = "1";
+                Assert.IsNull(_vm.MotivosLineas);
+                linea.AsientoTexto = texto;
+                Assert.AreEqual(1, linea.Asiento);
+                StringAssert.Contains(_vm.MotivosLineas, "mayor que cero");
+            }
+            linea.AsientoTexto = "1";
+            _vm.LineaActual = linea;
+            _vm.ColumnaActual = "Asiento";
+            _vm.VaciarCelda(); // Supr
+            Assert.AreEqual(1, linea.Asiento);
+            StringAssert.Contains(_vm.MotivosLineas, "no puede quedar vacío");
         }
 
         // ---- la empresa

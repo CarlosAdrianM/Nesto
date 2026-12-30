@@ -5,6 +5,7 @@ using ControlesUsuario.Models;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace Nesto.Modulos.Cajas.Models
@@ -50,6 +51,26 @@ namespace Nesto.Modulos.Cajas.Models
         /// <summary>Tiene cambios sin guardar.</summary>
         public bool Modificada { get => _modificada; set { if (SetProperty(ref _modificada, value)) { AvisarEstado(); } } }
 
+        /// <summary>
+        /// El asiento que se le ha puesto al abrir porque venía a 0 o vacío. Aún no está guardado, pero no es un cambio del usuario: se guarda
+        /// cuando se edite (ella u otra de su asiento) o al comprobar el diario. Null si no es el caso.
+        /// </summary>
+        public int? NumeradaAlAbrir { get; private set; }
+
+        internal void NumerarAlAbrir(int asiento)
+        {
+            SinAvisar(() => Asiento = asiento);
+            NumeradaAlAbrir = asiento;
+            AvisarEstado();
+        }
+
+        /// <summary>Lo que se le puso al abrir ya es un cambio que hay que guardar.</summary>
+        internal void GuardarNumeroPuesto()
+        {
+            NumeradaAlAbrir = null;
+            Modificada = true;
+        }
+
         private bool _guardando;
         public bool Guardando { get => _guardando; set { if (SetProperty(ref _guardando, value)) { AvisarEstado(); } } }
 
@@ -93,24 +114,19 @@ namespace Nesto.Modulos.Cajas.Models
         public bool TieneAvisos => !TieneErrores && (Avisos != null || _codigos.Anulados != null);
 
         /// <summary>Todo lo que le pasa, para el ToolTip y el pie de la ventana. Null si nada.</summary>
-        public string? Mensaje
+        public string? Mensaje => Juntar(MensajeEdicion, ErrorGuardado, AvisoCuenta, AvisoCodigos, _codigos.Anulados, Errores, Avisos);
+
+        /// <summary>Solo lo que la marca con ✗, sin los avisos.</summary>
+        public string? MensajeErrores => Juntar(MensajeEdicion, ErrorGuardado, AvisoCuenta, AvisoCodigos, Errores);
+
+        private static string? Juntar(params string?[] partes)
         {
-            get
-            {
-                var partes = new List<string>();
-                foreach (string? parte in new[] { MensajeEdicion, ErrorGuardado, AvisoCuenta, AvisoCodigos, _codigos.Anulados, Errores, Avisos })
-                {
-                    if (!string.IsNullOrWhiteSpace(parte) && !partes.Contains(parte))
-                    {
-                        partes.Add(parte);
-                    }
-                }
-                return partes.Count == 0 ? null : string.Join(Environment.NewLine, partes);
-            }
+            string texto = string.Join(Environment.NewLine, partes.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct());
+            return texto.Length == 0 ? null : texto;
         }
 
         /// <summary>La primera columna: «✗» con error, «!» con aviso, «…» guardando, «●» sin guardar.</summary>
-        public string Estado => EsBlanco ? "*" : TieneErrores ? "✗" : Guardando ? "…" : Modificada ? "●" : TieneAvisos ? "!" : string.Empty;
+        public string Estado => EsBlanco ? "*" : TieneErrores ? "✗" : Guardando ? "…" : Modificada || NumeradaAlAbrir != null ? "●" : TieneAvisos ? "!" : string.Empty;
 
         private void AvisarEstado()
         {
@@ -280,7 +296,16 @@ namespace Nesto.Modulos.Cajas.Models
 
         private int? _asiento;
         public int? Asiento { get => _asiento; set { if (Poner(ref _asiento, value)) { OnPropertyChanged(nameof(AsientoTexto)); } } }
-        public string AsientoTexto { get => _asiento?.ToString(CultureInfo.InvariantCulture) ?? string.Empty; set { if (LeerEntero(value, out int? n, nameof(AsientoTexto), "el asiento")) { Asiento = n; } } }
+        public string AsientoTexto { get => _asiento?.ToString(CultureInfo.InvariantCulture) ?? string.Empty; set { if (LeerAsiento(value, out int? n)) { Asiento = n; } } }
+
+        /// <summary>Vacío tampoco vale: sin asiento no se puede contabilizar.</summary>
+        private bool LeerAsiento(string? texto, out int? numero)
+        {
+            numero = null;
+            return string.IsNullOrWhiteSpace(texto)
+                ? Entendido(false, "El asiento no puede quedar vacío: escriba un número mayor que cero.", nameof(AsientoTexto))
+                : LeerEntero(texto, out numero, nameof(AsientoTexto), "el asiento");
+        }
 
         private int? _liquidado;
         public int? Liquidado { get => _liquidado; set { if (Poner(ref _liquidado, value)) { OnPropertyChanged(nameof(LiquidadoTexto)); } } }
@@ -470,6 +495,7 @@ namespace Nesto.Modulos.Cajas.Models
                 NumeroOrden = m.NumeroOrden;
                 Version = m.Version;
             }
+            NumeradaAlAbrir = null;
             Tocada = true;
             OnPropertyChanged(nameof(EsBlanco));
             AvisarEstado();

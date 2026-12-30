@@ -22,6 +22,7 @@ namespace Nesto.Modulos.Cajas.Models
     public static class ReglasDiario
     {
         public const int MAXIMO_REPETICIONES = 60;
+        private const int MAXIMO_MOTIVOS = 3;
 
         /// <summary>Lo que le falta al asiento: positivo, falta haber; negativo, falta debe; cero, cuadra. Con contrapartida no suman.</summary>
         public static decimal Descuadre(IEnumerable<LineaDiarioItem> lineas, int? asiento)
@@ -42,6 +43,43 @@ namespace Nesto.Modulos.Cajas.Models
                 return UltimoAsiento(lineas) + 1;
             }
             return Terminado(lineas, anterior.Asiento) ? UltimoAsiento(lineas) + 1 : anterior.Asiento.Value;
+        }
+
+        /// <summary>
+        /// 30/12/26 (diario AplazoCnf): un diario predefinido puede traer líneas de Nesto viejo con el asiento a 0 o vacío, y así no se pueden guardar.
+        /// Se numeran como las nuevas, pero además una con contrapartida va siempre sola y la que lleva otra fecha es otro asiento. Solo en
+        /// pantalla: la línea no queda modificada (<see cref="LineaDiarioItem.NumeradaAlAbrir"/>).
+        /// </summary>
+        public static void NumerarLasSinAsiento(IReadOnlyList<LineaDiarioItem> lineas)
+        {
+            LineaDiarioItem? anterior = null;
+            foreach (LineaDiarioItem linea in lineas.Where(l => !l.EsBlanco))
+            {
+                if (!(linea.Asiento > 0))
+                {
+                    bool aparte = anterior == null || anterior.Fecha != linea.Fecha || !string.IsNullOrEmpty(linea.Contrapartida) || !string.IsNullOrEmpty(anterior.Contrapartida);
+                    linea.NumerarAlAbrir(aparte ? UltimoAsiento(lineas) + 1 : SiguienteAsiento(lineas, anterior));
+                }
+                anterior = linea;
+            }
+        }
+
+        /// <summary>Qué le pasa a cada línea marcada con ✗ («Línea 1: …»), para que se vea sin estar en ella. Null si a ninguna.</summary>
+        public static string? Motivos(IEnumerable<LineaDiarioItem> lineas)
+        {
+            List<IGrouping<string, int>> motivos = lineas.Select((l, i) => (Linea: l, Numero: i + 1)).Where(x => x.Linea.TieneErrores)
+                .GroupBy(x => x.Linea.MensajeErrores!.Replace(Environment.NewLine, " "), x => x.Numero).ToList(); // lo de un asiento entero está en todas las suyas
+            if (motivos.Count == 0)
+            {
+                return null;
+            }
+            List<string> textos = motivos.Take(MAXIMO_MOTIVOS).Select(g => $"{(g.Count() == 1 ? "Línea" : "Líneas")} {string.Join(", ", g)}: {g.Key}").ToList();
+            int resto = motivos.Skip(MAXIMO_MOTIVOS).Sum(g => g.Count());
+            if (resto > 0)
+            {
+                textos.Add($"… y {resto} más.");
+            }
+            return string.Join(Environment.NewLine, textos);
         }
 
         public static int UltimoAsiento(IEnumerable<LineaDiarioItem> lineas)

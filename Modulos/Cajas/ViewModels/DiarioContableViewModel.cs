@@ -11,6 +11,7 @@ using Nesto.Modulos.Cajas.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -217,6 +218,22 @@ namespace Nesto.Modulos.Cajas.ViewModels
         /// <summary>Lo que dijo la última comprobación o contabilización.</summary>
         public string? Resultado { get => _resultado; private set => SetProperty(ref _resultado, value); }
 
+        /// <summary>
+        /// Qué le pasa a cada línea marcada con ✗. Siempre a la vista: el pie solo lo dice de la línea en la que se está y no se sabía por qué otra
+        /// estaba en rojo.
+        /// </summary>
+        public string? MotivosLineas => ReglasDiario.Motivos(Lineas);
+
+        private string ConMotivos(string? mensaje) => MotivosLineas == null ? mensaje ?? string.Empty : mensaje + Environment.NewLine + MotivosLineas;
+
+        private void Linea_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(LineaDiarioItem.Mensaje))
+            {
+                OnPropertyChanged(nameof(MotivosLineas));
+            }
+        }
+
         private bool _resultadoCorrecto;
         public bool ResultadoCorrecto { get => _resultadoCorrecto; private set => SetProperty(ref _resultadoCorrecto, value); }
 
@@ -240,7 +257,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private void AvisarTotales()
         {
             foreach (string nombre in new[] { nameof(TotalDebe), nameof(TotalHaber), nameof(Descuadre), nameof(DiarioDescuadrado), nameof(AsientoDebe), nameof(AsientoHaber),
-                nameof(AsientoDescuadre), nameof(AsientoDescuadrado), nameof(TituloAsiento), nameof(NumeroLineas) })
+                nameof(AsientoDescuadre), nameof(AsientoDescuadrado), nameof(TituloAsiento), nameof(NumeroLineas), nameof(MotivosLineas) })
             {
                 OnPropertyChanged(nombre);
             }
@@ -409,6 +426,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             foreach (LineaDiarioItem linea in Lineas)
             {
                 linea.Cambiada -= Linea_Cambiada;
+                linea.PropertyChanged -= Linea_PropertyChanged;
             }
             _lineaActual = null;
             OnPropertyChanged(nameof(LineaActual));
@@ -417,6 +435,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             {
                 Anadir(new LineaDiarioItem(modelo));
             }
+            ReglasDiario.NumerarLasSinAsiento(Lineas);
             _numeroCargado = diario?.Numero;
             Resultado = null;
             if (diario == null)
@@ -441,6 +460,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private void Anadir(LineaDiarioItem linea, int? posicion = null)
         {
             linea.Cambiada += Linea_Cambiada;
+            linea.PropertyChanged += Linea_PropertyChanged;
             Lineas.Insert(posicion ?? Lineas.Count, linea);
         }
 
@@ -475,6 +495,13 @@ namespace Nesto.Modulos.Cajas.ViewModels
             }
             AvisarTotales();
             linea.ErrorGuardado = null; // se vuelve a intentar con lo nuevo
+            if (linea.NumeradaAlAbrir is int puesto)
+            {
+                foreach (LineaDiarioItem suya in Lineas.Where(l => l.NumeradaAlAbrir == puesto).ToList())
+                {
+                    suya.GuardarNumeroPuesto(); // las de su asiento también: con una sola guardada, al volver a abrir quedaría partido
+                }
+            }
             if (propiedad == nameof(LineaDiarioItem.TipoCuenta))
             {
                 MostrarColumnasQueHacenFalta(linea);
@@ -714,6 +741,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
         private void Quitar(LineaDiarioItem linea)
         {
             linea.Cambiada -= Linea_Cambiada;
+            linea.PropertyChanged -= Linea_PropertyChanged;
             _ = Lineas.Remove(linea);
             _ = _guardados.Remove(linea);
             _ = _consultas.Remove(linea);
@@ -768,7 +796,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
                 HeredarEnBlanco();
                 if (!await GuardarTodoAsync())
                 {
-                    _dialogos.ShowError("No se ha podido guardar la fecha en todas las líneas: están marcadas con ✗, con su motivo.");
+                    _dialogos.ShowError(ConMotivos("No se ha podido guardar la fecha en todas las líneas:"));
                 }
             });
         }
@@ -783,7 +811,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             }
             if (!await GuardarTodoAsync())
             {
-                _dialogos.ShowError("Hay líneas sin guardar (marcadas con ✗). Corríjalas antes de repetir el asiento.");
+                _dialogos.ShowError(ConMotivos("Hay líneas sin guardar (marcadas con ✗). Corríjalas antes de repetir el asiento."));
                 return;
             }
             List<LineaDiarioItem> asiento = Escritas.Where(l => l.Asiento == actual.Asiento).ToList();
@@ -833,7 +861,8 @@ namespace Nesto.Modulos.Cajas.ViewModels
             CampoDiario? campo = CamposDiario.PorClave(ColumnaActual);
             if (!EstaOcupado && campo != null && campo.Clave != "TipoCuenta" && LineaActual != null && !LineaActual.EsBlanco)
             {
-                _ = campo.Escribir(LineaActual, string.Empty);
+                string? motivo = campo.Escribir(LineaActual, string.Empty);
+                LineaActual.MensajeEdicion = motivo; // el asiento no se puede quedar vacío
             }
         }
 
@@ -861,7 +890,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
             }
             if (!await GuardarTodoAsync())
             {
-                _dialogos.ShowError("Hay líneas sin guardar (marcadas con ✗). Corríjalas antes de pegar.");
+                _dialogos.ShowError(ConMotivos("Hay líneas sin guardar (marcadas con ✗). Corríjalas antes de pegar."));
                 return;
             }
             CatalogoCodigosMaestros? codigos = await LeerCodigosAsync();
@@ -910,6 +939,10 @@ namespace Nesto.Modulos.Cajas.ViewModels
 
         internal async Task<bool> ComprobarAsync()
         {
+            foreach (LineaDiarioItem linea in Lineas.Where(l => l.NumeradaAlAbrir != null).ToList())
+            {
+                linea.GuardarNumeroPuesto(); // el servidor comprueba lo guardado
+            }
             if (!await GuardarTodoAsync())
             {
                 PonerResultado("Hay líneas sin guardar (marcadas con ✗). Corríjalas o bórrelas para poder contabilizar.", false);
@@ -940,7 +973,7 @@ namespace Nesto.Modulos.Cajas.ViewModels
         {
             if (!await ComprobarAsync())
             {
-                _dialogos.ShowError(Resultado ?? "No se ha podido comprobar el diario: no se ha contabilizado nada.");
+                _dialogos.ShowError(ConMotivos(Resultado ?? "No se ha podido comprobar el diario: no se ha contabilizado nada."));
                 return;
             }
             string avisos = Escritas.Any(l => l.Avisos != null) ? Environment.NewLine + "Hay avisos en las líneas marcadas con «!»." : string.Empty;

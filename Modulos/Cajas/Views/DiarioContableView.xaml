@@ -154,6 +154,18 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
+                <!-- El porqué de cada línea con ✗, aunque se esté en otra -->
+                <TextBlock x:Name="txtMotivos" Text="{Binding MotivosLineas, Mode=OneWay}" TextWrapping="Wrap" Foreground="Red">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding MotivosLineas}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </StackPanel>
 
             <DataGrid Grid.Row="2" x:Name="grdLineas" ItemsSource="{Binding Lineas}" AutoGenerateColumns="False" Background="White"

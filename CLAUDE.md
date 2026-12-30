@@ -1165,6 +1165,8 @@ WPF control for customer selection with:
   de la línea de encima y se queda escribiendo; F9 cuadra el asiento; F5 actualiza; Ctrl+C la celda (o las líneas enteras, con cabeceras, si se eligen por la izquierda);
   Ctrl+Mayús+C las líneas de las celdas elegidas; Ctrl+V una celda, o varias filas con vista previa; Supr vacía la celda o borra las líneas
   enteras; doble clic en una fecha, una fecha para todas. Importes con operaciones («100+21»).
+- Una línea que viene con el asiento a 0 o vacío (diarios predefinidos de Nesto viejo) se numera al abrir solo en pantalla (`NumeradaAlAbrir`): se
+  guarda al editarla, con las de su asiento, o al comprobar. Lo que le pasa a cada línea con ✗ sale siempre arriba (`MotivosLineas`).
 - Reglas puras en `Models`: `ReglasDiario` (cuadre, numeración, herencia, F9, repetir), `CamposDiario` (LA lista de columnas: rejilla,
   copiar, pegar y cabeceras de Excel), `PegadoDiario`, `OperacionesImporte` y `LineaDiarioItem`. **Una columna nueva** va en `CamposDiario`,
   `LineaDiarioItem`, `LineaDiarioModel` y la vista, con su clave en `SortMemberPath` (lo comprueba un test).
