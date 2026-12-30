@@ -135,6 +135,17 @@ namespace CanalesExternosTests
             A.CallTo(() => servicio.CrearPedido(A<Nesto.Models.PedidoVentaDTO>._)).MustHaveHappenedOnceExactly();
         }
 
+        // Carlos 30/12/26: el cliente ya tiene hoy un envío etiquetado; se dice con el resultado y no se pregunta nada
+        [TestMethod]
+        public void TextoEnvioTramitadoHoy_ElDeLosAvisosDelAlta_OVacio()
+        {
+            var pedido = new Nesto.Models.PedidoVentaDTO();
+            Assert.AreEqual("", CanalesExternosPedidosViewModel.TextoEnvioTramitadoHoy(pedido));
+
+            pedido.AvisosGrabacion = Newtonsoft.Json.Linq.JArray.Parse("[{\"Tipo\":\"Otro\",\"Mensaje\":\"x\"},{\"Tipo\":\"EnvioTramitadoHoy\",\"Mensaje\":\"Ya tiene un envío\"}]");
+            Assert.AreEqual("\n\nYa tiene un envío", CanalesExternosPedidosViewModel.TextoEnvioTramitadoHoy(pedido));
+        }
+
         [TestMethod]
         public void CrearPedido_NoEstaEnNesto_SeCreaSinPreguntarNada()
         {

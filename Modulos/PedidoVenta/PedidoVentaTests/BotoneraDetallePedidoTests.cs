@@ -29,12 +29,14 @@ namespace PedidoVentaTests
             "NuevaNotaRecogidaCommand", "NuevaNotaCobroCommand", "LeerEtiquetaRecogidaCommand",
             "BorrarPedidoCommand", // Novedades 1283
             "FacturarLoServidoCommand", // Carlos 01/12/26
-            "EnviarValoradoAFacturacionCommand" // Incidencia 1534
+            "EnviarValoradoAFacturacionCommand", // Incidencia 1534
+            "SaleHoyCommand" // Carlos 30/12/26
         };
 
         private static readonly Dictionary<string, string> VISIBILIDAD_DE_ANTES = new Dictionary<string, string>
         {
             ["CmdLiberarPedido"] = "EstaRetenido",
+            ["SaleHoyCommand"] = "MostrarSaleHoy", // Carlos 30/12/26
             ["AbrirFacturarRutasCommand"] = "EsGrupoQuePuedeFacturar",
             ["CopiarFacturaCommand"] = "MostrarCopiarFactura",
             ["AceptarPresupuestoCommand"] = "mostrarAceptarPresupuesto",
@@ -93,7 +95,7 @@ namespace PedidoVentaTests
 
                 // 3) A la vista lo de cada día (con icono); en «Más» Documentos · Facturación · Notas
                 CollectionAssert.AreEqual(
-                    new[] { "Sacar picking", "Descargar PDF", "Enviar por correo…", "Facturar rutas", "Aceptar presupuesto" },
+                    new[] { "Sacar picking", "Sale hoy (urgente)", "Descargar PDF", "Enviar por correo…", "Facturar rutas", "Aceptar presupuesto" },
                     aLaVista.Select(b => (string)b.Content).ToArray());
                 Assert.IsTrue(aLaVista.All(b => b.Icon is Ui.SymbolIcon), "Todos los botones a la vista llevan icono");
                 Assert.AreSame(mas, barra.Children.Cast<UIElement>().Last(), "«Más» va al final de la barra");

@@ -187,6 +187,7 @@ Public Class DetallePedidoViewModel
         InicializarFacturarLoServido() ' Carlos 01/12/26
         InicializarValoradoFacturacion(servicioAutenticacion) ' Incidencia 1534
         InicializarPrepagoAlExtracto(servicioAutenticacion) ' Carlos 21/12/26
+        InicializarSaleHoy() ' Carlos 30/12/26
 
         ' Nesto#490 (4C.1): Messenger en vez de IEventAggregator (mismo hilo que quien envía, como antes).
         messenger.Register(Of ProductoSeleccionadoMensaje)(Me, Sub(r, m) DirectCast(r, DetallePedidoViewModel).InsertarProducto(m.Value))
@@ -967,6 +968,7 @@ Public Class DetallePedidoViewModel
             CrearFacturaVentaCommand.NotifyCanExecuteChanged()
             CrearAlbaranYFacturaVentaCommand.NotifyCanExecuteChanged()
             NotificarFacturarLoServido() ' Carlos 01/12/26
+            NotificarSaleHoy() ' Carlos 30/12/26
             ' Nesto#496: otro pedido en pantalla, el panel de cambio de cliente empieza cerrado
             MostrarCambioCliente = False
             OnPropertyChanged(NameOf(PuedeCambiarCliente))
@@ -1774,6 +1776,7 @@ Public Class DetallePedidoViewModel
                     End If
                 End If
                 AlCambiarElPedidoEnPantalla() ' Nesto#642: fuera la banda y al grupo de SignalR de este pedido
+                Dim unusedSaleHoy = CargarPuedeMarcarSaleHoyAsync() ' Carlos 30/12/26: sin esperar, nunca lanza
                 Return True
             Else
                 Titulo = "Lista de Pedidos"

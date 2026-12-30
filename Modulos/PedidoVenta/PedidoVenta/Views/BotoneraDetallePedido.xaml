@@ -40,6 +40,12 @@
                        Icon="{ui:SymbolIcon BoxCheckmark24}"
                        Command="{Binding cmdAbrirPicking}"
                        ToolTip="Sacar el picking de este pedido (Ctrl+Mayús+P)"/>
+            <!-- Carlos 30/12/26: solo Almacén, Dirección e Informática, y con el picking por tandas en marcha -->
+            <ui:Button x:Name="BotonSaleHoy" Content="Sale hoy (urgente)" Style="{StaticResource BotonBarra}"
+                       Icon="{ui:SymbolIcon Flash24}"
+                       Command="{Binding SaleHoyCommand}"
+                       Visibility="{Binding MostrarSaleHoy, Converter={StaticResource VisibleSi}}"
+                       ToolTip="Que este pedido salga hoy, en la siguiente tanda del picking, aunque se haya metido después de las 11"/>
             <ui:Button x:Name="BotonDescargarPdf" Content="Descargar PDF" Style="{StaticResource BotonBarra}"
                        Icon="{ui:SymbolIcon ArrowDownload24}"
                        Command="{Binding DescargarPresupuestoCommand}"

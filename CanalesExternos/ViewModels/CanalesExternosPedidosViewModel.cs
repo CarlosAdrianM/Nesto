@@ -517,6 +517,13 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
                 "Si aquel pedido está mal, corríjalo o bórrelo y vuelva a cargar la lista.";
         }
 
+        /// <summary>Carlos 30/12/26: si el cliente ya tiene hoy un envío etiquetado, se dice con el resultado del pedido (no pregunta nada). Vacío si no.</summary>
+        internal static string TextoEnvioTramitadoHoy(PedidoVentaDTO pedido)
+        {
+            string mensaje = AvisoPedidoModel.DelAlta(pedido).FirstOrDefault(a => a?.Tipo == AvisoPedidoModel.TIPO_ENVIO_TRAMITADO_HOY)?.Mensaje;
+            return string.IsNullOrWhiteSpace(mensaje) ? string.Empty : "\n\n" + mensaje;
+        }
+
         private async void OnCrearPedidoAsync(PedidoCanalExterno pedidoExterno)
         {
             try
@@ -549,6 +556,7 @@ namespace Nesto.Modulos.CanalesExternos.ViewModels
                 {
                     resultado += "\nCompletado el proceso";
                 }
+                resultado += TextoEnvioTramitadoHoy(pedido);
                 CrearEtiquetaCommand.NotifyCanExecuteChanged();
                 FacturarYSubirCommand.NotifyCanExecuteChanged();
                 FacturarYSubirPendientesCommand.NotifyCanExecuteChanged();

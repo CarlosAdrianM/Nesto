@@ -891,6 +891,46 @@ Public Class PedidoVentaService
         End Using
     End Function
 
+    ' ===== 30/12/26: picking «solo online», por tandas y «Sale hoy (urgente)» =====
+
+    Public Async Function LeerListaDiaPicking() As Task(Of ListaDiaPicking) Implements IPedidoVentaService.LeerListaDiaPicking
+        Return JsonConvert.DeserializeObject(Of ListaDiaPicking)(Await PedirPickingAsync("Picking/ListaDia"))
+    End Function
+
+    Public Async Function SacarPickingSoloOnline() As Task(Of Integer) Implements IPedidoVentaService.SacarPickingSoloOnline
+        Return JArray.Parse(Await PedirPickingAsync("Picking/SoloOnline")).Count
+    End Function
+
+    Public Async Function SacarSiguienteTanda() As Task(Of ResultadoSiguienteTanda) Implements IPedidoVentaService.SacarSiguienteTanda
+        Return JsonConvert.DeserializeObject(Of ResultadoSiguienteTanda)(Await PedirPickingAsync("Picking/SiguienteTanda"))
+    End Function
+
+    Public Async Function PuedeMarcarSaleHoy() As Task(Of Boolean) Implements IPedidoVentaService.PuedeMarcarSaleHoy
+        Return JsonConvert.DeserializeObject(Of Boolean)(Await PedirPickingAsync("Picking/SaleHoy/PuedeMarcar"))
+    End Function
+
+    Public Async Function MarcarSaleHoy(empresa As String, pedido As Integer) As Task(Of String) Implements IPedidoVentaService.MarcarSaleHoy
+        Dim url As String = $"Picking/{Uri.EscapeDataString(If(empresa?.Trim(), Constantes.Empresas.EMPRESA_DEFECTO))}/{pedido}/SaleHoy"
+        Return JObject.Parse(Await PedirPickingAsync(url, HttpMethod.Post))("Texto")?.ToString()
+    End Function
+
+    ''' <summary>El cuerpo de la respuesta; si no va bien, la excepción de siempre del picking (<see cref="LanzarErrorPicking"/>).</summary>
+    Private Async Function PedirPickingAsync(url As String, Optional metodo As HttpMethod = Nothing) As Task(Of String)
+        Using client As HttpClient = _clienteApiFactory.Crear()
+            If Not Await _servicioAutenticacion.ConfigurarAutorizacion(client) Then
+                Throw New UnauthorizedAccessException("No se pudo configurar la autorización")
+            End If
+            Using peticion As New HttpRequestMessage(If(metodo, HttpMethod.Get), url)
+                Dim response As HttpResponseMessage = Await client.SendAsync(peticion)
+                Dim cuerpo As String = Await response.Content.ReadAsStringAsync()
+                If Not response.IsSuccessStatusCode Then
+                    LanzarErrorPicking(cuerpo)
+                End If
+                Return cuerpo
+            End Using
+        End Using
+    End Function
+
     ''' <summary>
     ''' NestoAPI#590: POST api/Picking/{empresa}/{pedido}/QuitarPicking. El 409 con lecturas no es un error: vuelve con
     ''' NecesitaConfirmar para que el usuario decida. Cualquier otro error, excepción con el motivo de la API.

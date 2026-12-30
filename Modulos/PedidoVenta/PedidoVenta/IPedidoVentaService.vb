@@ -33,6 +33,16 @@ Public Interface IPedidoVentaService
     Function sacarPickingPedido() As Task
     ''' <summary>Sugerencia 854: picking de primera hora «Solo nuestra ruta» (AT y 16, entrega hasta hoy). GET api/Picking/RutasPropias.</summary>
     Function sacarPickingRutasPropias() As Task
+    ''' <summary>30/12/26: GET api/Picking/ListaDia (cómo va la lista de hoy y qué picking se ofrece por defecto). Con error, lanza.</summary>
+    Function LeerListaDiaPicking() As Task(Of ListaDiaPicking)
+    ''' <summary>30/12/26: GET api/Picking/SoloOnline (tienda online y Amazon). Devuelve cuántos pedidos han salido.</summary>
+    Function SacarPickingSoloOnline() As Task(Of Integer)
+    ''' <summary>30/12/26: GET api/Picking/SiguienteTanda. Sin nada pendiente no es un error: Tanda = Nothing y su texto.</summary>
+    Function SacarSiguienteTanda() As Task(Of ResultadoSiguienteTanda)
+    ''' <summary>30/12/26: GET api/Picking/SaleHoy/PuedeMarcar.</summary>
+    Function PuedeMarcarSaleHoy() As Task(Of Boolean)
+    ''' <summary>30/12/26: POST api/Picking/{empresa}/{pedido}/SaleHoy. Devuelve el texto de la API; con error, lanza su mensaje.</summary>
+    Function MarcarSaleHoy(empresa As String, pedido As Integer) As Task(Of String)
     ''' <summary>NestoAPI#590: quita el picking de un pedido (POST api/Picking/{empresa}/{pedido}/QuitarPicking). Si el mozo ya ha
     ''' leído productos del pedido y no viene confirmado, devuelve las lecturas con NecesitaConfirmar (no se toca nada).</summary>
     Function QuitarPicking(empresa As String, pedido As Integer, confirmado As Boolean) As Task(Of ResultadoQuitarPicking)

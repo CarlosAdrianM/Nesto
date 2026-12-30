@@ -17,6 +17,14 @@
                 Visibility="{Binding HayAvisoRepartoPropio, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="{Binding AvisoRepartoPropio}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#8A4B00"/>
         </Border>
+        <!-- 30/12/26: con el picking por tandas en marcha, lo primero y lo marcado al abrir (lo dice la API) -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6" Visibility="{Binding TandasEnMarcha, Converter={StaticResource BoolToVis}}">
+            <RadioButton Content="{Binding TextoSiguienteTanda}" IsChecked="{Binding esPickingSiguienteTanda, Mode=TwoWay}" GroupName="TipoPicking" Margin="0,0,0,4"
+                         Visibility="{Binding HayTandaPendiente, Converter={StaticResource BoolToVis}}"
+                         ToolTip="Los siguientes pedidos del picking de hoy, por partes. La lista se cierra a las 11: lo que se mete después no entra, salvo con «Sale hoy (urgente)»."/>
+            <RadioButton Content="Solo online (tienda online y Amazon)" IsChecked="{Binding esPickingSoloOnline, Mode=TwoWay}" GroupName="TipoPicking"
+                         ToolTip="Solo los pedidos que son enteros de tienda online o de Amazon, según llegan."/>
+        </StackPanel>
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
@@ -39,7 +47,7 @@
             <TextBox Grid.Column="1" Grid.Row="0" Name="txtNumeroPedido" Text="{Binding numeroPedidoPicking}"></TextBox>
             <RadioButton Grid.Column="0" Grid.Row="1" Content="Cliente" IsChecked="{Binding esPickingCliente, Mode=TwoWay}" GroupName="TipoPicking"></RadioButton>
             <TextBox Grid.Column="1" Grid.Row="1" Name="txtCliente" Text="{Binding numeroClientePicking}"></TextBox>
-            <RadioButton Grid.Column="0" Grid.Row="2" Content="Rutas" IsChecked="{Binding esPickingRutas, Mode=TwoWay}" GroupName="TipoPicking"></RadioButton>
+            <RadioButton Grid.Column="0" Grid.Row="2" Content="Rutas" IsChecked="{Binding esPickingRutas, Mode=TwoWay}" GroupName="TipoPicking" Visibility="{Binding MostrarRutas, Converter={StaticResource BoolToVis}}"></RadioButton>
             <RadioButton Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="3" Content="Solo nuestra ruta (AT y 16)" IsChecked="{Binding esPickingRutasPropias, Mode=TwoWay}" GroupName="TipoPicking"
                          ToolTip="Solo los pedidos con ruta AT o 16 y entrega hasta hoy: el picking de primera hora. El de las 11 saca el resto."></RadioButton>
 

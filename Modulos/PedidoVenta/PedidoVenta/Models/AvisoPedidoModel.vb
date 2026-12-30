@@ -72,6 +72,9 @@ Public Class AvisoPedidoModel
     Public Const TIPO_PEDIDO_RETENIDO_NIF As String = "PedidoRetenidoNifIncorrecto"
     Public Const TIPO_MODO_SERVICIO_RETENIDO_NIF As String = "ModoServicioRetenidoNif"
     Public Const TITULO_PEDIDO_RETENIDO_NIF As String = "Pedido retenido por el NIF"
+    ''' <summary>Carlos 30/12/26: al crear un pedido, el cliente ya tiene hoy un envío etiquetado (este puede ir en otro, con coste extra). Solo informa.</summary>
+    Public Const TIPO_ENVIO_TRAMITADO_HOY As String = "EnvioTramitadoHoy"
+    Public Const TITULO_ENVIO_TRAMITADO_HOY As String = "El cliente ya tiene un envío hoy"
 
     ''' <summary>
     ''' NestoAPI#926: enseña los dos avisos del modo de facturación del PUT, con el Mensaje de la API tal cual. El que la API ha
@@ -109,6 +112,9 @@ Public Class AvisoPedidoModel
         For Each aviso In avisos.Where(Function(x) (x?.Tipo = TIPO_CAMPANA_SOLO_EN_STOCK OrElse x?.Tipo = TIPO_CAMPANA_SOLO_EN_STOCK_APLICADO) AndAlso
                                            Not String.IsNullOrWhiteSpace(x.Mensaje))
             mostrar(TITULO_CAMPANA_SOLO_EN_STOCK, aviso.Mensaje)
+        Next
+        For Each aviso In avisos.Where(Function(x) x?.Tipo = TIPO_ENVIO_TRAMITADO_HOY AndAlso Not String.IsNullOrWhiteSpace(x.Mensaje))
+            mostrar(TITULO_ENVIO_TRAMITADO_HOY, aviso.Mensaje)
         Next
     End Sub
 

@@ -54,7 +54,123 @@ Public Class PickingPopupViewModel
             numeroPedidoPicking = 0
         End If
         Dim unused = ComprobarRepartoPropioAsync()
+        Dim unusedLista = CargarListaDiaAsync(True)
     End Sub
+
+    ' ===== 30/12/26: picking «solo online» y por tandas (la lista de hoy se congela a las 11) =====
+
+    Private _listaDia As ListaDiaPicking
+    ''' <summary>Nothing (o sin encender en la API): la ventana de siempre.</summary>
+    Public Property ListaDia As ListaDiaPicking
+        Get
+            Return _listaDia
+        End Get
+        Private Set(value As ListaDiaPicking)
+            If SetProperty(_listaDia, value) Then
+                OnPropertyChanged(NameOf(TandasEnMarcha))
+                OnPropertyChanged(NameOf(MostrarRutas))
+                OnPropertyChanged(NameOf(HayTandaPendiente))
+                OnPropertyChanged(NameOf(TextoSiguienteTanda))
+            End If
+        End Set
+    End Property
+
+    Public ReadOnly Property TandasEnMarcha As Boolean
+        Get
+            Return ListaDia IsNot Nothing AndAlso ListaDia.Encendido
+        End Get
+    End Property
+
+    ''' <summary>Con las tandas en marcha, el picking de «Rutas» es la lista de hoy: se saca con «Siguiente tanda».</summary>
+    Public ReadOnly Property MostrarRutas As Boolean
+        Get
+            Return Not TandasEnMarcha
+        End Get
+    End Property
+
+    Public ReadOnly Property HayTandaPendiente As Boolean
+        Get
+            Return TandasEnMarcha AndAlso ListaDia.PedidosPendientes > 0
+        End Get
+    End Property
+
+    Public ReadOnly Property TextoSiguienteTanda As String
+        Get
+            Dim quedan As Integer = If(ListaDia?.PedidosPendientes, 0)
+            Return $"Siguiente tanda ({If(quedan = 1, "queda 1 pedido", $"quedan {quedan} pedidos")})"
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Una lectura al abrir y otra después de sacar un picking. Con <paramref name="elegirPorDefecto"/>, marca lo que dice la API. Si no se puede
+    ''' leer, la ventana se queda como estaba (no debe impedir sacar el picking).
+    ''' </summary>
+    Friend Async Function CargarListaDiaAsync(elegirPorDefecto As Boolean) As Task
+        Dim leida As ListaDiaPicking
+        Try
+            leida = Await servicio.LeerListaDiaPicking()
+        Catch ex As Exception
+            Return
+        End Try
+        ListaDia = leida
+        If Not TandasEnMarcha Then
+            Return
+        End If
+        If elegirPorDefecto OrElse (esPickingSiguienteTanda AndAlso Not HayTandaPendiente) Then
+            DesmarcarTipos()
+            If leida.ModoPorDefecto = ListaDiaPicking.MODO_SIGUIENTE_TANDA AndAlso HayTandaPendiente Then
+                esPickingSiguienteTanda = True
+            Else
+                esPickingSoloOnline = True
+            End If
+        End If
+    End Function
+
+    Private Sub DesmarcarTipos()
+        esPickingPedido = False
+        esPickingCliente = False
+        esPickingRutas = False
+        esPickingRutasPropias = False
+        esPickingSoloOnline = False
+        esPickingSiguienteTanda = False
+    End Sub
+
+    ''' <summary>Con las tandas lo marcado al abrir no es «Pedido»: quien pincha o escribe en el nº de pedido quiere ese pedido.</summary>
+    Public Sub ElegirPedido()
+        If TandasEnMarcha AndAlso Not esPickingPedido Then
+            DesmarcarTipos()
+            esPickingPedido = True
+        End If
+    End Sub
+
+    ''' <summary>Lo mismo con el cliente.</summary>
+    Public Sub ElegirCliente()
+        If TandasEnMarcha AndAlso Not esPickingCliente Then
+            DesmarcarTipos()
+            esPickingCliente = True
+        End If
+    End Sub
+
+    Private _esPickingSoloOnline As Boolean
+    ''' <summary>Los pedidos de tienda online y Amazon, según llegan.</summary>
+    Public Property esPickingSoloOnline As Boolean
+        Get
+            Return _esPickingSoloOnline
+        End Get
+        Set(value As Boolean)
+            SetProperty(_esPickingSoloOnline, value)
+        End Set
+    End Property
+
+    Private _esPickingSiguienteTanda As Boolean
+    Public Property esPickingSiguienteTanda As Boolean
+        Get
+            Return _esPickingSiguienteTanda
+        End Get
+        Set(value As Boolean)
+            SetProperty(_esPickingSiguienteTanda, value)
+        End Set
+    End Property
 
     ' ===== NestoAPI#841: día sin reparto propio (la furgoneta no sale) =====
 
@@ -330,6 +446,10 @@ Public Class PickingPopupViewModel
                 ' Sugerencia 854: en el de «Solo nuestra ruta» el aviso es el mismo que en el de rutas (pedidos de OnTime que
                 ' seguramente irían por AT/16): si almacén los pasa a nuestra ruta, salen ya en este picking de primera hora.
                 sugerencias = Await servicio.LeerSugerenciasRutaPicking(Nothing, 0, Nothing)
+            ElseIf esPickingSiguienteTanda Then
+                ' 30/12/26: solo los que quedan en la lista de hoy (los demás no salen en ninguna tanda)
+                sugerencias = Await servicio.LeerSugerenciasRutaPicking(Nothing, 0, Nothing)
+                sugerencias = If(sugerencias, New List(Of SugerenciaRutaPicking)).Where(Function(s) ListaDia IsNot Nothing AndAlso ListaDia.Pendientes.Contains(s.Pedido)).ToList()
             Else
                 Return New List(Of SugerenciaRutaPicking)
             End If
@@ -509,6 +629,7 @@ Public Class PickingPopupViewModel
     ''' picking?» y, si se confirma, se pide otra vez ignorando el cierre. En los de cliente y rutas solo se avisa.
     ''' </summary>
     Friend Async Function SacarPickingAsync(pedidoPicking As PedidoVentaDTO) As Task
+        Dim textoTandas As String = Nothing
         Try
             estaSacandoPicking = True
             If Not Await ComprobarKitsQueDesmontarAsync() Then
@@ -544,6 +665,18 @@ Public Class PickingPopupViewModel
                 Await servicio.sacarPickingRutasPropias()
             ElseIf esPickingRutas Then
                 Await servicio.sacarPickingPedido()
+            ElseIf esPickingSoloOnline Then
+                Dim pedidos As Integer = Await servicio.SacarPickingSoloOnline()
+                textoTandas = $"Se ha asignado el picking a {If(pedidos = 1, "1 pedido", $"{pedidos} pedidos")} de tienda online y Amazon"
+            ElseIf esPickingSiguienteTanda Then
+                Dim tanda As ResultadoSiguienteTanda = Await servicio.SacarSiguienteTanda()
+                textoTandas = tanda?.Texto
+                If tanda Is Nothing OrElse Not tanda.Tanda.HasValue Then
+                    ' No quedaba nada (o lo han sacado desde otro puesto): no hay picking nuevo que enseñar
+                    dialogService.ShowNotification("Picking", textoTandas)
+                    Await CargarListaDiaAsync(False)
+                    Return
+                End If
             Else
                 Throw New Exception("No hay ningún tipo de picking seleccionado")
             End If
@@ -556,12 +689,17 @@ Public Class PickingPopupViewModel
                 textoMensaje = "Se ha asignado el picking correctamente a nuestra ruta (AT y 16)"
             ElseIf esPickingRutas Then
                 textoMensaje = "Se ha asignado el picking correctamente a las rutas"
+            ElseIf textoTandas IsNot Nothing Then
+                textoMensaje = textoTandas
             Else
                 Throw New Exception("Tiene que haber algún tipo de picking seleccionado")
             End If
             dialogService.ShowNotification("Picking", textoMensaje)
             numeroPicking = Await _servicioInformes.LeerUltimoPicking()
             messenger.Send(New SacarPickingMensaje(1))
+            If TandasEnMarcha Then
+                Await CargarListaDiaAsync(False)
+            End If
         Catch ex As PickingNadaQueSacarException
             ' Novedades 1164: que no salga ningún pedido no es un error; el resumen por motivo, tal cual.
             dialogService.ShowNotification("Picking", ex.Message)
@@ -575,6 +713,10 @@ Public Class PickingPopupViewModel
                 tituloError = "Error Picking Solo nuestra ruta"
             ElseIf esPickingRutas Then
                 tituloError = "Error Picking Rutas"
+            ElseIf esPickingSoloOnline Then
+                tituloError = "Error Picking Solo online"
+            ElseIf esPickingSiguienteTanda Then
+                tituloError = "Error Picking Siguiente tanda"
             Else
                 tituloError = "Error Picking sin tipo"
             End If
